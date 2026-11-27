@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useServerConfig } from "../../api/serverConfig";
 import type { AskTurn } from "../../api/types";
 import { useI18n } from "../../i18n";
 import { Button } from "../atoms/Button";
+import { ChatMessageText } from "./ChatMessageText";
 
 interface Props {
   thread: AskTurn[];
@@ -16,8 +17,14 @@ export function AskGemma({ thread, pending, error, onAsk }: Props) {
   const { t } = useI18n();
   const { hosted } = useServerConfig();
   const [message, setMessage] = useState("");
+  const messagesRef = useRef<HTMLDivElement>(null);
   const fieldId = useId();
   const text = message.trim();
+
+  useEffect(() => {
+    const box = messagesRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [thread.length, pending, error]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -28,13 +35,13 @@ export function AskGemma({ thread, pending, error, onAsk }: Props) {
 
   return (
     <div className="ask">
-      <div className="ask__messages">
+      <div className="ask__messages" ref={messagesRef}>
         {thread.length > 0 && (
           <ol className="ask__thread">
             {thread.map((turn, index) => (
               <li key={index} className={`ask__turn ask__turn--${turn.role}`}>
                 <span className="ask__speaker">{turn.role === "user" ? t("ask.you") : t("ask.assistant")}</span>
-                <p className="ask__text">{turn.text}</p>
+                {turn.role === "model" ? <ChatMessageText text={turn.text} /> : <p className="ask__text">{turn.text}</p>}
               </li>
             ))}
           </ol>
