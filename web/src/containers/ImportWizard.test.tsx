@@ -44,6 +44,8 @@ async function startImport(lang: "en" | "es" = "en") {
   await userEvent.click(screen.getByRole("button", { name: buttonLabel }));
 }
 
+const progress = () => screen.getByRole("navigation", { name: /^Step \d of 3$/ });
+
 const withQuestion: SessionState = session({
   status: "questions_pending",
   questions: [
@@ -79,14 +81,14 @@ describe("ImportWizard", () => {
     await startImport();
     await userEvent.click(await screen.findByRole("radio", { name: /Row 2/ }));
     await userEvent.click(screen.getByRole("button", { name: "Use this row" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
     expect(await screen.findByLabelText("Accepted")).toHaveTextContent("5");
 
-    await userEvent.click(screen.getByRole("button", { name: /Header/ }));
+    await userEvent.click(within(progress()).getByRole("button", { name: "Answer questions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Choose another header row" }));
     await userEvent.click(await screen.findByRole("radio", { name: /Row 1/ }));
     await userEvent.click(screen.getByRole("button", { name: "Use this row" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     expect(await screen.findByRole("button", { name: /Argentine pesos/ })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "See the preview" })).toBeDisabled();
   });
@@ -101,13 +103,11 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
 
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Import steps" })).getByRole("button", { name: /Upload/ }));
+    await userEvent.click(within(progress()).getByRole("button", { name: "Choose file" }));
     await userEvent.click(await screen.findByRole("button", { name: "Yes, start over" }));
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     expect(await screen.findByText("Otro proveedor")).toBeInTheDocument();
 
     finishOld(session({ status: "ready_for_preview", answers: { currency: "ARS" } }));
@@ -122,17 +122,21 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "← Previous step" }));
+    await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
     expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await userEvent.click(within(progress()).getByRole("button", { name: "Choose file" }));
     const guard = await screen.findByRole("alertdialog");
     expect(guard).toHaveTextContent("Leave this import?");
     await userEvent.click(within(guard).getByRole("button", { name: "Keep working" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
+
+    // Once the detail was opened, the previous step of the questions is that detail.
+    await userEvent.click(screen.getByRole("button", { name: "Confirm columns" }));
+    await userEvent.click(await screen.findByRole("button", { name: "← Previous step" }));
+    expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
   });
 
   it("goes where the server says when Continue finds the import not ready", async () => {
@@ -146,7 +150,6 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
     await userEvent.click(await screen.findByRole("button", { name: "See the preview" }));
     expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
@@ -169,9 +172,8 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByRole("button", { name: /Questions/ })); // back from the preview
+    await userEvent.click(within(progress()).getByRole("button", { name: "Answer questions" })); // back from the preview
     await userEvent.click(await screen.findByRole("button", { name: "Change" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "10.5%" }));
@@ -186,7 +188,6 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 
     // The card only lets numbers through; this stands in for any value the server still refuses.
     await userEvent.click(await screen.findByRole("button", { name: "21%" }));
@@ -209,10 +210,10 @@ describe("ImportWizard", () => {
       expect.objectContaining({ supplierName: "Ferreteria Ejemplo", language: "en" }),
     );
 
-    // Columns are always shown before anything else is asked.
-    await screen.findByRole("button", { name: "Confirm columns" });
+    // Columns stay out of the way when nothing in them needs the user.
+    await screen.findByText("Automatic suggestion · medium confidence");
+    expect(screen.queryByRole("button", { name: "Confirm columns" })).toBeNull();
     expect(api.setRoles).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Confirm columns" }));
 
     // The suggestion is visible and nothing is preselected.
     expect(await screen.findByText("Automatic suggestion · medium confidence")).toBeInTheDocument();
@@ -252,21 +253,19 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
-    const steps = screen.getByRole("navigation", { name: "Import steps" });
-    expect(within(steps).getByRole("button", { name: "Columns" })).toBeInTheDocument();
+    const steps = progress();
+    expect(within(steps).getByRole("button", { name: "Answer questions" })).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole("button", { name: "Approve and generate file" }));
     await screen.findByRole("link", { name: "Products (CSV)" });
 
-    expect(within(steps).queryByRole("button", { name: /Columns/ })).toBeNull();
-    expect(within(steps).queryByRole("button", { name: /Questions/ })).toBeNull();
-    expect(within(steps).getByText("Columns").closest("li")).toHaveTextContent("locked");
+    expect(within(steps).queryByRole("button", { name: /Answer questions/ })).toBeNull();
+    expect(within(steps).getByText("Answer questions").closest("li")).toHaveTextContent("locked");
     // The preview stays readable and a new import can still be started.
-    expect(within(steps).getByRole("button", { name: "Upload" })).toBeInTheDocument();
-    await userEvent.click(within(steps).getByRole("button", { name: "Preview" }));
+    expect(within(steps).getByRole("button", { name: "Choose file" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "← Previous step" }));
     expect(await screen.findByLabelText("Accepted")).toHaveTextContent("5");
   });
 
@@ -279,13 +278,12 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     expect(await screen.findByRole("button", { name: "Use this rate" })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
     await userEvent.click(await screen.findByRole("button", { name: "Approve and generate file" }));
     await screen.findByRole("link", { name: "Products (CSV)" });
 
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Import steps" })).getByRole("button", { name: "Preview" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Previous step" }));
     expect(await screen.findByText("1 USD = 1,535 ARS")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use this rate" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Get the live rate again" })).toBeNull();
@@ -344,15 +342,14 @@ describe("ImportWizard", () => {
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
 
-    // On columns step, sample preview is shown
+    // On the questions step, the sample preview is shown
     expect(await screen.findByRole("heading", { name: "Preview: first 5 rows" })).toBeInTheDocument();
     expect(screen.getByText("P100")).toBeInTheDocument();
     expect(api.getSample).toHaveBeenCalledWith("s1", 5);
 
-    // Proceed to questions step
-    await userEvent.click(screen.getByRole("button", { name: "Confirm columns" }));
-
-    // On questions step, sample preview is also shown
+    // Opening the detail shows the columns, and the sample too
+    await userEvent.click(screen.getByRole("button", { name: "See detail" }));
+    await screen.findByRole("button", { name: "Confirm columns" });
     expect(await screen.findByRole("heading", { name: "Preview: first 5 rows" })).toBeInTheDocument();
     expect(screen.getByText("P100")).toBeInTheDocument();
   });
@@ -371,7 +368,8 @@ describe("ImportWizard", () => {
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "This sheet has no header row" }));
     expect(api.chooseHeader).toHaveBeenCalledWith("s1", null);
-    expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Argentine pesos/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm columns" })).toBeNull();
   });
 
   it("explains a 409 no_accepted_rows on approval and lets the user go back", async () => {
@@ -384,15 +382,14 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
     await userEvent.click(await screen.findByRole("button", { name: "Approve and generate file" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No row passed the checks");
     expect(screen.queryByRole("link", { name: "Products (CSV)" })).toBeNull();
     expect(screen.getByRole("button", { name: "Approve and generate file" })).toBeEnabled();
-    // The finished steps stay reachable.
-    expect(screen.getByRole("button", { name: /Columns/ })).toBeInTheDocument();
+    // The finished stages stay reachable.
+    expect(within(progress()).getByRole("button", { name: "Answer questions" })).toBeInTheDocument();
   });
 
   it("shows the model_unavailable notice prominently on columns and compact on later steps", async () => {
@@ -406,6 +403,7 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
+    await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
     // Full banner on Columns step
     const notice = await screen.findByRole("status");
     expect(notice).toHaveTextContent("Automatic assistant unavailable");
@@ -475,7 +473,7 @@ describe("ImportWizard", () => {
     await startImport();
     expect(await screen.findByText(/Processing the list… this can take up to a minute/)).toBeInTheDocument();
     finish(withQuestion);
-    await screen.findByRole("button", { name: "Confirm columns" });
+    await screen.findByRole("button", { name: /Argentine pesos/ });
     expect(screen.queryByText(/Processing the list… this can take up to a minute/)).toBeNull();
   });
 
@@ -488,7 +486,7 @@ describe("ImportWizard", () => {
     await startImport("es");
     expect(await screen.findByText(/Procesando la lista… puede demorar hasta un minuto/)).toBeInTheDocument();
     finish(withQuestion);
-    await screen.findByRole("button", { name: "Confirmar columnas" });
+    await screen.findByRole("button", { name: /Pesos argentinos/ });
     expect(screen.queryByText(/Procesando la lista… puede demorar hasta un minuto/)).toBeNull();
   });
 
@@ -505,7 +503,7 @@ describe("ImportWizard", () => {
     await startImport();
     expect(await screen.findByText(/Processing the list… this can take up to a minute/)).toBeInTheDocument();
     finish(withQuestion);
-    await screen.findByRole("button", { name: "Confirm columns" });
+    await screen.findByRole("button", { name: /Argentine pesos/ });
     expect(screen.queryByText(/Processing the list… this can take up to a minute/)).toBeNull();
   });
 
@@ -523,7 +521,7 @@ describe("ImportWizard", () => {
     await startImport("es");
     expect(await screen.findByText(/Procesando la lista… puede demorar hasta un minuto/)).toBeInTheDocument();
     finish(withQuestion);
-    await screen.findByRole("button", { name: "Confirmar columnas" });
+    await screen.findByRole("button", { name: /Pesos argentinos/ });
     expect(screen.queryByText(/Procesando la lista… puede demorar hasta un minuto/)).toBeNull();
   });
 
@@ -536,7 +534,6 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
     expect(api.report).not.toHaveBeenCalled(); // nothing to compare before the user signs
 
@@ -561,7 +558,6 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
     expect(api.exportSheet).not.toHaveBeenCalled();
 
@@ -582,7 +578,6 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
     await userEvent.click(await screen.findByRole("button", { name: "Approve and generate file" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
@@ -614,8 +609,9 @@ describe("ImportWizard", () => {
 
     await startImport();
 
-    await screen.findByRole("button", { name: "Confirm columns" });
+    await screen.findByRole("button", { name: /Argentine pesos/ });
     expect(screen.queryByText(/Reusing plan/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/We recognized this list/)).not.toBeInTheDocument();
   });
 
   it("renders the whole interface in Spanish with no way to switch language", () => {
@@ -672,7 +668,6 @@ describe("ImportWizard", () => {
 
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 
     // Questions come one at a time; the next appears as soon as the first is answered.
     const arsOption = await screen.findByRole("button", { name: /Argentine pesos/ });
@@ -701,7 +696,7 @@ describe("ImportWizard", () => {
     expect(api.answer).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(api.preview).toHaveBeenCalledWith("s1", 0, 50));
 
-    await userEvent.click(screen.getByRole("button", { name: /Questions/ }));
+    await userEvent.click(within(progress()).getByRole("button", { name: "Answer questions" }));
     const history = await screen.findByRole("list", { name: "Answered questions" });
     expect(within(history).getByText(/Argentine pesos/)).toBeInTheDocument();
     expect(within(history).getByText(/Yes/)).toBeInTheDocument();
@@ -841,7 +836,6 @@ describe("ImportWizard", () => {
 
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Ignore all 2 rows with this error" }));
     expect(api.resolveRows).toHaveBeenCalledWith("s1", { action: "ignore_by_reason", reason });

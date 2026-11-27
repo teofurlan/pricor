@@ -41,7 +41,6 @@ async function startImport() {
   await userEvent.clear(screen.getByLabelText("Supplier for list.csv"));
   await userEvent.type(screen.getByLabelText("Supplier for list.csv"), "Acme");
   await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 }
 
 const suggested = question({
@@ -67,7 +66,7 @@ describe("ImportWizard memory", () => {
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByLabelText("Accepted");
-    await userEvent.click(screen.getByRole("button", { name: /Questions/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
     expect(api.rememberSuggestion).toHaveBeenCalledWith("s1", "currency");
     expect(await screen.findByText("Saved to notes")).toBeInTheDocument();
@@ -80,7 +79,7 @@ describe("ImportWizard memory", () => {
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
     await screen.findByLabelText("Accepted");
-    await userEvent.click(screen.getByRole("button", { name: /Questions/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     const history = await screen.findByRole("list", { name: "Answered questions" });
     expect(within(history).getByText("Argentine pesos (ARS)")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remember this" })).toBeNull();
@@ -97,7 +96,7 @@ describe("ImportWizard memory", () => {
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByLabelText("Accepted");
-    await userEvent.click(screen.getByRole("button", { name: /Questions/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The recorded answer is not the suggestion.");
   });

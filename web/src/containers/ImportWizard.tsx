@@ -46,6 +46,12 @@ const TITLES: Record<StepId, { title: TextKey; lede: TextKey }> = {
   approve: { title: "title.approve", lede: "lede.approve" },
 };
 
+/** Where a fresh import starts: the technical steps only when something in them needs the user. */
+function firstStep(session: SessionState): StepId {
+  if (session.mode === "reuse" && session.changes.length > 0) return "columns";
+  return stepAfterColumns(session);
+}
+
 function stepAfterColumns(session: SessionState): StepId {
   if (session.status === "role_confirmation_required") return "columns";
   return session.status === "questions_pending" || session.status === "fx_rate_required" ? "questions" : "preview";
@@ -155,6 +161,13 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const stepRef = useRef<StepId>(step);
   stepRef.current = step;
   const [headerNeeded, setHeaderNeeded] = useState(false);
+  // The columns step is hidden unless it needs the user; once shown it stays in the route back.
+  const [columnsOpened, setColumnsOpened] = useState(false);
+  useEffect(() => {
+    if (step === "columns") setColumnsOpened(true);
+  }, [step]);
+  // True once the server has stored an answer given in this import.
+  const [answerSaved, setAnswerSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   // True while an import is being created; after a few seconds the wait gets an honest note (cold model start).
   const [starting, setStarting] = useState(false);
@@ -349,6 +362,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   /** Take a freshly created import as the one under review. */
   const open = (created: SessionState) => {
     setAskedQuestions([]);
+    setColumnsOpened(false);
+    setAnswerSaved(false);
     setApproveTab("files");
     setResolutionNotice(null);
     setResolutionRevision(0);
@@ -356,7 +371,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     track("import_started");
     const needsHeader = created.status === "header_choice_required";
     setHeaderNeeded(needsHeader);
-    setStep(needsHeader ? "header" : "columns");
+    setStep(needsHeader ? "header" : firstStep(created));
   };
 
   const upload = (input: CreateImportInput) =>
@@ -446,10 +461,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const chooseHeader = (rowIndex: number | null) =>
     run(async () => {
       if (!session) return;
-      remember(await api.chooseHeader(session.id, rowIndex));
+      const next = await api.chooseHeader(session.id, rowIndex);
+      remember(next);
       // The server clears every answer when the header changes.
       forgetLocalAnswers();
-      setStep("columns");
+      setStep(firstStep(next));
     });
 
   const confirmColumns = (edits: Record<number, ColumnRole>) =>
@@ -481,6 +497,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             delete pendingAnswersRef.current[questionId];
           }
           remember(next);
+          setAnswerSaved(true);
           setLocalAnswers(() => ({ ...next.answers, ...pendingAnswersRef.current }));
           if (
             Object.keys(pendingAnswersRef.current).length === 0 &&
@@ -548,6 +565,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setSession(null);
     sessionRef.current = null;
     setHeaderNeeded(false);
+    setColumnsOpened(false);
+    setAnswerSaved(false);
     resetAnswerQueue();
     setSample(null);
     setStep("upload");
@@ -637,7 +656,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     if (googleConflict) googleConflictDialogRef.current?.focus();
   }, [googleConflict]);
 
-  const order: StepId[] = ["upload", ...(headerNeeded ? (["header"] as const) : []), "columns", "questions", "preview", "approve"];
+  const order: StepId[] = [
+    "upload",
+    ...(headerNeeded ? (["header"] as const) : []),
+    ...(columnsOpened || step === "columns" ? (["columns"] as const) : []),
+    "questions",
+    "preview",
+    "approve",
+  ];
   const current = order.indexOf(step);
   const steps: StepItem[] = order.map((id, position) => ({
     id,
@@ -853,6 +879,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               />
             </div>
           )}
+          {session?.mode === "reuse" && (step === "header" || step === "columns" || step === "questions") && (
+            <p className="recognized">
+              <span className="recognized__tick" aria-hidden="true">✓</span>
+              <span>{t("flow.recognized")}</span>
+            </p>
+          )}
           {step === "header" && session && (
             <HeaderChoice candidates={session.header.candidates} busy={busy} onChoose={chooseHeader} />
           )}
@@ -862,6 +894,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               supplier={session.supplier_name}
               changes={session.changes}
             />
+          )}
+          {step === "columns" && session && headerNeeded && (
+            <div className="actions">
+              <Button variant="quiet" disabled={busy} onClick={() => setStep("header")}>{t("flow.changeHeader")}</Button>
+            </div>
           )}
           {step === "columns" && session && (
             <ColumnsTable
@@ -897,6 +934,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               {session.fx && (
                 <FxPanel fx={session.fx} busy={busy} onManual={setManualRate} onRefresh={refreshRate} />
               )}
+              <div className="stage-tools">
+                <Button variant="quiet" onClick={() => setStep("columns")}>{t("flow.detail")}</Button>
+                <span className="saved" aria-live="polite">{answerSaved && answeringCount === 0 ? t("flow.saved") : ""}</span>
+              </div>
             </>
           )}
           {step === "preview" &&

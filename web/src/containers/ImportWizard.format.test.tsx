@@ -55,17 +55,16 @@ async function toPreview() {
   await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
   await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Ferreteria Ejemplo");
   await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
   await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
 }
 
-const stepNames = () => within(screen.getByRole("navigation", { name: "Import steps" })).getAllByRole("listitem").map((item) => item.textContent?.replace(/^(✓|\d+)/, ""));
+const stageNames = () => within(screen.getByRole("navigation", { name: /^Step \d of 3$/ })).getAllByRole("listitem").map((item) => item.textContent);
 
 describe("ImportWizard output format drawer", () => {
-  it("keeps the weekly stepper to 5 steps without an extra Output format stop", async () => {
+  it("keeps the progress to 3 stages without an extra Output format stop", async () => {
     renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />);
     await screen.findByLabelText("Price list file");
-    expect(stepNames()).toEqual(["Upload", "Columns", "Questions", "Preview", "Approve"]);
+    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);
     expect(screen.queryByRole("region", { name: "Products file columns" })).toBeNull();
   });
 
@@ -103,7 +102,6 @@ describe("ImportWizard output format drawer", () => {
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Confirmar columnas" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar a la aprobación" }));
     expect(await screen.findByText("Formato de exportación: Su formato (2 columnas)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cambiar" })).toBeInTheDocument();
@@ -114,6 +112,6 @@ describe("ImportWizard output format drawer", () => {
     renderWithI18n(<ImportWizard api={plain} />);
     await screen.findByLabelText("Price list file");
     expect(screen.queryByRole("button", { name: /Output format/ })).toBeNull();
-    expect(stepNames()).toEqual(["Upload", "Columns", "Questions", "Preview", "Approve"]);
+    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);
   });
 });

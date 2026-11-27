@@ -37,7 +37,6 @@ async function startImport() {
   await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
   await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Emilio");
   await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 }
 
 const fxQuestion = question({

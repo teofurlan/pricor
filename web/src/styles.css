@@ -103,6 +103,24 @@ a:hover { text-decoration-thickness: 2px; }
   .home-card, .home-add { padding: 20px; }
   .home-rows li { gap: 10px; }
 }
+/* Progress through the import: three stages drawn as bars, the current one in the accent. */
+.progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 0; max-width: 40rem; }
+.progress__item { display: grid; gap: 8px; color: var(--muted); font-size: 0.9375rem; }
+.progress__bar { height: 6px; border-radius: 3px; background: var(--rule); }
+.progress__item--done .progress__bar, .progress__item--current .progress__bar { background: var(--accent); }
+.progress__item--done { color: var(--ink); }
+.progress__item--current { color: var(--ink); font-weight: 650; }
+.progress__link { border: 0; background: none; padding: 4px 0; min-height: 32px; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.progress__link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.progress__lock { font-size: 0.8125rem; color: var(--muted); font-weight: 400; }
+.recognized { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 18px; border-radius: 14px; background: var(--green-bg); color: var(--ink); }
+.recognized__tick { flex-shrink: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-size: 0.85rem; }
+.stage-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.saved { margin-left: auto; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 640px) {
+  .progress { gap: 6px; }
+  .progress__item { font-size: 0.8125rem; }
+}
 .rail__session { display: grid; gap: 4px; margin: 0; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 0.8125rem; }
 .rail__session dt { color: var(--muted); margin-top: 10px; }
 .rail__session dd { margin: 0; font-weight: 560; overflow-wrap: anywhere; }
@@ -120,15 +138,6 @@ a:hover { text-decoration-thickness: 2px; }
 .loading-rules { display: grid; gap: 14px; background: var(--paper); padding: 20px; }
 .loading-rules span { height: 28px; border-bottom: 1px solid var(--rule); }
 
-.stepper { display: grid; list-style: none; gap: 0; padding: 0; margin: 0; }
-.stepper__item { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.875rem; }
-.stepper__index { font: 0.75rem var(--figures); width: 2ch; flex-shrink: 0; }
-.stepper__item--done { color: var(--ink); }
-.stepper__item--current { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
-.stepper__item--current .stepper__index { font-weight: 700; }
-.stepper__link { border: 0; background: none; padding: 6px 0; cursor: pointer; text-align: left; }
-.stepper__lock { font-size: 0.75rem; color: var(--muted); font-weight: 400; }
-.stepper__link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Keys have a short physical travel; primary approval wears deep commercial green. */
 .button, .lang__option, input, select, textarea {
@@ -775,14 +784,9 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
   .report__summary { max-width: 100%; }
 }
 @media (max-width: 900px) {
-  .stepper { display: flex; overflow-x: auto; gap: 20px; padding-bottom: 5px; }
-  .stepper__item { flex-shrink: 0; }
   .report__overview { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (max-width: 640px) {
-  .stepper { display: flex; flex-wrap: wrap; gap: 6px 14px; overflow-x: visible; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
-  .stepper__item { min-height: 32px; border-bottom: 0; font-size: 0.8125rem; }
-  .stepper__item--current { border-bottom: 2px solid var(--ink); }
   .stage { min-width: 0; width: 100%; }
   .stage__title { font-size: 1.625rem; }
   .stage__lede { font-size: 0.9375rem; }
@@ -1039,11 +1043,6 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .badge--chat { color: var(--accent); }
 .reuse__title { color: var(--green); }
 
-/* The import stepper lives at the top of the main area until the load flow is simplified. */
-.stepper { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.stepper__item { min-height: 40px; border-bottom: 2px solid transparent; font-size: 0.9375rem; }
-.stepper__item--current { border-bottom-color: var(--accent); }
-.stepper__link { color: var(--accent); }
 .rail__session { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .rail__session dt { margin-top: 0; }
 .rail__session dd { margin-right: 16px; }
