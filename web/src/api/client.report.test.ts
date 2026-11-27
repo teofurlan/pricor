@@ -35,3 +35,14 @@ describe("api client: price report", () => {
     expect(failure).toMatchObject({ status: 409, code: "no_previous_import" });
   });
 });
+
+describe("api client: activity", () => {
+  it("reads the recent activity", async () => {
+    const body = { imports: [], suppliers: [] };
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse(body));
+    const api = createApiClient(fetchMock);
+
+    await expect(api.activity?.()).resolves.toEqual(body);
+    expect(fetchMock.mock.calls[0][0]).toBe("/activity");
+  });
+});

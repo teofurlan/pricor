@@ -147,6 +147,7 @@ from pricor.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import InvalidMemoryTextError, ManageMemory
 from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.application.questions import Question, option_groups
+from pricor.application.recent_activity import Activity, RecentActivity
 from pricor.application.report_price_changes import (
     ImportComparison,
     ReportPriceChanges,
@@ -213,6 +214,7 @@ class ApiDependencies:
     warm_up_timeout: float = 120.0  # seconds `POST /warm-up` holds a request open for the load
     google_client_id: str | None = None  # optional OAuth client ID for Google Sign-In
     plans: PlanRepository | None = None  # saved supplier plans; falls back to use_case._plans
+    activity: RecentActivity | None = None  # home-screen activity; unavailable if None
 
 
 class OutputMappingBody(BaseModel):
@@ -588,6 +590,59 @@ def report_body(comparison: ImportComparison) -> dict[str, Any]:
                 "current_count": item.current_count,
             }
             for item in report.ambiguous_codes
+        ],
+    }
+
+
+def _activity_import_item(summary: ImportSummary) -> dict[str, Any]:
+    return {
+        "import_id": summary.import_id,
+        "approved_at": summary.imported_at.isoformat(),
+        "product_count": summary.record_count,
+    }
+
+
+def activity_body(activity: Activity) -> dict[str, Any]:
+    """Approved imports newest first and each supplier's last list; money as exact strings."""
+    imports = []
+    for item in activity.imports:
+        changes = item.changes
+        imports.append(
+            {
+                "import_id": item.current.import_id,
+                "supplier_name": item.current.supplier_name,
+                "approved_at": item.current.imported_at.isoformat(),
+                "product_count": item.current.record_count,
+                "previous_import": None
+                if item.previous is None
+                else _activity_import_item(item.previous),
+                "changes": None
+                if changes is None
+                else {
+                    "increases": changes.increases,
+                    "decreases": changes.decreases,
+                    "new_products": changes.new_products,
+                    "discontinued": changes.discontinued,
+                    "top_increases": [
+                        {
+                            "supplier_code": change.supplier_code,
+                            "description": change.description,
+                            "previous_cost": _money(change.previous_cost),
+                            "current_cost": _money(change.current_cost),
+                            "change_pct": None
+                            if change.change_ratio is None
+                            else percent_text(change.change_ratio),
+                        }
+                        for change in changes.top_increases
+                    ],
+                },
+            }
+        )
+    return {
+        "imports": imports,
+        "suppliers": [
+            {"supplier_name": name, "last_approved_at": at.isoformat()}
+            for name, at in activity.suppliers
         ],
     }
 
@@ -983,6 +1038,12 @@ def create_app(
         if format != "csv":
             raise InvalidInputError(f"unknown format {format!r}; use: csv")
         return _download(reporter().export(session_id, parse_threshold(threshold)))
+
+    @app.get("/activity")
+    def recent_activity() -> dict[str, Any]:
+        if dependencies.activity is None:
+            raise InvalidOperationError("the price history is not available")
+        return activity_body(dependencies.activity.summary())
 
     @app.get("/samples")
     def list_samples() -> list[dict[str, Any]]:

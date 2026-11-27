@@ -57,6 +57,10 @@ class PriceHistory(Protocol):
         """The supplier's imports, oldest first."""
         ...
 
+    def all_imports(self) -> tuple[ImportSummary, ...]:
+        """Every approved import of every supplier, oldest first."""
+        ...
+
     def records_of(self, import_id: str) -> tuple[ImportedRecord, ...]:
         """Records in file order, or raise `ImportNotFoundError`."""
         ...

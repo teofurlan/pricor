@@ -10,6 +10,7 @@ import type {
   PreviewFilter,
   PreviewPage,
   PriceReport,
+  Activity,
   ResolveRowsInput,
   ResolveRowsResult,
   RowContext,
@@ -65,6 +66,8 @@ export interface ApiClient {
   approve(id: string): Promise<SessionState>;
   /** What changed since the supplier's previous approved import; `threshold` is a ratio ("0.30"). */
   report(id: string, threshold?: string): Promise<PriceReport>;
+  /** Approved imports newest first, with price changes against each supplier's previous one. */
+  activity?(): Promise<Activity>;
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][] }>;
   /** An approved file as written (CSV): its header, the first `limit` rows and the row count. */
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
@@ -207,6 +210,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     approve: (id) => call(`${base(id)}/approve`, { method: "POST" }),
     report: (id, threshold) =>
       call(`${base(id)}/report${threshold === undefined ? "" : `?threshold=${encodeURIComponent(threshold)}`}`),
+    activity: () => call("/activity"),
     getSample: (id, limit = 5) => call(`${base(id)}/sample?limit=${limit}`),
     async getOutputFormat() {
       try {
