@@ -844,31 +844,68 @@ describe("QuestionsPanel", () => {
     expect(onContinue).toHaveBeenCalled();
   });
 
-  it("asks Gemma about the open question and marks its suggestion without choosing it", async () => {
+  it("hides the inline chat by default, opens the assistant drawer on click, and marks its suggestion without choosing it", async () => {
     let resolve: (value: { reply: string; suggested_option: string | null }) => void = () => undefined;
     const onAsk = vi.fn(() => new Promise<{ reply: string; suggested_option: string | null }>((done) => { resolve = done; }));
     const onAnswer = vi.fn();
     renderWithI18n(<QuestionsPanel questions={[question()]} answers={{}} busy={false} onAnswer={onAnswer} onContinue={vi.fn()} onAsk={onAsk} />);
-    await userEvent.type(screen.getByLabelText("Ask the assistant about this question"), "The list says $ only");
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(screen.queryByLabelText("Ask the assistant about this question")).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    expect(within(drawer).getByText("Which currency are the prices in?")).toBeInTheDocument();
+
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "The list says $ only");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
     expect(onAsk).toHaveBeenCalledWith("currency", "The list says $ only", []);
-    expect(screen.getByRole("button", { name: /Ask/ })).toHaveAttribute("aria-busy", "true");
+    expect(within(drawer).getByRole("button", { name: /Ask/ })).toHaveAttribute("aria-busy", "true");
     await act(async () => resolve({ reply: "A bare $ in an Argentine list usually means pesos.", suggested_option: "ARS" }));
-    expect(screen.getByText("The list says $ only")).toBeInTheDocument();
-    expect(screen.getByText("A bare $ in an Argentine list usually means pesos.")).toBeInTheDocument();
+    expect(within(drawer).getByText("The list says $ only")).toBeInTheDocument();
+    expect(within(drawer).getByText("A bare $ in an Argentine list usually means pesos.")).toBeInTheDocument();
     const ars = screen.getByRole("button", { name: /Argentine pesos/ });
     expect(ars).toHaveAttribute("aria-pressed", "false");
     expect(ars).toHaveTextContent("Suggested in the conversation");
     expect(onAnswer).not.toHaveBeenCalled();
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Close assistant" }));
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
   });
 
   it("keeps the question answerable when the assistant cannot be reached", async () => {
     const onAsk = vi.fn().mockRejectedValue(new ApiError(503, "model_unavailable", "down"));
     renderWithI18n(<QuestionsPanel questions={[question()]} answers={{}} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />);
-    await userEvent.type(screen.getByLabelText("Ask the assistant about this question"), "Which one?");
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The assistant is unavailable right now. You can still answer with the buttons.");
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "Which one?");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("The assistant is unavailable right now. You can still answer with the buttons.");
     expect(screen.getByRole("button", { name: /Argentine pesos/ })).toBeEnabled();
+  });
+
+  it("updates the assistant drawer when advancing to another question and closes when all are answered", async () => {
+    const onAsk = vi.fn().mockResolvedValue({ reply: "Use ARS for local lists.", suggested_option: "ARS" });
+    const { rerender } = renderWithI18n(
+      <QuestionsPanel questions={[question(), vat]} answers={{}} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "What currency?");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
+    expect(await within(drawer).findByText("Use ARS for local lists.")).toBeInTheDocument();
+
+    // Advance to the next question: drawer updates context to VAT and starts a fresh thread.
+    rerender(
+      <QuestionsPanel questions={[question(), vat]} answers={{ currency: "ARS" }} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    expect(within(drawer).getByText("Include VAT?")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Use ARS for local lists.")).toBeNull();
+
+    // Answer the last question: drawer closes automatically.
+    rerender(
+      <QuestionsPanel questions={[question(), vat]} answers={{ currency: "ARS", price_includes_vat: "yes" }} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
   });
 
   it("says so when there is nothing to ask", () => {

@@ -189,6 +189,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [savedFormat, setSavedFormat] = useState<OutputFormat | null>(null);
   const [savedSuppliers, setSavedSuppliers] = useState<string[]>([]);
   const [approveTab, setApproveTab] = useState<"files" | "report">("files");
@@ -230,7 +231,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setRateChanged(false);
     setResolutionNotice(null);
     if (step !== "preview") setRowsOpen(false);
-    if (step !== "questions") setReopenId(null);
+    if (step !== "questions") {
+      setReopenId(null);
+      setAssistantOpen(false);
+    }
   }, [step]);
   const approvedId = session?.approved ? session.id : null;
 
@@ -654,6 +658,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     if (target === "home" && api.activity) {
       setError(null);
       setResetPrompt(false);
+      setAssistantOpen(false);
       setView("home");
       return;
     }
@@ -787,8 +792,15 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     try { localStorage.setItem("pricor.sidebarCollapsed", next ? "1" : "0"); } catch { /* ignore */ }
     return next;
   });
-  const openFormatDrawer = () => { setMemoryOpen(false); setFormatOpen(true); };
-  const openNotesDrawer = () => { setFormatOpen(false); setMemoryOpen(true); };
+  const openFormatDrawer = () => { setMemoryOpen(false); setAssistantOpen(false); setFormatOpen(true); };
+  const openNotesDrawer = () => { setFormatOpen(false); setAssistantOpen(false); setMemoryOpen(true); };
+  const handleAssistantOpenChange = useCallback((next: boolean) => {
+    if (next) {
+      setFormatOpen(false);
+      setMemoryOpen(false);
+    }
+    setAssistantOpen(next);
+  }, []);
 
   return (
     // A click on a products download link (single file) counts as a download; the link itself is untouched.
@@ -1020,6 +1032,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 columns={session.columns}
                 finalCosts={finalCosts}
                 initialReopened={reopenId}
+                assistantOpen={assistantOpen}
+                onAssistantOpenChange={handleAssistantOpenChange}
               />
               {session.fx && (
                 <FxPanel fx={session.fx} busy={busy} onManual={setManualRate} onRefresh={refreshRate} />
@@ -1041,7 +1055,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 signed={false}
                 busy={busy}
                 formatSummary={formatApi ? approveFormatSummary : undefined}
-                onOpenFormat={formatApi ? () => setFormatOpen(true) : undefined}
+                onOpenFormat={formatApi ? openFormatDrawer : undefined}
                 onChange={changeAssumption}
                 onRows={openRows}
                 onBack={previousStep ? () => select(previousStep.id) : undefined}

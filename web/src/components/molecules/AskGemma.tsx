@@ -42,7 +42,7 @@ export function AskGemma({ thread, pending, error, onAsk }: Props) {
         <label htmlFor={fieldId} className="ask__label">{t("ask.label")}</label>
         <div className="ask__row">
           <input id={fieldId} value={message} maxLength={500} placeholder={t("ask.placeholder")} onChange={(event) => setMessage(event.target.value)} />
-          <Button type="submit" disabled={text === ""} loading={pending}>{t("ask.send")}</Button>
+          <Button type="submit" variant="primary" disabled={text === ""} loading={pending}>{t("ask.send")}</Button>
         </div>
       </form>
       {pending && <p className="hint">{t(hosted ? "ask.waiting.hosted" : "ask.waiting")}</p>}

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient, MemoryApiClient, OutputFormatApiClient } from "../api/client";
 import { I18nProvider } from "../i18n";
+import { question, session } from "../test/fixtures";
 import { ImportWizard } from "./ImportWizard";
 
 function fakeApi(): ApiClient & MemoryApiClient & OutputFormatApiClient {
@@ -108,5 +109,54 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
     expect(within(navList).getAllByRole("button").map((button) => button.textContent)).toEqual(["Inicio", "Cargar lista"]);
+  });
+
+  it("opens the per-question assistant in a right drawer mutually exclusive with Format and Notes", async () => {
+    const api = fakeApi();
+    api.createImport = vi.fn().mockResolvedValue(session({ questions: [question()] }));
+    api.askQuestion = vi.fn().mockResolvedValue({ reply: "En listas locales suele ser pesos argentinos.", suggested_option: "ARS" });
+
+    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
+    await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
+    await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
+
+    // Inline chat is not shown in the card by default; trigger button is visible.
+    expect(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Consultar al asistente sobre esta pregunta")).toBeNull();
+
+    const sidebar = screen.getByRole("navigation", { name: "Principal" });
+    const navList = within(sidebar).getByRole("list");
+
+    // Open Notes first, then open Assistant -> Notes must close.
+    await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
+    expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    const assistantDrawer = await screen.findByRole("complementary", { name: "Asistente" });
+    expect(screen.queryByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeNull();
+    expect(within(assistantDrawer).getByText("¿En qué moneda están los precios?")).toBeInTheDocument();
+
+    // Ask a question inside the drawer and verify API call + reply.
+    await userEvent.type(within(assistantDrawer).getByLabelText("Consultar al asistente sobre esta pregunta"), "Solo dice $");
+    await userEvent.click(within(assistantDrawer).getByRole("button", { name: "Consultar" }));
+    expect(api.askQuestion).toHaveBeenCalledWith("s1", "currency", "Solo dice $", []);
+    expect(await within(assistantDrawer).findByText("En listas locales suele ser pesos argentinos.")).toBeInTheDocument();
+
+    // Opening Format closes Assistant.
+    await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
+    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
+
+    // Opening Assistant again closes Format.
+    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Formato de exportación" })).toBeNull();
+
+    // Opening Notes closes Assistant.
+    await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
+    expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
   });
 });

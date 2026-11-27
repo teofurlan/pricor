@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import type { AskReply, AskTurn, ColumnState, Memory, Question } from "../../api/types";
 import { useI18n } from "../../i18n";
@@ -10,6 +10,7 @@ import { AskGemma } from "../molecules/AskGemma";
 import { QuestionCard } from "../molecules/QuestionCard";
 import { acceptedModelSuggestion, RememberSuggestion } from "../molecules/RememberSuggestion";
 import { SamplePreview, type SampleData } from "../molecules/SamplePreview";
+import { SideDrawer } from "./SideDrawer";
 
 /** Parses a plain decimal string from a sample cell for an illustrative live preview only. */
 function parseSampleNumber(raw: string): number | null {
@@ -44,6 +45,9 @@ interface Props {
   finalCosts?: Array<string | null>;
   /** A question to open for changing as soon as the panel appears (the remito's "Cambiar"). */
   initialReopened?: string | null;
+  /** Controlled open state for the right-side assistant drawer (for mutual exclusion with other drawers). */
+  assistantOpen?: boolean;
+  onAssistantOpenChange?(open: boolean): void;
 }
 
 /**
@@ -64,6 +68,8 @@ export function QuestionsPanel({
   columns = [],
   finalCosts,
   initialReopened = null,
+  assistantOpen,
+  onAssistantOpenChange,
 }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"continue">(busy);
@@ -72,10 +78,24 @@ export function QuestionsPanel({
   const [asking, setAsking] = useState<Record<string, boolean>>({});
   const [askErrors, setAskErrors] = useState<Record<string, string | null>>({});
   const [chatSuggestions, setChatSuggestions] = useState<Record<string, string | null>>({});
+  const [internalAssistantOpen, setInternalAssistantOpen] = useState(false);
+
+  const isAssistantOpen = assistantOpen !== undefined ? assistantOpen : internalAssistantOpen;
+  const setAssistantOpen = useCallback(
+    (next: boolean) => {
+      if (onAssistantOpenChange) onAssistantOpenChange(next);
+      else setInternalAssistantOpen(next);
+    },
+    [onAssistantOpenChange],
+  );
 
   const open = questions.filter((item) => answers[item.id] === undefined);
   const answered = questions.filter((item) => answers[item.id] !== undefined && item.id !== reopened);
   const current = questions.find((item) => item.id === reopened) ?? open[0] ?? null;
+
+  useEffect(() => {
+    if (!current && isAssistantOpen) setAssistantOpen(false);
+  }, [current, isAssistantOpen, setAssistantOpen]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -178,12 +198,16 @@ export function QuestionsPanel({
             chatSuggestion={chatSuggestions[current.id] ?? null}
           />
           {onAsk && (
-            <AskGemma
-              thread={threads[current.id] ?? []}
-              pending={asking[current.id] ?? false}
-              error={askErrors[current.id] ?? null}
-              onAsk={(message) => void ask(current.id, message)}
-            />
+            <div className="question__assist">
+              <Button
+                variant="quiet"
+                className="question__assist-btn"
+                aria-expanded={isAssistantOpen}
+                onClick={() => setAssistantOpen(!isAssistantOpen)}
+              >
+                {t("ask.open")}
+              </Button>
+            </div>
           )}
         </div>
       )}
@@ -267,6 +291,31 @@ export function QuestionsPanel({
           showFinalCost
           finalCosts={finalCosts}
         />
+      )}
+      {onAsk && (
+        <SideDrawer
+          open={Boolean(current && isAssistantOpen)}
+          label={t("ask.drawerTitle")}
+          closeLabel={t("ask.drawerClose")}
+          onClose={() => setAssistantOpen(false)}
+          className="assistant-drawer"
+        >
+          {current && (
+            <section className="assistant-panel" aria-labelledby="assistant-panel-title">
+              <header className="assistant-panel__header">
+                <h2 id="assistant-panel-title" className="subtitle">{t("ask.drawerTitle")}</h2>
+                <p className="assistant-panel__question">{current.text[language]}</p>
+              </header>
+              <AskGemma
+                key={current.id}
+                thread={threads[current.id] ?? []}
+                pending={asking[current.id] ?? false}
+                error={askErrors[current.id] ?? null}
+                onAsk={(message) => void ask(current.id, message)}
+              />
+            </section>
+          )}
+        </SideDrawer>
       )}
     </div>
   );
