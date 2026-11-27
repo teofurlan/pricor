@@ -65,7 +65,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
-    await screen.findByLabelText("Accepted");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
     expect(api.rememberSuggestion).toHaveBeenCalledWith("s1", "currency");
@@ -78,7 +78,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
-    await screen.findByLabelText("Accepted");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     const history = await screen.findByRole("list", { name: "Answered questions" });
     expect(within(history).getByText("Argentine pesos (ARS)")).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
-    await screen.findByLabelText("Accepted");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The recorded answer is not the suggestion.");

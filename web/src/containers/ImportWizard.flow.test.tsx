@@ -63,7 +63,7 @@ describe("ImportWizard simplified load flow", () => {
     expect(within(progress(2)).getByRole("button", { name: "Choose file" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
-    await screen.findByLabelText("Accepted");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     expect(within(progress(3)).getByText("Review and sign").closest("li")).toHaveAttribute("aria-current", "step");
   });
 

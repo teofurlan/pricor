@@ -55,7 +55,6 @@ async function toPreview() {
   await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
   await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Ferreteria Ejemplo");
   await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Continue to approval" }));
 }
 
 const stageNames = () => within(screen.getByRole("navigation", { name: /^Step \d of 3$/ })).getAllByRole("listitem").map((item) => item.textContent);
@@ -81,7 +80,7 @@ describe("ImportWizard output format drawer", () => {
   it("goes straight from Preview to Approve and surfaces a quick Change link before approving", async () => {
     renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />);
     await toPreview();
-    expect(await screen.findByRole("button", { name: "Approve and generate file" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
     expect(screen.getByText("Export format: Your format (2 columns)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(await screen.findByRole("complementary", { name: "Export format" })).toBeInTheDocument();
@@ -92,7 +91,7 @@ describe("ImportWizard output format drawer", () => {
     expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();
     await toPreview();
     expect(await screen.findByText("Export format: Pricor standard columns")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve and generate file" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
   });
 
   it("speaks to the user as usted in Spanish", async () => {
@@ -102,7 +101,6 @@ describe("ImportWizard output format drawer", () => {
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Continuar a la aprobación" }));
     expect(await screen.findByText("Formato de exportación: Su formato (2 columnas)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cambiar" })).toBeInTheDocument();
   });

@@ -42,6 +42,8 @@ interface Props {
   sample?: SampleData | null;
   columns?: ColumnState[];
   finalCosts?: Array<string | null>;
+  /** A question to open for changing as soon as the panel appears (the remito's "Cambiar"). */
+  initialReopened?: string | null;
 }
 
 /**
@@ -61,10 +63,11 @@ export function QuestionsPanel({
   sample,
   columns = [],
   finalCosts,
+  initialReopened = null,
 }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"continue">(busy);
-  const [reopened, setReopened] = useState<string | null>(null);
+  const [reopened, setReopened] = useState<string | null>(initialReopened);
   const [threads, setThreads] = useState<Record<string, AskTurn[]>>({});
   const [asking, setAsking] = useState<Record<string, boolean>>({});
   const [askErrors, setAskErrors] = useState<Record<string, string | null>>({});

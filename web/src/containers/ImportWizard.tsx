@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiClient, ApiError, CombinedExportApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../api/client";
 import { useServerConfig } from "../api/serverConfig";
-import type { ColumnRole, CreateImportInput, FunnelEvent, GoogleResolution, Memory, OutputFormat, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../api/types";
+import type { ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../api/types";
 import { Button } from "../components/atoms/Button";
 import { TapeLoader } from "../components/atoms/TapeLoader";
 import { CountsSummary } from "../components/molecules/CountsSummary";
+import { DownloadList } from "../components/molecules/DownloadList";
 import { NoticeList } from "../components/molecules/NoticeList";
 import { type SampleData } from "../components/molecules/SamplePreview";
-import { ApprovePanel } from "../components/organisms/ApprovePanel";
+import { SheetPreview } from "../components/organisms/ApprovePanel";
 import { ColumnsTable } from "../components/organisms/ColumnsTable";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
 import { FxPanel } from "../components/organisms/FxPanel";
@@ -15,6 +16,7 @@ import { HeaderChoice } from "../components/organisms/HeaderChoice";
 import { PreviewTable } from "../components/organisms/PreviewTable";
 import { QuestionsPanel } from "../components/organisms/QuestionsPanel";
 import { ReuseBanner } from "../components/organisms/ReuseBanner";
+import { RemitoSummary, type Assumption, type Comparison } from "../components/organisms/RemitoSummary";
 import { RejectedList } from "../components/organisms/RejectedList";
 import { SideDrawer } from "../components/organisms/SideDrawer";
 import { HomeContainer } from "./HomeContainer";
@@ -25,8 +27,8 @@ import { UploadForm } from "../components/organisms/UploadForm";
 import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
 import { captureGroup, storedGroup } from "../lib/group";
-import { formatFigure, formatInteger } from "../lib/decimalText";
-import { describeError } from "../i18n/serverText";
+import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalText";
+import { describeError, formatTypedValue } from "../i18n/serverText";
 import { useI18n, type TextKey } from "../i18n";
 import { PriceChanges } from "./PriceChanges";
 import { MemoryPanelContainer } from "./MemoryPanelContainer";
@@ -189,6 +191,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [savedFormat, setSavedFormat] = useState<OutputFormat | null>(null);
   const [savedSuppliers, setSavedSuppliers] = useState<string[]>([]);
   const [approveTab, setApproveTab] = useState<"files" | "report">("files");
+  // The remito is the face of stage 3; the row table opens only on request ("Ver fila por fila").
+  const [rowsOpen, setRowsOpen] = useState(false);
+  // The question the remito's "Cambiar" sends the user back to.
+  const [reopenId, setReopenId] = useState<string | null>(null);
+  const [previousList, setPreviousList] = useState<Comparison>({ kind: "unknown" });
+  const [signedReport, setSignedReport] = useState<Comparison | null>(null);
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
@@ -221,8 +229,44 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   useEffect(() => {
     setRateChanged(false);
     setResolutionNotice(null);
+    if (step !== "preview") setRowsOpen(false);
+    if (step !== "questions") setReopenId(null);
   }, [step]);
   const approvedId = session?.approved ? session.id : null;
+
+  // What stage 3 shows: the remito before signing, the signed remito after, and the rows when asked for.
+  const stageThree = step === "preview" || step === "approve";
+  const reviewing = session !== null && stageThree && !session.approved;
+  const showRemito = reviewing && !(step === "preview" && rowsOpen);
+  const showSigned = session !== null && session.approved && step === "approve";
+  const showDetail = session !== null && step === "preview" && (rowsOpen || session.approved);
+
+  // Before signing, the supplier's last approved list (if any) tells whether there is something to compare with.
+  useEffect(() => {
+    setPreviousList({ kind: "unknown" });
+    if (!reviewing || !session || !api.activity) return;
+    let active = true;
+    const name = session.supplier_name.trim().toLowerCase();
+    Promise.resolve(api.activity())
+      .then((activity) => {
+        if (!active) return;
+        const known = activity.suppliers.find((item) => item.supplier_name.trim().toLowerCase() === name);
+        setPreviousList(known ? { kind: "pending", since: known.last_approved_at } : { kind: "first" });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [api, reviewing, session?.id, session?.supplier_name]);
+
+  // The comparison with the earlier list only exists once the import is approved.
+  useEffect(() => {
+    setSignedReport(null);
+    if (!approvedId) return;
+    let active = true;
+    (async () => api.report(approvedId))()
+      .then((report) => { if (active) setSignedReport(report?.summary ? { kind: "report", report: report as PriceReport } : { kind: "unknown" }); })
+      .catch((failure) => { if (active) setSignedReport(toApiError(failure).code === "no_previous_import" ? { kind: "first" } : { kind: "unknown" }); });
+    return () => { active = false; };
+  }, [api, approvedId]);
 
   useEffect(() => {
     if (!suppliersApi || !dataReady) return;
@@ -365,6 +409,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setColumnsOpened(false);
     setAnswerSaved(false);
     setApproveTab("files");
+    setRowsOpen(false);
     setResolutionNotice(null);
     setResolutionRevision(0);
     remember(created);
@@ -542,6 +587,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       sessionRef.current = approved;
       setSession(approved);
       markCurrent({ status: "approved", sessionId: approved.id, accepted: preview.page?.totals.accepted ?? 0 });
+      setStep("approve");
     });
 
   async function rememberSuggestion(questionId: string): Promise<string | null> {
@@ -642,7 +688,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       return;
     }
     stageTitleRef.current?.focus();
-  }, [step, queueDone]);
+  }, [step, queueDone, rowsOpen]);
 
   useEffect(() => {
     if (resetPrompt) resetDialogRef.current?.focus();
@@ -688,10 +734,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === "TEXTAREA") return;
-      if (step === "preview" && preview.page && !busy) {
+      if (showDetail && session && !session.approved && !busy) {
         event.preventDefault();
-        setStep("approve");
-      } else if (step === "approve" && session && !session.approved && preview.page && !busy) {
+        setRowsOpen(false);
+      } else if (showRemito && preview.page && !busy) {
         event.preventDefault();
         void approve();
       }
@@ -699,6 +745,38 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  // One line per answer that shapes a cost, as the session exposes them; never a guess.
+  const assumptions: Assumption[] = session
+    ? [
+        ...visibleQuestions
+          .filter((item) => item.id in effectiveAnswers)
+          .map((item) => {
+            const token = effectiveAnswers[item.id];
+            const option = item.options.find((candidate) => candidate.token === token);
+            return {
+              id: item.id,
+              item: option ? option.label[language] : t("question.custom.chosen", { value: formatTypedValue(item.id, token, language) }),
+              question: item.text[language],
+            };
+          }),
+        ...(session.fx?.snapshot
+          ? [{
+              id: "fx",
+              item: t("remito.rate", { rate: t("fx.rateLine", { from: session.fx.from, to: session.fx.to, rate: formatDecimalText(session.fx.snapshot.rate, language) }) }),
+            }]
+          : []),
+      ]
+    : [];
+  const changeAssumption = (assumption: Assumption) => {
+    setReopenId(assumption.id === "fx" ? null : assumption.id);
+    select("questions");
+  };
+  const comparison: Comparison = session?.approved ? signedReport ?? { kind: "loading" } : previousList;
+  const openRows = () => {
+    setStep("preview");
+    setRowsOpen(true);
+  };
 
   const links = (id: string) => ({
     products: { csv: api.exportUrl(id, "csv"), xlsx: api.exportUrl(id, "xlsx") },
@@ -759,8 +837,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           )}
         </div>
         <main className="stage">
-          <h1 ref={stageTitleRef} tabIndex={-1} className="stage__title">{queueDone ? t("queue.title.done") : t(TITLES[step].title)}</h1>
-          <p className="stage__lede">{queueDone ? t("queue.lede.done") : t(step === "upload" && hosted ? "lede.upload.hosted" : TITLES[step].lede)}</p>
+          <h1 ref={stageTitleRef} tabIndex={-1} className="stage__title">{queueDone ? t("queue.title.done") : showRemito ? t("remito.title") : showSigned ? t("remito.signed") : t(TITLES[step].title)}</h1>
+          <p className="stage__lede">{queueDone ? t("queue.lede.done") : session && (showRemito || showSigned) ? t("remito.lede", { supplier: session.supplier_name, file: session.file_name }) : t(step === "upload" && hosted ? "lede.upload.hosted" : TITLES[step].lede)}</p>
           {resetPrompt && (
             <div
               ref={resetDialogRef}
@@ -930,6 +1008,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 sample={sample}
                 columns={session.columns}
                 finalCosts={finalCosts}
+                initialReopened={reopenId}
               />
               {session.fx && (
                 <FxPanel fx={session.fx} busy={busy} onManual={setManualRate} onRefresh={refreshRate} />
@@ -940,7 +1019,27 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               </div>
             </>
           )}
-          {step === "preview" &&
+          {showRemito &&
+            session &&
+            (preview.page ? (
+              <RemitoSummary
+                totals={preview.page.totals}
+                supplier={session.supplier_name}
+                comparison={comparison}
+                assumptions={assumptions}
+                signed={false}
+                busy={busy}
+                formatSummary={formatApi ? approveFormatSummary : undefined}
+                onOpenFormat={formatApi ? () => setFormatOpen(true) : undefined}
+                onChange={changeAssumption}
+                onRows={openRows}
+                onBack={previousStep ? () => select(previousStep.id) : undefined}
+                onSign={approve}
+              />
+            ) : (
+              loadingPreview
+            ))}
+          {showDetail &&
             (preview.page ? (
               <div className="stack">
                 <CountsSummary
@@ -974,74 +1073,69 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                   <RejectedList rows={preview.page.totals.rejected_rows} />
                 </section>
                 <div className="actions">
-                  <Button variant="primary" onClick={() => setStep("approve")}>
-                    {t("preview.continue")}
+                  <Button variant="primary" onClick={() => (session?.approved ? setStep("approve") : setRowsOpen(false))}>
+                    {t("remito.rowsBack")}
                   </Button>
                 </div>
               </div>
             ) : (
               loadingPreview
             ))}
-          {step === "approve" &&
+          {showSigned &&
             session &&
             (preview.page ? (
               <div className="stack">
-                {session.approved && (
-                  <div className="approve-tabs" role="tablist" aria-label={t("approve.tabs")}>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={approveTab === "files"}
-                      className={`button approve-tab${approveTab === "files" ? " approve-tab--active" : ""}`}
-                      onClick={() => setApproveTab("files")}
-                    >
-                      {t("approve.tab.files")}
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={approveTab === "report"}
-                      className={`button approve-tab${approveTab === "report" ? " approve-tab--active" : ""}`}
-                      onClick={() => setApproveTab("report")}
-                    >
-                      {t("approve.tab.report")}
-                    </button>
-                  </div>
-                )}
-                <ApprovePanel
-                  totals={preview.page.totals}
-                  approved={session.approved}
-                  busy={busy}
-                  links={links(session.id)}
-                  supplier={session.supplier_name}
-                  file={session.file_name}
-                  sheets={sheets}
-                  showSheets={approveTab === "files"}
-                  formatSummary={formatApi ? approveFormatSummary : undefined}
-                  onOpenFormat={formatApi ? () => setFormatOpen(true) : undefined}
-                  onApprove={approve}
-                />
-                {session.approved && queue && (
+                <section className="remito__done" aria-label={t("remito.downloads")}>
+                  <DownloadList links={links(session.id)} />
                   <div className="actions">
-                    {queue.some((item) => item.status === "pending") ? (
-                      <Button variant="primary" disabled={busy} onClick={() => void importFrom(queue, queueIndex + 1)}>
-                        {t("queue.next", { next: queue.findIndex((item, position) => position > queueIndex && item.status === "pending") + 1, total: queue.length })}
-                      </Button>
-                    ) : (
-                      <Button variant="primary" onClick={() => importFrom(queue, queue.length)}>{t("queue.summaryButton")}</Button>
-                    )}
+                    {queue &&
+                      (queue.some((item) => item.status === "pending") ? (
+                        <Button variant="primary" disabled={busy} onClick={() => void importFrom(queue, queueIndex + 1)}>
+                          {t("queue.next", { next: queue.findIndex((item, position) => position > queueIndex && item.status === "pending") + 1, total: queue.length })}
+                        </Button>
+                      ) : (
+                        <Button variant="primary" onClick={() => importFrom(queue, queue.length)}>{t("queue.summaryButton")}</Button>
+                      ))}
+                    <Button variant={queue ? "quiet" : "primary"} onClick={() => navigate("home")}>{t("remito.home")}</Button>
                   </div>
-                )}
-                {session.approved && (
-                  <div role="tabpanel" hidden={approveTab !== "report"}>
-                    <PriceChanges api={api} sessionId={session.id} supplierName={session.supplier_name} />
-                  </div>
-                )}
+                </section>
+                <RemitoSummary
+                  totals={preview.page.totals}
+                  supplier={session.supplier_name}
+                  comparison={comparison}
+                  assumptions={assumptions}
+                  signed
+                />
+                <div className="approve-tabs" role="tablist" aria-label={t("approve.tabs")}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={approveTab === "files"}
+                    className={`button approve-tab${approveTab === "files" ? " approve-tab--active" : ""}`}
+                    onClick={() => setApproveTab("files")}
+                  >
+                    {t("approve.tab.files")}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={approveTab === "report"}
+                    className={`button approve-tab${approveTab === "report" ? " approve-tab--active" : ""}`}
+                    onClick={() => setApproveTab("report")}
+                  >
+                    {t("approve.tab.report")}
+                  </button>
+                </div>
+                {approveTab === "files" && sheets.products && sheets.products.header.length > 0 && <SheetPreview sheet={sheets.products} file="products" />}
+                {approveTab === "files" && sheets.rejected && sheets.rejected.header.length > 0 && <SheetPreview sheet={sheets.rejected} file="rejected" />}
+                <div role="tabpanel" hidden={approveTab !== "report"}>
+                  <PriceChanges api={api} sessionId={session.id} supplierName={session.supplier_name} />
+                </div>
               </div>
             ) : (
               loadingPreview
             ))}
-          {previousStep && (
+          {previousStep && !showRemito && (
             <div className="step-nav">
               <Button variant="quiet" disabled={busy} onClick={() => select(previousStep.id)}>
                 {t("step.back")}

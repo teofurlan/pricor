@@ -1067,3 +1067,35 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 @media (prefers-reduced-motion: reduce) {
   .button:active:not(:disabled), .download__format:active { transform: none; }
 }
+
+/* Remito: the list as a summary to sign, then the same summary as the signed receipt. */
+.remito { display: grid; gap: 28px; min-width: 0; }
+.remito__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 16px; }
+.remito__figure { display: grid; gap: 6px; align-content: start; padding: 22px 24px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.remito__value { font-size: 2.6rem; line-height: 1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.remito__value--up { color: var(--up); }
+.remito__value--warn { color: var(--amber); }
+.remito__label { color: var(--muted); font-size: 0.95rem; line-height: 1.35; }
+.remito__note { display: inline-block; padding: 1px 8px; border-radius: 8px; background: var(--amber-bg); color: var(--amber); font-size: 0.8125rem; font-weight: 600; }
+.remito__figure:not(:has(.remito__value--warn)) .remito__note { background: var(--surface-subtle); color: var(--muted); }
+.remito__see { justify-self: start; padding-inline: 0; min-height: 44px; text-align: left; }
+.remito__plain { color: var(--muted); max-width: 60ch; }
+.remito__group { display: grid; gap: 10px; }
+.remito__heading { margin-inline: 4px; font-size: 1.1rem; font-weight: 650; line-height: 1.3; }
+.remito__rows { list-style: none; margin: 0; padding: 0 24px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.remito__rows li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.remito__rows li:first-child { border-top: 0; }
+.remito__rows small { display: block; color: var(--muted); font-size: 0.85rem; }
+.remito__v { font-variant-numeric: tabular-nums; font-weight: 650; }
+.remito__v--down { color: var(--down); }
+.remito__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.remito__sign { margin-left: auto; min-height: 56px; padding-inline: 32px; font-size: 1.1rem; }
+.remito__done { display: grid; gap: 20px; padding: 26px; border-radius: var(--radius-card); background: var(--green-bg); }
+.remito__done .downloads { max-width: 28rem; border-top-color: var(--green-border); }
+.remito__done .download { border-bottom-color: var(--green-border); }
+@media (max-width: 640px) {
+  .remito__value { font-size: 2.2rem; }
+  .remito__rows { padding-inline: 18px; }
+  .remito__sign { margin-left: 0; width: 100%; }
+  .remito__done { padding: 20px 18px; }
+}
