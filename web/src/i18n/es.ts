@@ -13,6 +13,8 @@ export const es: Record<TextKey, string> = {
   "nav.notes": "Notas",
   "nav.notesCount": "{count} guardadas",
   "nav.private": "Sus listas no salen de esta computadora.",
+  "nav.collapse": "Ocultar barra lateral",
+  "nav.expand": "Mostrar barra lateral",
 
   "provenance.heuristics": "Detección automática",
   "provenance.gemma": "Sugerencia automática",

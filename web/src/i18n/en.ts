@@ -10,6 +10,8 @@ export const en = {
   "nav.notes": "Notes",
   "nav.notesCount": "{count} saved",
   "nav.private": "Your lists never leave this computer.",
+  "nav.collapse": "Collapse sidebar",
+  "nav.expand": "Expand sidebar",
 
   "provenance.heuristics": "Automatic detection",
   "provenance.gemma": "Automatic suggestion",

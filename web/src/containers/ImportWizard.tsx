@@ -785,19 +785,32 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   const loadingPreview = <div className="stack"><TapeLoader text={t("common.loading")} /><div className="loading-rules" aria-hidden="true"><span /><span /><span /></div></div>;
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem("pricor.sidebarCollapsed") === "1"; } catch { return false; }
+  });
+  const toggleSidebar = () => setSidebarCollapsed((prev) => {
+    const next = !prev;
+    try { localStorage.setItem("pricor.sidebarCollapsed", next ? "1" : "0"); } catch { /* ignore */ }
+    return next;
+  });
+  const openFormatDrawer = () => { setMemoryOpen(false); setFormatOpen(true); };
+  const openNotesDrawer = () => { setFormatOpen(false); setMemoryOpen(true); };
+
   return (
     // A click on a products download link (single file) counts as a download; the link itself is untouched.
-    <div className="shell" onClick={(event) => {
+    <div className={`shell${sidebarCollapsed ? " shell--collapsed" : ""}`} onClick={(event) => {
       const link = (event.target as HTMLElement).closest?.("a[href]");
       if (link && PRODUCTS_DOWNLOAD.test(link.getAttribute("href") ?? "")) track("downloaded");
     }}>
       <Sidebar
         view={view}
         onNavigate={navigate}
-        onOpenFormat={formatApi ? () => setFormatOpen(true) : undefined}
+        onOpenFormat={formatApi ? openFormatDrawer : undefined}
         formatHint={sidebarFormatHint}
-        onOpenNotes={memoryApi ? () => setMemoryOpen(true) : undefined}
+        onOpenNotes={memoryApi ? openNotesDrawer : undefined}
         notesCount={memories.length}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebar}
       />
       {formatApi && dataReady && (
         <SideDrawer

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../atoms/Button";
 
 /** Matches the `.drawer` transform transition in styles.css. */
 const EXIT_MS = 240;
@@ -53,7 +52,11 @@ export function SideDrawer({ open, label, closeLabel, onClose, className, childr
       }}
     >
       <div className="drawer__close">
-        <Button variant="link" onClick={onClose}>{closeLabel}</Button>
+        <button type="button" className="drawer__close-btn" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       {children}
     </aside>

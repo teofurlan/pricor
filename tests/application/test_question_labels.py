@@ -64,3 +64,9 @@ def test_vat_question_explains_stripping_vat_vs_keeping_it_for_monotributista():
     assert "Monotributista" in labels["no"].es
     assert "keep VAT in the cost" in labels["no"].en
 
+
+def test_currency_question_only_offers_pesos_and_dollars():
+    currency = question_for(ParameterId.CURRENCY)
+    assert tuple(option.token for option in currency.options) == ("ARS", "USD")
+
+

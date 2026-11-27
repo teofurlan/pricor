@@ -44,8 +44,9 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
   it("offers the sidebar items, the privacy note, and opens the format and notes drawers", async () => {
     render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
+    const navList = within(sidebar).getByRole("list");
     expect(within(sidebar).getByText("Pricor")).toBeInTheDocument();
-    expect(within(sidebar).getAllByRole("button").map((button) => button.textContent)).toEqual([
+    expect(within(navList).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Inicio",
       "Cargar lista",
       "Formato de salida Estándar",
@@ -53,11 +54,43 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     ]);
     expect(within(sidebar).getByText("Sus listas no salen de esta computadora.")).toBeInTheDocument();
 
-    await userEvent.click(within(sidebar).getByRole("button", { name: /Formato de salida/ }));
+    await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
     expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cerrar formato" }));
-    await userEvent.click(within(sidebar).getByRole("button", { name: "Notas" }));
+    const closeFormat = screen.getByRole("button", { name: "Cerrar formato" });
+    expect(closeFormat.textContent).not.toContain("Cerrar");
+    await userEvent.click(closeFormat);
+    await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
     expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
+  });
+
+  it("closes the open right drawer when the other drawer is opened", async () => {
+    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    const sidebar = await screen.findByRole("navigation", { name: "Principal" });
+    const navList = within(sidebar).getByRole("list");
+
+    await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
+    expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
+
+    await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
+    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeNull();
+
+    await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
+    expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Formato de exportación" })).toBeNull();
+  });
+
+  it("collapses and expands the left sidebar into icon-only mode", async () => {
+    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    const sidebar = await screen.findByRole("navigation", { name: "Principal" });
+    const toggle = within(sidebar).getByRole("button", { name: "Ocultar barra lateral" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.click(toggle);
+    expect(within(sidebar).getByRole("button", { name: "Mostrar barra lateral" })).toHaveAttribute("aria-expanded", "false");
+    expect(sidebar.className).toContain("sidebar--collapsed");
+    expect(within(sidebar).getByRole("button", { name: "Inicio" })).toBeInTheDocument();
+    expect(within(sidebar).getByRole("button", { name: "Cargar lista" })).toBeInTheDocument();
   });
 
   it("leads both Inicio and Cargar lista to the upload step", async () => {
@@ -73,6 +106,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     const { listMemories: _a, createMemoryNote: _b, rememberSuggestion: _c, editMemory: _d, deleteMemory: _e, getOutputFormat: _f, uploadOutputFormat: _g, confirmOutputFormat: _h, defineOutputFormat: _i, deleteOutputFormat: _j, ...plain } = fakeApi();
     render(<I18nProvider><ImportWizard api={plain} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
-    expect(within(sidebar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Inicio", "Cargar lista"]);
+    const navList = within(sidebar).getByRole("list");
+    expect(within(navList).getAllByRole("button").map((button) => button.textContent)).toEqual(["Inicio", "Cargar lista"]);
   });
 });
