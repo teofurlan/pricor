@@ -479,6 +479,22 @@ export const en = {
   "queue.download.rejected": "Download the combined rejected rows",
   "queue.download.rejectedCsv": "Download the combined rejected rows (CSV)",
   "queue.restart": "Load other files",
+  "home.greeting.morning": "Good morning.",
+  "home.greeting.afternoon": "Good afternoon.",
+  "home.greeting.evening": "Good evening.",
+  "home.headline.one": "{count} product went up this week",
+  "home.headline.other": "{count} products went up this week",
+  "home.headline.none": "No product went up this week.",
+  "home.headline.quiet": "You have not loaded new lists this week.",
+  "home.empty": "Load your first price list to get started.",
+  "home.loading": "Looking up your recent activity…",
+  "home.error": "We could not load your recent activity.",
+  "home.increases.title": "Biggest increases",
+  "home.increases.cost": "New cost",
+  "home.upload.title": "Load a new list",
+  "home.upload.hint": "Excel, CSV or PDF from a supplier",
+  "home.suppliers.title": "Your suppliers",
+  "home.suppliers.last": "Last list: {date}",
 } satisfies Record<string, string>;
 
 export type TextKey = keyof typeof en;

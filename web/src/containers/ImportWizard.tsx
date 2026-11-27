@@ -17,6 +17,7 @@ import { QuestionsPanel } from "../components/organisms/QuestionsPanel";
 import { ReuseBanner } from "../components/organisms/ReuseBanner";
 import { RejectedList } from "../components/organisms/RejectedList";
 import { SideDrawer } from "../components/organisms/SideDrawer";
+import { HomeContainer } from "./HomeContainer";
 import { Sidebar, type ShellView } from "../components/organisms/Sidebar";
 import { Stepper, type StepId, type StepItem } from "../components/organisms/Stepper";
 import { WorkspacePanel } from "../components/organisms/WorkspacePanel";
@@ -588,9 +589,16 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
   }
 
-  // "Inicio" and "Cargar lista" both lead to the upload step until the Home view is slotted in.
-  const view: ShellView = "upload";
-  function navigate(_target: ShellView) {
+  // Home needs the activity endpoint; without it the app is the upload flow, as before.
+  const [view, setView] = useState<ShellView>(() => (api.activity ? "home" : "upload"));
+  function navigate(target: ShellView) {
+    if (target === "home" && api.activity) {
+      setError(null);
+      setResetPrompt(false);
+      setView("home");
+      return;
+    }
+    setView("upload");
     select("upload");
   }
 
@@ -706,6 +714,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           onMemoriesChange={setMemories}
         />
       )}
+      {view === "home" ? (
+        <div className="main">
+          <HomeContainer api={api} onUpload={() => navigate("upload")} />
+        </div>
+      ) : (
       <div className="main">
         <div className="rail">
           {queue && <UploadQueueTray items={queue} />}
@@ -996,6 +1009,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           )}
         </main>
       </div>
+      )}
     </div>
   );
 }
