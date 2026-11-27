@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "03-sereno.html",
+  "handoffs": {
+    "03-sereno.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-27T02:55:28.128Z",
+      "startedAt": "2026-11-27T02:55:52.859Z",
+      "implementedAt": null,
+      "note": "Implementation paused: the user wants to keep iterating the design (buttons first). Phase-1 scope agreed: question box and matches hidden until phase 2. Waiting for the user to resolve uncommitted changes on feat/borderless-pdf-tables."
+    }
+  }
+}
