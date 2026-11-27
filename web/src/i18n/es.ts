@@ -357,6 +357,7 @@ export const es: Record<TextKey, string> = {
   "stage.questions": "Responder preguntas",
   "stage.sign": "Revisar y firmar",
   "flow.recognized": "Reconocimos esta lista. La leímos igual que la anterior.",
+  "flow.recognizedOn": "Reconocimos esta lista. La leímos igual que la del {date}.",
   "flow.detail": "Ver detalle",
   "flow.saved": "Guardado",
   "flow.changeHeader": "Elegir otra fila de encabezado",

@@ -1,11 +1,14 @@
-"""`ReportPriceChanges`: what changed between an approved import and the one before it.
+"""`ReportPriceChanges`: what changed between an import and the previous approved one.
 
 The comparison is always against the supplier's previous *approved* import (the price
 history only holds approved ones), never against another supplier's or a later one.
+A session in `ready_for_preview` can also be compared before approval against the
+supplier's latest approved import.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 from pricor.application.errors import (
@@ -14,8 +17,11 @@ from pricor.application.errors import (
     NoPreviousImportError,
 )
 from pricor.application.export_import import ExportedFile, slug
+from pricor.application.import_first_time import ImportFirstTime
+from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists
-from pricor.ports.import_session import ImportSession
+from pricor.domain.profile import RowClass
+from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.price_history import ImportSummary, PriceHistory
 from pricor.ports.report_exporter import ReportExporter
 
@@ -50,33 +56,58 @@ class ReportPriceChanges:
         get_session: Callable[[str], ImportSession],
         history: PriceHistory,
         exporter: ReportExporter | None = None,
+        clock: Callable[[], datetime] | None = None,
     ):
         self._get_session = get_session
         self._history = history
         self._exporter = exporter
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     def compare(
         self, session_id: str, threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD
     ) -> ImportComparison:
         session = self._get_session(session_id)
-        if not session.approved:
-            raise InvalidOperationError(
-                f"the session is {session.status.value}; approve it before asking what changed"
+        if session.approved:
+            imports = self._history.imports_for(session.supplier_name)
+            position = next(
+                (index for index, item in enumerate(imports) if item.import_id == session.id), None
             )
+            if position is None:
+                raise InvalidOperationError("this import is not in the price history")
+            if position == 0:
+                raise NoPreviousImportError(
+                    f"{session.supplier_name} has no earlier approved import to compare with"
+                )
+            previous, current = imports[position - 1], imports[position]
+            report = compare_price_lists(
+                [item.record for item in self._history.records_of(previous.import_id)],
+                [item.record for item in self._history.records_of(current.import_id)],
+                threshold,
+            )
+            return ImportComparison(current, previous, report)
+
+        if session.status is not SessionStatus.READY_FOR_PREVIEW or session.plan is None:
+            raise InvalidOperationError(
+                f"the session is {session.status.value}; finish setup before asking what changed"
+            )
+
         imports = self._history.imports_for(session.supplier_name)
-        position = next(
-            (index for index, item in enumerate(imports) if item.import_id == session.id), None
-        )
-        if position is None:
-            raise InvalidOperationError("this import is not in the price history")
-        if position == 0:
+        if not imports:
             raise NoPreviousImportError(
                 f"{session.supplier_name} has no earlier approved import to compare with"
             )
-        previous, current = imports[position - 1], imports[position]
+        previous = imports[-1]
+        result = _session_result(session)
+        current = ImportSummary(
+            import_id=session.id,
+            supplier_key=previous.supplier_key,
+            supplier_name=session.supplier_name,
+            imported_at=self._clock(),
+            record_count=len(result.accepted),
+        )
         report = compare_price_lists(
             [item.record for item in self._history.records_of(previous.import_id)],
-            [item.record for item in self._history.records_of(current.import_id)],
+            [item.record for item in result.accepted],
             threshold,
         )
         return ImportComparison(current, previous, report)
@@ -92,3 +123,17 @@ class ReportPriceChanges:
             f"{session_id[:_ID_CHARS]}-price-changes{self._exporter.extension}"
         )
         return ExportedFile(name, self._exporter.media_type, self._exporter.export(comparison.report))
+
+
+def _session_result(session: ImportSession) -> ImportResult:
+    """Accepted/rejected rows of a ready-for-preview session, matching `approve()`."""
+    if session.result is not None:
+        return session.result
+    profile = session.profile
+    headers = [column.plan_header for column in profile.columns]
+    data = [
+        (index + 1, ImportFirstTime._effective_row(session, index + 1))
+        for index in profile.indexes_of(RowClass.DATA)
+        if (index + 1) not in session.ignored_rows
+    ]
+    return execute_numbered_rows(session.plan, headers, data, session.fx_snapshot)

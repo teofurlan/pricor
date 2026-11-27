@@ -464,6 +464,7 @@ def session_state(session: ImportSession) -> dict[str, Any]:
         "approved": session.approved,
         "mode": session.mode,
         "based_on_plan_version": session.based_on_plan_version,
+        "based_on_approved_at": session.based_on_approved_at,
         "changes": [_change(item) for item in session.changes],
         "fx": _fx_state(session),
     }

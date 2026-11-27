@@ -57,8 +57,13 @@ async function toRemito(api: ApiClient) {
 }
 
 describe("ImportWizard remito", () => {
-  it("opens stage 3 on a summary of the list, not on the row table", async () => {
-    const api = fakeApi(withActivity(activityWith([{ supplier_name: "Ferreteria Ejemplo", last_approved_at: "2026-10-25T12:00:00Z" }])));
+  it("opens stage 3 on a summary of the list with pre-sign price changes, not on the row table", async () => {
+    const api = fakeApi({
+      report: vi.fn().mockResolvedValue(priceReport({
+        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1 },
+        increases: [reportChange({ change_pct: "10.00" }), reportChange({ change_pct: "5.00" })],
+      })),
+    });
     await toRemito(api);
 
     expect(screen.getByText("Ferreteria Ejemplo · lista.csv")).toBeInTheDocument();
@@ -67,10 +72,17 @@ describe("ImportWizard remito", () => {
     expect(review).toHaveTextContent("1");
     expect(review).toHaveTextContent("not exported yet");
     expect(screen.queryByRole("table")).toBeNull();
-    // The change counts come from the report, which only exists once the list is signed.
-    expect(api.report).not.toHaveBeenCalled();
-    expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
-    expect(await screen.findByText("When you sign, we compare it with the list of 25/10/2026 and show what changed.")).toBeInTheDocument();
+    expect(api.report).toHaveBeenCalledWith("s1");
+
+    const up = await screen.findByRole("group", { name: /Went up/ });
+    expect(up).toHaveTextContent("2");
+    expect(up).toHaveTextContent("avg. +7.5 %");
+    expect(screen.getByText("What changed since 01/10/2026")).toBeInTheDocument();
+    const changed = screen.getByRole("list", { name: "What changed since 01/10/2026" });
+    expect(changed).toHaveTextContent("Went down4");
+    expect(changed).toHaveTextContent("New2");
+    expect(changed).toHaveTextContent("No longer on the list1");
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
   });
 
   it("lists what was taken as true, one line per answered question", async () => {
@@ -98,18 +110,22 @@ describe("ImportWizard remito", () => {
   });
 
   it("says plainly that a first list has nothing to compare with", async () => {
-    await toRemito(fakeApi(withActivity(activityWith([{ supplier_name: "Otro proveedor", last_approved_at: "2026-10-25T12:00:00Z" }]))));
-
-    expect(await screen.findByText("This is the first list from Ferreteria Ejemplo: there is no earlier list to compare with.")).toBeInTheDocument();
-    expect(screen.queryByText(/What changed since/)).toBeNull();
-    expect(screen.queryByText(/When you sign, we compare/)).toBeNull();
-  });
-
-  it("says nothing about earlier lists when it cannot tell", async () => {
     await toRemito(fakeApi());
 
+    expect(await screen.findByText("This is the first list from Ferreteria Ejemplo: there is no earlier list to compare with.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
+    expect(screen.queryByText(/What changed since/)).toBeNull();
+  });
+
+  it("says nothing about earlier lists when the report is unavailable", async () => {
+    const api = fakeApi({
+      report: vi.fn(() => Promise.reject(new ApiError(409, "invalid_operation", "price history is disabled"))),
+    });
+    await toRemito(api);
+
+    await waitFor(() => expect(api.report).toHaveBeenCalledWith("s1"));
     expect(screen.queryByText(/first list from/)).toBeNull();
-    expect(screen.queryByText(/When you sign, we compare/)).toBeNull();
+    expect(screen.queryByText(/What changed since/)).toBeNull();
   });
 
   it("takes the user back to the question when they choose Change", async () => {

@@ -27,6 +27,7 @@ import { UploadForm } from "../components/organisms/UploadForm";
 import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
 import { captureGroup, storedGroup } from "../lib/group";
+import { formatDate } from "../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalText";
 import { describeError, formatTypedValue } from "../i18n/serverText";
 import { useI18n, type TextKey } from "../i18n";
@@ -195,8 +196,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [rowsOpen, setRowsOpen] = useState(false);
   // The question the remito's "Cambiar" sends the user back to.
   const [reopenId, setReopenId] = useState<string | null>(null);
-  const [previousList, setPreviousList] = useState<Comparison>({ kind: "unknown" });
-  const [signedReport, setSignedReport] = useState<Comparison | null>(null);
+  const [reportState, setReportState] = useState<Comparison | null>(null);
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
@@ -240,33 +240,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const showRemito = reviewing && !(step === "preview" && rowsOpen);
   const showSigned = session !== null && session.approved && step === "approve";
   const showDetail = session !== null && step === "preview" && (rowsOpen || session.approved);
-
-  // Before signing, the supplier's last approved list (if any) tells whether there is something to compare with.
-  useEffect(() => {
-    setPreviousList({ kind: "unknown" });
-    if (!reviewing || !session || !api.activity) return;
-    let active = true;
-    const name = session.supplier_name.trim().toLowerCase();
-    Promise.resolve(api.activity())
-      .then((activity) => {
-        if (!active) return;
-        const known = activity.suppliers.find((item) => item.supplier_name.trim().toLowerCase() === name);
-        setPreviousList(known ? { kind: "pending", since: known.last_approved_at } : { kind: "first" });
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [api, reviewing, session?.id, session?.supplier_name]);
-
-  // The comparison with the earlier list only exists once the import is approved.
-  useEffect(() => {
-    setSignedReport(null);
-    if (!approvedId) return;
-    let active = true;
-    (async () => api.report(approvedId))()
-      .then((report) => { if (active) setSignedReport(report?.summary ? { kind: "report", report: report as PriceReport } : { kind: "unknown" }); })
-      .catch((failure) => { if (active) setSignedReport(toApiError(failure).code === "no_previous_import" ? { kind: "first" } : { kind: "unknown" }); });
-    return () => { active = false; };
-  }, [api, approvedId]);
+  const reportSessionId =
+    session !== null && stageThree && (session.approved || session.status === "ready_for_preview")
+      ? session.id
+      : null;
 
   useEffect(() => {
     if (!suppliersApi || !dataReady) return;
@@ -329,6 +306,23 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     ? JSON.stringify([session.header.row_index, session.columns.map((item) => item.role), session.answers, session.fx?.snapshot, resolutionRevision])
     : "";
   const preview = usePreview(api, session?.id ?? null, previewEnabled, planRevision);
+
+  // The comparison with the supplier's previous approved list is available both before signing (ready_for_preview) and after approval.
+  useEffect(() => {
+    setReportState(null);
+    if (!reportSessionId) return;
+    let active = true;
+    (async () => api.report(reportSessionId))()
+      .then((report) => {
+        if (active) setReportState(report?.summary ? { kind: "report", report: report as PriceReport } : { kind: "unknown" });
+      })
+      .catch((failure) => {
+        if (!active) return;
+        const error = toApiError(failure);
+        setReportState(error.code === "no_previous_import" || error.status === 404 ? { kind: "first" } : { kind: "unknown" });
+      });
+    return () => { active = false; };
+  }, [api, reportSessionId, session?.approved, planRevision]);
 
   const loadRowContext = useCallback(
     (rowNumber: number) => api.getRowContext!(session!.id, rowNumber, 2),
@@ -772,7 +766,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setReopenId(assumption.id === "fx" ? null : assumption.id);
     select("questions");
   };
-  const comparison: Comparison = session?.approved ? signedReport ?? { kind: "loading" } : previousList;
+  const comparison: Comparison = reportSessionId ? reportState ?? { kind: "loading" } : { kind: "unknown" };
   const openRows = () => {
     setStep("preview");
     setRowsOpen(true);
@@ -973,7 +967,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           {session?.mode === "reuse" && (step === "header" || step === "columns" || step === "questions") && (
             <p className="recognized">
               <span className="recognized__tick" aria-hidden="true">✓</span>
-              <span>{t("flow.recognized")}</span>
+              <span>
+                {session.based_on_approved_at
+                  ? t("flow.recognizedOn", { date: formatDate(session.based_on_approved_at) })
+                  : t("flow.recognized")}
+              </span>
             </p>
           )}
           {step === "header" && session && (

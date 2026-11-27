@@ -76,6 +76,22 @@ describe("ImportWizard simplified load flow", () => {
     expect(screen.getByText("We recognized this list. We read it the same way as the last one.")).toBeInTheDocument();
   });
 
+  it("includes the previous approval date in the recognized banner when based_on_approved_at is present", async () => {
+    const reused: SessionState = {
+      ...asking,
+      mode: "reuse",
+      based_on_plan_version: 2,
+      based_on_approved_at: "2026-10-25T12:00:00Z",
+      changes: [],
+    };
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />, "es");
+    await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
+    await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
+    await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
+    expect(await screen.findByText("Reconocimos esta lista. La leímos igual que la del 25/10/2026.")).toBeInTheDocument();
+  });
+
   it("still shows the columns when the recognized list has moved or new columns", async () => {
     const reused: SessionState = { ...asking, mode: "reuse", based_on_plan_version: 2, changes: [change({ kind: "new", header: "Rubro" })] };
     renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />);

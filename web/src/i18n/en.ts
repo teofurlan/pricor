@@ -354,6 +354,7 @@ export const en = {
   "stage.questions": "Answer questions",
   "stage.sign": "Review and sign",
   "flow.recognized": "We recognized this list. We read it the same way as the last one.",
+  "flow.recognizedOn": "We recognized this list. We read it the same way as the one from {date}.",
   "flow.detail": "See detail",
   "flow.saved": "Saved",
   "flow.changeHeader": "Choose another header row",

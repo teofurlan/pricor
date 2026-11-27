@@ -286,6 +286,7 @@ export interface SessionState {
   approved: boolean;
   mode: ImportMode;
   based_on_plan_version: number | null;
+  based_on_approved_at?: string | null;
   changes: PlanChange[];
   fx: FxState | null;
 }

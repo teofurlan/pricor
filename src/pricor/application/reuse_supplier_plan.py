@@ -98,6 +98,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         if stored is not None:
             session.mode = REUSE
             session.based_on_plan_version = stored.version
+            session.based_on_approved_at = stored.created_at.isoformat()
         self._begin(session)
         return session
 
@@ -112,7 +113,12 @@ class ReuseSupplierPlan(ImportFirstTime):
     def _classify(self, session: ImportSession) -> None:
         stored = self._saved_plan(session) if session.mode == REUSE else None
         if stored is None:
-            session.mode, session.based_on_plan_version, session.changes = FIRST_IMPORT, None, ()
+            session.mode, session.based_on_plan_version, session.based_on_approved_at, session.changes = (
+                FIRST_IMPORT,
+                None,
+                None,
+                (),
+            )
             super()._classify(session)
             return
 
