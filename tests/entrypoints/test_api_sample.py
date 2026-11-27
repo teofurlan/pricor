@@ -109,3 +109,27 @@ def test_sample_unknown_session():
     sample_res = client.get("/imports/nonexistent-session/sample")
     assert sample_res.status_code == 404
     assert sample_res.json()["error"]["code"] == "session_not_found"
+
+
+def test_sample_skips_rows_without_cost_price_when_priced_rows_exist():
+    rows_with_group_header = [
+        ["Codigo", "Descripcion", "Precio lista", "IVA"],
+        ["GRUPO DE", "PRODUCTOS 01 - AUTOMOVIL", "", ""],
+        ["A1", "Detergente motor", "1286.26", "21%"],
+        ["A2", "Limpiacarroceria", "2196.39", "21%"],
+    ]
+    client = make_client()
+    upload_res = client.post(
+        "/imports",
+        files={"file": ("lista.csv", csv_bytes(rows_with_group_header), "text/csv")},
+        data={"supplier_name": "Proveedor"},
+    )
+    assert upload_res.status_code == 201
+    session_id = upload_res.json()["id"]
+
+    sample_res = client.get(f"/imports/{session_id}/sample?limit=2")
+    assert sample_res.status_code == 200
+    assert sample_res.json()["rows"] == [
+        ["A1", "Detergente motor", "1286.26", "21%"],
+        ["A2", "Limpiacarroceria", "2196.39", "21%"],
+    ]

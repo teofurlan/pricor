@@ -1018,8 +1018,12 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .button--accept-all { background: var(--green); color: #fff; }
 .button--accept-all:hover:not(:disabled) { background: var(--green-hover); }
 .button--accept:hover:not(:disabled), .button--sample:hover:not(:disabled) { background: var(--green); color: #fff; }
-.button--ignore, .button--danger, .button--decline { background: var(--red-bg); color: var(--red); box-shadow: none; }
+.button--ignore, .button--decline { background: var(--red-bg); color: var(--red); box-shadow: none; }
 .button--ignore:hover:not(:disabled), .button--decline:hover:not(:disabled) { background: var(--red); color: #fff; }
+.button--danger { background: var(--red); color: #fff; box-shadow: none; }
+.button--danger:hover:not(:disabled) { background: #961e18; color: #fff; }
+.workspace-switch .button:not(.button--danger):not(.button--primary) { background: var(--paper); border: 1.5px solid var(--rule-strong); }
+.workspace-switch .button:not(.button--danger):not(.button--primary):hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--ink); }
 .button--remember { background: var(--amber-bg); color: var(--amber); }
 .button--undo { background: var(--surface-subtle); color: var(--muted); }
 .button--link.button--danger { background: none; color: var(--red); }
