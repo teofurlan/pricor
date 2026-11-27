@@ -759,8 +759,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 @starting-style { .drawer { transform: translateX(100%); box-shadow: none; } }
 .drawer--closing { transform: translateX(100%); box-shadow: none; transition-timing-function: cubic-bezier(1, 0, 0.68, 0.28), ease-in; }
 .drawer__close { display: flex; justify-content: flex-end; margin-bottom: 16px; }
-.drawer__close-btn { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-field); background: var(--surface-subtle); color: var(--ink); cursor: pointer; transition: background-color 120ms ease-out, transform 120ms ease-out; }
-.drawer__close-btn:hover { background: var(--fill-hover); }
+.drawer__close-btn { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1.5px solid #b8b8c2; border-radius: var(--radius-field); background: var(--paper); color: var(--ink); cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out; }
+.drawer__close-btn:hover { background: var(--surface-subtle); border-color: var(--ink); }
 .drawer__close-btn:active { transform: scale(0.95); }
 .memory-panel, .memory-list, .memory-card__editor { display: grid; gap: 20px; }
 .memory-panel__header .lede { font-size: 0.875rem; margin-top: 8px; }
@@ -1005,32 +1005,36 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .supplier-combo__tag { flex-shrink: 0; font: 500 0.6875rem/1 var(--figures); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .supplier-combo__match { font-size: 0.75rem; font-weight: 560; color: var(--ink-sage); }
 
-/* Sereno layer: soft cards, one button shape, no physical-key shadows. Keeps the BEM names the components already use. */
-.button, .download__format { border: 0; border-radius: var(--radius-button); min-height: 50px; padding: 12px 22px; background: var(--surface-subtle); color: var(--ink); box-shadow: none; font-size: 1rem; font-weight: 600; transition: background-color 120ms ease-out, transform 120ms ease-out; }
-.button:hover:not(:disabled), .download__format:hover { background: var(--fill-hover); border-color: transparent; }
+/* Sereno layer: soft cards, one button shape, crisp edge contrast on every surface. Keeps the BEM names the components already use. */
+.button, .download__format { border: 1.5px solid #b8b8c2; border-radius: var(--radius-button); min-height: 50px; padding: 12px 22px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); font-size: 1rem; font-weight: 600; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 120ms ease-out; }
+.button:hover:not(:disabled), .download__format:hover { background: var(--surface-subtle); border-color: #6e6e77; }
 .button:active:not(:disabled), .download__format:active { transform: scale(0.97); box-shadow: none; }
-.button--primary, .button--sign, .download__format--primary { background: var(--accent); color: #fff; box-shadow: none; }
-.button--primary:hover:not(:disabled), .button--sign:hover:not(:disabled), .download__format--primary:hover { background: var(--accent-hover); border-color: transparent; }
+.button--primary, .button--sign, .download__format--primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 2px rgb(0 98 204 / 0.25); }
+.button--primary:hover:not(:disabled), .button--sign:hover:not(:disabled), .download__format--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
 .button--sign { margin-top: 12px; font-size: 1.15rem; min-height: 56px; }
-.button--link { background: none; color: var(--accent); min-height: 44px; padding: 6px 8px; text-decoration: none; font-weight: 600; }
-.button--link:hover:not(:disabled) { background: none; text-decoration: underline; text-decoration-thickness: 2px; }
-.button--accept, .button--sample { background: var(--green-bg); color: var(--green); }
-.button--accept-all { background: var(--green); color: #fff; }
-.button--accept-all:hover:not(:disabled) { background: var(--green-hover); }
-.button--accept:hover:not(:disabled), .button--sample:hover:not(:disabled) { background: var(--green); color: #fff; }
-.button--ignore, .button--decline { background: var(--red-bg); color: var(--red); box-shadow: none; }
-.button--ignore:hover:not(:disabled), .button--decline:hover:not(:disabled) { background: var(--red); color: #fff; }
-.button--danger { background: var(--red); color: #fff; box-shadow: none; }
-.button--danger:hover:not(:disabled) { background: #961e18; color: #fff; }
-.workspace-switch .button:not(.button--danger):not(.button--primary) { background: var(--paper); border: 1.5px solid var(--rule-strong); }
-.workspace-switch .button:not(.button--danger):not(.button--primary):hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--ink); }
-.button--remember { background: var(--amber-bg); color: var(--amber); }
-.button--undo { background: var(--surface-subtle); color: var(--muted); }
-.button--link.button--danger { background: none; color: var(--red); }
-.button:disabled, .button--sign:disabled { background: var(--surface-subtle); color: var(--muted); opacity: 0.6; box-shadow: none; }
+.button--link { border-color: transparent; background: none; box-shadow: none; color: var(--accent); min-height: 44px; padding: 6px 8px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(0 98 204 / 0.45); font-weight: 600; }
+.button--link:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.button--accept, .button--sample { background: var(--paper); border-color: #4e9670; color: var(--green); }
+.button--accept-all { background: var(--green); border-color: var(--green); color: #fff; }
+.button--accept-all:hover:not(:disabled) { background: var(--green-hover); border-color: var(--green-hover); color: #fff; }
+.button--accept:hover:not(:disabled), .button--sample:hover:not(:disabled) { background: var(--green); border-color: var(--green); color: #fff; }
+.button--ignore, .button--decline { background: var(--paper); border-color: #d4736c; color: var(--red); }
+.button--ignore:hover:not(:disabled), .button--decline:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+.button--danger { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 1px 2px rgb(179 38 30 / 0.25); }
+.button--danger:hover:not(:disabled) { background: #8f1c16; border-color: #8f1c16; color: #fff; }
+.button--remember { background: var(--paper); border-color: #c29834; color: var(--amber); }
+.button--remember:hover:not(:disabled) { background: var(--amber); border-color: var(--amber); color: #fff; }
+.button--undo { background: var(--paper); border-style: dashed; border-color: var(--rule-strong); color: #48484d; }
+.button--undo:hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--ink); color: var(--ink); }
+.button--link.button--danger { border-color: transparent; background: none; box-shadow: none; color: var(--red); text-decoration-color: rgb(179 38 30 / 0.45); }
+.button--link.button--danger:hover:not(:disabled) { background: var(--red-bg); color: var(--red); text-decoration-color: var(--red); }
+.button:disabled, .button--sign:disabled { background: #e9e9ee; border-color: #c8c8d0; color: #52525a; opacity: 1; box-shadow: none; }
+.button--busy, .button--busy:disabled { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); opacity: 1; }
 .button:active:not(:disabled), .button--accept:active:not(:disabled), .button--ignore:active:not(:disabled), .button--danger:active:not(:disabled), .button--decline:active:not(:disabled), .button--remember:active:not(:disabled), .button--sample:active:not(:disabled) { box-shadow: none; }
-.icon-key, .icon-key--danger { border: 0; border-radius: var(--radius-field); background: var(--surface-subtle); box-shadow: none; color: var(--ink); }
-.icon-key--danger { color: var(--red); }
+.icon-key, .icon-key--danger { border: 1.5px solid #b8b8c2; border-radius: var(--radius-field); background: var(--paper); box-shadow: none; color: var(--ink); }
+.icon-key:hover:not(:disabled) { background: var(--surface-subtle); border-color: #6e6e77; }
+.icon-key--danger { border-color: #d4736c; color: var(--red); }
+.icon-key--danger:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
 .row-key { border-radius: var(--radius-field); }
 input, select, textarea { border: 1px solid var(--rule-strong); border-radius: var(--radius-field); background: var(--paper); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); }
@@ -1051,7 +1055,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .dropzone:hover { background: var(--accent-soft); border-color: var(--accent); }
 .dropzone--active { border: 2px solid var(--accent); background: var(--accent-soft); }
 .dropzone:has(input:focus-visible) { outline: 3px solid var(--accent); }
-.dropzone .button--choose { min-height: 44px; font-size: 0.9375rem; padding: 8px 18px; }
+.dropzone .button--choose { min-height: 44px; font-size: 0.9375rem; padding: 8px 18px; background: var(--paper); border-color: var(--accent); color: var(--accent); }
+.dropzone .button--choose:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
 .choice { border: 1.5px solid #c2c2c9; border-radius: 14px; background: var(--ground); box-shadow: none; min-height: 56px; padding: 16px 20px; font-size: 1rem; transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out; }
 .choice:hover:not(:disabled) { border-color: var(--accent); background: var(--paper); box-shadow: 0 2px 8px rgb(0 0 0 / 0.06); }
 .choice:active:not(:disabled) { transform: none; box-shadow: none; }
