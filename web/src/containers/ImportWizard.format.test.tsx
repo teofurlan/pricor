@@ -69,10 +69,10 @@ describe("ImportWizard output format drawer", () => {
     expect(screen.queryByRole("region", { name: "Products file columns" })).toBeNull();
   });
 
-  it("shows the saved format count in the top bar and opens the non-modal format drawer", async () => {
+  it("shows the saved format count in the sidebar and opens the non-modal format drawer", async () => {
     const api = fakeApi(confirmed);
     renderWithI18n(<ImportWizard api={api} />);
-    const trigger = await screen.findByRole("button", { name: "Format: Custom (2 cols)" });
+    const trigger = await screen.findByRole("button", { name: "Output format My system (2 cols)" });
     await userEvent.click(trigger);
     const drawer = await screen.findByRole("complementary", { name: "Export format" });
     expect(within(drawer).getByRole("region", { name: "Products file columns" })).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("ImportWizard output format drawer", () => {
 
   it("shows standard format label when no custom format is stored", async () => {
     renderWithI18n(<ImportWizard api={fakeApi(null)} />);
-    expect(await screen.findByRole("button", { name: "Format: Standard" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();
     await toPreview();
     expect(await screen.findByText("Export format: Pricor standard columns")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve and generate file" })).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("ImportWizard output format drawer", () => {
 
   it("speaks to the user as usted in Spanish", async () => {
     renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />, "es");
-    expect(await screen.findByRole("button", { name: "Formato: Mi sistema (2 col.)" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Formato de salida Mi sistema (2 col.)" })).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
@@ -113,7 +113,7 @@ describe("ImportWizard output format drawer", () => {
     const { getOutputFormat: _a, uploadOutputFormat: _b, confirmOutputFormat: _c, defineOutputFormat: _d, deleteOutputFormat: _e, ...plain } = fakeApi(null);
     renderWithI18n(<ImportWizard api={plain} />);
     await screen.findByLabelText("Price list file");
-    expect(screen.queryByRole("button", { name: /Format:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Output format/ })).toBeNull();
     expect(stepNames()).toEqual(["Upload", "Columns", "Questions", "Preview", "Approve"]);
   });
 });

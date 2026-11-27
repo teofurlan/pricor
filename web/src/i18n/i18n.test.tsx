@@ -53,40 +53,20 @@ describe("I18nProvider", () => {
     vi.restoreAllMocks();
   });
 
-  it("starts in English and switches the whole tree to Spanish", async () => {
+  it("starts in Spanish and still switches the whole tree when asked explicitly", async () => {
     render(
       <I18nProvider>
         <Probe />
       </I18nProvider>,
     );
-    expect(screen.getByTestId("lang")).toHaveTextContent("en");
-    await userEvent.click(screen.getByRole("button", { name: "switch" }));
     expect(screen.getByTestId("lang")).toHaveTextContent("es");
     expect(document.documentElement.lang).toBe("es");
-  });
-
-  it("defaults to Spanish when navigator.language is es-AR", () => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue("es-AR");
-    render(
-      <I18nProvider>
-        <Probe />
-      </I18nProvider>,
-    );
-    expect(screen.getByTestId("lang")).toHaveTextContent("es");
-  });
-
-  it("defaults to English when navigator.language is en-US", () => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
-    render(
-      <I18nProvider>
-        <Probe />
-      </I18nProvider>,
-    );
+    await userEvent.click(screen.getByRole("button", { name: "switch" }));
     expect(screen.getByTestId("lang")).toHaveTextContent("en");
   });
 
-  it("defaults to Spanish when navigator.language is pt-BR", () => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+  it.each(["es-AR", "en-US", "pt-BR"])("starts in Spanish when navigator.language is %s", (navigatorLanguage) => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue(navigatorLanguage);
     render(
       <I18nProvider>
         <Probe />
@@ -95,20 +75,8 @@ describe("I18nProvider", () => {
     expect(screen.getByTestId("lang")).toHaveTextContent("es");
   });
 
-  it("uses stored choice if present even when navigator is Spanish", () => {
+  it("ignores a stored English choice", () => {
     localStorage.setItem("pricor.language", "en");
-    vi.spyOn(navigator, "language", "get").mockReturnValue("es-AR");
-    render(
-      <I18nProvider>
-        <Probe />
-      </I18nProvider>,
-    );
-    expect(screen.getByTestId("lang")).toHaveTextContent("en");
-  });
-
-  it("uses stored choice if present even when navigator is English", () => {
-    localStorage.setItem("pricor.language", "es");
-    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
     render(
       <I18nProvider>
         <Probe />
@@ -117,16 +85,24 @@ describe("I18nProvider", () => {
     expect(screen.getByTestId("lang")).toHaveTextContent("es");
   });
 
-  it("falls back to navigator when storage throws", () => {
+  it("keeps Spanish when storage throws", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("storage blocked");
     });
-    vi.spyOn(navigator, "language", "get").mockReturnValue("es-AR");
     render(
       <I18nProvider>
         <Probe />
       </I18nProvider>,
     );
     expect(screen.getByTestId("lang")).toHaveTextContent("es");
+  });
+
+  it("still honors an explicit initialLanguage so the English dictionary stays usable", () => {
+    render(
+      <I18nProvider initialLanguage="en">
+        <Probe />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId("lang")).toHaveTextContent("en");
   });
 });

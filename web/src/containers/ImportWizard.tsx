@@ -12,12 +12,12 @@ import { ColumnsTable } from "../components/organisms/ColumnsTable";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
 import { FxPanel } from "../components/organisms/FxPanel";
 import { HeaderChoice } from "../components/organisms/HeaderChoice";
-import { LanguageToggle } from "../components/organisms/LanguageToggle";
 import { PreviewTable } from "../components/organisms/PreviewTable";
 import { QuestionsPanel } from "../components/organisms/QuestionsPanel";
 import { ReuseBanner } from "../components/organisms/ReuseBanner";
 import { RejectedList } from "../components/organisms/RejectedList";
 import { SideDrawer } from "../components/organisms/SideDrawer";
+import { Sidebar, type ShellView } from "../components/organisms/Sidebar";
 import { Stepper, type StepId, type StepItem } from "../components/organisms/Stepper";
 import { WorkspacePanel } from "../components/organisms/WorkspacePanel";
 import { UploadForm } from "../components/organisms/UploadForm";
@@ -588,6 +588,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
   }
 
+  // "Inicio" and "Cargar lista" both lead to the upload step until the Home view is slotted in.
+  const view: ShellView = "upload";
+  function navigate(_target: ShellView) {
+    select("upload");
+  }
+
   function select(id: StepId) {
     setError(null);
     if (id === "upload") {
@@ -636,9 +642,9 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   const confirmedFormat = savedFormat?.state === "confirmed" ? savedFormat : null;
   const formatCount = confirmedFormat?.columns.length ?? 0;
-  const mastheadFormatLabel = confirmedFormat
-    ? t(formatCount === 1 ? "format.mastheadCustom.one" : "format.mastheadCustom", { n: formatCount })
-    : t("format.mastheadStandard");
+  const sidebarFormatHint = confirmedFormat
+    ? t(formatCount === 1 ? "nav.formatCustom.one" : "nav.formatCustom", { n: formatCount })
+    : t("nav.formatStandard");
   const approveFormatSummary = confirmedFormat
     ? t(formatCount === 1 ? "format.approveBarCustom.one" : "format.approveBarCustom", { n: formatCount })
     : t("format.approveBarStandard");
@@ -673,25 +679,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       const link = (event.target as HTMLElement).closest?.("a[href]");
       if (link && PRODUCTS_DOWNLOAD.test(link.getAttribute("href") ?? "")) track("downloaded");
     }}>
-      <header className="masthead">
-        <div className="masthead__brand">
-          <span className="masthead__name">{t("app.name")}</span>
-          <span className="masthead__promise">{t("app.promise")}</span>
-        </div>
-        <div className="masthead__tools">
-          {formatApi && (
-            <Button variant="quiet" onClick={() => setFormatOpen(true)}>
-              {mastheadFormatLabel}
-            </Button>
-          )}
-          {memoryApi && (
-            <Button variant="quiet" onClick={() => setMemoryOpen(true)}>
-              {memories.length > 0 ? t("memory.openCount", { count: memories.length }) : t("memory.open")}
-            </Button>
-          )}
-          <LanguageToggle />
-        </div>
-      </header>
+      <Sidebar
+        view={view}
+        onNavigate={navigate}
+        onOpenFormat={formatApi ? () => setFormatOpen(true) : undefined}
+        formatHint={sidebarFormatHint}
+        onOpenNotes={memoryApi ? () => setMemoryOpen(true) : undefined}
+        notesCount={memories.length}
+      />
       {formatApi && dataReady && (
         <SideDrawer
           open={formatOpen}
@@ -711,8 +706,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           onMemoriesChange={setMemories}
         />
       )}
-      <div className="layout">
-        <aside className="rail">
+      <div className="main">
+        <div className="rail">
           {queue && <UploadQueueTray items={queue} />}
           <Stepper steps={steps} onSelect={select} />
           {session && (
@@ -723,7 +718,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               <dd>{session.file_name}</dd>
             </dl>
           )}
-        </aside>
+        </div>
         <main className="stage">
           <h1 ref={stageTitleRef} tabIndex={-1} className="stage__title">{queueDone ? t("queue.title.done") : t(TITLES[step].title)}</h1>
           <p className="stage__lede">{queueDone ? t("queue.lede.done") : t(step === "upload" && hosted ? "lede.upload.hosted" : TITLES[step].lede)}</p>

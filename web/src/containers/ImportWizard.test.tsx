@@ -104,7 +104,7 @@ describe("ImportWizard", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
 
-    await userEvent.click(screen.getByRole("button", { name: /Upload/ }));
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Import steps" })).getByRole("button", { name: /Upload/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Yes, start over" }));
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
@@ -618,10 +618,11 @@ describe("ImportWizard", () => {
     expect(screen.queryByText(/Reusing plan/)).not.toBeInTheDocument();
   });
 
-  it("switches the whole interface to Spanish", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi()} />);
-    await userEvent.click(screen.getByRole("button", { name: "ES" }));
+  it("renders the whole interface in Spanish with no way to switch language", () => {
+    renderWithI18n(<ImportWizard api={fakeApi()} />, "es");
     expect(screen.getByRole("button", { name: "Iniciar importación" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "EN" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ES" })).toBeNull();
   });
 
   it("records both answers when clicking options for two questions back to back while the first is pending", async () => {

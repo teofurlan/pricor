@@ -3,6 +3,16 @@ import type { TextKey } from "./en";
 /** Spanish (es-AR, neutral and professional). Keys must match `en.ts`. */
 export const es: Record<TextKey, string> = {
   "app.name": "Pricor",
+  "nav.label": "Principal",
+  "nav.home": "Inicio",
+  "nav.upload": "Cargar lista",
+  "nav.format": "Formato de salida",
+  "nav.formatStandard": "Estándar",
+  "nav.formatCustom": "Mi sistema ({n} col.)",
+  "nav.formatCustom.one": "Mi sistema (1 col.)",
+  "nav.notes": "Notas",
+  "nav.notesCount": "{count} guardadas",
+  "nav.private": "Sus listas no salen de esta computadora.",
 
   "provenance.heuristics": "Detección automática",
   "provenance.gemma": "Sugerencia automática",

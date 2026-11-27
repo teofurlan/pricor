@@ -1,5 +1,15 @@
 export const en = {
   "app.name": "Pricor",
+  "nav.label": "Main",
+  "nav.home": "Home",
+  "nav.upload": "Upload list",
+  "nav.format": "Output format",
+  "nav.formatStandard": "Standard",
+  "nav.formatCustom": "My system ({n} cols)",
+  "nav.formatCustom.one": "My system (1 col)",
+  "nav.notes": "Notes",
+  "nav.notesCount": "{count} saved",
+  "nav.private": "Your lists never leave this computer.",
 
   "provenance.heuristics": "Automatic detection",
   "provenance.gemma": "Automatic suggestion",
