@@ -534,7 +534,7 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
-    expect(api.report).not.toHaveBeenCalled(); // nothing to compare before the user signs
+    expect(api.report).toHaveBeenCalledWith("s1"); // pre-sign comparison on the remito
 
     await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
