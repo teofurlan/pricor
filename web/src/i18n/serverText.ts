@@ -137,6 +137,10 @@ export function describeError(error: { code: string; message: string }, language
   if (error.message === "the PDF has no readable price table" || error.message === "the PDF has no table") {
     return "No se encontró una tabla de precios legible en este PDF.";
   }
+  const encryptedMatch = /^(.+) is encrypted \(password-protected\); remove the password first$/i.exec(error.message);
+  if (encryptedMatch) {
+    return `El archivo «${encryptedMatch[1]}» está protegido con contraseña. Ábralo en Excel, quítele la contraseña y vuelva a cargarlo.`;
+  }
   if (error.message.startsWith("cannot read the PDF")) {
     return "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.";
   }

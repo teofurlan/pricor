@@ -220,6 +220,8 @@ export const es: Record<TextKey, string> = {
   "header.row": "Fila {row}",
   "header.use": "Usar esta fila",
   "header.none": "Esta hoja no tiene fila de encabezado",
+  "header.noneFound": "Esta lista parece empezar directamente con productos (no encontramos una fila de títulos). Puede continuar sin encabezados y elegir qué representa cada columna en el paso siguiente.",
+  "header.continueWithout": "Continuar sin encabezados",
   "columns.header": "Columna",
   "columns.samples": "Ejemplos",
   "columns.role": "Rol",

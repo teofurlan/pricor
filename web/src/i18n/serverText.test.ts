@@ -39,6 +39,17 @@ describe("describeError", () => {
     expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "en")).toBe("'x' is not an option");
   });
 
+  it("explains password-protected Excel files in plain Spanish", () => {
+    const err = {
+      code: "unreadable_file",
+      message: "LISTA_000.xlsx is encrypted (password-protected); remove the password first",
+    };
+    expect(describeError(err, "es")).toBe(
+      "El archivo «LISTA_000.xlsx» está protegido con contraseña. Ábralo en Excel, quítele la contraseña y vuelva a cargarlo.",
+    );
+    expect(describeError(err, "en")).toBe(err.message);
+  });
+
   it("says what went wrong in Spanish for every known code", () => {
     expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "es")).toBe("El servidor rechazó ese dato. Revíselo e intente de nuevo.");
     expect(describeError({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");

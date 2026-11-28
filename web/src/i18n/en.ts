@@ -217,6 +217,8 @@ export const en = {
   "header.row": "Row {row}",
   "header.use": "Use this row",
   "header.none": "This sheet has no header row",
+  "header.noneFound": "This list appears to start directly with products (no header row was found). You can continue without headers and choose what each column represents in the next step.",
+  "header.continueWithout": "Continue without headers",
   "columns.header": "Column",
   "columns.samples": "Samples",
   "columns.role": "Role",

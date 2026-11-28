@@ -476,6 +476,17 @@ describe("HeaderChoice", () => {
     await userEvent.click(screen.getByRole("button", { name: "This sheet has no header row" }));
     expect(onChoose).toHaveBeenCalledWith(null);
   });
+
+  it("shows a single primary continue-without-header action when no candidates were found", async () => {
+    const onChoose = vi.fn();
+    renderWithI18n(<HeaderChoice candidates={[]} busy={false} onChoose={onChoose} />, "es");
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Usar esta fila/ })).toBeNull();
+    const button = screen.getByRole("button", { name: "Continuar sin encabezados" });
+    expect(button.className).toContain("button--primary");
+    await userEvent.click(button);
+    expect(onChoose).toHaveBeenCalledWith(null);
+  });
 });
 
 describe("ColumnsTable issues", () => {
