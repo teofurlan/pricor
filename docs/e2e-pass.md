@@ -28,12 +28,12 @@ Date: 2026-11-27. Isolated Pricor instance on port `8798` backed by a fresh temp
 
 ## Ranked follow-ups
 
-1. **Blocker / Major — Headerless spreadsheets (`Distrilap Computación`):** When a spreadsheet starts directly on data rows (`header_choice_required` with empty `header_candidates`), ensure the UI/API offers a clear one-click "Esta lista no tiene encabezados" option instead of stranding the user.
-2. **Major — `Bulonera Camba` column classification & Gemma HTTP 500:**
-   - Do not suppress `"Precio de venta"` to `ignore` when it is the **only** price column in the sheet (a supplier's selling price is the store's cost price).
-   - Guard against Laya classifying numeric weight columns (`"Peso"`, values like `0.00245`) as `currency`.
-   - Investigate why Gemma returned HTTP 500 on a 10,341-row / 11-column sheet after ~100 s (likely Ollama memory/context or timeout).
-3. **Major — Localized error message for password-protected Excel (`Dipel LISTA_000.xlsx`):** Ensure `serverText.ts` translates `is encrypted (password-protected); remove the password first` into plain Spanish explaining how to unlock the file.
-4. **Minor — Spanish column rationales:** Gemma's column classification rationales (`proposals[].rationale`) are currently in English even when `language=es`.
-5. **Minor — First-import latency (10–102 s):** Reuse imports are fast (1.1–4.2 s), while first imports take 10–40 s (102 s on Bulonera Camba). Good candidate to evaluate `fast-anything` against once we inspect that repo.
-6. **Known Phase-1 carryover (Log L7):** `"Seguir después"` (pausing an in-progress import and resuming later from Home) is not yet built.
+1. **Blocker / Major — Headerless spreadsheets (`Distrilap Computación`):** **[Resolved in `d385ddd`]** Added primary action *"Esta lista no tiene fila de títulos"* in `HeaderChoice.tsx` when `header_candidates` is empty.
+2. **Major — `Bulonera Camba` column classification & Gemma HTTP 500:** **[Resolved in `fb9bbf6`, `b7c7098`]**
+   - Sole `retail_price` now promotes to undecided `cost_price` instead of being suppressed to `ignore` (`fb9bbf6`).
+   - Numeric columns (e.g. `"Peso"`) are blocked from being classified as `currency` (`fb9bbf6`).
+   - `OllamaClient` now surfaces the Ollama HTTP error body detail in `ModelUnavailableError` and performs one bounded retry on transient HTTP 5xx (`b7c7098`).
+3. **Major — Localized error message for password-protected Excel (`Dipel LISTA_000.xlsx`):** **[Resolved in `d385ddd`]** `serverText.ts` translates `is encrypted (password-protected); remove the password first` into plain Spanish explaining how to unlock the file.
+4. **Minor — Spanish column rationales:** **[Resolved in `9942f2a`]** `run_cascade` forwards `session.language` to `GemmaColumnClassifier` so rationales are written in Spanish when `language=es`, and `serverText.ts` localizes fixed cascade/heuristic rationales.
+5. **Minor — First-import latency (10–102 s):** **[Deferred]** Reuse imports are fast (1.1–4.2 s), while first imports take 10–40 s (102 s on Bulonera Camba). Good candidate for a dedicated performance pass.
+6. **Known Phase-1 carryover (Log L7):** **[Deferred to follow-up PR]** `"Seguir después"` (pausing an in-progress import and resuming later from Home) is intentionally deferred per user decision (Log L10).
