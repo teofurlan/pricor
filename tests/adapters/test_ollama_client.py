@@ -1,4 +1,5 @@
 import base64
+import io
 import json
 import urllib.error
 
@@ -90,9 +91,64 @@ def test_connection_error_is_unavailable():
 
 def test_http_error_is_unavailable_and_keeps_the_status():
     error = urllib.error.HTTPError("u", 404, "model not found", {}, None)
+    transport = FakeTransport(error=error)
 
     with pytest.raises(ModelUnavailableError, match="404"):
-        client(FakeTransport(error=error)).chat_json("s", "u", SCHEMA)
+        client(transport, retry_backoff_seconds=0.0).chat_json("s", "u", SCHEMA)
+
+    assert len(transport.calls) == 1
+
+
+def test_http_error_includes_ollama_json_error_detail():
+    body = io.BytesIO(b'{"error": "model runner has unexpectedly stopped"}')
+    error = urllib.error.HTTPError("u", 500, "Internal Server Error", {}, body)
+
+    with pytest.raises(ModelUnavailableError, match="500") as exc_info:
+        client(
+            FakeTransport(error=error), max_5xx_retries=0, retry_backoff_seconds=0.0
+        ).chat_json("s", "u", SCHEMA)
+
+    assert "model runner has unexpectedly stopped" in str(exc_info.value)
+
+
+def test_http_5xx_retries_once_and_recovers():
+    calls = []
+
+    def flaky_transport(url, body, timeout):
+        calls.append((url, json.loads(body), timeout))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                url,
+                500,
+                "Internal Server Error",
+                {},
+                io.BytesIO(b'{"error": "runner crash"}'),
+            )
+        return envelope('{"answer": "recovered"}')
+
+    reply = client(flaky_transport, retry_backoff_seconds=0.0).chat_json("s", "u", SCHEMA)
+
+    assert reply.content == {"answer": "recovered"}
+    assert len(calls) == 2
+
+
+def test_http_5xx_stops_after_retry_budget_and_raises():
+    calls = []
+
+    def always_500(url, body, timeout):
+        calls.append((url, json.loads(body), timeout))
+        raise urllib.error.HTTPError(
+            url,
+            500,
+            "Internal Server Error",
+            {},
+            io.BytesIO(b'{"error": "out of memory"}'),
+        )
+
+    with pytest.raises(ModelUnavailableError, match="out of memory"):
+        client(always_500, max_5xx_retries=1, retry_backoff_seconds=0.0).chat_json("s", "u", SCHEMA)
+
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize(
