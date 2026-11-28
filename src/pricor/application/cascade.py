@@ -11,7 +11,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from pricor.domain.profile import ColumnProfile, SheetProfile
+from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
 from pricor.domain.roles import ColumnRole, is_unit_price_header
 from pricor.ports.column_classifier import ColumnClassifier
 from pricor.ports.import_session import ColumnDecision, Notice, StageProposal
@@ -131,16 +131,41 @@ def _agreement_outcomes(stage: AgreementStage, subset: SheetProfile) -> dict[int
     return outcomes
 
 
-def _suppress_retail_price(outcomes: dict[int, _Outcome]) -> dict[int, _Outcome]:
-    """Never auto-suggest or settle `retail_price`; turn proposals into `ignore` for user confirmation."""
+def _reject_numeric_currency(
+    outcomes: dict[int, _Outcome], columns: dict[int, ColumnProfile]
+) -> dict[int, _Outcome]:
+    """Purely numeric columns (weights, quantities) cannot be a currency column."""
+    result: dict[int, _Outcome] = {}
+    for index, outcome in outcomes.items():
+        column = columns.get(index)
+        if column is not None and column.apparent_type in (ColumnType.INTEGER, ColumnType.DECIMAL):
+            proposals = tuple(item for item in outcome.proposals if item.role is not ColumnRole.CURRENCY)
+            settled = (
+                None
+                if outcome.settled is not None and outcome.settled.role is ColumnRole.CURRENCY
+                else outcome.settled
+            )
+            result[index] = _Outcome(proposals, settled)
+        else:
+            result[index] = outcome
+    return result
+
+
+def _suppress_retail_price(
+    outcomes: dict[int, _Outcome], *, promote_to_cost: bool = False
+) -> dict[int, _Outcome]:
+    """Never auto-settle `retail_price`; turn it into `ignore`, or undecided `cost_price` when no cost column exists."""
+    replacement = ColumnRole.COST_PRICE if promote_to_cost else ColumnRole.IGNORE
     result: dict[int, _Outcome] = {}
     for index, outcome in outcomes.items():
         proposals = tuple(
             StageProposal(
                 item.stage,
-                ColumnRole.IGNORE,
+                replacement,
                 item.score,
-                f"{item.rationale} ({RETAIL_PRICE_RATIONALE})" if item.rationale else RETAIL_PRICE_RATIONALE,
+                item.rationale
+                if promote_to_cost
+                else (f"{item.rationale} ({RETAIL_PRICE_RATIONALE})" if item.rationale else RETAIL_PRICE_RATIONALE),
             )
             if item.role is ColumnRole.RETAIL_PRICE
             else item
@@ -260,8 +285,19 @@ def run_cascade(
             unreachable = isinstance(error, ModelUnavailableError | ModelTimeoutError)
             break
         logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
-        outcomes = _suppress_retail_price(outcomes)
         remaining_by_index = {column.index: column for column in remaining}
+        outcomes = _reject_numeric_currency(outcomes, remaining_by_index)
+        has_cost = any(decision.role is ColumnRole.COST_PRICE for decision in decisions.values()) or any(
+            item.role is ColumnRole.COST_PRICE for outcome in outcomes.values() for item in outcome.proposals
+        )
+        has_product_col = any(
+            decision.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION) for decision in decisions.values()
+        ) or any(
+            item.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION)
+            for outcome in outcomes.values()
+            for item in outcome.proposals
+        )
+        outcomes = _suppress_retail_price(outcomes, promote_to_cost=(not has_cost and has_product_col))
         for role in _UNIQUE_ROLES:
             role_settled = any(decision.role is role for decision in decisions.values())
             outcomes, contested[role] = _one_unique_role_suggestion(
