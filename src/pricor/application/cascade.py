@@ -6,6 +6,7 @@ classifiers and settles a column only when both choose the same role. Columns st
 unsettled after the last stage get no role: the user decides.
 """
 
+import inspect
 import logging
 import time
 from collections.abc import Sequence
@@ -93,18 +94,28 @@ def _skipped_notice(stage: Stage, reason: str) -> Notice:
     return Notice("model_unavailable", f"stage '{stage.name}' was skipped: {reason}", stage.name)
 
 
-def _classifier_outcomes(stage: ClassifierStage, subset: SheetProfile) -> dict[int, _Outcome]:
+def _classify_sheet(classifier: ColumnClassifier, subset: SheetProfile, language: str):
+    if "language" in inspect.signature(classifier.classify_sheet).parameters:
+        return classifier.classify_sheet(subset, language=language)  # type: ignore[call-arg]
+    return classifier.classify_sheet(subset)
+
+
+def _classifier_outcomes(
+    stage: ClassifierStage, subset: SheetProfile, language: str = "en"
+) -> dict[int, _Outcome]:
     outcomes = {}
-    for result in stage.classifier.classify_sheet(subset):
+    for result in _classify_sheet(stage.classifier, subset, language):
         proposal = StageProposal(stage.name, result.role, result.score, result.rationale)
         settled = proposal if result.score >= stage.threshold else None
         outcomes[result.index] = _Outcome((proposal,), settled)
     return outcomes
 
 
-def _agreement_outcomes(stage: AgreementStage, subset: SheetProfile) -> dict[int, _Outcome]:
-    first = {r.index: r for r in stage.first.classifier.classify_sheet(subset)}
-    second = {r.index: r for r in stage.second.classifier.classify_sheet(subset)}
+def _agreement_outcomes(
+    stage: AgreementStage, subset: SheetProfile, language: str = "en"
+) -> dict[int, _Outcome]:
+    first = {r.index: r for r in _classify_sheet(stage.first.classifier, subset, language)}
+    second = {r.index: r for r in _classify_sheet(stage.second.classifier, subset, language)}
     a, b = stage.first.name, stage.second.name
     outcomes = {}
     for index in first.keys() & second.keys():
@@ -233,7 +244,7 @@ def _one_unique_role_suggestion(
 
 
 def run_cascade(
-    stages: Sequence[Stage], profile: SheetProfile
+    stages: Sequence[Stage], profile: SheetProfile, language: str = "en"
 ) -> tuple[dict[int, ColumnDecision], list[Notice], bool]:
     """Classify every column of `profile`.
 
@@ -264,7 +275,7 @@ def run_cascade(
         evaluate = _agreement_outcomes if isinstance(stage, AgreementStage) else _classifier_outcomes
         started = time.perf_counter()
         try:
-            outcomes = evaluate(stage, subset)
+            outcomes = evaluate(stage, subset, language)
         except ModelNotInstalledError as error:
             logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
             logger.warning("cascade stage %s skipped (%s): %s", stage.name, type(error).__name__, error)

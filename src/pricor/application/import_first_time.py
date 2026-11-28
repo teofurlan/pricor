@@ -577,7 +577,9 @@ class ImportFirstTime:
     def _classify(self, session: ImportSession) -> None:
         if not session.profile.columns:
             raise InvalidInputError("the sheet has no data columns")
-        session.decisions, notices, unreachable = run_cascade(self._stages, session.profile)
+        session.decisions, notices, unreachable = run_cascade(
+            self._stages, session.profile, language=session.language
+        )
         session.notices = [*session.source_notices, *notices]
         session.model_unreachable = unreachable
         session.header_confirmed = True

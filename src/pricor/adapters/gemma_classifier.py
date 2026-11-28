@@ -13,7 +13,7 @@ from pricor.domain.profile import ColumnProfile, SheetProfile
 from pricor.ports.chat_client import ChatClient, ChatReply
 from pricor.ports.column_classifier import ColumnClassification, ColumnRole
 
-from .gemma_prompts import CLASSIFIER_SYSTEM, render_data_block
+from .gemma_prompts import classifier_system, render_data_block
 from .model_output import (
     expect_choice,
     expect_index,
@@ -53,28 +53,36 @@ class GemmaColumnClassifier:
         self._client = client
 
     def classify_column(
-        self, column: ColumnProfile, sheet: SheetProfile | None = None
+        self,
+        column: ColumnProfile,
+        sheet: SheetProfile | None = None,
+        language: str = "en",
     ) -> ColumnClassification:
         neighbours = (
             [other.raw_header for other in sheet.columns if other.index != column.index]
             if sheet
             else None
         )
-        (result,) = self._classify([column], neighbours)
+        (result,) = self._classify([column], neighbours, language=language)
         return result
 
-    def classify_sheet(self, sheet: SheetProfile) -> list[ColumnClassification]:
-        return self._classify(list(sheet.columns), None)
+    def classify_sheet(
+        self, sheet: SheetProfile, language: str = "en"
+    ) -> list[ColumnClassification]:
+        return self._classify(list(sheet.columns), None, language=language)
 
     def _classify(
-        self, columns: list[ColumnProfile], neighbours: list[str] | None
+        self,
+        columns: list[ColumnProfile],
+        neighbours: list[str] | None,
+        language: str = "en",
     ) -> list[ColumnClassification]:
         if not columns:
             return []
         user = "Classify every column listed in the data block below.\n" + render_data_block(
             columns, neighbour_headers=neighbours
         )
-        reply = self._client.chat_json(CLASSIFIER_SYSTEM, user, CLASSIFIER_SCHEMA)
+        reply = self._client.chat_json(classifier_system(language), user, CLASSIFIER_SCHEMA)
         return self._validate(reply, columns)
 
     @staticmethod

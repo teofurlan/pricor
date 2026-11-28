@@ -24,6 +24,9 @@ describe("localizeServerText", () => {
     ["CODIGO: supplier_code is empty", "CODIGO: el código de producto está vacío"],
     ["DESC: unreadable discount: '10%'", "DESC: descuento ilegible: '10%'"],
     ["DTO: conditional quantity discount '10% x  10 UN' cannot be applied to a unit cost", "DTO: el descuento por cantidad condicional '10% x  10 UN' no se puede aplicar a un costo unitario"],
+    ["retail price is not used to compute unit cost", "el precio de venta sugerido no se usa para calcular el costo unitario"],
+    ["quantity discount: its values depend on how much is bought, so no stage settles it as a discount", "descuento por cantidad: sus valores dependen de cuánto se compra, así que no se aplica automáticamente"],
+    ["no keyword in the header and the values match no role", "el título no coincide con ninguna palabra clave y los valores no corresponden a un rol conocido"],
   ])("translates %j", (english, spanish) => {
     expect(localizeServerText(english, "es")).toBe(spanish);
     expect(localizeServerText(english, "en")).toBe(english);
