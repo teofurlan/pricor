@@ -3,12 +3,13 @@
   "chosen": "03-sereno.html",
   "handoffs": {
     "03-sereno.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-11-27T02:55:28.128Z",
       "startedAt": "2026-11-27T02:55:52.859Z",
-      "implementedAt": null,
-      "note": "Implementation paused: the user wants to keep iterating the design (buttons first). Phase-1 scope agreed: question box and matches hidden until phase 2. Waiting for the user to resolve uncommitted changes on feat/borderless-pdf-tables."
+      "implementedAt": "2026-11-27T05:42:28.748Z",
+      "note": "Phase 1 implemented on feat/sereno-redesign: d94101e (GET /activity), f45dc46 (tokens, sidebar, Spanish only), 4cdfa77 (Home), 38c56eb (3-stage flow), 19a5423 (remito). Question box and matches hidden until phase 2. Visually checked: Home empty state at 1366 and 375. Load and remito screens are covered by tests but not yet seen with real data (T1).",
+      "previewUrl": "http://127.0.0.1:8765/"
     }
   }
 }
