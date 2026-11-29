@@ -135,4 +135,5 @@ class ExportImport:
                 for item in sorted(result.rejected, key=lambda row: row.row_number)
             ),
             tuple(column.plan_header for column in session.profile.columns),
+            language=session.language,
         )

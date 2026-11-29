@@ -6,6 +6,7 @@ A session in `ready_for_preview` can also be compared before approval against th
 supplier's latest approved import.
 """
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -117,12 +118,17 @@ class ReportPriceChanges:
     ) -> ExportedFile:
         if self._exporter is None:
             raise InvalidOperationError("no report exporter is available")
+        session = self._get_session(session_id)
         comparison = self.compare(session_id, threshold)
         name = (
             f"pricor-{slug(comparison.current.supplier_name)}-"
             f"{session_id[:_ID_CHARS]}-price-changes{self._exporter.extension}"
         )
-        return ExportedFile(name, self._exporter.media_type, self._exporter.export(comparison.report))
+        if "language" in inspect.signature(self._exporter.export).parameters:
+            content = self._exporter.export(comparison.report, language=session.language)  # type: ignore[call-arg]
+        else:
+            content = self._exporter.export(comparison.report)
+        return ExportedFile(name, self._exporter.media_type, content)
 
 
 def _session_result(session: ImportSession) -> ImportResult:

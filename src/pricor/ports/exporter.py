@@ -53,6 +53,7 @@ class ImportExport:
     accepted: tuple[ImportedRecord, ...]
     rejected: tuple[RejectedEntry, ...]
     source_headers: tuple[str, ...]  # names for the original cells in the rejected report
+    language: str = "en"
 
 
 class Exporter(Protocol):

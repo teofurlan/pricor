@@ -22,6 +22,32 @@ _BOM = b"\xef\xbb\xbf"
 _CRLF = "\r\n"
 _FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
+SPANISH_COLUMN_HEADERS: dict[str, str] = {
+    "supplier_code": "Código",
+    "description": "Descripción",
+    "unit_cost_net": "Costo neto",
+    "currency": "Moneda",
+    "vat_rate": "IVA",
+    "units_per_pack": "Unidades por bulto",
+    "barcode": "Código de barras",
+    "suggested_retail_price": "Precio sugerido",
+    "unit_price": "Precio unitario",
+    "unit_cost_net_converted": "Costo convertido",
+    "fx_rate": "Cotización",
+    "fx_source": "Fuente de cotización",
+    "fx_date": "Fecha de cotización",
+    "source_row": "Fila original",
+    "reasons": "Motivos",
+    "supplier": "Proveedor",
+}
+
+
+def column_label(name: str, language: str = "en") -> str:
+    """Display header for a canonical export column name."""
+    if language == "es":
+        return SPANISH_COLUMN_HEADERS.get(name, name)
+    return name
+
 
 def decimal_text(value: Decimal | None) -> str:
     """Plain positional notation with the value's own digits (`855.00`, never `8.55E+2`)."""
@@ -47,14 +73,17 @@ def neutralize(text: str) -> str:
 
 
 def rejected_header(data: ImportExport) -> list[str]:
-    """Fixed columns, then one name per original cell (`column_N` where none is known)."""
+    """Fixed columns, then one name per original cell (`column_N` / `Columna N` where none is known)."""
     width = max((len(entry.cells) for entry in data.rejected), default=0)
     width = max(width, len(data.source_headers))
     names = [
-        data.source_headers[i] if i < len(data.source_headers) else f"column_{i}"
+        data.source_headers[i]
+        if i < len(data.source_headers)
+        else (f"Columna {i + 1}" if data.language == "es" else f"column_{i}")
         for i in range(width)
     ]
-    return [*REJECTED_COLUMNS, *names]
+    leading = [column_label(col, data.language) for col in REJECTED_COLUMNS]
+    return [*leading, *names]
 
 
 def rejected_width(data: ImportExport) -> int:
@@ -74,6 +103,11 @@ def product_columns(data: ImportExport) -> tuple[str, ...]:
     extra_unit = UNIT_PRICE_COLUMNS if has_unit_price(data) else ()
     extra_fx = CONVERTED_COLUMNS if has_conversion(data) else ()
     return (*CONTRACT_COLUMNS, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
+
+
+def product_headers(data: ImportExport) -> tuple[str, ...]:
+    """Display headers matching `product_columns(data)` in the export's language."""
+    return tuple(column_label(col, data.language) for col in product_columns(data))
 
 
 def product_values(
@@ -163,6 +197,9 @@ def combined_products(
 
     Without a layout the converted columns appear when any import was converted.
     """
+    language = "es" if any(part.language == "es" for part in parts) else "en"
+    unit_price = False
+    converted = False
     if output_format is not None:
         header = [column.name for column in output_format.columns]
     else:
@@ -170,7 +207,8 @@ def combined_products(
         converted = any(has_conversion(part) for part in parts)
         extra_unit = UNIT_PRICE_COLUMNS if unit_price else ()
         extra_fx = CONVERTED_COLUMNS if converted else ()
-        header = [*CONTRACT_COLUMNS, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS]
+        raw_columns = (*CONTRACT_COLUMNS, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
+        header = [column_label(col, language) for col in raw_columns]
     rows: list[list[object]] = []
     for part in parts:
         for item in part.accepted:
@@ -180,22 +218,27 @@ def combined_products(
                 else product_values(
                     item.row_number,
                     item.record,
-                    "unit_cost_net_converted" in header,
-                    "unit_price" in header,
+                    converted,
+                    unit_price,
                 )
             )
             rows.append([part.supplier_name, *values])
-    return [SUPPLIER_COLUMN, *header], rows
+    return [column_label(SUPPLIER_COLUMN, language), *header], rows
 
 
 def combined_rejected(parts: Sequence[ImportExport]) -> tuple[list[str], list[list[object]]]:
     """The rejected report of several imports, padded with empty cells to the widest layout.
 
     Each supplier's file names its columns differently, so the original cells go under
-    neutral `cell_1..cell_N` headings instead of one file's names.
+    neutral `cell_1..cell_N` (`Celda 1..Celda N` in Spanish) headings instead of one file's names.
     """
+    language = "es" if any(part.language == "es" for part in parts) else "en"
     cells_width = max((len(rejected_header(part)) - len(REJECTED_COLUMNS) for part in parts), default=0)
-    widest = [*REJECTED_COLUMNS, *(f"cell_{n}" for n in range(1, cells_width + 1))]
+    cell_prefix = "Celda " if language == "es" else "cell_"
+    widest = [
+        *(column_label(col, language) for col in REJECTED_COLUMNS),
+        *(f"{cell_prefix}{n}" for n in range(1, cells_width + 1)),
+    ]
     rows: list[list[object]] = [
         [
             part.supplier_name, entry.row_number, "; ".join(entry.reasons),
@@ -204,7 +247,7 @@ def combined_rejected(parts: Sequence[ImportExport]) -> tuple[list[str], list[li
         for part in parts
         for entry in part.rejected
     ]
-    return [SUPPLIER_COLUMN, *widest], rows
+    return [column_label(SUPPLIER_COLUMN, language), *widest], rows
 
 
 def csv_cell(value: object) -> str:

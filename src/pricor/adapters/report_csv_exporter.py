@@ -28,6 +28,20 @@ REPORT_COLUMNS = (
     "note",
 )
 
+SPANISH_REPORT_COLUMNS = (
+    "Sección",
+    "Código",
+    "Descripción",
+    "Moneda anterior",
+    "Moneda actual",
+    "Costo anterior",
+    "Costo actual",
+    "Diferencia",
+    "Variación %",
+    "Anomalía",
+    "Nota",
+)
+
 
 def _times(count: int) -> str:
     return f"{count} time" if count == 1 else f"{count} times"
@@ -123,5 +137,6 @@ class ReportCsvExporter:
     def __init__(self, delimiter: str = ","):
         self.delimiter = delimiter
 
-    def export(self, report: PriceReport) -> bytes:
-        return csv_bytes(REPORT_COLUMNS, _rows(report), self.delimiter)
+    def export(self, report: PriceReport, language: str = "en") -> bytes:
+        columns = SPANISH_REPORT_COLUMNS if language == "es" else REPORT_COLUMNS
+        return csv_bytes(columns, _rows(report), self.delimiter)
