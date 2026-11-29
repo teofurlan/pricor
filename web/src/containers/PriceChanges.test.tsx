@@ -9,7 +9,7 @@ import { PriceChanges } from "./PriceChanges";
 function fakeApi(report: ApiClient["report"]): ApiClient {
   return {
     report,
-    reportUrl: (id, threshold) => `/imports/${id}/report/export?format=csv${threshold ? `&threshold=${threshold}` : ""}`,
+    reportUrl: (id, threshold, format = "csv") => `/imports/${id}/report/export?format=${format}${threshold ? `&threshold=${threshold}` : ""}`,
   } as ApiClient;
 }
 
@@ -35,6 +35,10 @@ describe("PriceChanges", () => {
     expect(screen.getByRole("link", { name: "Report (CSV)" })).toHaveAttribute(
       "href",
       "/imports/s2/report/export?format=csv&threshold=0.30",
+    );
+    expect(screen.getByRole("link", { name: "Report (Excel)" })).toHaveAttribute(
+      "href",
+      "/imports/s2/report/export?format=xlsx&threshold=0.30",
     );
   });
 

@@ -7,7 +7,7 @@ supplier's latest approved import.
 """
 
 import inspect
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -56,12 +56,18 @@ class ReportPriceChanges:
         self,
         get_session: Callable[[str], ImportSession],
         history: PriceHistory,
-        exporter: ReportExporter | None = None,
+        exporter: ReportExporter | Sequence[ReportExporter] | None = None,
         clock: Callable[[], datetime] | None = None,
     ):
         self._get_session = get_session
         self._history = history
-        self._exporter = exporter
+        if exporter is None:
+            exporters: Sequence[ReportExporter] = ()
+        elif isinstance(exporter, Sequence):
+            exporters = exporter
+        else:
+            exporters = (exporter,)
+        self._exporters = {item.format: item for item in exporters}
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def compare(
@@ -113,22 +119,35 @@ class ReportPriceChanges:
         )
         return ImportComparison(current, previous, report)
 
+    @property
+    def formats(self) -> tuple[str, ...]:
+        """The file formats `export` can produce, in the order they were given."""
+        return tuple(self._exporters)
+
     def export(
-        self, session_id: str, threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD
+        self,
+        session_id: str,
+        threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD,
+        format: str = "csv",
     ) -> ExportedFile:
-        if self._exporter is None:
+        if not self._exporters:
             raise InvalidOperationError("no report exporter is available")
+        exporter = self._exporters.get(format)
+        if exporter is None:
+            raise InvalidInputError(
+                f"unknown format {format!r}; use: {', '.join(self._exporters)}"
+            )
         session = self._get_session(session_id)
         comparison = self.compare(session_id, threshold)
         name = (
             f"pricor-{slug(comparison.current.supplier_name)}-"
-            f"{session_id[:_ID_CHARS]}-price-changes{self._exporter.extension}"
+            f"{session_id[:_ID_CHARS]}-price-changes{exporter.extension}"
         )
-        if "language" in inspect.signature(self._exporter.export).parameters:
-            content = self._exporter.export(comparison.report, language=session.language)  # type: ignore[call-arg]
+        if "language" in inspect.signature(exporter.export).parameters:
+            content = exporter.export(comparison.report, language=session.language)  # type: ignore[call-arg]
         else:
-            content = self._exporter.export(comparison.report)
-        return ExportedFile(name, self._exporter.media_type, content)
+            content = exporter.export(comparison.report)
+        return ExportedFile(name, exporter.media_type, content)
 
 
 def _session_result(session: ImportSession) -> ImportResult:

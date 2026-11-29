@@ -6,6 +6,7 @@ from pricor.domain.price_report import PriceReport
 
 
 class ReportExporter(Protocol):
+    format: str  # the `format` query value, such as "csv"
     media_type: str
     extension: str  # with the dot
 

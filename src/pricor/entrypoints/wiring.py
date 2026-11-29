@@ -81,6 +81,7 @@ from pricor.adapters.ollama_client import (
 from pricor.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
 from pricor.adapters.ollama_embedder import OllamaEmbedder
 from pricor.adapters.report_csv_exporter import ReportCsvExporter
+from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
@@ -372,7 +373,9 @@ def database_dependencies(
         memory_top_k=shared.memory_top_k,
         output_formats=database.output_format,
     )
-    reports = ReportPriceChanges(use_case.get, database.history, ReportCsvExporter())
+    reports = ReportPriceChanges(
+        use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
+    )
     return ApiDependencies(
         use_case,
         web_dist=web_dist,

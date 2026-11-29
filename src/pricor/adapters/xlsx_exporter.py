@@ -103,7 +103,7 @@ def _rejected(sheet: Worksheet, data: ImportExport) -> None:
                 _set_text(sheet, row, 3 + offset, entry.cells[offset])
 
 
-def _table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -> None:
+def write_table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -> None:
     """Header and rows: strings as text cells, numbers as numeric cells."""
     _header(sheet, header)
     for row, values in enumerate(rows, start=2):
@@ -116,7 +116,7 @@ def _table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -> Non
                 _set_number(sheet, row, column, value)
 
 
-def _save(book: Workbook) -> bytes:
+def workbook_bytes(book: Workbook) -> bytes:
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -133,7 +133,7 @@ class XlsxExporter:
         products.title = _products_sheet_name(data.language)
         _products(products, data)
         _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
-        return _save(book)
+        return workbook_bytes(book)
 
     def export_formatted(self, data: ImportExport, output_format: OutputFormat) -> bytes:
         if output_format.state != "confirmed":
@@ -143,14 +143,14 @@ class XlsxExporter:
         products.title = _products_sheet_name(data.language)
         _products(products, data, output_format)
         _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
-        return _save(book)
+        return workbook_bytes(book)
 
     def export_rejected(self, data: ImportExport) -> bytes:
         book = Workbook()
         report = book.active
         report.title = _rejected_sheet_name(data.language)
         _rejected(report, data)
-        return _save(book)
+        return workbook_bytes(book)
 
     def export_combined(self, parts: Sequence[ImportExport], output_format: OutputFormat | None) -> bytes:
         language = "es" if any(part.language == "es" for part in parts) else "en"
@@ -158,8 +158,8 @@ class XlsxExporter:
         book = Workbook()
         products = book.active
         products.title = _products_sheet_name(language)
-        _table(products, header, rows)
-        return _save(book)
+        write_table(products, header, rows)
+        return workbook_bytes(book)
 
     def export_rejected_combined(self, parts: Sequence[ImportExport]) -> bytes:
         language = "es" if any(part.language == "es" for part in parts) else "en"
@@ -167,5 +167,5 @@ class XlsxExporter:
         book = Workbook()
         report = book.active
         report.title = _rejected_sheet_name(language)
-        _table(report, header, rows)
-        return _save(book)
+        write_table(report, header, rows)
+        return workbook_bytes(book)

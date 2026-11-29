@@ -54,7 +54,7 @@ Endpoints:
                                   "group": "<id>"|null} -> 204; logs one `pricor_event` line, no
                                   workspace needed (422 invalid_input for an unknown event)
     GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import
-    GET  /imports/{id}/report/export  ?threshold=0.30&format=csv  -> the same, as a file
+    GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx  -> the same, as a file
 
 Currency conversion: when the prices include a foreign currency the `fx_conversion` question
 asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as
@@ -1036,9 +1036,7 @@ def create_app(
     def export_report(
         session_id: str, threshold: str | None = None, format: str = "csv"
     ) -> Response:
-        if format != "csv":
-            raise InvalidInputError(f"unknown format {format!r}; use: csv")
-        return _download(reporter().export(session_id, parse_threshold(threshold)))
+        return _download(reporter().export(session_id, parse_threshold(threshold), format))
 
     @app.get("/activity")
     def recent_activity() -> dict[str, Any]:

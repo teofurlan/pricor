@@ -8,7 +8,7 @@ import { PriceReportView } from "./PriceReportView";
 function view(report = priceReport(), props: Partial<Parameters<typeof PriceReportView>[0]> = {}) {
   const onThreshold = vi.fn();
   renderWithI18n(
-    <PriceReportView report={report} csvUrl="/imports/s2/report/export?format=csv" busy={false} onThreshold={onThreshold} {...props} />,
+    <PriceReportView report={report} csvUrl="/imports/s2/report/export?format=csv" xlsxUrl="/imports/s2/report/export?format=xlsx" busy={false} onThreshold={onThreshold} {...props} />,
   );
   return { onThreshold };
 }
@@ -241,9 +241,19 @@ describe("PriceReportView", () => {
     );
   });
 
+  it("offers the Excel workbook of the report as the primary download", () => {
+    view();
+
+    const xlsx = screen.getByRole("link", { name: "Report (Excel)" });
+    expect(xlsx).toHaveAttribute("href", "/imports/s2/report/export?format=xlsx");
+    expect(xlsx).toHaveAttribute("download");
+    expect(xlsx).toHaveClass("button--primary");
+    expect(screen.getByRole("link", { name: "Report (CSV)" })).not.toHaveClass("button--primary");
+  });
+
   it("speaks Spanish", () => {
     renderWithI18n(
-      <PriceReportView report={priceReport()} csvUrl="/x" busy={false} onThreshold={vi.fn()} />,
+      <PriceReportView report={priceReport()} csvUrl="/x" xlsxUrl="/y" busy={false} onThreshold={vi.fn()} />,
       "es",
     );
 

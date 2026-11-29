@@ -26,6 +26,13 @@ describe("api client: price report", () => {
     expect(api.reportUrl("s2", "0.25")).toBe("/imports/s2/report/export?format=csv&threshold=0.25");
   });
 
+  it("builds the XLSX download link", () => {
+    const api = createApiClient(vi.fn());
+
+    expect(api.reportUrl("s2", undefined, "xlsx")).toBe("/imports/s2/report/export?format=xlsx");
+    expect(api.reportUrl("s2", "0.25", "xlsx")).toBe("/imports/s2/report/export?format=xlsx&threshold=0.25");
+  });
+
   it("reports a first import as a typed 409", async () => {
     const body = { error: { code: "no_previous_import", message: "nothing to compare with" } };
     const api = createApiClient(vi.fn().mockResolvedValue(jsonResponse(body, 409)));

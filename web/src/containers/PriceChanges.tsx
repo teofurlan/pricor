@@ -85,6 +85,7 @@ export function PriceChanges({
         <PriceReportView
           report={load.report}
           csvUrl={api.reportUrl(sessionId, load.report.threshold)}
+          xlsxUrl={api.reportUrl(sessionId, load.report.threshold, "xlsx")}
           busy={busy}
           onThreshold={apply}
         />

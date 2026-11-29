@@ -15,6 +15,7 @@ from .test_reuse_supplier_plan import FIRST, SECOND, Harness
 
 
 class FakeReportExporter:
+    format = "csv"
     media_type = "text/plain"
     extension = ".txt"
 

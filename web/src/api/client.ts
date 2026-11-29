@@ -73,7 +73,7 @@ export interface ApiClient {
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
   exportUrl(id: string, format: ExportFormat): string;
   rejectedUrl(id: string, format: ExportFormat): string;
-  reportUrl(id: string, threshold?: string): string;
+  reportUrl(id: string, threshold?: string, format?: ExportFormat): string;
   config(): Promise<ServerConfig>;
 }
 
@@ -243,8 +243,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     },
     exportUrl: (id, format) => `${baseUrl}${base(id)}/export?format=${format}`,
     rejectedUrl: (id, format) => `${baseUrl}${base(id)}/rejected?format=${format}`,
-    reportUrl: (id, threshold) =>
-      `${baseUrl}${base(id)}/report/export?format=csv${threshold === undefined ? "" : `&threshold=${encodeURIComponent(threshold)}`}`,
+    reportUrl: (id, threshold, format = "csv") =>
+      `${baseUrl}${base(id)}/report/export?format=${format}${threshold === undefined ? "" : `&threshold=${encodeURIComponent(threshold)}`}`,
     listMemories: () => call("/memories"),
     createMemoryNote: (text, supplierName) =>
       call("/memories", json("POST", { text, ...(supplierName?.trim() ? { supplier_name: supplierName.trim() } : {}) })),
