@@ -1130,6 +1130,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                   comparison={comparison}
                   assumptions={assumptions}
                   signed
+                  onReport={() => setApproveTab("report")}
                 />
                 <div className="approve-tabs" role="tablist" aria-label={t("approve.tabs")}>
                   <button

@@ -21,6 +21,7 @@ function matchesItem(item: { supplier_code: string; description?: string }, need
 interface Props {
   report: PriceReport;
   csvUrl: string;
+  xlsxUrl: string;
   busy: boolean;
   /** The user applied a new anomaly threshold, as a ratio ("0.30"). */
   onThreshold(ratio: string): void;
@@ -155,7 +156,7 @@ function ThresholdForm({ initial, busy, onApply }: { initial: string; busy: bool
 }
 
 /** What changed since the supplier's previous list: a one-line summary, then every section. */
-export function PriceReportView({ report, csvUrl, busy, onThreshold }: Props) {
+export function PriceReportView({ report, csvUrl, xlsxUrl, busy, onThreshold }: Props) {
   const { t, language } = useI18n();
   const [query, setQuery] = useState("");
   const searchId = useId();
@@ -225,6 +226,9 @@ export function PriceReportView({ report, csvUrl, busy, onThreshold }: Props) {
         {summary.ambiguous > 0 && <p className="hint">{t("report.note.ambiguous", { count: formatInteger(summary.ambiguous, language) })}</p>}
         <div className="actions">
           <ThresholdForm initial={threshold} busy={busy} onApply={onThreshold} />
+          <a className="button button--primary" href={xlsxUrl} download>
+            {t("report.xlsx")}
+          </a>
           <a className="button button--quiet" href={csvUrl} download>
             {t("report.csv")}
           </a>

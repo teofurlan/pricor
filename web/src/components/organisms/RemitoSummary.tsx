@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import type { PreviewTotals, PriceReport } from "../../api/types";
 import { useI18n } from "../../i18n";
-import { formatDecimalText, formatInteger } from "../../lib/decimalText";
+import { formatDecimalText, formatFigure, formatInteger } from "../../lib/decimalText";
 import { formatDate } from "../../lib/home";
+import { signedPercent } from "../../lib/percent";
 import { averageIncrease } from "../../lib/remito";
 import { Button } from "../atoms/Button";
 import { usePendingAction } from "../atoms/usePendingAction";
@@ -38,6 +39,8 @@ interface Props {
   onRows?(): void;
   onBack?(): void;
   onSign?(): void;
+  /** Opens the full price-change report (after signing). */
+  onReport?(): void;
 }
 
 function Figure({ label, value, tone, note, children }: { label: string; value: string; tone?: "up" | "warn"; note?: string; children?: ReactNode }) {
@@ -51,7 +54,7 @@ function Figure({ label, value, tone, note, children }: { label: string; value: 
 }
 
 /** The list as a remito: three figures, what changed, what was taken as true, and the signature. */
-export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, formatSummary, onOpenFormat, onChange, onRows, onBack, onSign }: Props) {
+export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, formatSummary, onOpenFormat, onChange, onRows, onBack, onSign, onReport }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"sign">(busy);
   const count = (value: number) => formatInteger(value, language);
@@ -59,6 +62,9 @@ export function RemitoSummary({ totals, supplier, comparison, assumptions, signe
   const average = report ? averageIncrease(report) : null;
   const adds = totals.accepted + totals.rejected === totals.data_rows;
   const changedSince = report ? formatDate(report.previous_import.imported_at) : null;
+  /** After signing a recurring list, the median change and the anomalies sit with the figures. */
+  const signedReport = signed ? report : null;
+  const median = signedReport?.summary.median_change_pct ?? null;
 
   return (
     <div className="remito">
@@ -85,6 +91,22 @@ export function RemitoSummary({ totals, supplier, comparison, assumptions, signe
             </Button>
           )}
         </Figure>
+        {median !== null && (
+          <Figure label={t("remito.median")} value={formatFigure(signedPercent(median), language)} />
+        )}
+        {signedReport && (
+          <Figure
+            label={t("remito.anomalies")}
+            value={count(signedReport.summary.anomalies)}
+            tone={signedReport.summary.anomalies > 0 ? "warn" : undefined}
+          >
+            {onReport && (
+              <Button variant="link" className="remito__see" onClick={onReport}>
+                {t("remito.seeReport")}
+              </Button>
+            )}
+          </Figure>
+        )}
       </div>
 
       {comparison.kind === "first" && <p className="remito__plain">{t("remito.firstList", { supplier })}</p>}

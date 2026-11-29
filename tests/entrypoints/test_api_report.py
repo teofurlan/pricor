@@ -3,8 +3,10 @@ import io
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from pricor.adapters.report_csv_exporter import ReportCsvExporter
+from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.cascade import ClassifierStage
@@ -36,7 +38,9 @@ def parts():
         plans=database.plans,
         approvals=database,
     )
-    reports = ReportPriceChanges(use_case.get, database.history, ReportCsvExporter())
+    reports = ReportPriceChanges(
+        use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
+    )
     yield use_case, reports
     database.close()
 
@@ -230,12 +234,33 @@ def test_the_report_downloads_as_csv(client):
     ]
 
 
+def test_the_report_downloads_as_xlsx(client):
+    second = two_imports(client)
+
+    response = client.get(
+        f"/imports/{second}/report/export", params={"threshold": "0.30", "format": "xlsx"}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == ReportXlsxExporter.media_type
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="pricor-ferreteria-ejemplo-{second[:8]}-price-changes.xlsx"'
+    )
+    book = load_workbook(io.BytesIO(response.content))
+    assert book.sheetnames[0] in ("Summary", "Resumen")
+    increases = book.worksheets[1]
+    assert [row[0] for row in increases.iter_rows(min_row=2, values_only=True)] == ["A2", "A1"]
+    assert increases.cell(row=2, column=4).data_type == "n"
+
+
 def test_an_unknown_export_format_is_a_422(client):
     second = two_imports(client)
 
     response = client.get(f"/imports/{second}/report/export", params={"format": "pdf"})
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_input"
+    assert response.json()["error"]["message"] == "unknown format 'pdf'; use: csv, xlsx"
 
 
 def test_without_a_price_history_the_report_is_not_available(parts):

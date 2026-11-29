@@ -60,7 +60,7 @@ describe("ImportWizard remito", () => {
   it("opens stage 3 on a summary of the list with pre-sign price changes, not on the row table", async () => {
     const api = fakeApi({
       report: vi.fn().mockResolvedValue(priceReport({
-        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1 },
+        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1, anomalies: 3, median_change_pct: "4.20" },
         increases: [reportChange({ change_pct: "10.00" }), reportChange({ change_pct: "5.00" })],
       })),
     });
@@ -78,6 +78,8 @@ describe("ImportWizard remito", () => {
     expect(up).toHaveTextContent("2");
     expect(up).toHaveTextContent("avg. +7.5 %");
     expect(screen.getByText("What changed since 01/10/2026")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Median change/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Anomalies to review/ })).toBeNull();
     const changed = screen.getByRole("list", { name: "What changed since 01/10/2026" });
     expect(changed).toHaveTextContent("Went down4");
     expect(changed).toHaveTextContent("New2");
@@ -166,7 +168,7 @@ describe("ImportWizard remito", () => {
     const api = fakeApi({
       ...withActivity(activityWith([{ supplier_name: "Ferreteria Ejemplo", last_approved_at: "2026-10-25T12:00:00Z" }])),
       report: vi.fn().mockResolvedValue(priceReport({
-        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1 },
+        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1, anomalies: 3, median_change_pct: "4.20" },
         increases: [reportChange({ change_pct: "10.00" }), reportChange({ change_pct: "5.00" })],
       })),
     });
@@ -185,6 +187,13 @@ describe("ImportWizard remito", () => {
     expect(up).toHaveTextContent("2");
     expect(up).toHaveTextContent("avg. +7.5 %");
     expect(screen.getByText("What changed since 01/10/2026")).toBeInTheDocument();
+    const median = screen.getByRole("group", { name: /Median change/ });
+    expect(median).toHaveTextContent("+4.20%");
+    const anomalies = screen.getByRole("group", { name: /Anomalies to review/ });
+    expect(anomalies).toHaveTextContent("3");
+    await userEvent.click(within(anomalies).getByRole("button", { name: "See the price changes" }));
+    expect(screen.getByRole("tab", { name: "Price changes" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Ready files" }));
     const changed = screen.getByRole("list", { name: "What changed since 01/10/2026" });
     expect(changed).toHaveTextContent("Went down4");
     expect(changed).toHaveTextContent("New2");
@@ -202,6 +211,8 @@ describe("ImportWizard remito", () => {
     await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });
     expect((await screen.findAllByText(/first list from Ferreteria Ejemplo|first approved list from Ferreteria Ejemplo/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Median change/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Anomalies to review/ })).toBeNull();
   });
 
   it("keeps the sign button after an error and explains it", async () => {
