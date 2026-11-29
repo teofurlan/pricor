@@ -6,12 +6,13 @@ classifiers and settles a column only when both choose the same role. Columns st
 unsettled after the last stage get no role: the user decides.
 """
 
+import inspect
 import logging
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from pricor.domain.profile import ColumnProfile, SheetProfile
+from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
 from pricor.domain.roles import ColumnRole, is_unit_price_header
 from pricor.ports.column_classifier import ColumnClassifier
 from pricor.ports.import_session import ColumnDecision, Notice, StageProposal
@@ -93,18 +94,28 @@ def _skipped_notice(stage: Stage, reason: str) -> Notice:
     return Notice("model_unavailable", f"stage '{stage.name}' was skipped: {reason}", stage.name)
 
 
-def _classifier_outcomes(stage: ClassifierStage, subset: SheetProfile) -> dict[int, _Outcome]:
+def _classify_sheet(classifier: ColumnClassifier, subset: SheetProfile, language: str):
+    if "language" in inspect.signature(classifier.classify_sheet).parameters:
+        return classifier.classify_sheet(subset, language=language)  # type: ignore[call-arg]
+    return classifier.classify_sheet(subset)
+
+
+def _classifier_outcomes(
+    stage: ClassifierStage, subset: SheetProfile, language: str = "en"
+) -> dict[int, _Outcome]:
     outcomes = {}
-    for result in stage.classifier.classify_sheet(subset):
+    for result in _classify_sheet(stage.classifier, subset, language):
         proposal = StageProposal(stage.name, result.role, result.score, result.rationale)
         settled = proposal if result.score >= stage.threshold else None
         outcomes[result.index] = _Outcome((proposal,), settled)
     return outcomes
 
 
-def _agreement_outcomes(stage: AgreementStage, subset: SheetProfile) -> dict[int, _Outcome]:
-    first = {r.index: r for r in stage.first.classifier.classify_sheet(subset)}
-    second = {r.index: r for r in stage.second.classifier.classify_sheet(subset)}
+def _agreement_outcomes(
+    stage: AgreementStage, subset: SheetProfile, language: str = "en"
+) -> dict[int, _Outcome]:
+    first = {r.index: r for r in _classify_sheet(stage.first.classifier, subset, language)}
+    second = {r.index: r for r in _classify_sheet(stage.second.classifier, subset, language)}
     a, b = stage.first.name, stage.second.name
     outcomes = {}
     for index in first.keys() & second.keys():
@@ -131,16 +142,41 @@ def _agreement_outcomes(stage: AgreementStage, subset: SheetProfile) -> dict[int
     return outcomes
 
 
-def _suppress_retail_price(outcomes: dict[int, _Outcome]) -> dict[int, _Outcome]:
-    """Never auto-suggest or settle `retail_price`; turn proposals into `ignore` for user confirmation."""
+def _reject_numeric_currency(
+    outcomes: dict[int, _Outcome], columns: dict[int, ColumnProfile]
+) -> dict[int, _Outcome]:
+    """Purely numeric columns (weights, quantities) cannot be a currency column."""
+    result: dict[int, _Outcome] = {}
+    for index, outcome in outcomes.items():
+        column = columns.get(index)
+        if column is not None and column.apparent_type in (ColumnType.INTEGER, ColumnType.DECIMAL):
+            proposals = tuple(item for item in outcome.proposals if item.role is not ColumnRole.CURRENCY)
+            settled = (
+                None
+                if outcome.settled is not None and outcome.settled.role is ColumnRole.CURRENCY
+                else outcome.settled
+            )
+            result[index] = _Outcome(proposals, settled)
+        else:
+            result[index] = outcome
+    return result
+
+
+def _suppress_retail_price(
+    outcomes: dict[int, _Outcome], *, promote_to_cost: bool = False
+) -> dict[int, _Outcome]:
+    """Never auto-settle `retail_price`; turn it into `ignore`, or undecided `cost_price` when no cost column exists."""
+    replacement = ColumnRole.COST_PRICE if promote_to_cost else ColumnRole.IGNORE
     result: dict[int, _Outcome] = {}
     for index, outcome in outcomes.items():
         proposals = tuple(
             StageProposal(
                 item.stage,
-                ColumnRole.IGNORE,
+                replacement,
                 item.score,
-                f"{item.rationale} ({RETAIL_PRICE_RATIONALE})" if item.rationale else RETAIL_PRICE_RATIONALE,
+                item.rationale
+                if promote_to_cost
+                else (f"{item.rationale} ({RETAIL_PRICE_RATIONALE})" if item.rationale else RETAIL_PRICE_RATIONALE),
             )
             if item.role is ColumnRole.RETAIL_PRICE
             else item
@@ -208,7 +244,7 @@ def _one_unique_role_suggestion(
 
 
 def run_cascade(
-    stages: Sequence[Stage], profile: SheetProfile
+    stages: Sequence[Stage], profile: SheetProfile, language: str = "en"
 ) -> tuple[dict[int, ColumnDecision], list[Notice], bool]:
     """Classify every column of `profile`.
 
@@ -239,7 +275,7 @@ def run_cascade(
         evaluate = _agreement_outcomes if isinstance(stage, AgreementStage) else _classifier_outcomes
         started = time.perf_counter()
         try:
-            outcomes = evaluate(stage, subset)
+            outcomes = evaluate(stage, subset, language)
         except ModelNotInstalledError as error:
             logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
             logger.warning("cascade stage %s skipped (%s): %s", stage.name, type(error).__name__, error)
@@ -260,8 +296,19 @@ def run_cascade(
             unreachable = isinstance(error, ModelUnavailableError | ModelTimeoutError)
             break
         logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
-        outcomes = _suppress_retail_price(outcomes)
         remaining_by_index = {column.index: column for column in remaining}
+        outcomes = _reject_numeric_currency(outcomes, remaining_by_index)
+        has_cost = any(decision.role is ColumnRole.COST_PRICE for decision in decisions.values()) or any(
+            item.role is ColumnRole.COST_PRICE for outcome in outcomes.values() for item in outcome.proposals
+        )
+        has_product_col = any(
+            decision.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION) for decision in decisions.values()
+        ) or any(
+            item.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION)
+            for outcome in outcomes.values()
+            for item in outcome.proposals
+        )
+        outcomes = _suppress_retail_price(outcomes, promote_to_cost=(not has_cost and has_product_col))
         for role in _UNIQUE_ROLES:
             role_settled = any(decision.role is role for decision in decisions.values())
             outcomes, contested[role] = _one_unique_role_suggestion(

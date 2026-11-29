@@ -1,0 +1,9 @@
+{
+  "title": "Pricor redesign: three directions",
+  "brief": "Redesign for a non-technical store owner or admin employee (50-65 years old) who loads weekly supplier price lists. Same four clickable screens per direction: home (what went up, question box, load button, matches to confirm), loading a known supplier's list with one confirmation question, the remito to sign, and the answer to a natural-language question. Spanish only, 18px+ base, 1366x768 first.",
+  "artboards": [
+    { "file": "01-cinta-evolucionada.html", "title": "Evolved tape", "tradeoff": "Keeps today's adding-machine identity and shows the most data per screen; denser, with top tabs and a two-column home that asks a bit more reading", "width": 1366, "height": 1100 },
+    { "file": "02-talonario.html", "title": "Order-book form (talonario)", "tradeoff": "One linear column of familiar paper forms (stubs, remito, signature line): the least ambiguous path, but more scrolling and less at a glance", "width": 1366, "height": 1500 },
+    { "file": "03-sereno.html", "title": "Calm (Apple-like)", "tradeoff": "Largest type, a search-first home and grouped cards with plenty of space; the calmest and most modern feel, but it drops the current identity and fits less on a 768px-tall screen. Buttons: pill style with 12px radius and 50px height", "width": 1366, "height": 1100 }
+  ]
+}

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricor — Talonario</title>
+<style>
+:root{
+  --desk:#e9e4d6;--sheet:#fffdf6;--stub:#f6f0de;--ink:#1d2a4d;--blue:#1f3a8a;--blue-bg:#eef2fb;--muted:#5a5446;--rule:#d8cfb8;--rule-strong:#a89c7d;
+  --red:#a3161d;--green:#1f5c43;--green-bg:#e8f3ec;--amber:#7a5000;--amber-bg:#fbf3da;
+  --ui:system-ui,"Segoe UI",sans-serif;--serif:ui-serif,Georgia,"Times New Roman",serif;--fig:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{font-size:112.5%}
+body{margin:0;background:var(--desk);color:var(--ink);font:1rem/1.55 var(--ui)}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.fig{font-family:var(--fig);font-variant-numeric:tabular-nums}
+.up{color:var(--red)}.down{color:var(--green)}
+
+header{display:flex;align-items:center;justify-content:space-between;max-width:900px;margin:0 auto;padding:22px 24px}
+.brand{font-family:var(--serif);font-size:1.7rem;font-weight:700;color:var(--blue)}
+.menu{display:flex;gap:6px}
+.menu button{border:1px solid transparent;background:none;padding:8px 14px;border-radius:6px}
+.menu button:hover{border-color:var(--rule-strong)}
+
+main{max-width:900px;margin:0 auto;padding:0 24px 130px}
+/* sheet with a perforated stub */
+.sheet{display:grid;grid-template-columns:120px 1fr;background:var(--sheet);box-shadow:0 1px 2px rgba(60,50,20,.12),0 8px 24px rgba(60,50,20,.08);margin-bottom:22px}
+.stub{background:var(--stub);border-right:2px dashed var(--rule-strong);padding:22px 14px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;display:flex;flex-direction:column;gap:6px}
+.stub b{font-family:var(--fig);font-size:1.6rem;color:var(--blue);letter-spacing:0}
+.body{padding:26px 30px}
+h1{font-family:var(--serif);font-size:2rem;line-height:1.2;font-weight:700}
+h1:focus{outline:none}
+h2{font-family:var(--serif);font-size:1.35rem;font-weight:700;margin-bottom:10px}
+.lede{color:var(--muted);margin-top:6px;font-size:1.05rem}
+.field{border-bottom:1px solid var(--rule-strong);padding:8px 0;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.field label,.field .k{font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:2px solid var(--blue);background:var(--sheet);color:var(--blue);padding:14px 24px;font-size:1.05rem;font-weight:650;border-radius:8px;min-height:56px}
+.btn:hover{background:var(--blue-bg)}
+.btn:active{transform:translateY(1px)}
+.btn--primary{background:var(--blue);color:#fff}
+.btn--primary:hover{background:#18306f}
+.btn--green{background:var(--green);border-color:var(--green);color:#fff}
+.btn--full{width:100%;font-size:1.25rem;min-height:70px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{border:0;background:none;padding:6px 0;text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+
+/* ask */
+.ask{display:grid;gap:10px}
+.ask label{font-family:var(--serif);font-size:1.35rem;font-weight:700}
+.ask .row{display:flex;gap:10px}
+.ask input{flex:1;font:inherit;font-size:1.15rem;padding:16px;border:0;border-bottom:2px solid var(--blue);background:var(--blue-bg);border-radius:6px 6px 0 0}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.examples button{border:1px dashed var(--rule-strong);background:none;border-radius:6px;padding:6px 12px;font-size:.9rem}
+.examples button:hover{border-style:solid;border-color:var(--blue)}
+
+/* slips */
+.slip{display:grid;grid-template-columns:1fr auto auto;gap:18px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.slip:last-child{border-bottom:0}
+.slip small{display:block;color:var(--muted);font-size:.85rem}
+.big-num{font-family:var(--fig);font-size:2.4rem;line-height:1;color:var(--blue)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:14px 0 4px;border:1px solid var(--rule)}
+.kpis div{padding:14px 16px;border-right:1px solid var(--rule)}
+.kpis div:last-child{border-right:0}
+.kpis span{display:block;font-size:.9rem;color:var(--muted)}
+.callout{background:var(--amber-bg);border:1px solid #d9b866;border-radius:8px;padding:16px 18px;display:flex;gap:16px;align-items:center;justify-content:space-between}
+
+/* form question */
+.q h2{font-size:1.7rem;line-height:1.25;margin:8px 0 16px}
+.sample{border:1px solid var(--rule);background:var(--stub);padding:14px 16px;border-radius:6px;display:flex;justify-content:space-between;font-size:1.1rem;margin-bottom:20px}
+.boxes{display:grid;gap:12px}
+.box{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;text-align:left;background:var(--sheet);border:2px solid var(--rule-strong);border-radius:8px;padding:18px 20px}
+.box:hover{border-color:var(--blue)}
+.box .tick{width:30px;height:30px;border:2px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-weight:800;color:transparent}
+.box[aria-pressed="true"]{border-color:var(--blue);background:var(--blue-bg)}
+.box[aria-pressed="true"] .tick{color:var(--blue);border-color:var(--blue)}
+.box strong{font-size:1.15rem;display:block}
+.box em{font-style:normal;font-size:.9rem;color:var(--green)}
+.box .res{font-family:var(--fig);font-size:1.1rem}
+.foot{display:flex;gap:14px;align-items:center;margin-top:24px}
+.foot .saved{margin-left:auto;color:var(--muted);font-size:.9rem}
+.recognized{border-left:4px solid var(--green);background:var(--green-bg);padding:12px 16px;margin-bottom:18px}
+
+/* remito */
+.remito-head{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 24px;margin:16px 0 20px}
+.items{width:100%;border-collapse:collapse;margin-top:6px}
+.items td{padding:9px 0;border-bottom:1px solid var(--rule)}
+.items td.r{text-align:right;font-family:var(--fig);font-size:1.1rem}
+.items tr.sep td{border-bottom:2px solid var(--ink);font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-top:20px}
+.pill{font-size:.78rem;padding:2px 8px;border-radius:999px;background:var(--amber-bg);color:var(--amber);border:1px solid #d9b866;margin-left:6px}
+.signature{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;margin-top:30px}
+.sigline{border-top:1px solid var(--ink);padding-top:6px;font-size:.85rem;color:var(--muted);position:relative;min-height:70px}
+.stamp{position:absolute;left:20px;bottom:24px;border:3px double var(--green);color:var(--green);font-family:var(--fig);font-weight:800;letter-spacing:.12em;padding:6px 14px;transform:rotate(-6deg);display:none}
+.signed .stamp{display:block}
+.signed [data-sign]{display:none}
+.after{display:none;margin-top:22px;gap:12px;flex-wrap:wrap}
+.signed .after{display:flex}
+
+/* answer */
+.answer-big{font-family:var(--serif);font-size:1.7rem;line-height:1.3}
+.answer-big .fig{font-size:1.6rem}
+.src{width:100%;border-collapse:collapse;margin-top:12px}
+.src th{text-align:left;font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);border-bottom:2px solid var(--ink);padding:6px 6px}
+.src td{padding:11px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+.src td.r,.src th.r{text-align:right}
+.src tr.best td{background:var(--green-bg)}
+.ok{font-size:.78rem;color:var(--green)}
+.mini{border:1px solid var(--blue);background:var(--sheet);color:var(--blue);border-radius:6px;padding:3px 12px;font-size:.85rem;margin-right:4px}
+
+.mock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;padding:6px;display:flex;gap:4px;font-size:.8rem;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.mock span{padding:8px 10px;opacity:.7}
+.mock button{border:0;background:none;color:#fff;padding:8px 12px;border-radius:999px}
+.mock button[aria-current="true"]{background:#fff;color:#111}
+@media (max-width:640px){.sheet{grid-template-columns:1fr}.stub{border-right:0;border-bottom:2px dashed var(--rule-strong);flex-direction:row;align-items:center}.remito-head,.kpis{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Pricor</div>
+  <nav class="menu" aria-label="Principal">
+    <button data-go="inicio">Inicio</button><button>Proveedores</button><button>Salidas</button><button>Ajustes</button>
+  </nav>
+</header>
+
+<main>
+<!-- 1 INICIO -->
+<section data-screen="inicio">
+  <div class="sheet"><div class="stub">Semana<b>48</b>del 25/11</div>
+    <div class="body">
+      <h1 tabindex="-1">Buenos días. Esta semana subieron 48 productos.</h1>
+      <p class="lede">Cargó la lista de Bulonera Rosario (hoy) y la de Distribución Masiva (ayer).</p>
+      <div class="kpis">
+        <div><b class="big-num up">48</b><span>subieron</span></div>
+        <div><b class="big-num down">3</b><span>bajaron</span></div>
+        <div><b class="big-num">6</b><span>nuevos</span></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn--primary btn--full" data-go="carga" style="margin-bottom:22px">＋ Cargar una lista nueva</button>
+
+  <div class="sheet"><div class="stub">Consulta</div>
+    <form class="body ask" data-go-submit="respuesta">
+      <label for="q1">Pregúntele a sus listas</label>
+      <div class="row"><input id="q1" placeholder="Por ejemplo: ¿dónde me conviene comprar la cinta aisladora?"><button class="btn btn--primary" type="submit">Preguntar</button></div>
+      <div class="examples"><button type="button" data-go="respuesta">¿Dónde me conviene comprar la cinta aisladora?</button><button type="button">¿Qué subió más de 10%?</button></div>
+    </form>
+  </div>
+
+  <div class="callout" style="margin-bottom:22px">
+    <p><strong>12 productos parecen iguales en otros proveedores.</strong><br>Si los confirma, puede comparar precios entre proveedores.</p>
+    <button class="btn">Revisar</button>
+  </div>
+
+  <div class="sheet"><div class="stub">Lo que más subió</div>
+    <div class="body">
+      <div class="slip"><span>Cinta aisladora 19 mm × 20 m<small>Distribución Masiva · antes $ 1.050</small></span><span class="fig">$ 1.239</span><span class="fig up">+18,0 %</span></div>
+      <div class="slip"><span>Llave térmica bipolar 2×25 A<small>Bulonera Rosario · antes $ 14.200</small></span><span class="fig">$ 15.904</span><span class="fig up">+12,0 %</span></div>
+      <div class="slip"><span>Tarugo nylon 8 mm × 100<small>Bulonera Rosario · antes $ 2.300</small></span><span class="fig">$ 2.553</span><span class="fig up">+11,0 %</span></div>
+      <p style="margin-top:12px"><button class="link">Ver todos los cambios de la semana</button></p>
+    </div>
+  </div>
+</section>
+
+<!-- 2 CARGA -->
+<section data-screen="carga" hidden>
+  <div class="sheet"><div class="stub">Hoja<b>2</b>de 3</div>
+    <div class="body q">
+      <div class="recognized"><strong>Bulonera Rosario.</strong> Ya conocemos esta lista: la leímos igual que la del 25/10. Solo quedan 2 preguntas.</div>
+      <p class="lede" style="margin:0">Pregunta 1 de 2</p>
+      <h1 tabindex="-1" style="font-size:1.7rem">¿Los precios de esta lista ya incluyen IVA?</h1>
+      <p class="lede" style="margin:10px 0 8px">Un producto de su lista, como ejemplo:</p>
+      <div class="sample"><span>Tornillo autoperforante 8×1" caja × 100</span><span class="fig">$ 4.850,00</span></div>
+      <div class="boxes" role="group" aria-label="Respuesta">
+        <button class="box" aria-pressed="false" data-choice><span class="tick" aria-hidden="true">✓</span><span><strong>No, son sin IVA</strong><em>Así lo respondió la vez pasada</em></span><span class="res">costo $ 4.850,00</span></button>
+        <button class="box" aria-pressed="false" data-choice><span class="tick" aria-hidden="true">✓</span><span><strong>Sí, ya incluyen IVA</strong></span><span class="res">costo $ 4.008,26</span></button>
+      </div>
+      <p style="margin-top:14px;color:var(--muted)">¿No está seguro? <button class="link">Lo consulto y sigo después</button></p>
+      <div class="foot">
+        <button class="btn" data-go="inicio">Volver</button>
+        <button class="btn btn--primary" data-next disabled data-go="remito">Siguiente</button>
+        <span class="saved">Se guarda solo</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 REMITO -->
+<section data-screen="remito" hidden>
+  <div class="sheet" id="receipt"><div class="stub">Remito<b>0042</b>Hoja 3 de 3</div>
+    <div class="body">
+      <h1 tabindex="-1">Remito de carga</h1>
+      <div class="remito-head">
+        <div class="field"><span class="k">Proveedor</span><span>Bulonera Rosario</span></div>
+        <div class="field"><span class="k">Fecha</span><span class="fig">25/11/2026</span></div>
+        <div class="field"><span class="k">Compara con</span><span class="fig">25/10/2026</span></div>
+      </div>
+      <table class="items">
+        <tr class="sep"><td colspan="2">Productos</td></tr>
+        <tr><td>Leídos de la lista</td><td class="r">312</td></tr>
+        <tr><td>Listos para usar</td><td class="r">298</td></tr>
+        <tr><td>Para revisar <span class="pill">no se exportan todavía</span></td><td class="r">14</td></tr>
+        <tr class="sep"><td colspan="2">Qué cambió</td></tr>
+        <tr><td>Subieron · en promedio +6,2 %</td><td class="r up">41</td></tr>
+        <tr><td>Bajaron</td><td class="r down">3</td></tr>
+        <tr><td>Nuevos</td><td class="r">5</td></tr>
+        <tr><td>Ya no están</td><td class="r">2</td></tr>
+        <tr class="sep"><td colspan="2">Tomamos como cierto</td></tr>
+        <tr><td>Precios sin IVA</td><td class="r"><button class="link">Cambiar</button></td></tr>
+        <tr><td>Precio por la presentación de la lista (caja, bolsa o unidad)</td><td class="r"><button class="link">Cambiar</button></td></tr>
+        <tr><td>Moneda: pesos argentinos</td><td class="r"><button class="link">Cambiar</button></td></tr>
+      </table>
+      <div class="signature">
+        <div class="sigline">Conforme
+          <span class="stamp">FIRMADO · 25/11</span>
+        </div>
+        <button class="btn btn--green" data-sign style="min-width:240px">Firmar y guardar</button>
+      </div>
+      <p style="margin-top:12px"><button class="link">Ver el detalle fila por fila</button></p>
+      <div class="after">
+        <button class="btn btn--primary">↓ Descargar para mi sistema (Tango)</button>
+        <button class="btn" data-go="inicio">Volver al inicio</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 RESPUESTA -->
+<section data-screen="respuesta" hidden>
+  <div class="sheet"><div class="stub">Consulta<b>?</b></div>
+    <div class="body">
+      <p class="lede" style="margin:0 0 10px">Usted preguntó: “¿Dónde me conviene comprar la cinta aisladora?”</p>
+      <h1 tabindex="-1" class="answer-big">En <strong>Ferretera del Litoral</strong>, a <span class="fig">$ 1.120</span> por unidad.</h1>
+      <p class="lede">Son <span class="fig">$ 119</span> menos (−9,6 %) que en Distribución Masiva. La lista de Ferretera del Litoral es del 18/11 (hace 8 días).</p>
+      <h2 style="margin-top:24px">De dónde sale</h2>
+      <table class="src">
+        <thead><tr><th>Proveedor</th><th>Cómo lo llama</th><th class="r">Costo sin IVA</th><th>Origen</th></tr></thead>
+        <tbody>
+          <tr class="best"><td>Ferretera del Litoral</td><td>Cinta aisladora 19mm 20mts negra<br><span class="ok">✓ mismo producto</span></td><td class="r fig">$ 1.120</td><td>Lista 18/11, fila 88</td></tr>
+          <tr><td>Distribución Masiva</td><td>CINTA AISL. 19MM X 20M<br><span class="ok">✓ mismo producto</span></td><td class="r fig">$ 1.239</td><td>Lista 24/11, fila 214</td></tr>
+          <tr><td>Bulonera Rosario</td><td>Cinta aislante PVC 20 m <span class="pill">posible</span><br><span style="font-size:.85rem">¿Es el mismo? <button class="mini">Sí</button><button class="mini">No</button></span></td><td class="r fig">$ 1.310</td><td>Lista 25/11, fila 57</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:14px;color:var(--muted);font-size:.9rem">Respondo solo con sus listas cargadas. No busco precios en internet.</p>
+      <div class="foot"><button class="btn" data-go="inicio">← Volver al inicio</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="mock" role="navigation" aria-label="Pantallas del mockup (no es parte del diseño)">
+  <span>Mockup:</span>
+  <button data-go="inicio" data-mock="inicio" aria-current="true">1 Inicio</button>
+  <button data-go="carga" data-mock="carga">2 Cargar lista</button>
+  <button data-go="remito" data-mock="remito">3 Remito</button>
+  <button data-go="respuesta" data-mock="respuesta">4 Respuesta</button>
+</div>
+<script>
+const screens=[...document.querySelectorAll('[data-screen]')];
+function go(id){
+  screens.forEach(s=>s.hidden=s.dataset.screen!==id);
+  document.querySelectorAll('[data-mock]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.mock===id)));
+  window.scrollTo(0,0);
+  const h=document.querySelector('[data-screen="'+id+'"] h1');if(h)h.focus();
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-choice]');
+  if(c){document.querySelectorAll('[data-choice]').forEach(x=>x.setAttribute('aria-pressed',String(x===c)));document.querySelector('[data-next]').disabled=false;return;}
+  if(e.target.closest('[data-sign]')){document.getElementById('receipt').classList.add('signed');return;}
+  const g=e.target.closest('[data-go]');
+  if(g&&!g.disabled){if(g.dataset.go==='carga')document.getElementById('receipt').classList.remove('signed');go(g.dataset.go);}
+});
+document.querySelectorAll('[data-go-submit]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();go(f.dataset.goSubmit);}));
+</script>
+</body>
+</html>

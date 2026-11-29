@@ -58,6 +58,9 @@ const RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^(.+): (.+) is empty$/, (column, roleName) => `${column}: ${role(roleName)} está vacío`],
   [/^(.+): conditional quantity discount '([^']*)' cannot be applied to a unit cost$/, (column, value) => `${column}: el descuento por cantidad condicional '${value}' no se puede aplicar a un costo unitario`],
   [/^(.+): unreadable discount: '([^']*)'$/, (column, value) => `${column}: descuento ilegible: '${value}'`],
+  [/^retail price is not used to compute unit cost$/, () => "el precio de venta sugerido no se usa para calcular el costo unitario"],
+  [/^quantity discount: its values depend on how much is bought, so no stage settles it as a discount$/, () => "descuento por cantidad: sus valores dependen de cuánto se compra, así que no se aplica automáticamente"],
+  [/^no keyword in the header and the values match no role$/, () => "el título no coincide con ninguna palabra clave y los valores no corresponden a un rol conocido"],
 ];
 
 export function localizeServerText(text: string, language: Language): string {
@@ -136,6 +139,10 @@ export function describeError(error: { code: string; message: string }, language
   }
   if (error.message === "the PDF has no readable price table" || error.message === "the PDF has no table") {
     return "No se encontró una tabla de precios legible en este PDF.";
+  }
+  const encryptedMatch = /^(.+) is encrypted \(password-protected\); remove the password first$/i.exec(error.message);
+  if (encryptedMatch) {
+    return `El archivo «${encryptedMatch[1]}» está protegido con contraseña. Ábralo en Excel, quítele la contraseña y vuelva a cargarlo.`;
   }
   if (error.message.startsWith("cannot read the PDF")) {
     return "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.";

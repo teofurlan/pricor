@@ -37,7 +37,6 @@ async function startImport() {
   await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
   await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Emilio");
   await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Confirm columns" }));
 }
 
 const fxQuestion = question({
@@ -93,6 +92,9 @@ describe("ImportWizard: currency conversion", () => {
     await userEvent.click(screen.getByRole("button", { name: "Use this rate" }));
     expect(api.setManualRate).toHaveBeenCalledWith("s1", "1420,5");
 
+    // The remito names the typed rate among the assumptions; the rows show where it came from.
+    expect(await screen.findByText("Exchange rate: 1 USD = 1,420.5 ARS")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     expect(await screen.findByText("1 USD = 1,420.5 ARS")).toBeInTheDocument();
     expect(screen.getByText("Typed by you")).toBeInTheDocument();
     expect(screen.getByText("3,551.25 ARS")).toBeInTheDocument();
@@ -120,7 +122,7 @@ describe("ImportWizard: currency conversion", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Get the live rate again" }));
 
     expect(api.refreshRate).toHaveBeenCalledWith("s1");
-    expect(await screen.findByText("1 USD = 1,535 ARS")).toBeInTheDocument();
+    expect(await screen.findByText("Exchange rate: 1 USD = 1,535 ARS")).toBeInTheDocument();
   });
 
   it("reloads the preview after the rate is changed on the preview step", async () => {
@@ -134,7 +136,8 @@ describe("ImportWizard: currency conversion", () => {
       preview: vi.fn().mockResolvedValueOnce(page("3551.25")).mockResolvedValue(page("3750.00")),
     });
     renderWithI18n(<ImportWizard api={api} />);
-    await startImport(); // a ready import goes straight to the preview
+    await startImport(); // a ready import goes straight to the remito
+    await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     expect(await screen.findByText("3,551.25 ARS")).toBeInTheDocument();
     expect(screen.queryByText("Preview updated with the new rate.")).toBeNull();
 
@@ -153,6 +156,7 @@ describe("ImportWizard: currency conversion", () => {
     });
     renderWithI18n(<ImportWizard api={api} />);
     await startImport();
+    await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     await userEvent.click(await screen.findByRole("button", { name: "Get the live rate again" }));
 
     expect(api.refreshRate).toHaveBeenCalledWith("s1");

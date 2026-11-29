@@ -8,42 +8,52 @@ export interface StepItem {
   locked?: boolean;
 }
 
-const LABELS: Record<StepId, TextKey> = {
-  upload: "step.upload",
-  header: "step.header",
-  columns: "step.columns",
-  questions: "step.questions",
-  preview: "step.preview",
-  format: "step.format",
-  approve: "step.approve",
-};
+/** What the user sees: three stages, however many technical steps sit behind them. */
+const STAGES: { label: TextKey; steps: StepId[] }[] = [
+  { label: "stage.file", steps: ["upload"] },
+  { label: "stage.questions", steps: ["header", "columns", "questions"] },
+  { label: "stage.sign", steps: ["preview", "format", "approve"] },
+];
 
-/** The route of the import. Finished steps can be revisited unless locked; later ones cannot be skipped to. */
+/** The step a finished stage takes the user back to. */
+const LANDING: Record<number, StepId> = { 0: "upload", 1: "questions", 2: "preview" };
+
+/** Progress through the import in three stages. Finished stages can be revisited unless locked; later ones cannot be skipped to. */
 export function Stepper({ steps, onSelect }: { steps: StepItem[]; onSelect(id: StepId): void }) {
   const { t } = useI18n();
+  const stages = STAGES.map((stage, position) => {
+    const inside = steps.filter((step) => stage.steps.includes(step.id));
+    const state: StepItem["state"] = inside.some((step) => step.state === "current")
+      ? "current"
+      : inside.length > 0 && inside.every((step) => step.state === "done")
+        ? "done"
+        : "upcoming";
+    const locked = state === "done" && inside.every((step) => step.locked);
+    const landing = inside.find((step) => step.id === LANDING[position] && !step.locked) ?? [...inside].reverse().find((step) => !step.locked);
+    return { label: stage.label, state, locked, landing: landing?.id ?? LANDING[position] };
+  });
+  const position = Math.max(1, stages.findIndex((stage) => stage.state === "current") + 1);
   return (
-    <nav aria-label={t("step.nav")}>
-      <ol className="stepper">
-        {steps.map((step, position) => (
+    <nav aria-label={t("step.position", { n: position })}>
+      <ol className="progress">
+        {stages.map((stage) => (
           <li
-            key={step.id}
-            className={`stepper__item stepper__item--${step.state}`}
-            aria-current={step.state === "current" ? "step" : undefined}
-            title={step.locked ? t("step.lockedHint") : undefined}
+            key={stage.label}
+            className={`progress__item progress__item--${stage.state}`}
+            aria-current={stage.state === "current" ? "step" : undefined}
+            title={stage.locked ? t("step.lockedHint") : undefined}
           >
-            <span className="stepper__index" aria-hidden="true">
-              {step.state === "done" ? "✓" : position + 1}
-            </span>
-            {step.locked ? (
-              <span className="stepper__label">
-                {t(LABELS[step.id])} <span className="stepper__lock">{t("step.locked")}</span>
+            <span className="progress__bar" aria-hidden="true" />
+            {stage.locked ? (
+              <span className="progress__label">
+                {t(stage.label)} <span className="progress__lock">{t("step.locked")}</span>
               </span>
-            ) : step.state === "done" ? (
-              <button type="button" className="stepper__link" onClick={() => onSelect(step.id)}>
-                {t(LABELS[step.id])}
+            ) : stage.state === "done" ? (
+              <button type="button" className="progress__link" onClick={() => onSelect(stage.landing)}>
+                {t(stage.label)}
               </button>
             ) : (
-              <span className="stepper__label">{t(LABELS[step.id])}</span>
+              <span className="progress__label">{t(stage.label)}</span>
             )}
           </li>
         ))}

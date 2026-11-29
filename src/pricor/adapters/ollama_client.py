@@ -8,6 +8,7 @@ module only parses it, the adapters validate it.
 
 import base64
 import json
+import logging
 import time
 import urllib.error
 import urllib.request
@@ -21,10 +22,15 @@ from pricor.ports.model_errors import (
     ModelUnavailableError,
 )
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_BASE_URL = "http://localhost:11434"
 DEFAULT_MODEL = "gemma4:e4b"
 DEFAULT_TIMEOUT_SECONDS = 180.0
+DEFAULT_MAX_5XX_RETRIES = 1
+DEFAULT_RETRY_BACKOFF_SECONDS = 1.0
 _MAX_RESPONSE_BYTES = 4_000_000
+_MAX_ERROR_BODY_BYTES = 512
 
 # (url, request body, timeout seconds) -> raw response body
 Transport = Callable[[str, bytes, float], bytes]
@@ -47,6 +53,8 @@ class OllamaClient:
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         transport: Transport = urllib_transport,
         think: bool = False,
+        max_5xx_retries: int = DEFAULT_MAX_5XX_RETRIES,
+        retry_backoff_seconds: float = DEFAULT_RETRY_BACKOFF_SECONDS,
     ):
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -54,6 +62,8 @@ class OllamaClient:
         self._transport = transport
         # Gemma 4 can reason before answering; structured extraction does not need it.
         self.think = think
+        self.max_5xx_retries = max(0, max_5xx_retries)
+        self.retry_backoff_seconds = max(0.0, retry_backoff_seconds)
 
     def chat_json(self, system: str, user: str, schema: dict[str, Any]) -> ChatReply:
         """Send one chat turn and return the JSON object the model produced."""
@@ -96,26 +106,65 @@ class OllamaClient:
         return ChatReply(self._parse(raw), latency)
 
     def _send(self, url: str, body: bytes) -> bytes:
-        try:
-            return self._transport(url, body, self.timeout)
-        except TimeoutError as error:
-            raise ModelTimeoutError(f"the model did not answer within {self.timeout:g}s") from error
-        except urllib.error.HTTPError as error:
-            raise ModelUnavailableError(
-                f"the model server answered HTTP {error.code}: {error.reason}"
-            ) from error
-        except urllib.error.URLError as error:
-            if isinstance(error.reason, TimeoutError):
+        for attempt in range(self.max_5xx_retries + 1):
+            try:
+                return self._transport(url, body, self.timeout)
+            except TimeoutError as error:
                 raise ModelTimeoutError(
                     f"the model did not answer within {self.timeout:g}s"
                 ) from error
-            raise ModelUnavailableError(
-                f"cannot reach the model server at {self.base_url}: {error.reason}"
-            ) from error
-        except OSError as error:
-            raise ModelUnavailableError(
-                f"cannot reach the model server at {self.base_url}: {error}"
-            ) from error
+            except urllib.error.HTTPError as error:
+                detail = self._read_http_error_detail(error)
+                if 500 <= error.code < 600 and attempt < self.max_5xx_retries:
+                    logger.warning(
+                        "Ollama returned HTTP %s (%s); retrying once%s",
+                        error.code,
+                        error.reason,
+                        f": {detail}" if detail else "",
+                    )
+                    if self.retry_backoff_seconds > 0:
+                        time.sleep(self.retry_backoff_seconds)
+                    continue
+                suffix = f" ({detail})" if detail else ""
+                raise ModelUnavailableError(
+                    f"the model server answered HTTP {error.code}: {error.reason}{suffix}"
+                ) from error
+            except urllib.error.URLError as error:
+                if isinstance(error.reason, TimeoutError):
+                    raise ModelTimeoutError(
+                        f"the model did not answer within {self.timeout:g}s"
+                    ) from error
+                raise ModelUnavailableError(
+                    f"cannot reach the model server at {self.base_url}: {error.reason}"
+                ) from error
+            except OSError as error:
+                raise ModelUnavailableError(
+                    f"cannot reach the model server at {self.base_url}: {error}"
+                ) from error
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _read_http_error_detail(error: urllib.error.HTTPError) -> str:
+        if error.fp is None:
+            return ""
+        try:
+            raw = error.read(_MAX_ERROR_BODY_BYTES)
+        except Exception:
+            return ""
+        if not raw:
+            return ""
+        text = raw.decode("utf-8", errors="replace").strip()
+        if not text:
+            return ""
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            return text[:200]
+        if isinstance(payload, dict):
+            msg = payload.get("error")
+            if isinstance(msg, str) and msg.strip():
+                return msg.strip()[:200]
+        return text[:200]
 
     @staticmethod
     def _parse(raw: bytes) -> dict[str, Any]:

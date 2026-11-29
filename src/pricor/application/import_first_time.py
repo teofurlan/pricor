@@ -412,7 +412,19 @@ class ImportFirstTime:
         data_indexes = profile.indexes_of(RowClass.DATA)
         if profile.header_row is not None:
             data_indexes = [idx for idx in data_indexes if idx > profile.header_row]
-        sampled_indexes = data_indexes[:limit]
+        price_col = self._sample_price_column(session)
+        if price_col is not None:
+            priced = [
+                idx
+                for idx in data_indexes
+                if price_col < len(session.rows[idx])
+                and session.rows[idx][price_col] is not None
+                and str(session.rows[idx][price_col]).strip() != ""
+            ]
+            unpriced = [idx for idx in data_indexes if idx not in set(priced)]
+            sampled_indexes = (priced + unpriced)[:limit]
+        else:
+            sampled_indexes = data_indexes[:limit]
         rows = [
             [
                 display(session.rows[idx][i])
@@ -423,6 +435,13 @@ class ImportFirstTime:
             for idx in sampled_indexes
         ]
         return {"header": header, "rows": rows}
+
+    @staticmethod
+    def _sample_price_column(session: ImportSession) -> int | None:
+        for column in session.columns:
+            if column.role is ColumnRole.COST_PRICE:
+                return column.index
+        return None
 
     def approve(self, session_id: str) -> ImportSession:
         session = self._repository.get(session_id)
@@ -558,7 +577,9 @@ class ImportFirstTime:
     def _classify(self, session: ImportSession) -> None:
         if not session.profile.columns:
             raise InvalidInputError("the sheet has no data columns")
-        session.decisions, notices, unreachable = run_cascade(self._stages, session.profile)
+        session.decisions, notices, unreachable = run_cascade(
+            self._stages, session.profile, language=session.language
+        )
         session.notices = [*session.source_notices, *notices]
         session.model_unreachable = unreachable
         session.header_confirmed = True

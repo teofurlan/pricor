@@ -41,20 +41,11 @@ export function setStoredLanguage(language: Language): void {
   }
 }
 
+/**
+ * Spanish only for now: neither a stored choice nor the browser language changes it.
+ * The English dictionary stays in code, and `initialLanguage` still selects it explicitly.
+ */
 export function detectLanguage(): Language {
-  const stored = getStoredLanguage();
-  if (stored) return stored;
-
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.language === "string") {
-      if (navigator.language.startsWith("en")) {
-        return "en";
-      }
-    }
-  } catch {
-    // blocked or unavailable navigator falls back to Spanish
-  }
-
   return "es";
 }
 

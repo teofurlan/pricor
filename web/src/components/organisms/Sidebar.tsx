@@ -1,0 +1,161 @@
+import { useI18n } from "../../i18n";
+
+/** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
+export type ShellView = "home" | "upload";
+
+export interface SidebarProps {
+  view: ShellView;
+  onNavigate(view: ShellView): void;
+  /** When omitted, the item is not shown: only working destinations appear. */
+  onOpenFormat?: () => void;
+  formatHint?: string;
+  onOpenNotes?: () => void;
+  notesCount?: number;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+function IconHome() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5.5 9.5V20h13V9.5" />
+    </svg>
+  );
+}
+
+function IconUpload() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" />
+      <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+    </svg>
+  );
+}
+
+function IconFormat() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 4v16M3 10h18" />
+    </svg>
+  );
+}
+
+function IconNotes() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 3h9l5 5v13H6z" />
+      <path d="M15 3v5h5M9 12h6M9 16h4" />
+    </svg>
+  );
+}
+
+function IconToggle({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+      {collapsed ? <path d="m13 9 3 3-3 3" /> : <path d="m16 9-3 3 3 3" />}
+    </svg>
+  );
+}
+
+export function Sidebar({
+  view,
+  onNavigate,
+  onOpenFormat,
+  formatHint,
+  onOpenNotes,
+  notesCount = 0,
+  collapsed = false,
+  onToggleCollapse,
+}: SidebarProps) {
+  const { t } = useI18n();
+  const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
+  const formatLabel = formatHint ? `${t("nav.format")} ${formatHint}` : t("nav.format");
+  const notesLabel = notesCount > 0 ? `${t("nav.notes")} ${t("nav.notesCount", { count: notesCount })}` : t("nav.notes");
+
+  return (
+    <nav className={`sidebar${collapsed ? " sidebar--collapsed" : ""}`} aria-label={t("nav.label")}>
+      <div className="sidebar__head">
+        <div className="sidebar__brand">{t("app.name")}</div>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            className="sidebar__toggle"
+            aria-expanded={!collapsed}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            onClick={onToggleCollapse}
+          >
+            <IconToggle collapsed={collapsed} />
+          </button>
+        )}
+      </div>
+      <ul className="sidebar__nav">
+        <li>
+          <button
+            type="button"
+            className="sidebar__item"
+            aria-current={view === "home" ? "page" : undefined}
+            aria-label={collapsed ? t("nav.home") : undefined}
+            title={collapsed ? t("nav.home") : undefined}
+            onClick={() => onNavigate("home")}
+          >
+            <IconHome />
+            <span className="sidebar__text">{t("nav.home")}</span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            className="sidebar__item"
+            aria-current={view === "upload" ? "page" : undefined}
+            aria-label={collapsed ? t("nav.upload") : undefined}
+            title={collapsed ? t("nav.upload") : undefined}
+            onClick={() => onNavigate("upload")}
+          >
+            <IconUpload />
+            <span className="sidebar__text">{t("nav.upload")}</span>
+          </button>
+        </li>
+        {onOpenFormat && (
+          <li>
+            <button
+              type="button"
+              className="sidebar__item"
+              aria-label={collapsed ? formatLabel : undefined}
+              title={collapsed ? formatLabel : undefined}
+              onClick={onOpenFormat}
+            >
+              <IconFormat />
+              <span className="sidebar__text">
+                {t("nav.format")}
+                {formatHint && <>{" "}<span className="sidebar__hint">{formatHint}</span></>}
+              </span>
+            </button>
+          </li>
+        )}
+        {onOpenNotes && (
+          <li>
+            <button
+              type="button"
+              className="sidebar__item"
+              aria-label={collapsed ? notesLabel : undefined}
+              title={collapsed ? notesLabel : undefined}
+              onClick={onOpenNotes}
+            >
+              <IconNotes />
+              <span className="sidebar__text">
+                {t("nav.notes")}
+                {notesCount > 0 && <>{" "}<span className="sidebar__hint">{t("nav.notesCount", { count: notesCount })}</span></>}
+              </span>
+            </button>
+          </li>
+        )}
+      </ul>
+      <p className="sidebar__private">{t("nav.private")}</p>
+    </nav>
+  );
+}

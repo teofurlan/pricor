@@ -95,6 +95,7 @@ from pricor.application.cascade import (
 from pricor.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
@@ -376,6 +377,7 @@ def database_dependencies(
         use_case,
         web_dist=web_dist,
         reports=reports,
+        activity=RecentActivity(database.history),
         memory=memory,
         memory_top_k=shared.memory_top_k,
         question_helper=GemmaQuestionHelper(client),

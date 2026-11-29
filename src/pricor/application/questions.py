@@ -147,7 +147,6 @@ _OPTIONS: dict[ParameterId, tuple[Option, ...]] = {
     ParameterId.CURRENCY: (
         Option("ARS", _text("Argentine pesos (ARS)", "Pesos argentinos (ARS)")),
         Option("USD", _text("US dollars (USD)", "Dólares estadounidenses (USD)")),
-        Option("EUR", _text("Euros (EUR)", "Euros (EUR)")),
     ),
     ParameterId.FX_CONVERSION: _fx_options(),
 }

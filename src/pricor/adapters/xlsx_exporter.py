@@ -24,6 +24,7 @@ from pricor.adapters.export_common import (
     has_conversion,
     has_unit_price,
     product_columns,
+    product_headers,
     product_values,
     rejected_header,
     rejected_width,
@@ -33,10 +34,20 @@ from pricor.ports.output_format import OutputFormat
 
 PRODUCTS_SHEET = "Products"
 REJECTED_SHEET = "Rejected rows"
+PRODUCTS_SHEET_ES = "Productos"
+REJECTED_SHEET_ES = "Filas rechazadas"
 MAX_EXACT_DIGITS = 15
 _TEXT_COLUMNS = frozenset(
     {"supplier_code", "description", "currency", "barcode", "fx_source", "fx_date"}
 )
+
+
+def _products_sheet_name(language: str) -> str:
+    return PRODUCTS_SHEET_ES if language == "es" else PRODUCTS_SHEET
+
+
+def _rejected_sheet_name(language: str) -> str:
+    return REJECTED_SHEET_ES if language == "es" else REJECTED_SHEET
 
 
 def _set_text(sheet: Worksheet, row: int, column: int, text: str) -> None:
@@ -62,19 +73,20 @@ def _header(sheet: Worksheet, names: list[str]) -> None:
 
 
 def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None) -> None:
-    names = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
+    keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
+    headers = keys if output_format else product_headers(data)
     converted = has_conversion(data)
     unit_price = has_unit_price(data)
-    _header(sheet, list(names))
+    _header(sheet, list(headers))
     for row, item in enumerate(data.accepted, start=2):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
             if output_format else product_values(item.row_number, item.record, converted, unit_price)
         )
-        for column, (name, value) in enumerate(zip(names, values, strict=True), start=1):
+        for column, (key, value) in enumerate(zip(keys, values, strict=True), start=1):
             if value is None:
                 continue
-            if (isinstance(value, str) if output_format else name in _TEXT_COLUMNS):
+            if (isinstance(value, str) if output_format else key in _TEXT_COLUMNS):
                 _set_text(sheet, row, column, value)
             else:
                 _set_number(sheet, row, column, value)
@@ -118,9 +130,9 @@ class XlsxExporter:
     def export(self, data: ImportExport) -> bytes:
         book = Workbook()
         products = book.active
-        products.title = PRODUCTS_SHEET
+        products.title = _products_sheet_name(data.language)
         _products(products, data)
-        _rejected(book.create_sheet(REJECTED_SHEET), data)
+        _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
         return _save(book)
 
     def export_formatted(self, data: ImportExport, output_format: OutputFormat) -> bytes:
@@ -128,30 +140,32 @@ class XlsxExporter:
             return self.export(data)
         book = Workbook()
         products = book.active
-        products.title = PRODUCTS_SHEET
+        products.title = _products_sheet_name(data.language)
         _products(products, data, output_format)
-        _rejected(book.create_sheet(REJECTED_SHEET), data)
+        _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
         return _save(book)
 
     def export_rejected(self, data: ImportExport) -> bytes:
         book = Workbook()
         report = book.active
-        report.title = REJECTED_SHEET
+        report.title = _rejected_sheet_name(data.language)
         _rejected(report, data)
         return _save(book)
 
     def export_combined(self, parts: Sequence[ImportExport], output_format: OutputFormat | None) -> bytes:
+        language = "es" if any(part.language == "es" for part in parts) else "en"
         header, rows = combined_products(parts, output_format)
         book = Workbook()
         products = book.active
-        products.title = PRODUCTS_SHEET
+        products.title = _products_sheet_name(language)
         _table(products, header, rows)
         return _save(book)
 
     def export_rejected_combined(self, parts: Sequence[ImportExport]) -> bytes:
+        language = "es" if any(part.language == "es" for part in parts) else "en"
         header, rows = combined_rejected(parts)
         book = Workbook()
         report = book.active
-        report.title = REJECTED_SHEET
+        report.title = _rejected_sheet_name(language)
         _table(report, header, rows)
         return _save(book)

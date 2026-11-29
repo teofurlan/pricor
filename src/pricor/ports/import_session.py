@@ -140,6 +140,7 @@ class ImportSession:
     approved_result: ImportResult | None = None
     mode: str = "first_import"  # "first_import" or "reuse" (a saved plan seeded the session)
     based_on_plan_version: int | None = None
+    based_on_approved_at: str | None = None
     changes: tuple[PlanChange, ...] = ()
     fx_snapshot: FxSnapshot | None = None  # the exchange rate of this run
     fx_error: str | None = None  # why no rate could be obtained automatically

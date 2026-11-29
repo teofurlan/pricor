@@ -1,0 +1,237 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, type ApiClient } from "../api/client";
+import type { Activity, SessionState } from "../api/types";
+import { previewPage, priceReport, question, reportChange, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { ImportWizard } from "./ImportWizard";
+
+function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
+  const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
+  return {
+    createImport: vi.fn().mockResolvedValue(ready),
+    getImport: vi.fn(unexpected("getImport")),
+    chooseHeader: vi.fn(unexpected("chooseHeader")),
+    setRoles: vi.fn(unexpected("setRoles")),
+    answer: vi.fn(unexpected("answer")),
+    setManualRate: vi.fn(unexpected("setManualRate")),
+    refreshRate: vi.fn(unexpected("refreshRate")),
+    preview: vi.fn().mockResolvedValue(previewPage()),
+    approve: vi.fn().mockResolvedValue(approved),
+    listSheets: vi.fn().mockResolvedValue([]),
+    getSample: vi.fn().mockResolvedValue({ header: [], rows: [] }),
+    exportSheet: vi.fn().mockResolvedValue({ header: [], rows: [], total: 0 }),
+    askQuestion: vi.fn().mockResolvedValue({ reply: "", suggested_option: null }),
+    report: vi.fn(() => Promise.reject(new ApiError(409, "no_previous_import", "nothing to compare with"))),
+    exportUrl: (id, format) => `/imports/${id}/export?format=${format}`,
+    rejectedUrl: (id, format) => `/imports/${id}/rejected?format=${format}`,
+    reportUrl: (id) => `/imports/${id}/report/export?format=csv`,
+    config: vi.fn().mockResolvedValue({ model_provider: "ollama", demo: false }),
+    ...overrides,
+  };
+}
+
+const ready: SessionState = session({
+  status: "ready_for_preview",
+  questions: [question()],
+  answers: { currency: "ARS" },
+});
+const approved: SessionState = { ...ready, status: "approved", approved: true };
+
+async function startImport() {
+  await userEvent.upload(screen.getByLabelText("Price list file"), new File(["a,b"], "lista.csv"));
+  await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
+  await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Ferreteria Ejemplo");
+  await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+}
+
+const activityWith = (suppliers: Activity["suppliers"]): Activity => ({ imports: [], suppliers });
+const withActivity = (activity: Activity) => ({ activity: vi.fn().mockResolvedValue(activity) });
+
+async function toRemito(api: ApiClient) {
+  renderWithI18n(<ImportWizard api={api} />);
+  if (api.activity) await userEvent.click(await screen.findByRole("button", { name: /Load a new list/ }));
+  await startImport();
+  await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+}
+
+describe("ImportWizard remito", () => {
+  it("opens stage 3 on a summary of the list with pre-sign price changes, not on the row table", async () => {
+    const api = fakeApi({
+      report: vi.fn().mockResolvedValue(priceReport({
+        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1 },
+        increases: [reportChange({ change_pct: "10.00" }), reportChange({ change_pct: "5.00" })],
+      })),
+    });
+    await toRemito(api);
+
+    expect(screen.getByText("Ferreteria Ejemplo · lista.csv")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Ready to use" })).toHaveTextContent("5");
+    const review = screen.getByRole("group", { name: "To review" });
+    expect(review).toHaveTextContent("1");
+    expect(review).toHaveTextContent("not exported yet");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(api.report).toHaveBeenCalledWith("s1");
+
+    const up = await screen.findByRole("group", { name: /Went up/ });
+    expect(up).toHaveTextContent("2");
+    expect(up).toHaveTextContent("avg. +7.5 %");
+    expect(screen.getByText("What changed since 01/10/2026")).toBeInTheDocument();
+    const changed = screen.getByRole("list", { name: "What changed since 01/10/2026" });
+    expect(changed).toHaveTextContent("Went down4");
+    expect(changed).toHaveTextContent("New2");
+    expect(changed).toHaveTextContent("No longer on the list1");
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+  });
+
+  it("lists what was taken as true, one line per answered question", async () => {
+    await toRemito(fakeApi());
+
+    const list = screen.getByRole("list", { name: "What we took as true" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(list).toHaveTextContent("Argentine pesos (ARS)");
+    expect(list).toHaveTextContent("Which currency are the prices in?");
+    expect(within(list).getByRole("button", { name: "Change: Argentine pesos (ARS)" })).toBeInTheDocument();
+  });
+
+  it("lists the exchange rate of the session as one of the assumptions", async () => {
+    const converting = session({
+      status: "ready_for_preview",
+      questions: [question()],
+      answers: { currency: "USD" },
+      fx: { from: "USD", to: "ARS", rate_type: "oficial", side: "venta", error: null, snapshot: { rate: "1535", rate_type: "oficial", side: "venta", source: "dolarapi", quoted_at: "2026-10-14T10:00:00+00:00", date: "2026-10-14", stale: false } },
+    });
+    await toRemito(fakeApi({ createImport: vi.fn().mockResolvedValue(converting) }));
+
+    const list = screen.getByRole("list", { name: "What we took as true" });
+    expect(list).toHaveTextContent("Exchange rate: 1 USD = 1,535 ARS");
+    expect(within(list).getAllByRole("button", { name: /^Change/ })).toHaveLength(2);
+  });
+
+  it("says plainly that a first list has nothing to compare with", async () => {
+    await toRemito(fakeApi());
+
+    expect(await screen.findByText("This is the first list from Ferreteria Ejemplo: there is no earlier list to compare with.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
+    expect(screen.queryByText(/What changed since/)).toBeNull();
+  });
+
+  it("says nothing about earlier lists when the report is unavailable", async () => {
+    const api = fakeApi({
+      report: vi.fn(() => Promise.reject(new ApiError(409, "invalid_operation", "price history is disabled"))),
+    });
+    await toRemito(api);
+
+    await waitFor(() => expect(api.report).toHaveBeenCalledWith("s1"));
+    expect(screen.queryByText(/first list from/)).toBeNull();
+    expect(screen.queryByText(/What changed since/)).toBeNull();
+  });
+
+  it("takes the user back to the question when they choose Change", async () => {
+    const other = session({ status: "ready_for_preview", questions: [question()], answers: { currency: "USD" } });
+    const api = fakeApi({ answer: vi.fn().mockResolvedValue(other) });
+    await toRemito(api);
+
+    await userEvent.click(screen.getByRole("button", { name: "Change: Argentine pesos (ARS)" }));
+    const group = await screen.findByRole("group", { name: "Which currency are the prices in?" });
+    expect(screen.queryByRole("button", { name: "Sign and save" })).toBeNull();
+
+    await userEvent.click(within(group).getByRole("button", { name: /US dollars/ }));
+    expect(api.answer).toHaveBeenCalledWith("s1", "currency", "USD");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    expect(screen.getByRole("list", { name: "What we took as true" })).toHaveTextContent("US dollars (USD)");
+  });
+
+  it("opens the row table and the rejected rows with Row by row, and comes back", async () => {
+    await toRemito(fakeApi());
+
+    await userEvent.click(screen.getByRole("button", { name: "See row by row" }));
+    expect(await screen.findByLabelText("Accepted")).toHaveTextContent("5");
+    expect(screen.getByRole("table")).toHaveTextContent("Tornillo");
+    expect(screen.getByText(/cannot parse 'abc'/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to the summary" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" })).toBeInTheDocument();
+  });
+
+  it("opens the rows to review straight from the number", async () => {
+    await toRemito(fakeApi());
+
+    await userEvent.click(screen.getByRole("button", { name: "See the 1 row to review" }));
+    expect(await screen.findByText(/cannot parse 'abc'/)).toBeInTheDocument();
+  });
+
+  it("signs, shows what changed, the downloads, and goes back to Home", async () => {
+    const api = fakeApi({
+      ...withActivity(activityWith([{ supplier_name: "Ferreteria Ejemplo", last_approved_at: "2026-10-25T12:00:00Z" }])),
+      report: vi.fn().mockResolvedValue(priceReport({
+        summary: { ...priceReport().summary, increases: 2, decreases: 4, new_products: 2, discontinued: 1 },
+        increases: [reportChange({ change_pct: "10.00" }), reportChange({ change_pct: "5.00" })],
+      })),
+    });
+    await toRemito(api);
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+    expect(api.approve).toHaveBeenCalledWith("s1");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Products (CSV)" })).toHaveAttribute("href", "/imports/s1/export?format=csv");
+    expect(screen.getByRole("link", { name: "Rejected rows (XLSX)" })).toHaveAttribute("href", "/imports/s1/rejected?format=xlsx");
+    expect(screen.queryByRole("button", { name: "Sign and save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change: / })).toBeNull();
+
+    const up = await screen.findByRole("group", { name: /Went up/ });
+    expect(up).toHaveTextContent("2");
+    expect(up).toHaveTextContent("avg. +7.5 %");
+    expect(screen.getByText("What changed since 01/10/2026")).toBeInTheDocument();
+    const changed = screen.getByRole("list", { name: "What changed since 01/10/2026" });
+    expect(changed).toHaveTextContent("Went down4");
+    expect(changed).toHaveTextContent("New2");
+    expect(changed).toHaveTextContent("No longer on the list1");
+
+    await userEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Home" }));
+    expect(await screen.findByRole("button", { name: /Load a new list/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Products (CSV)" })).toBeNull();
+  });
+
+  it("says plainly after signing that the first list had nothing to compare with", async () => {
+    await toRemito(fakeApi());
+    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });
+    expect((await screen.findAllByText(/first list from Ferreteria Ejemplo|first approved list from Ferreteria Ejemplo/)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
+  });
+
+  it("keeps the sign button after an error and explains it", async () => {
+    const api = fakeApi({ approve: vi.fn().mockRejectedValue(new ApiError(409, "no_accepted_rows", "nothing to approve")) });
+    await toRemito(api);
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No row passed the checks");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled());
+    expect(screen.queryByRole("link", { name: "Products (CSV)" })).toBeNull();
+  });
+
+  it("goes back to the questions with Back", async () => {
+    await toRemito(fakeApi());
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Pricing rules for this list" })).toBeInTheDocument();
+  });
+
+  it("speaks to the user as usted in Spanish", async () => {
+    renderWithI18n(<ImportWizard api={fakeApi()} />, "es");
+    await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
+    await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
+    await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Todo listo para firmar" });
+    expect(await screen.findByRole("group", { name: "Listos para usar" })).toHaveTextContent("5");
+    expect(screen.getByRole("group", { name: "Para revisar" })).toHaveTextContent("no se exportan todavía");
+    expect(screen.getByRole("list", { name: "Lo que tomamos como cierto" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Firmar y guardar" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Firmado. Los costos nuevos quedaron guardados." })).toBeInTheDocument();
+  });
+});

@@ -53,12 +53,42 @@ def approve(harness, rows):
     return harness.use_case.approve(session.id)
 
 
-def test_a_session_that_is_not_approved_has_no_report(harness):
+def test_a_session_not_ready_for_preview_has_no_report(harness):
     approve(harness, FIRST)
+    pending = harness.start(SECOND, force_first_import=True)
+
+    with pytest.raises(InvalidOperationError, match="questions_pending"):
+        reporter(harness).compare(pending.id)
+
+
+def test_a_ready_for_preview_session_compares_against_the_previous_approved_import(harness):
+    first = approve(harness, FIRST)
     pending = harness.start(SECOND)
 
-    with pytest.raises(InvalidOperationError, match="approve"):
-        reporter(harness).compare(pending.id)
+    comparison = reporter(harness).compare(pending.id)
+
+    assert comparison.previous.import_id == first.id
+    assert comparison.current.import_id == pending.id
+    assert comparison.current.record_count == 5
+    assert [(item.supplier_code, item.change_ratio) for item in comparison.report.increases] == [
+        ("A1", Decimal("0.1")),
+        ("A3", Decimal("0.1")),
+    ]
+    assert [item.supplier_code for item in comparison.report.new_products] == ["A5"]
+
+
+def test_pre_sign_comparison_respects_ignored_rows(harness):
+    approve(harness, FIRST)
+    pending = harness.start(SECOND)
+    # Row 2 in SECOND is A1 (+10%); ignoring it drops it from current accepted records
+    # so it appears as discontinued instead of an increase.
+    harness.use_case.resolve_rows(pending.id, "ignore_row", row_number=2)
+
+    comparison = reporter(harness).compare(pending.id)
+
+    assert comparison.current.record_count == 4
+    assert [item.supplier_code for item in comparison.report.increases] == ["A3"]
+    assert [item.supplier_code for item in comparison.report.discontinued] == ["A1"]
 
 
 def test_the_first_import_of_a_supplier_has_nothing_to_compare_with(harness):

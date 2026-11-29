@@ -286,6 +286,7 @@ export interface SessionState {
   approved: boolean;
   mode: ImportMode;
   based_on_plan_version: number | null;
+  based_on_approved_at?: string | null;
   changes: PlanChange[];
   fx: FxState | null;
 }
@@ -451,4 +452,51 @@ export interface PriceReport {
   discontinued: ReportProduct[];
   currency_changed: ReportCurrencyChange[];
   ambiguous_codes: ReportAmbiguousCode[];
+}
+
+/** One of the biggest price rises of an approved import (`GET /activity`). */
+export interface ActivityIncrease {
+  supplier_code: string;
+  description: string;
+  previous_cost: string;
+  current_cost: string;
+  /** Percentage rounded for display ("4.20"), or null when the previous cost was zero. */
+  change_pct: string | null;
+}
+
+export interface ActivityChanges {
+  increases: number;
+  decreases: number;
+  new_products: number;
+  discontinued: number;
+  /** Up to 5, biggest rise first. */
+  top_increases: ActivityIncrease[];
+}
+
+export interface ActivityPreviousImport {
+  import_id: string;
+  approved_at: string;
+  product_count: number;
+}
+
+export interface ActivityImport {
+  import_id: string;
+  supplier_name: string;
+  /** ISO date-time of the approval. */
+  approved_at: string;
+  product_count: number;
+  /** Null for a supplier's first approved import; then `changes` is null too. */
+  previous_import: ActivityPreviousImport | null;
+  changes: ActivityChanges | null;
+}
+
+export interface ActivitySupplier {
+  supplier_name: string;
+  last_approved_at: string;
+}
+
+/** Approved imports (newest first) and each supplier's last approved list. */
+export interface Activity {
+  imports: ActivityImport[];
+  suppliers: ActivitySupplier[];
 }

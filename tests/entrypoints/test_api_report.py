@@ -71,14 +71,74 @@ def test_the_first_import_of_a_supplier_has_no_report(client):
     assert response.json()["error"]["code"] == "no_previous_import"
 
 
-def test_a_session_that_is_not_approved_has_no_report(client):
+def test_a_ready_for_preview_session_compares_against_the_previous_approved_import(client):
     approve(client, FIRST)
-    pending = upload(client, rows=SECOND).json()["id"]
+    pending = upload(client, rows=SECOND).json()
+    assert pending["status"] == "ready_for_preview"
 
-    response = client.get(f"/imports/{pending}/report")
+    response = client.get(f"/imports/{pending['id']}/report")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["import_id"] == pending["id"]
+    assert body["supplier_name"] == "Ferreteria Ejemplo"
+    assert body["previous_import"]["record_count"] == 5
+    assert body["current_import"]["import_id"] == pending["id"]
+    assert body["current_import"]["record_count"] == 5
+    assert body["summary"] == {
+        "unchanged": 1,
+        "increases": 2,
+        "decreases": 1,
+        "from_zero": 0,
+        "new_products": 1,
+        "discontinued": 1,
+        "currency_changed": 0,
+        "ambiguous": 0,
+        "anomalies": 2,
+        "median_change_pct": "10.00",
+    }
+
+
+def test_a_first_import_ready_for_preview_has_no_report(client):
+    state = upload(client, rows=FIRST).json()
+    for question in state["questions"]:
+        option = {"price_includes_vat": "yes", "currency": "ARS"}[question["id"]]
+        state = answer(client, state["id"], question["id"], option).json()
+    assert state["status"] == "ready_for_preview"
+
+    response = client.get(f"/imports/{state['id']}/report")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "no_previous_import"
+
+
+def test_a_session_not_ready_for_preview_has_no_report(client):
+    approve(client, FIRST)
+    pending = upload(client, rows=SECOND, force_first_import=True).json()
+    assert pending["status"] == "questions_pending"
+
+    response = client.get(f"/imports/{pending['id']}/report")
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "invalid_operation"
+
+
+def test_reuse_session_exposes_based_on_approved_at_and_first_import_is_none(client):
+    first = upload(client, rows=FIRST).json()
+    assert first["mode"] == "first_import"
+    assert first["based_on_approved_at"] is None
+
+    for question in first["questions"]:
+        option = {"price_includes_vat": "yes", "currency": "ARS"}[question["id"]]
+        answer(client, first["id"], question["id"], option)
+    assert client.post(f"/imports/{first['id']}/approve").status_code == 200
+
+    reused = upload(client, rows=SECOND).json()
+    assert reused["mode"] == "reuse"
+    assert reused["based_on_approved_at"] is not None
+
+    report = client.get(f"/imports/{reused['id']}/report").json()
+    assert reused["based_on_approved_at"] == report["previous_import"]["imported_at"]
 
 
 def test_an_unknown_session_is_a_404(client):

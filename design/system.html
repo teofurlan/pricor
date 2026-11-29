@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricor — sistema de diseño actual</title>
+<style>
+:root{--ground:#e8eae5;--surface-subtle:#f2f4ef;--paper:#fbfbf8;--ink:#1c1c1a;--muted:#4f524c;--rule:#c2c6bd;--rule-strong:#858a80;--red:#b5121b;--red-bg:#fdf1f1;--amber:#7a5000;--amber-bg:#fdf7e6;--green:#1f5c43;--green-bg:#edf6f1;--ink-brick:#9c2b26;--ui:system-ui,sans-serif;--figures:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:100%/1.5 var(--ui)}
+main{max-width:1440px;margin:0 auto;padding:40px}
+h1{font-size:2rem;font-weight:780;letter-spacing:-.02em;margin:0 0 4px}h2{font-size:1.125rem;margin:40px 0 12px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.sw div{background:var(--paper);border:1px solid var(--rule)}.sw span{display:block;height:64px}.sw p{margin:0;padding:8px;font:0.8125rem var(--figures)}
+.type p{margin:6px 0}.fig{font-family:var(--figures)}
+.btn{font:inherit;padding:12px 20px;border:1px solid var(--ink);background:var(--paper);border-radius:3px;margin-right:8px}.btn--primary{background:var(--green);color:#fff;border-color:var(--green)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+</style>
+</head>
+<body><main>
+<h1>Pricor</h1><p style="color:var(--muted)">Sistema de diseño actual (<code>web/src/styles.css</code>)</p>
+<h2>Colores</h2>
+<div class="sw">
+<div><span style="background:#e8eae5"></span><p>--ground #e8eae5</p></div>
+<div><span style="background:#fbfbf8"></span><p>--paper #fbfbf8</p></div>
+<div><span style="background:#1c1c1a"></span><p>--ink #1c1c1a</p></div>
+<div><span style="background:#4f524c"></span><p>--muted #4f524c</p></div>
+<div><span style="background:#c2c6bd"></span><p>--rule #c2c6bd</p></div>
+<div><span style="background:#1f5c43"></span><p>--green #1f5c43</p></div>
+<div><span style="background:#edf6f1"></span><p>--green-bg #edf6f1</p></div>
+<div><span style="background:#b5121b"></span><p>--red #b5121b</p></div>
+<div><span style="background:#fdf1f1"></span><p>--red-bg #fdf1f1</p></div>
+<div><span style="background:#7a5000"></span><p>--amber #7a5000</p></div>
+<div><span style="background:#fdf7e6"></span><p>--amber-bg #fdf7e6</p></div>
+<div><span style="background:#9c2b26"></span><p>--ink-brick #9c2b26</p></div>
+</div>
+<h2>Tipografía</h2>
+<div class="type">
+<p style="font-size:2rem;font-weight:780;letter-spacing:-.02em">Título 2rem / 780</p>
+<p style="font-size:1.125rem;font-weight:650">Subtítulo 1.125rem / 650</p>
+<p>Cuerpo 1rem / 1.5</p>
+<p style="font-size:.8125rem;color:var(--muted)">Ayuda 0.8125rem</p>
+<p class="fig">Cifras monoespaciadas — $ 4.850,00 · +6,2 %</p>
+</div>
+<h2>Componentes</h2>
+<button class="btn btn--primary">Aprobar</button><button class="btn">Volver</button>
+</main></body></html>

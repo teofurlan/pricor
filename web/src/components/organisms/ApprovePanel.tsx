@@ -5,12 +5,10 @@ import { useI18n } from "../../i18n";
 import { formatInteger } from "../../lib/decimalText";
 import { Button } from "../atoms/Button";
 import { CountsSummary } from "../molecules/CountsSummary";
+import { DownloadList, type DownloadLinks } from "../molecules/DownloadList";
 import { usePendingAction } from "../atoms/usePendingAction";
 
-export interface DownloadLinks {
-  products: { csv: string; xlsx: string };
-  rejected: { csv: string; xlsx: string };
-}
+export type { DownloadLinks };
 
 interface Props {
   totals: PreviewTotals;
@@ -49,18 +47,7 @@ export function ApprovePanel({ totals, approved, busy, links, supplier, file, sh
               <Button variant="link" disabled={busy} onClick={onOpenFormat}>{t("formatStep.change")}</Button>
             </div>
           )}
-          {approved && <ul className="downloads" aria-label={t("approve.downloads")}>
-            <li className="download">
-              <span className="download__name">{t("approve.products")}</span>
-              <a className="download__format download__format--primary" href={links.products.xlsx} download aria-label={t("approve.productsXlsx")}>XLSX</a>
-              <a className="download__format" href={links.products.csv} download aria-label={t("approve.productsCsv")}>CSV</a>
-            </li>
-            <li className="download">
-              <span className="download__name">{t("approve.rejectedRows")}</span>
-              <a className="download__format" href={links.rejected.xlsx} download aria-label={t("approve.rejectedXlsx")}>XLSX</a>
-              <a className="download__format" href={links.rejected.csv} download aria-label={t("approve.rejectedCsv")}>CSV</a>
-            </li>
-          </ul>}
+          {approved && <DownloadList links={links} />}
         </div>
         <section className="tape tape--sticky tape--approval" aria-label={t("title.approve")}>
           <h2 className="tape__heading">{t("title.approve")}</h2>
@@ -78,7 +65,7 @@ export function ApprovePanel({ totals, approved, busy, links, supplier, file, sh
 }
 
 /** The first rows of one exported file, cell for cell as the download contains them. */
-function SheetPreview({ sheet, file }: { sheet: ExportSheet; file: ExportFile }) {
+export function SheetPreview({ sheet, file }: { sheet: ExportSheet; file: ExportFile }) {
   const { t, language } = useI18n();
   const titleId = useId();
   return (

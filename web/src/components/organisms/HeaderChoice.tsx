@@ -15,6 +15,18 @@ export function HeaderChoice({ candidates, busy, onChoose }: Props) {
   const { t } = useI18n();
   const pending = usePendingAction<"use" | "none">(busy);
   const [chosen, setChosen] = useState<number | null>(null);
+  if (candidates.length === 0) {
+    return (
+      <div className="stack">
+        <p className="lede">{t("header.noneFound")}</p>
+        <div className="actions">
+          <Button variant="primary" disabled={busy} loading={pending.isLoading("none")} onClick={() => { pending.mark("none"); onChoose(null); }}>
+            {t("header.continueWithout")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <p className="lede">{t("header.lede")}</p>

@@ -51,15 +51,26 @@ UNTRUSTED_RULES = (
     "Answer only with a JSON object that matches the requested schema."
 )
 
-CLASSIFIER_SYSTEM = (
-    "You assign a role to each column of a supplier price list from Argentina.\n"
-    "Allowed roles (closed set; use no others):\n"
-    + "\n".join(f"- {role.value}: {text}" for role, text in ROLE_DESCRIPTIONS.items())
-    + "\n"
-    + UNTRUSTED_RULES
-    + "\nGive each column exactly one role, a confidence between 0 and 1 (your own estimate), "
-    "and a short rationale."
-)
+PROMPT_LANGUAGES: dict[str, str] = {
+    "en": "English",
+    "es": "Spanish (neutral, professional)",
+}
+
+
+def classifier_system(language: str = "en") -> str:
+    target = PROMPT_LANGUAGES.get(language, PROMPT_LANGUAGES["en"])
+    return (
+        "You assign a role to each column of a supplier price list from Argentina.\n"
+        "Allowed roles (closed set; use no others):\n"
+        + "\n".join(f"- {role.value}: {text}" for role, text in ROLE_DESCRIPTIONS.items())
+        + "\n"
+        + UNTRUSTED_RULES
+        + "\nGive each column exactly one role, a confidence between 0 and 1 (your own estimate), "
+        f"and a short rationale. Write every rationale in {target}."
+    )
+
+
+CLASSIFIER_SYSTEM = classifier_system("en")
 
 
 def defang(text: str, max_length: int = MAX_VALUE_LENGTH) -> str:

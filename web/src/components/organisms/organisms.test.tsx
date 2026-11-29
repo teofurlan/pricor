@@ -476,6 +476,17 @@ describe("HeaderChoice", () => {
     await userEvent.click(screen.getByRole("button", { name: "This sheet has no header row" }));
     expect(onChoose).toHaveBeenCalledWith(null);
   });
+
+  it("shows a single primary continue-without-header action when no candidates were found", async () => {
+    const onChoose = vi.fn();
+    renderWithI18n(<HeaderChoice candidates={[]} busy={false} onChoose={onChoose} />, "es");
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Usar esta fila/ })).toBeNull();
+    const button = screen.getByRole("button", { name: "Continuar sin encabezados" });
+    expect(button.className).toContain("button--primary");
+    await userEvent.click(button);
+    expect(onChoose).toHaveBeenCalledWith(null);
+  });
 });
 
 describe("ColumnsTable issues", () => {
@@ -844,31 +855,68 @@ describe("QuestionsPanel", () => {
     expect(onContinue).toHaveBeenCalled();
   });
 
-  it("asks Gemma about the open question and marks its suggestion without choosing it", async () => {
+  it("hides the inline chat by default, opens the assistant drawer on click, and marks its suggestion without choosing it", async () => {
     let resolve: (value: { reply: string; suggested_option: string | null }) => void = () => undefined;
     const onAsk = vi.fn(() => new Promise<{ reply: string; suggested_option: string | null }>((done) => { resolve = done; }));
     const onAnswer = vi.fn();
     renderWithI18n(<QuestionsPanel questions={[question()]} answers={{}} busy={false} onAnswer={onAnswer} onContinue={vi.fn()} onAsk={onAsk} />);
-    await userEvent.type(screen.getByLabelText("Ask the assistant about this question"), "The list says $ only");
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(screen.queryByLabelText("Ask the assistant about this question")).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    expect(within(drawer).getByText("Which currency are the prices in?")).toBeInTheDocument();
+
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "The list says $ only");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
     expect(onAsk).toHaveBeenCalledWith("currency", "The list says $ only", []);
-    expect(screen.getByRole("button", { name: /Ask/ })).toHaveAttribute("aria-busy", "true");
+    expect(within(drawer).getByRole("button", { name: /Ask/ })).toHaveAttribute("aria-busy", "true");
     await act(async () => resolve({ reply: "A bare $ in an Argentine list usually means pesos.", suggested_option: "ARS" }));
-    expect(screen.getByText("The list says $ only")).toBeInTheDocument();
-    expect(screen.getByText("A bare $ in an Argentine list usually means pesos.")).toBeInTheDocument();
+    expect(within(drawer).getByText("The list says $ only")).toBeInTheDocument();
+    expect(within(drawer).getByText("A bare $ in an Argentine list usually means pesos.")).toBeInTheDocument();
     const ars = screen.getByRole("button", { name: /Argentine pesos/ });
     expect(ars).toHaveAttribute("aria-pressed", "false");
     expect(ars).toHaveTextContent("Suggested in the conversation");
     expect(onAnswer).not.toHaveBeenCalled();
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Close assistant" }));
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
   });
 
   it("keeps the question answerable when the assistant cannot be reached", async () => {
     const onAsk = vi.fn().mockRejectedValue(new ApiError(503, "model_unavailable", "down"));
     renderWithI18n(<QuestionsPanel questions={[question()]} answers={{}} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />);
-    await userEvent.type(screen.getByLabelText("Ask the assistant about this question"), "Which one?");
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The assistant is unavailable right now. You can still answer with the buttons.");
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "Which one?");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("The assistant is unavailable right now. You can still answer with the buttons.");
     expect(screen.getByRole("button", { name: /Argentine pesos/ })).toBeEnabled();
+  });
+
+  it("updates the assistant drawer when advancing to another question and closes when all are answered", async () => {
+    const onAsk = vi.fn().mockResolvedValue({ reply: "Use ARS for local lists.", suggested_option: "ARS" });
+    const { rerender } = renderWithI18n(
+      <QuestionsPanel questions={[question(), vat]} answers={{}} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Have doubts? Ask the assistant" }));
+    const drawer = await screen.findByRole("complementary", { name: "Assistant" });
+    await userEvent.type(within(drawer).getByLabelText("Ask the assistant about this question"), "What currency?");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
+    expect(await within(drawer).findByText("Use ARS for local lists.")).toBeInTheDocument();
+
+    // Advance to the next question: drawer updates context to VAT and starts a fresh thread.
+    rerender(
+      <QuestionsPanel questions={[question(), vat]} answers={{ currency: "ARS" }} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    expect(within(drawer).getByText("Include VAT?")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Use ARS for local lists.")).toBeNull();
+
+    // Answer the last question: drawer closes automatically.
+    rerender(
+      <QuestionsPanel questions={[question(), vat]} answers={{ currency: "ARS", price_includes_vat: "yes" }} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />,
+    );
+    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
   });
 
   it("says so when there is nothing to ask", () => {
@@ -1125,32 +1173,56 @@ describe("ErrorBanner", () => {
 describe("Stepper", () => {
   const steps: StepItem[] = [
     { id: "upload", state: "done" },
-    { id: "columns", state: "current" },
+    { id: "header", state: "done" },
+    { id: "columns", state: "done" },
+    { id: "questions", state: "current" },
     { id: "preview", state: "upcoming" },
+    { id: "approve", state: "upcoming" },
   ];
 
-  it("marks the current step and lets the user go back to finished ones only", async () => {
+  it("folds the technical steps into three stages and says which one the user is in", () => {
+    renderWithI18n(<Stepper steps={steps} onSelect={vi.fn()} />);
+    const nav = screen.getByRole("navigation", { name: "Step 2 of 3" });
+    expect(within(nav).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Choose file", "Answer questions", "Review and sign"]);
+    expect(within(nav).getByText("Answer questions").closest("li")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("lets the user go back to finished stages only", async () => {
     const onSelect = vi.fn();
     renderWithI18n(<Stepper steps={steps} onSelect={onSelect} />);
-    expect(screen.getByText("Columns").closest("li")).toHaveAttribute("aria-current", "step");
-    expect(screen.getByRole("button", { name: /Upload/ })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /Preview/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Upload/ }));
+    expect(screen.queryByRole("button", { name: "Review and sign" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Answer questions" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Choose file" }));
     expect(onSelect).toHaveBeenCalledWith("upload");
   });
 
-  it("shows a locked finished step as read-only instead of a link back", () => {
+  it("returns a finished middle stage to the questions", async () => {
+    const onSelect = vi.fn();
+    renderWithI18n(
+      <Stepper steps={[{ id: "upload", state: "done" }, { id: "questions", state: "done" }, { id: "preview", state: "current" }]} onSelect={onSelect} />,
+    );
+    expect(screen.getByRole("navigation", { name: "Step 3 of 3" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Answer questions" }));
+    expect(onSelect).toHaveBeenCalledWith("questions");
+  });
+
+  it("shows a locked finished stage as read-only instead of a link back", () => {
     renderWithI18n(
       <Stepper
-        steps={[{ id: "upload", state: "done" }, { id: "columns", state: "done", locked: true }, { id: "approve", state: "current" }]}
+        steps={[
+          { id: "upload", state: "done" },
+          { id: "columns", state: "done", locked: true },
+          { id: "questions", state: "done", locked: true },
+          { id: "approve", state: "current" },
+        ]}
         onSelect={vi.fn()}
       />,
     );
-    expect(screen.queryByRole("button", { name: /Columns/ })).toBeNull();
-    const locked = screen.getByText("Columns").closest("li")!;
+    expect(screen.queryByRole("button", { name: /Answer questions/ })).toBeNull();
+    const locked = screen.getByText("Answer questions").closest("li")!;
     expect(locked).toHaveTextContent("locked");
     expect(locked).toHaveAttribute("title", "The import is approved, so this step can no longer change.");
-    expect(screen.getByRole("button", { name: /Upload/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Choose file" })).toBeEnabled();
   });
 });
 

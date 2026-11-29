@@ -520,6 +520,18 @@ class SqlitePriceHistory:
             for import_id, key, name, at, count in rows
         )
 
+    def all_imports(self) -> tuple[ImportSummary, ...]:
+        with self._db.transaction() as connection:
+            rows = connection.execute(
+                "select i.import_id, i.supplier_key, i.supplier_name, i.imported_at, "
+                "(select count(*) from price_records r where r.import_id = i.import_id) "
+                "from price_imports i order by i.imported_at, i.rowid"
+            ).fetchall()
+        return tuple(
+            ImportSummary(import_id, key, name, datetime.fromisoformat(at), count)
+            for import_id, key, name, at, count in rows
+        )
+
     def records_of(self, import_id: str) -> tuple[ImportedRecord, ...]:
         with self._db.transaction() as connection:
             if connection.execute(

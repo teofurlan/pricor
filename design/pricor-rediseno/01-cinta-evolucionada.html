@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricor — Cinta evolucionada</title>
+<style>
+:root{
+  --ground:#e8eae5;--paper:#fbfbf8;--subtle:#f2f4ef;--ink:#1c1c1a;--muted:#4f524c;--rule:#c2c6bd;--rule-strong:#858a80;
+  --red:#b5121b;--red-bg:#fdf1f1;--amber:#7a5000;--amber-bg:#fdf7e6;--amber-border:#cfa44a;
+  --green:#1f5c43;--green-hover:#174734;--green-bg:#edf6f1;--green-border:#6ba58c;--brick:#9c2b26;
+  --ui:system-ui,"Segoe UI",sans-serif;--fig:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{font-size:112.5%} /* 18px base */
+body{margin:0;background:var(--ground);color:var(--ink);font:1rem/1.5 var(--ui)}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.fig{font-family:var(--fig);font-variant-numeric:tabular-nums}
+.up{color:var(--red)} .down{color:var(--green)}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:32px;padding:14px 40px;border-bottom:2px solid var(--ink);background:var(--ground)}
+.brand{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
+.nav{display:flex;gap:4px}
+.nav button{border:0;background:none;padding:10px 16px;font-size:1rem;border-bottom:3px solid transparent}
+.nav button[aria-current="page"]{border-bottom-color:var(--ink);font-weight:700}
+.nav button:hover{background:var(--subtle)}
+.promise{margin-left:auto;font-size:.85rem;color:var(--muted)}
+
+main{max-width:1240px;margin:0 auto;padding:32px 40px 120px}
+h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;font-weight:700}
+h1:focus{outline:none}
+.lede{color:var(--muted);margin-top:6px;font-size:1.05rem}
+
+/* tape */
+.tape{background:var(--paper);position:relative;padding:22px 26px;box-shadow:0 1px 0 var(--rule)}
+.tape::before,.tape::after{content:"";position:absolute;left:0;right:0;height:8px;background:radial-gradient(circle at 6px 0,transparent 5px,var(--paper) 5.5px) 0 0/12px 8px repeat-x}
+.tape::before{top:-8px;transform:scaleY(-1)}
+.tape::after{bottom:-8px}
+.tape h2{font-size:1rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:10px}
+.line{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px dashed var(--rule)}
+.line:last-child{border-bottom:0}
+.line .lead{flex:1;border-bottom:1px dotted var(--rule-strong);transform:translateY(-5px)}
+.line .num{font-family:var(--fig);font-size:1.1rem}
+
+.btn{display:inline-flex;align-items:center;gap:10px;border:2px solid var(--ink);background:var(--paper);padding:14px 22px;font-size:1.05rem;font-weight:600;border-radius:4px;min-height:56px}
+.btn:hover{background:var(--subtle)}
+.btn:active{transform:translateY(1px)}
+.btn--primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn--primary:hover{background:var(--green-hover)}
+.btn--big{font-size:1.25rem;padding:18px 28px;min-height:68px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{border:0;background:none;padding:6px 0;text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
+
+/* home */
+.home-head{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;margin-bottom:28px}
+.ask{display:flex;gap:0;margin-bottom:32px}
+.ask label{position:absolute;left:-9999px}
+.ask input{flex:1;font:inherit;font-size:1.15rem;padding:16px 18px;border:2px solid var(--ink);border-right:0;border-radius:4px 0 0 4px;background:var(--paper)}
+.ask button{border-radius:0 4px 4px 0;border:2px solid var(--ink);background:var(--ink);color:var(--paper);padding:0 26px;font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:-20px 0 32px}
+.chip{border:1px solid var(--rule-strong);background:var(--paper);border-radius:999px;padding:6px 14px;font-size:.9rem}
+.chip:hover{border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:36px;align-items:start}
+.stack{display:grid;gap:30px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--ink)}
+td{padding:10px 8px;border-bottom:1px dashed var(--rule);vertical-align:top}
+td.r,th.r{text-align:right}
+.sup{display:block;font-size:.85rem;color:var(--muted)}
+.notice{border-left:4px solid var(--amber-border);background:var(--amber-bg);padding:16px 18px}
+.notice h3{font-size:1.05rem;margin-bottom:4px}
+.supplier{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--rule)}
+.supplier small{color:var(--muted);font-size:.85rem}
+.due{color:var(--amber);font-weight:600}
+
+/* load */
+.steps{display:flex;gap:0;margin:18px 0 30px;list-style:none;padding:0;counter-reset:s}
+.steps li{flex:1;padding:10px 0;border-top:4px solid var(--rule);color:var(--muted);font-size:.95rem}
+.steps li.done{border-top-color:var(--green);color:var(--ink)}
+.steps li.now{border-top-color:var(--ink);color:var(--ink);font-weight:700}
+.known{background:var(--green-bg);border:1px solid var(--green-border);padding:14px 18px;margin-bottom:26px;display:flex;gap:12px;align-items:center}
+.q{max-width:820px}
+.q h2{font-size:1.6rem;line-height:1.25;margin:6px 0 14px}
+.q .counter{color:var(--muted);font-size:.95rem}
+.example{margin:0 0 22px}
+.example .row{display:flex;justify-content:space-between;font-size:1.1rem}
+.choices{display:grid;gap:14px}
+.choice{display:grid;grid-template-columns:32px 1fr auto;gap:14px;align-items:center;text-align:left;border:2px solid var(--rule-strong);background:var(--paper);padding:18px 20px;border-radius:4px}
+.choice:hover{border-color:var(--ink)}
+.choice[aria-pressed="true"]{border-color:var(--green);background:var(--green-bg)}
+.choice .dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink)}
+.choice[aria-pressed="true"] .dot{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 4px var(--green-bg)}
+.choice strong{font-size:1.15rem;display:block}
+.choice span.res{font-family:var(--fig);font-size:1.15rem}
+.hint{color:var(--muted);font-size:.95rem;margin-top:14px}
+.memo{display:inline-block;margin-top:2px;font-size:.9rem;color:var(--green)}
+.footer-actions{display:flex;gap:16px;align-items:center;margin-top:30px}
+.saved{color:var(--muted);font-size:.9rem;margin-left:auto}
+
+/* remito */
+.receipt{max-width:760px;margin:24px auto 0}
+.receipt .total{font-size:1.4rem;font-weight:700}
+.assume{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed var(--rule)}
+.sign{display:flex;gap:16px;align-items:center;margin-top:30px;flex-wrap:wrap}
+.stamp{display:none;border:3px solid var(--green);color:var(--green);padding:8px 16px;font-weight:800;letter-spacing:.1em;transform:rotate(-4deg);font-family:var(--fig)}
+.signed .stamp{display:inline-block}
+.after{display:none;margin-top:24px}
+.signed .after{display:block}
+.signed .before{display:none}
+
+/* answer */
+.answer{max-width:900px}
+.you{color:var(--muted);font-size:1rem;margin-bottom:10px}
+.short{font-size:1.6rem;line-height:1.3;font-weight:700;margin-bottom:6px}
+.badge{display:inline-block;font-size:.8rem;padding:2px 8px;border:1px solid var(--rule-strong);border-radius:999px}
+.badge--ok{border-color:var(--green-border);color:var(--green)}
+.badge--maybe{border-color:var(--amber-border);color:var(--amber);background:var(--amber-bg)}
+.best td{background:var(--green-bg)}
+.mini{font-size:.85rem;padding:4px 10px;border:1px solid var(--ink);background:var(--paper);border-radius:3px;margin-left:4px}
+
+/* mockup switcher (not part of the design) */
+.mock{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;padding:6px;display:flex;gap:4px;font-size:.8rem;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.mock span{padding:8px 10px;opacity:.7}
+.mock button{border:0;background:none;color:#fff;padding:8px 12px;border-radius:999px}
+.mock button[aria-current="true"]{background:#fff;color:#111}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Pricor</div>
+  <nav class="nav" aria-label="Principal">
+    <button data-go="inicio" data-nav="inicio" aria-current="page">Inicio</button>
+    <button>Proveedores</button>
+    <button>Salidas</button>
+    <button>Ajustes</button>
+  </nav>
+  <p class="promise">Sus listas no salen de esta computadora</p>
+</header>
+
+<main>
+<!-- 1 INICIO -->
+<section data-screen="inicio">
+  <div class="home-head">
+    <div>
+      <h1 tabindex="-1">Esta semana subieron 48 productos</h1>
+      <p class="lede">Cargó 2 listas: Bulonera Rosario (hoy) y Distribución Masiva (ayer).</p>
+    </div>
+    <button class="btn btn--primary btn--big" data-go="carga">＋ Cargar lista nueva</button>
+  </div>
+
+  <form class="ask" data-go-submit="respuesta">
+    <label for="ask1">Pregúntele a sus listas</label>
+    <input id="ask1" placeholder="Pregúntele a sus listas, por ejemplo: ¿dónde me conviene comprar la cinta aisladora?">
+    <button type="submit">Preguntar</button>
+  </form>
+  <div class="chips" aria-label="Preguntas de ejemplo">
+    <button class="chip" data-go="respuesta">¿Dónde me conviene comprar la cinta aisladora?</button>
+    <button class="chip">¿Qué subió más de 10%?</button>
+    <button class="chip">¿Cuánto aumentó Bulonera Rosario?</button>
+  </div>
+
+  <div class="grid">
+    <div class="tape">
+      <h2>Lo que más subió</h2>
+      <table>
+        <thead><tr><th>Producto</th><th class="r">Antes</th><th class="r">Ahora</th><th class="r">Cambio</th></tr></thead>
+        <tbody>
+          <tr><td>Cinta aisladora 19 mm × 20 m<span class="sup">Distribución Masiva</span></td><td class="r fig">$ 1.050</td><td class="r fig">$ 1.239</td><td class="r fig up">+18,0 %</td></tr>
+          <tr><td>Llave térmica bipolar 2×25 A<span class="sup">Bulonera Rosario</span></td><td class="r fig">$ 14.200</td><td class="r fig">$ 15.904</td><td class="r fig up">+12,0 %</td></tr>
+          <tr><td>Tarugo nylon 8 mm × 100<span class="sup">Bulonera Rosario</span></td><td class="r fig">$ 2.300</td><td class="r fig">$ 2.553</td><td class="r fig up">+11,0 %</td></tr>
+          <tr><td>Tornillo autoperforante 8×1" × 100<span class="sup">Bulonera Rosario</span></td><td class="r fig">$ 4.540</td><td class="r fig">$ 4.850</td><td class="r fig up">+6,8 %</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:14px"><button class="link">Ver los 48 que subieron, 3 que bajaron y 6 nuevos</button></p>
+    </div>
+
+    <div class="stack">
+      <div class="notice">
+        <h3>12 productos parecen iguales en otros proveedores</h3>
+        <p>Confirmarlos le permite comparar precios entre proveedores. Lleva unos 2 minutos.</p>
+        <p style="margin-top:10px"><button class="btn">Revisarlos ahora</button></p>
+      </div>
+      <div>
+        <h2 style="font-size:1.15rem;margin-bottom:6px">Sus proveedores</h2>
+        <div class="supplier"><span>Bulonera Rosario</span><small>Lista del 25/11</small></div>
+        <div class="supplier"><span>Distribución Masiva</span><small>Lista del 24/11</small></div>
+        <div class="supplier"><span>Ferretera del Litoral</span><small>Lista del 18/11</small></div>
+        <div class="supplier"><span>Sanitarios Paraná</span><small class="due">Hace 5 semanas</small></div>
+      </div>
+      <div>
+        <h2 style="font-size:1.15rem;margin-bottom:8px">Descargar</h2>
+        <button class="btn" style="width:100%;justify-content:space-between">Para mi sistema (Tango) <span aria-hidden="true">↓</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 CARGA -->
+<section data-screen="carga" hidden>
+  <h1 tabindex="-1">Cargar lista de Bulonera Rosario</h1>
+  <ol class="steps" aria-label="Progreso">
+    <li class="done">1. Elegir archivo ✓</li>
+    <li class="now" aria-current="step">2. Responder 2 preguntas</li>
+    <li>3. Revisar y firmar</li>
+  </ol>
+  <div class="known"><span aria-hidden="true">✓</span><p><strong>Reconocimos este proveedor.</strong> Leímos la lista igual que la vez pasada (25/10). Solo le preguntamos lo que puede haber cambiado.</p></div>
+
+  <div class="q">
+    <p class="counter">Pregunta 1 de 2</p>
+    <h2>¿Los precios de esta lista ya incluyen IVA?</h2>
+    <div class="tape example">
+      <p class="sup" style="margin-bottom:6px">Un producto de su lista, como ejemplo:</p>
+      <div class="row"><span>Tornillo autoperforante 8×1" caja × 100</span><span class="fig">$ 4.850,00</span></div>
+    </div>
+    <div class="choices" role="group" aria-label="Respuesta">
+      <button class="choice" aria-pressed="false" data-choice><span class="dot" aria-hidden="true"></span><span><strong>No, son precios sin IVA</strong><span class="memo">Así lo respondió la vez pasada</span></span><span class="res">costo $ 4.850,00</span></button>
+      <button class="choice" aria-pressed="false" data-choice><span class="dot" aria-hidden="true"></span><span><strong>Sí, ya incluyen IVA</strong></span><span class="res">costo $ 4.008,26</span></button>
+    </div>
+    <p class="hint">¿No está seguro? <button class="link">Lo consulto y sigo después</button>. Su avance queda guardado.</p>
+    <div class="footer-actions">
+      <button class="btn" data-go="inicio">Volver</button>
+      <button class="btn btn--primary" data-next disabled data-go="remito">Siguiente pregunta</button>
+      <span class="saved">Guardado automáticamente</span>
+    </div>
+  </div>
+</section>
+
+<!-- 3 REMITO -->
+<section data-screen="remito" hidden>
+  <h1 tabindex="-1">Revise y firme la lista de Bulonera Rosario</h1>
+  <ol class="steps" aria-label="Progreso">
+    <li class="done">1. Elegir archivo ✓</li>
+    <li class="done">2. Responder 2 preguntas ✓</li>
+    <li class="now" aria-current="step">3. Revisar y firmar</li>
+  </ol>
+  <div class="receipt" id="receipt">
+    <div class="tape">
+      <h2>Remito de carga · 25/11/2026</h2>
+      <div class="line"><span>Productos leídos</span><span class="lead"></span><span class="num">312</span></div>
+      <div class="line"><span>Listos para usar</span><span class="lead"></span><span class="num">298</span></div>
+      <div class="line"><span>Para revisar <span class="badge badge--maybe">no se exportan todavía</span></span><span class="lead"></span><span class="num">14</span></div>
+      <h2 style="margin-top:22px">Qué cambió desde el 25/10</h2>
+      <div class="line"><span>Subieron (en promedio +6,2 %)</span><span class="lead"></span><span class="num up">41</span></div>
+      <div class="line"><span>Bajaron</span><span class="lead"></span><span class="num down">3</span></div>
+      <div class="line"><span>Nuevos</span><span class="lead"></span><span class="num">5</span></div>
+      <div class="line"><span>Ya no están en la lista</span><span class="lead"></span><span class="num">2</span></div>
+      <h2 style="margin-top:22px">Lo que tomamos como cierto</h2>
+      <div class="assume"><span>Los precios son sin IVA</span><button class="link">Cambiar</button></div>
+      <div class="assume"><span>Cada precio es por la presentación de la lista (caja, bolsa o unidad)</span><button class="link">Cambiar</button></div>
+      <div class="assume"><span>Moneda: pesos argentinos</span><button class="link">Cambiar</button></div>
+    </div>
+    <div class="sign">
+      <div class="before" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn--primary btn--big" data-sign>Firmar y guardar</button>
+        <button class="link">Ver el detalle fila por fila</button>
+        <button class="link">Ver los 14 para revisar</button>
+      </div>
+      <span class="stamp">FIRMADO 25/11</span>
+    </div>
+    <div class="after">
+      <p style="font-size:1.15rem;margin-bottom:14px"><strong>Listo.</strong> Los costos nuevos quedaron guardados.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        <button class="btn btn--primary">↓ Descargar para mi sistema (Tango)</button>
+        <button class="btn" data-go="inicio">Volver al inicio</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 RESPUESTA -->
+<section data-screen="respuesta" hidden>
+  <div class="answer">
+    <button class="link" data-go="inicio">← Inicio</button>
+    <p class="you" style="margin-top:14px">Usted preguntó: “¿Dónde me conviene comprar la cinta aisladora?”</p>
+    <h1 tabindex="-1" class="short">En Ferretera del Litoral: <span class="fig">$ 1.120</span> por unidad.</h1>
+    <p class="lede">Es <span class="fig">$ 119</span> menos (−9,6 %) que en Distribución Masiva. Ojo: esa lista es del 18/11, tiene 8 días.</p>
+
+    <div class="tape" style="margin-top:28px">
+      <h2>De dónde sale</h2>
+      <table>
+        <thead><tr><th>Proveedor</th><th>Cómo lo llama</th><th class="r">Costo sin IVA</th><th>Origen</th></tr></thead>
+        <tbody>
+          <tr class="best"><td>Ferretera del Litoral</td><td>Cinta aisladora 19mm 20mts negra <span class="badge badge--ok">mismo producto</span></td><td class="r fig">$ 1.120</td><td class="sup">Lista 18/11 · fila 88</td></tr>
+          <tr><td>Distribución Masiva</td><td>CINTA AISL. 19MM X 20M <span class="badge badge--ok">mismo producto</span></td><td class="r fig">$ 1.239</td><td class="sup">Lista 24/11 · fila 214</td></tr>
+          <tr><td>Bulonera Rosario</td><td>Cinta aislante PVC 20 m <span class="badge badge--maybe">posible</span><br><span class="sup">¿Es el mismo producto? <button class="mini">Sí</button><button class="mini">No</button></span></td><td class="r fig">$ 1.310</td><td class="sup">Lista 25/11 · fila 57</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Respondo solo con sus listas cargadas. No busco precios en internet.</p>
+    <form class="ask" style="margin-top:26px" data-go-submit="respuesta">
+      <label for="ask2">Otra pregunta</label>
+      <input id="ask2" placeholder="Haga otra pregunta…">
+      <button type="submit">Preguntar</button>
+    </form>
+  </div>
+</section>
+</main>
+
+<div class="mock" role="navigation" aria-label="Pantallas del mockup (no es parte del diseño)">
+  <span>Mockup:</span>
+  <button data-go="inicio" data-mock="inicio" aria-current="true">1 Inicio</button>
+  <button data-go="carga" data-mock="carga">2 Cargar lista</button>
+  <button data-go="remito" data-mock="remito">3 Remito</button>
+  <button data-go="respuesta" data-mock="respuesta">4 Respuesta</button>
+</div>
+
+<script>
+const screens=[...document.querySelectorAll('[data-screen]')];
+function go(id){
+  screens.forEach(s=>s.hidden=s.dataset.screen!==id);
+  document.querySelectorAll('[data-mock]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.mock===id)));
+  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',id==='inicio'?'page':'false'));
+  window.scrollTo(0,0);
+  const h=document.querySelector('[data-screen="'+id+'"] h1');if(h)h.focus();
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-choice]');
+  if(c){document.querySelectorAll('[data-choice]').forEach(x=>x.setAttribute('aria-pressed',String(x===c)));document.querySelector('[data-next]').disabled=false;return;}
+  const s=e.target.closest('[data-sign]');
+  if(s){document.getElementById('receipt').classList.add('signed');return;}
+  const g=e.target.closest('[data-go]');
+  if(g&&!g.disabled){if(g.dataset.go==='carga'){document.getElementById('receipt').classList.remove('signed');}go(g.dataset.go);}
+});
+document.querySelectorAll('[data-go-submit]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();go(f.dataset.goSubmit);}));
+</script>
+</body>
+</html>

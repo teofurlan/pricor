@@ -153,3 +153,20 @@ def test_only_a_few_samples_per_column_reach_the_prompt():
     user = client.calls[0]["user"]
     assert user.count("ROW-") <= 12
     assert len(user) < 4000
+
+
+def test_language_es_instructs_spanish_rationales():
+    client = FakeClient(good_reply())
+    sheet = profile_sheet(ROWS)
+
+    GemmaColumnClassifier(client).classify_sheet(sheet, language="es")
+
+    system = client.calls[0]["system"]
+    assert "Spanish" in system
+
+
+def test_default_language_instructs_english_rationales():
+    client, _ = classify()
+
+    system = client.calls[0]["system"]
+    assert "English" in system
