@@ -36,6 +36,10 @@ PRODUCT_COLUMNS = CONTRACT_COLUMNS + TRACEABILITY_COLUMNS
 # Fixed leading columns of the rejected-rows report; the original cells follow.
 REJECTED_COLUMNS = ("source_row", "reasons")
 
+# Values of the `delimiter` request parameter of the CSV downloads, and the character each writes.
+CSV_DELIMITERS = {"comma": ",", "semicolon": ";"}
+DEFAULT_DELIMITER = "comma"
+
 # First column of a combined export: the supplier each row came from.
 SUPPLIER_COLUMN = "supplier"
 

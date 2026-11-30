@@ -165,6 +165,9 @@ export const en = {
   "question.custom.invalidPositive": "Enter a number greater than 0, such as 12.",
 
   "language.label": "Language",
+  "csvDelimiter.label": "CSV separator",
+  "csvDelimiter.comma": "Comma (,)",
+  "csvDelimiter.semicolon": "Semicolon (;)",
   "language.en": "English",
   "language.es": "Spanish",
   "upload.feed": "Choose or drag one or more price lists",

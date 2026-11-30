@@ -139,6 +139,12 @@ describe("ImportWizard with several files", () => {
     await waitFor(() => expect(api.downloadCombined).toHaveBeenCalledWith(["s1", "s2"], "xlsx", "rejected"));
     await userEvent.click(screen.getByRole("button", { name: "Download the combined rejected rows (CSV)" }));
     await waitFor(() => expect(api.downloadCombined).toHaveBeenLastCalledWith(["s1", "s2"], "csv", "rejected"));
+
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download the combined file (CSV)" }));
+    await waitFor(() => expect(api.downloadCombined).toHaveBeenLastCalledWith(["s1", "s2"], "csv", "products", "semicolon"));
+    await userEvent.click(screen.getByRole("button", { name: "Download the combined file" }));
+    await waitFor(() => expect(api.downloadCombined).toHaveBeenLastCalledWith(["s1", "s2"], "xlsx", "products"));
   }, 30000);
 
   it("marks a file that fails to read and moves on to the next one", async () => {

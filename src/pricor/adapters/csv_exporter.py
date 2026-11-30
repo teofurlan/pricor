@@ -6,7 +6,7 @@ text; decimals keep their own digits (`855.00`) and use `.` as the decimal
 separator. A spreadsheet program that turns text into numbers on open will drop
 leading zeros of codes: use the XLSX export for that, or import the CSV with the
 code columns declared as text. Excel installed with a `;` list separator (es-AR)
-needs `CsvExporter(delimiter=";")`.
+needs `delimiter=semicolon` on the download (`CsvExporter(delimiter=";")`).
 
 Text that a spreadsheet would run as a formula is neutralized (see `neutralize`).
 """
@@ -36,6 +36,10 @@ class CsvExporter:
 
     def __init__(self, delimiter: str = ","):
         self.delimiter = delimiter
+
+    def with_delimiter(self, delimiter: str) -> "CsvExporter":
+        """The same exporter writing `delimiter` between fields."""
+        return CsvExporter(delimiter)
 
     def export(self, data: ImportExport) -> bytes:
         converted = has_conversion(data)
