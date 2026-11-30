@@ -1,5 +1,6 @@
 import { useI18n, type TextKey } from "../../i18n";
 import { Button } from "../atoms/Button";
+import { CsvDelimiterControl } from "../molecules/CsvDelimiterControl";
 import type { QueueDraft } from "./UploadForm";
 
 export type QueueStatus = "pending" | "reviewing" | "approved" | "failed" | "skipped";
@@ -58,6 +59,7 @@ export function QueueSummary({ items, busy, onDownload, onRestart }: SummaryProp
           <Button variant="quiet" disabled={busy} onClick={() => onDownload("csv", "products")}>{t("queue.download.productsCsv")}</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onDownload("xlsx", "rejected")}>{t("queue.download.rejected")}</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onDownload("csv", "rejected")}>{t("queue.download.rejectedCsv")}</Button>
+          <CsvDelimiterControl />
         </div>
       )}
       <div className="actions"><Button variant="quiet" onClick={onRestart}>{t("queue.restart")}</Button></div>

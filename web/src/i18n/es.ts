@@ -168,6 +168,9 @@ export const es: Record<TextKey, string> = {
   "question.custom.invalidPercent": "Ingrese un porcentaje entre 0 y 100, por ejemplo 10,5.",
   "question.custom.invalidPositive": "Ingrese un número mayor que 0, por ejemplo 12.",
 
+  "csvDelimiter.label": "Separador CSV",
+  "csvDelimiter.comma": "Coma (,)",
+  "csvDelimiter.semicolon": "Punto y coma (;)",
   "language.label": "Idioma",
   "language.en": "Inglés",
   "language.es": "Español",

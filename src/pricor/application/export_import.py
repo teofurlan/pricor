@@ -9,11 +9,17 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import TypeVar, cast
 
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.domain.cells import display
-from pricor.ports.exporter import Exporter, ImportExport, RejectedEntry
+from pricor.ports.exporter import (
+    CSV_DELIMITERS,
+    DEFAULT_DELIMITER,
+    Exporter,
+    ImportExport,
+    RejectedEntry,
+)
 from pricor.ports.import_session import ImportSession
 from pricor.ports.output_format import OutputFormat, OutputFormatExporter, OutputFormatStore
 from pricor.ports.price_history import ImportedRecord
@@ -42,6 +48,18 @@ def slug(text: str) -> str:
     return _SLUG_CHARS.sub("-", ascii_text.lower()).strip("-")[:_SLUG_MAX].strip("-") or "supplier"
 
 
+_E = TypeVar("_E")
+
+
+def with_delimiter(exporter: _E, delimiter: str) -> _E:
+    """`exporter` writing the named CSV delimiter; formats without one (XLSX) ignore it."""
+    if delimiter not in CSV_DELIMITERS:
+        raise InvalidInputError(f"unknown delimiter {delimiter!r}; use one of: {', '.join(CSV_DELIMITERS)}")
+    if delimiter == DEFAULT_DELIMITER or not hasattr(exporter, "with_delimiter"):
+        return exporter
+    return cast(_E, exporter.with_delimiter(CSV_DELIMITERS[delimiter]))  # type: ignore[attr-defined]
+
+
 def _text(cell: object) -> str:
     return "" if cell is None else display(cell)
 
@@ -63,8 +81,8 @@ class ExportImport:
             output_format = self._output_format.get() if self._output_format else None
         return output_format if output_format is not None and output_format.state == "confirmed" else None
 
-    def products(self, session_id: str, format: str) -> ExportedFile:
-        exporter, session = self._resolve(session_id, format)
+    def products(self, session_id: str, format: str, delimiter: str = DEFAULT_DELIMITER) -> ExportedFile:
+        exporter, session = self._resolve(session_id, format, delimiter)
         output_format = self._layout(session)
         view = self._view(session)
         if output_format is not None:
@@ -73,7 +91,10 @@ class ExportImport:
             content = exporter.export(view)
         return self._file(session, exporter, "products", content)
 
-    def combined(self, session_ids: Sequence[str], format: str, kind: str = "products") -> ExportedFile:
+    def combined(
+        self, session_ids: Sequence[str], format: str, kind: str = "products",
+        delimiter: str = DEFAULT_DELIMITER,
+    ) -> ExportedFile:
         """One file with the rows of several approved imports, in the order given."""
         if kind not in ("products", "rejected"):
             raise InvalidInputError(f"unknown kind {kind!r}; use products or rejected")
@@ -81,7 +102,7 @@ class ExportImport:
             raise InvalidInputError(f"combine between 1 and {MAX_COMBINED} imports")
         if len(set(session_ids)) != len(session_ids):
             raise InvalidInputError("each import can be combined only once")
-        resolved = [self._resolve(session_id, format) for session_id in session_ids]
+        resolved = [self._resolve(session_id, format, delimiter) for session_id in session_ids]
         exporter = cast(OutputFormatExporter, resolved[0][0])
         sessions = [session for _, session in resolved]
         views = [self._view(session) for session in sessions]
@@ -98,17 +119,20 @@ class ExportImport:
         name = f"pricor-combined-{len(sessions)}-files-{kind}{resolved[0][0].extension}"
         return ExportedFile(name, resolved[0][0].media_type, content)
 
-    def rejected(self, session_id: str, format: str) -> ExportedFile:
-        exporter, session = self._resolve(session_id, format)
+    def rejected(self, session_id: str, format: str, delimiter: str = DEFAULT_DELIMITER) -> ExportedFile:
+        exporter, session = self._resolve(session_id, format, delimiter)
         content = exporter.export_rejected(self._view(session))
         return self._file(session, exporter, "rejected", content)
 
     # -- internals ---------------------------------------------------------------
 
-    def _resolve(self, session_id: str, format: str) -> tuple[Exporter, ImportSession]:
+    def _resolve(
+        self, session_id: str, format: str, delimiter: str = DEFAULT_DELIMITER
+    ) -> tuple[Exporter, ImportSession]:
         exporter = self._exporters.get(format)
         if exporter is None:
             raise InvalidInputError(f"unknown format {format!r}; use one of: {', '.join(sorted(self._exporters))}")
+        exporter = with_delimiter(exporter, delimiter)
         session = self._get_session(session_id)
         if not session.approved or session.approved_result is None:
             raise InvalidOperationError(

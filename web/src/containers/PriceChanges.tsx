@@ -4,6 +4,7 @@ import type { PriceReport } from "../api/types";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
 import { PriceReportView } from "../components/organisms/PriceReportView";
 import { useI18n } from "../i18n";
+import { useCsvDelimiter } from "../lib/csvDelimiter";
 import { percentToRatio, ratioToPercent } from "../lib/percent";
 import { toApiError } from "./usePreview";
 import { TapeLoader } from "../components/atoms/TapeLoader";
@@ -44,6 +45,7 @@ export function PriceChanges({
   sessionId: string;
   supplierName: string;
 }) {
+  const [delimiter] = useCsvDelimiter();
   const { t } = useI18n();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
@@ -84,7 +86,7 @@ export function PriceChanges({
       return (
         <PriceReportView
           report={load.report}
-          csvUrl={api.reportUrl(sessionId, load.report.threshold)}
+          csvUrl={api.reportUrl(sessionId, load.report.threshold, "csv", delimiter)}
           xlsxUrl={api.reportUrl(sessionId, load.report.threshold, "xlsx")}
           busy={busy}
           onThreshold={apply}

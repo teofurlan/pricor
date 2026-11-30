@@ -1,4 +1,5 @@
 import { useI18n } from "../../i18n";
+import { CsvDelimiterControl } from "./CsvDelimiterControl";
 
 export interface DownloadLinks {
   products: { csv: string; xlsx: string };
@@ -20,6 +21,7 @@ export function DownloadList({ links }: { links: DownloadLinks }) {
         <a className="download__format" href={links.rejected.xlsx} download aria-label={t("approve.rejectedXlsx")}>XLSX</a>
         <a className="download__format" href={links.rejected.csv} download aria-label={t("approve.rejectedCsv")}>CSV</a>
       </li>
+      <li className="download download--option"><CsvDelimiterControl /></li>
     </ul>
   );
 }

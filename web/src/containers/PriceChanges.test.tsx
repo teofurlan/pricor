@@ -9,7 +9,8 @@ import { PriceChanges } from "./PriceChanges";
 function fakeApi(report: ApiClient["report"]): ApiClient {
   return {
     report,
-    reportUrl: (id, threshold, format = "csv") => `/imports/${id}/report/export?format=${format}${threshold ? `&threshold=${threshold}` : ""}`,
+    reportUrl: (id, threshold, format = "csv", delimiter) =>
+      `/imports/${id}/report/export?format=${format}${threshold ? `&threshold=${threshold}` : ""}${format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : ""}`,
   } as ApiClient;
 }
 
@@ -40,6 +41,20 @@ describe("PriceChanges", () => {
       "href",
       "/imports/s2/report/export?format=xlsx&threshold=0.30",
     );
+  });
+
+  it("points the CSV link at the saved separator and never the XLSX one", async () => {
+    localStorage.setItem("pricor.csvDelimiter", "semicolon");
+    renderWithI18n(<PriceChanges api={fakeApi(vi.fn().mockResolvedValue(priceReport()))} sessionId="s2" supplierName="Ferreteria Ejemplo" />);
+
+    const csv = await screen.findByRole("link", { name: "Report (CSV)" });
+    expect(csv).toHaveAttribute("href", "/imports/s2/report/export?format=csv&threshold=0.30&delimiter=semicolon");
+    expect(screen.getByRole("link", { name: "Report (Excel)" })).toHaveAttribute("href", "/imports/s2/report/export?format=xlsx&threshold=0.30");
+
+    await userEvent.click(screen.getByRole("radio", { name: "Comma (,)" }));
+    expect(csv).toHaveAttribute("href", "/imports/s2/report/export?format=csv&threshold=0.30");
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    expect(csv).toHaveAttribute("href", "/imports/s2/report/export?format=csv&threshold=0.30&delimiter=semicolon");
   });
 
   it("shows a calm empty state for the first import of a supplier", async () => {

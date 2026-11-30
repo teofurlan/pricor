@@ -44,17 +44,17 @@ Endpoints:
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
     POST /imports/{id}/approve    freezes the plan and the result
-    GET  /imports/{id}/export     ?format=csv|xlsx (default csv)  -> the products file
-    GET  /imports/{id}/rejected   ?format=csv|xlsx (default csv)  -> the rejected-rows report
+    GET  /imports/{id}/export     ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the products file
+    GET  /imports/{id}/rejected   ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the rejected-rows report
     POST /imports/combined-export {"session_ids": ["<id>", ...], "format": "csv"|"xlsx",
-                                  "kind": "products"|"rejected"}  -> one file, 1 to 50 approved
+                                  "kind": "products"|"rejected", "delimiter": "comma"|"semicolon"}  -> one file, 1 to 50 approved
                                   imports in the given order, a `supplier` column first (409 when
                                   the files were approved with different output formats)
     POST /events                  {"event": "visit"|"import_started"|"approved"|"downloaded",
                                   "group": "<id>"|null} -> 204; logs one `pricor_event` line, no
                                   workspace needed (422 invalid_input for an unknown event)
     GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import
-    GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx  -> the same, as a file
+    GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx&delimiter=comma|semicolon  -> the same, as a file
 
 Currency conversion: when the prices include a foreign currency the `fx_conversion` question
 asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as
@@ -244,6 +244,7 @@ class CombinedExportBody(BaseModel):
     session_ids: list[Annotated[str, StringConstraints(strict=True)]]
     format: Annotated[str, StringConstraints(strict=True)]
     kind: Annotated[str, StringConstraints(strict=True)] = "products"
+    delimiter: Annotated[str, StringConstraints(strict=True)] = "comma"
 
 
 class HeaderBody(BaseModel):
@@ -1012,16 +1013,16 @@ def create_app(
         return session_state(use_case.approve(session_id))
 
     @app.get("/imports/{session_id}/export")
-    def export_products(session_id: str, format: str = "csv") -> Response:
-        return _download(exports.products(session_id, format))
+    def export_products(session_id: str, format: str = "csv", delimiter: str = "comma") -> Response:
+        return _download(exports.products(session_id, format, delimiter))
 
     @app.post("/imports/combined-export")
     def export_combined(body: CombinedExportBody) -> Response:
-        return _download(exports.combined(body.session_ids, body.format, body.kind))
+        return _download(exports.combined(body.session_ids, body.format, body.kind, body.delimiter))
 
     @app.get("/imports/{session_id}/rejected")
-    def export_rejected(session_id: str, format: str = "csv") -> Response:
-        return _download(exports.rejected(session_id, format))
+    def export_rejected(session_id: str, format: str = "csv", delimiter: str = "comma") -> Response:
+        return _download(exports.rejected(session_id, format, delimiter))
 
     def reporter() -> ReportPriceChanges:
         if dependencies.reports is None:
@@ -1034,9 +1035,11 @@ def create_app(
 
     @app.get("/imports/{session_id}/report/export")
     def export_report(
-        session_id: str, threshold: str | None = None, format: str = "csv"
+        session_id: str, threshold: str | None = None, format: str = "csv", delimiter: str = "comma"
     ) -> Response:
-        return _download(reporter().export(session_id, parse_threshold(threshold), format))
+        return _download(
+            reporter().export(session_id, parse_threshold(threshold), format, delimiter)
+        )
 
     @app.get("/activity")
     def recent_activity() -> dict[str, Any]:
