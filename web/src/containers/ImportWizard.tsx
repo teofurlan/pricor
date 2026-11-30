@@ -839,7 +839,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       )}
       {view === "home" ? (
         <div className="main">
-          <HomeContainer api={api} onUpload={() => navigate("upload")} />
+          <HomeContainer
+            api={api}
+            onUpload={() => navigate("upload")}
+            onOpenFormat={formatApi ? openFormatDrawer : undefined}
+            formatHint={sidebarFormatHint}
+          />
         </div>
       ) : (
       <div className="main">
