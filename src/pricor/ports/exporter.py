@@ -26,6 +26,8 @@ CONTRACT_COLUMNS = (
     "barcode",
     "suggested_retail_price",
 )
+# Written only when section rows provided a category for imported products.
+CATEGORY_COLUMNS = ("category",)
 # Written only when an optional unit_price column was imported.
 UNIT_PRICE_COLUMNS = ("unit_price",)
 # Written between the contract and traceability columns, only when some record was converted.

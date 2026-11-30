@@ -93,6 +93,7 @@ describe("OutputFormatContainer", () => {
     renderWithI18n(<OutputFormatContainer api={fakeApi()} />);
     await userEvent.click(await screen.findByRole("button", { name: "Add column" }));
     const options = screen.getByRole("combobox", { name: "Source for column 1" }).querySelectorAll("option");
-    expect(options).toHaveLength(16); // 14 fields, empty and fixed value
+    expect(options).toHaveLength(17); // 15 fields, empty and fixed value
+    expect([...options].map((o) => o.textContent)).toContain("Category");
   });
 });

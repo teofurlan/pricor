@@ -38,7 +38,7 @@ from pricor.domain.fx import MANUAL, FxSnapshot, manual_snapshot
 from pricor.domain.fx import FxInvalidRateError
 from pricor.domain.plan import PlanValidationError
 from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_plan
-from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet
+from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet, section_categories
 from pricor.domain.roles import ColumnRole
 from pricor.ports.column_classifier import ColumnClassification
 from pricor.ports.fx_rates import FxError, FxRateProvider
@@ -711,8 +711,9 @@ class ImportFirstTime:
                 for index in profile.indexes_of(RowClass.DATA)
                 if (index + 1) not in session.ignored_rows
             ]
+            categories = section_categories(session.rows, profile)
             session.result = execute_numbered_rows(
-                session.plan, headers, data, session.fx_snapshot
+                session.plan, headers, data, session.fx_snapshot, categories=categories
             )
         return session.result
 

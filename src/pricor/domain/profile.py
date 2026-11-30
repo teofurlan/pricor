@@ -42,6 +42,10 @@ NUMERIC_MAJORITY_THRESHOLD = 0.8
 _MIN_HEADER_CELL_SHARE = 0.8  # share of non-blank cells that must be non-numeric text
 _HEADER_WIDTH_SHARE = 0.7  # a header must be at least this wide relative to the widest candidate
 _TOTAL_LABEL = re.compile(r"(?:sub\s*-?\s*)?total(?:es)?\b", re.IGNORECASE)
+_SECTION_PREFIX = re.compile(
+    r"^(?:grupo(?:\s+de\s+productos)?|rubro|categor[ií]a|secci[oó]n|familia|l[ií]nea|subgrupo|category|section|group|family)(?:\s*[:–—]\s*|\s+-\s+|\s+|$)",
+    re.IGNORECASE,
+)
 
 Row = Sequence[Any]
 
@@ -204,6 +208,42 @@ def _is_numeric_zero(cell: Any) -> bool:
     return isinstance(cell, int | Decimal) and not isinstance(cell, bool) and cell == 0
 
 
+def _is_numeric_like(cell: Any) -> bool:
+    if isinstance(cell, bool):
+        return False
+    if isinstance(cell, int | Decimal | float):
+        return True
+    if not isinstance(cell, str):
+        return False
+    shape = classify_cell(cell)
+    return shape.kind in (CellKind.INTEGER, CellKind.DECIMAL, CellKind.PERCENT) or bool(shape.markers)
+
+
+def _is_multi_cell_section(cells: Sequence[Any], table_width: int) -> bool:
+    if len(cells) < 2 or not isinstance(cells[0], str):
+        return False
+    if not _SECTION_PREFIX.match(normalize_text(cells[0])):
+        return False
+    if any(_is_numeric_like(cell) for cell in cells[1:]):
+        return False
+    return len(cells) < table_width or table_width == 2
+
+
+def section_title(row: Row) -> str | None:
+    """Human-readable category name extracted from a section row, or None when empty."""
+    parts = [
+        normalize_text(display(cell))
+        for cell in _non_blank(row)
+        if not _is_numeric_zero(cell)
+    ]
+    parts = [part for part in parts if part]
+    if not parts:
+        return None
+    joined = " ".join(parts)
+    stripped = _SECTION_PREFIX.sub("", joined, count=1).strip()
+    return stripped or joined
+
+
 def _classify_row(row: Row, index: int, header_row: int | None, table_width: int) -> RowClass:
     # Numeric zeros are filler (exports pad blank rows with a zero price), not content.
     cells = [cell for cell in _non_blank(row) if not _is_numeric_zero(cell)]
@@ -220,6 +260,8 @@ def _classify_row(row: Row, index: int, header_row: int | None, table_width: int
         and isinstance(first, str)
         and classify_cell(first).kind is CellKind.TEXT  # a lone code-like cell is a sparse data row
     ):
+        return RowClass.SECTION
+    if _is_multi_cell_section(cells, table_width):
         return RowClass.SECTION
     return RowClass.DATA
 
@@ -434,3 +476,17 @@ def engine_input(
     headers = [column.plan_header for column in profile.columns]
     data = [(index + 1, rows[index]) for index in profile.indexes_of(RowClass.DATA)]
     return headers, data
+
+
+def section_categories(rows: Sequence[Row], profile: SheetProfile) -> dict[int, str]:
+    """Map 1-based data row numbers to the active section title above them."""
+    categories: dict[int, str] = {}
+    current: str | None = None
+    for item in profile.row_classes:
+        if item.kind is RowClass.SECTION:
+            title = section_title(rows[item.index])
+            if title is not None:
+                current = title
+        elif item.kind is RowClass.DATA and current is not None:
+            categories[item.index + 1] = current
+    return categories

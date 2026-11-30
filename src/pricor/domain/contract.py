@@ -65,3 +65,4 @@ class ContractRecord:
     fx_source: str | None = None
     fx_date: str | None = None  # ISO date of the quote
     unit_price: Decimal | None = None
+    category: str | None = None

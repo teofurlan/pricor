@@ -10,17 +10,20 @@ being rounded silently.
 """
 
 import io
+import zipfile
 from collections.abc import Sequence
 from decimal import Decimal
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from pricor.adapters.export_common import (
     combined_products,
     combined_rejected,
     formatted_product_values,
+    has_category,
     has_conversion,
     has_unit_price,
     product_columns,
@@ -38,7 +41,7 @@ PRODUCTS_SHEET_ES = "Productos"
 REJECTED_SHEET_ES = "Filas rechazadas"
 MAX_EXACT_DIGITS = 15
 _TEXT_COLUMNS = frozenset(
-    {"supplier_code", "description", "currency", "barcode", "fx_source", "fx_date"}
+    {"supplier_code", "description", "currency", "barcode", "category", "fx_source", "fx_date"}
 )
 
 
@@ -77,11 +80,13 @@ def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat 
     headers = keys if output_format else product_headers(data)
     converted = has_conversion(data)
     unit_price = has_unit_price(data)
+    category = has_category(data)
     _header(sheet, list(headers))
     for row, item in enumerate(data.accepted, start=2):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
-            if output_format else product_values(item.row_number, item.record, converted, unit_price)
+            if output_format
+            else product_values(item.row_number, item.record, converted, unit_price, category)
         )
         for column, (key, value) in enumerate(zip(keys, values, strict=True), start=1):
             if value is None:
@@ -116,10 +121,39 @@ def write_table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -
                 _set_number(sheet, row, column, value)
 
 
+def _data_ranges(book: Workbook) -> dict[str, str]:
+    """Map `xl/worksheets/sheetN.xml` to its data range (`A2:ColRow`) for sheets with data rows."""
+    ranges: dict[str, str] = {}
+    for index, sheet in enumerate(book.worksheets, start=1):
+        if sheet.max_row >= 2 and sheet.max_column >= 1:
+            end_col = get_column_letter(sheet.max_column)
+            ranges[f"xl/worksheets/sheet{index}.xml"] = f"A2:{end_col}{sheet.max_row}"
+    return ranges
+
+
 def workbook_bytes(book: Workbook) -> bytes:
-    buffer = io.BytesIO()
-    book.save(buffer)
-    return buffer.getvalue()
+    raw = io.BytesIO()
+    book.save(raw)
+    ranges = _data_ranges(book)
+    if not ranges:
+        return raw.getvalue()
+    # openpyxl 3.1 does not serialize worksheet.ignored_errors; inject it in OOXML position
+    # (after pageMargins, before </worksheet>) so Excel does not flag text-stored codes with
+    # green "Number Stored as Text" triangles while keeping leading zeros intact.
+    raw.seek(0)
+    out = io.BytesIO()
+    with zipfile.ZipFile(raw, "r") as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            payload = zin.read(item.filename)
+            sqref = ranges.get(item.filename)
+            if sqref is not None:
+                xml = payload.decode("utf-8")
+                tag = f'<ignoredErrors><ignoredError sqref="{sqref}" numberStoredAsText="1"/></ignoredErrors>'
+                if "</worksheet>" in xml and "<ignoredErrors>" not in xml:
+                    xml = xml.replace("</worksheet>", f"{tag}</worksheet>", 1)
+                    payload = xml.encode("utf-8")
+            zout.writestr(item, payload)
+    return out.getvalue()
 
 
 class XlsxExporter:

@@ -545,3 +545,60 @@ def test_empty_rows_count_only_data_rows_with_an_empty_cell():
     marca = profile.columns[1]
     assert (marca.empty_rows, marca.data_rows) == (2, 4)
     assert (profile.columns[0].empty_rows, profile.columns[0].data_rows) == (0, 4)
+
+
+def test_multi_column_section_rows_are_classified_as_section():
+    rows = [
+        ("COD_ALFA", "DETALLE", "PRECIO", "PR. UNIT"),
+        ("GRUPO DE PRODUCTOS", "01 - AUTOMOVIL", None, None),
+        ("055170911", "LIMPIA MOTOR", "1286.26", "64.31"),
+        ("RUBRO:", "Ferretería", None, None),
+        ("055152911", "SILICON", "2196.39", "81.34"),
+    ]
+    profile = profile_sheet(rows)
+    kinds = _kinds(profile)
+    assert kinds[1] is RowClass.SECTION
+    assert kinds[2] is RowClass.DATA
+    assert kinds[3] is RowClass.SECTION
+    assert kinds[4] is RowClass.DATA
+
+
+def test_product_rows_starting_with_section_word_or_sparse_codes_stay_data():
+    rows = [
+        ("COD_ALFA", "DETALLE", "PRECIO", "PR. UNIT"),
+        ("GRUPO-01", "Grupo electrógeno 5KVA", None, None),
+        ("GRUPO", "Grupo electrógeno", "450000", None),
+        ("A3", "Producto sin precio", None, None),
+    ]
+    profile = profile_sheet(rows)
+    kinds = _kinds(profile)
+    assert kinds[1] is RowClass.DATA
+    assert kinds[2] is RowClass.DATA
+    assert kinds[3] is RowClass.DATA
+
+
+def test_section_categories_extracts_and_propagates_section_titles():
+    from pricor.domain.profile import section_categories, section_title
+
+    assert section_title(("GRUPO DE PRODUCTOS", "01 - AUTOMOVIL", None, None)) == "01 - AUTOMOVIL"
+    assert section_title(("GRUPO DE PRODUCTOS 01 - AUTOMOVIL", None, None, None)) == "01 - AUTOMOVIL"
+    assert section_title(("RUBRO:", "Ferretería", None, None)) == "Ferretería"
+    assert section_title(("FERRETERIA", None, None, None)) == "FERRETERIA"
+
+    rows = [
+        ("COD_ALFA", "DETALLE", "PRECIO", "PR. UNIT"),
+        ("A0", "Antes de secciones", "100", "10"),
+        ("GRUPO DE PRODUCTOS", "01 - AUTOMOVIL", None, None),
+        ("A1", "Limpia motor", "1286.26", "64.31"),
+        (None, None, None, None),
+        ("A2", "Silicona", "2196.39", "81.34"),
+        ("FERRETERIA", None, None, None),
+        ("B1", "Martillo", "500", "50"),
+    ]
+    profile = profile_sheet(rows)
+    assert section_categories(rows, profile) == {
+        4: "01 - AUTOMOVIL",
+        6: "01 - AUTOMOVIL",
+        8: "FERRETERIA",
+    }
+

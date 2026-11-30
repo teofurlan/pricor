@@ -293,3 +293,17 @@ def test_conditional_quantity_discount_rejects_row_with_specific_reason():
     rejected = only_rejection([row_with(disc=" 10% x  10 UN")])
     assert any("conditional quantity discount '10% x  10 UN' cannot be applied to a unit cost" in r for r in rejected.reasons)
     assert not any("unreadable discount" in r for r in rejected.reasons)
+
+
+def test_execute_numbered_rows_attaches_optional_section_categories():
+    from pricor.domain.engine import execute_numbered_rows
+
+    plan = parse_plan(golden_plan_dict())
+    result = execute_numbered_rows(
+        plan,
+        GOLDEN_HEADERS,
+        [(2, GOLDEN_ROW), (4, GOLDEN_ROW)],
+        categories={4: "01 - AUTOMOVIL"},
+    )
+    assert [item.record.category for item in result.accepted] == [None, "01 - AUTOMOVIL"]
+
