@@ -4,6 +4,7 @@ import { formatFigure, formatInteger } from "../../lib/decimalText";
 import { percentToRatio, ratioToPercent, signedPercent } from "../../lib/percent";
 import { useI18n, type TextKey } from "../../i18n";
 import { Button } from "../atoms/Button";
+import { CsvDelimiterControl } from "../molecules/CsvDelimiterControl";
 import { TapeFigure } from "../atoms/TapeFigure";
 
 const ROW_LIMIT = 50;
@@ -232,6 +233,7 @@ export function PriceReportView({ report, csvUrl, xlsxUrl, busy, onThreshold }: 
           <a className="button button--quiet" href={csvUrl} download>
             {t("report.csv")}
           </a>
+          <CsvDelimiterControl />
         </div>
         {hasAnyRows && (
           <div className="filter-bar report__search" role="search">

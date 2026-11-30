@@ -137,6 +137,10 @@ class ReportCsvExporter:
     def __init__(self, delimiter: str = ","):
         self.delimiter = delimiter
 
+    def with_delimiter(self, delimiter: str) -> "ReportCsvExporter":
+        """The same exporter writing `delimiter` between fields."""
+        return ReportCsvExporter(delimiter)
+
     def export(self, report: PriceReport, language: str = "en") -> bytes:
         columns = SPANISH_REPORT_COLUMNS if language == "es" else REPORT_COLUMNS
         return csv_bytes(columns, _rows(report), self.delimiter)

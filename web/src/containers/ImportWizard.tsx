@@ -5,6 +5,7 @@ import type { ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleRes
 import { Button } from "../components/atoms/Button";
 import { TapeLoader } from "../components/atoms/TapeLoader";
 import { CountsSummary } from "../components/molecules/CountsSummary";
+import { useCsvDelimiter } from "../lib/csvDelimiter";
 import { DownloadList } from "../components/molecules/DownloadList";
 import { NoticeList } from "../components/molecules/NoticeList";
 import { type SampleData } from "../components/molecules/SamplePreview";
@@ -429,6 +430,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
 
   // Several files: each one stays its own import; the queue only lives here in the client.
+  const [csvDelimiter] = useCsvDelimiter();
   const combinedApi = typeof (api as Partial<CombinedExportApiClient>).downloadCombined === "function" ? (api as ApiClient & CombinedExportApiClient) : null;
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
   const [queueIndex, setQueueIndex] = useState(0);
@@ -483,7 +485,9 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     run(async () => {
       if (!combinedApi || !queue) return;
       const ids = queue.filter((item) => item.status === "approved" && item.sessionId).map((item) => item.sessionId as string);
-      const { blob, fileName } = await combinedApi.downloadCombined(ids, format, kind);
+      const { blob, fileName } = await (format === "csv" && csvDelimiter === "semicolon"
+        ? combinedApi.downloadCombined(ids, format, kind, csvDelimiter)
+        : combinedApi.downloadCombined(ids, format, kind));
       if (kind === "products") track("downloaded");
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -778,8 +782,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   };
 
   const links = (id: string) => ({
-    products: { csv: api.exportUrl(id, "csv"), xlsx: api.exportUrl(id, "xlsx") },
-    rejected: { csv: api.rejectedUrl(id, "csv"), xlsx: api.rejectedUrl(id, "xlsx") },
+    products: { csv: api.exportUrl(id, "csv", csvDelimiter), xlsx: api.exportUrl(id, "xlsx") },
+    rejected: { csv: api.rejectedUrl(id, "csv", csvDelimiter), xlsx: api.rejectedUrl(id, "xlsx") },
   });
 
   const loadingPreview = <div className="stack"><TapeLoader text={t("common.loading")} /><div className="loading-rules" aria-hidden="true"><span /><span /><span /></div></div>;

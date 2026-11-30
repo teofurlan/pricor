@@ -1,3 +1,4 @@
+import type { CsvDelimiter } from "../lib/csvDelimiter";
 import { parseCsv } from "./csv";
 import type {
   OutputColumnDefinition,
@@ -71,9 +72,10 @@ export interface ApiClient {
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][] }>;
   /** An approved file as written (CSV): its header, the first `limit` rows and the row count. */
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
-  exportUrl(id: string, format: ExportFormat): string;
-  rejectedUrl(id: string, format: ExportFormat): string;
-  reportUrl(id: string, threshold?: string, format?: ExportFormat): string;
+  /** `delimiter` only changes CSV links; the default (comma) leaves the URL as it was. */
+  exportUrl(id: string, format: ExportFormat, delimiter?: CsvDelimiter): string;
+  rejectedUrl(id: string, format: ExportFormat, delimiter?: CsvDelimiter): string;
+  reportUrl(id: string, threshold?: string, format?: ExportFormat, delimiter?: CsvDelimiter): string;
   config(): Promise<ServerConfig>;
 }
 
@@ -123,7 +125,7 @@ export interface OutputFormatApiClient {
 /** One file made from several approved imports (`POST /imports/combined-export`). */
 export interface CombinedExportApiClient {
   /** The unified products or rejected-rows file of these approved sessions, in this order. */
-  downloadCombined(sessionIds: string[], format: ExportFormat, kind: ExportFile): Promise<{ blob: Blob; fileName: string }>;
+  downloadCombined(sessionIds: string[], format: ExportFormat, kind: ExportFile, delimiter?: CsvDelimiter): Promise<{ blob: Blob; fileName: string }>;
 }
 
 /** The anonymous funnel record: which group of testers got how far (`POST /events`). */
@@ -151,6 +153,11 @@ async function fail(response: Response): Promise<never> {
     throw new ApiError(response.status, error.code, error.message);
   }
   throw new ApiError(response.status, "unexpected_response", `The server answered ${response.status}.`);
+}
+
+/** `&delimiter=semicolon` for CSV only; the comma is the API default and XLSX has no separator. */
+function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string {
+  return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
 export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
@@ -241,10 +248,10 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const [header = [], ...rows] = parseCsv(await response.text());
       return { header, rows: rows.slice(0, limit), total: rows.length };
     },
-    exportUrl: (id, format) => `${baseUrl}${base(id)}/export?format=${format}`,
-    rejectedUrl: (id, format) => `${baseUrl}${base(id)}/rejected?format=${format}`,
-    reportUrl: (id, threshold, format = "csv") =>
-      `${baseUrl}${base(id)}/report/export?format=${format}${threshold === undefined ? "" : `&threshold=${encodeURIComponent(threshold)}`}`,
+    exportUrl: (id, format, delimiter) => `${baseUrl}${base(id)}/export?format=${format}${delimiterQuery(format, delimiter)}`,
+    rejectedUrl: (id, format, delimiter) => `${baseUrl}${base(id)}/rejected?format=${format}${delimiterQuery(format, delimiter)}`,
+    reportUrl: (id, threshold, format = "csv", delimiter) =>
+      `${baseUrl}${base(id)}/report/export?format=${format}${threshold === undefined ? "" : `&threshold=${encodeURIComponent(threshold)}`}${delimiterQuery(format, delimiter)}`,
     listMemories: () => call("/memories"),
     createMemoryNote: (text, supplierName) =>
       call("/memories", json("POST", { text, ...(supplierName?.trim() ? { supplier_name: supplierName.trim() } : {}) })),
@@ -266,10 +273,10 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     googleSignIn: (credential, resolution = "auto") =>
       call<GoogleWorkspaceReply>("/workspace/google", json("POST", { credential, resolution })),
     unlinkGoogleAccount: () => call<WorkspaceInfo>("/workspace/google", { method: "DELETE" }),
-    async downloadCombined(sessionIds, format, kind) {
+    async downloadCombined(sessionIds, format, kind, delimiter) {
       let response: Response;
       try {
-        response = await fetchImpl(`${baseUrl}/imports/combined-export`, json("POST", { session_ids: sessionIds, format, kind }));
+        response = await fetchImpl(`${baseUrl}/imports/combined-export`, json("POST", { session_ids: sessionIds, format, kind, ...(format === "csv" && delimiter === "semicolon" ? { delimiter } : {}) }));
       } catch {
         throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
       }

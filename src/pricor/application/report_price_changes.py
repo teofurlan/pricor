@@ -17,11 +17,12 @@ from pricor.application.errors import (
     InvalidOperationError,
     NoPreviousImportError,
 )
-from pricor.application.export_import import ExportedFile, slug
+from pricor.application.export_import import ExportedFile, slug, with_delimiter
 from pricor.application.import_first_time import ImportFirstTime
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists
 from pricor.domain.profile import RowClass
+from pricor.ports.exporter import DEFAULT_DELIMITER
 from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.price_history import ImportSummary, PriceHistory
 from pricor.ports.report_exporter import ReportExporter
@@ -129,6 +130,7 @@ class ReportPriceChanges:
         session_id: str,
         threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD,
         format: str = "csv",
+        delimiter: str = DEFAULT_DELIMITER,
     ) -> ExportedFile:
         if not self._exporters:
             raise InvalidOperationError("no report exporter is available")
@@ -137,6 +139,7 @@ class ReportPriceChanges:
             raise InvalidInputError(
                 f"unknown format {format!r}; use: {', '.join(self._exporters)}"
             )
+        exporter = with_delimiter(exporter, delimiter)
         session = self._get_session(session_id)
         comparison = self.compare(session_id, threshold)
         name = (
