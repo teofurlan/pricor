@@ -3,13 +3,21 @@ import type { ApiClient } from "../api/client";
 import type { Activity } from "../api/types";
 import { HomeView } from "../components/organisms/HomeView";
 
+export interface HomeContainerProps {
+  api: ApiClient;
+  onUpload(): void;
+  onOpenFormat?: () => void;
+  formatHint?: string;
+}
+
 /**
  * Loads the recent activity every time Home is shown, so a list approved a moment ago appears
  * when the user comes back. A failure never blocks loading a list.
  */
-export function HomeContainer({ api, onUpload }: { api: ApiClient; onUpload(): void }) {
+export function HomeContainer({ api, onUpload, onOpenFormat, formatHint }: HomeContainerProps) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -18,6 +26,7 @@ export function HomeContainer({ api, onUpload }: { api: ApiClient; onUpload(): v
       setState("error");
       return;
     }
+    setState("loading");
     load.call(api).then(
       (result) => {
         if (cancelled) return;
@@ -31,7 +40,16 @@ export function HomeContainer({ api, onUpload }: { api: ApiClient; onUpload(): v
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, attempt]);
 
-  return <HomeView state={state} activity={activity} onUpload={onUpload} />;
+  return (
+    <HomeView
+      state={state}
+      activity={activity}
+      onUpload={onUpload}
+      onRetry={() => setAttempt((count) => count + 1)}
+      onOpenFormat={onOpenFormat}
+      formatHint={formatHint}
+    />
+  );
 }

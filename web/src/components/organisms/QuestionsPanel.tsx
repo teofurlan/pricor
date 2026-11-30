@@ -267,7 +267,7 @@ export function QuestionsPanel({
                   <span className="trace__operator" aria-hidden="true">=</span>
                   <span className="trace__label">{t(liveFinal ? "questions.liveExact" : "questions.liveEstimate")}</span>
                   <TapeFigure className="trace__value" language={language} value={estimatedTotal} fracWidth={3} />
-                  <span className="trace__mark" aria-hidden="true">✱</span>
+                  <span className="trace__mark" aria-hidden="true" />
                 </li>
               ) : (
                 <li className="trace__step">
