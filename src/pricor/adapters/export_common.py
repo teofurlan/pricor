@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from pricor.domain.contract import ContractRecord
 from pricor.ports.exporter import (
+    CATEGORY_COLUMNS,
     CONTRACT_COLUMNS,
     CONVERTED_COLUMNS,
     REJECTED_COLUMNS,
@@ -31,6 +32,7 @@ SPANISH_COLUMN_HEADERS: dict[str, str] = {
     "units_per_pack": "Unidades por bulto",
     "barcode": "Código de barras",
     "suggested_retail_price": "Precio sugerido",
+    "category": "Categoría",
     "unit_price": "Precio unitario",
     "unit_cost_net_converted": "Costo convertido",
     "fx_rate": "Cotización",
@@ -90,6 +92,10 @@ def rejected_width(data: ImportExport) -> int:
     return len(rejected_header(data)) - len(REJECTED_COLUMNS)
 
 
+def has_category(data: ImportExport) -> bool:
+    return any(item.record.category is not None for item in data.accepted)
+
+
 def has_unit_price(data: ImportExport) -> bool:
     return any(item.record.unit_price is not None for item in data.accepted)
 
@@ -99,10 +105,11 @@ def has_conversion(data: ImportExport) -> bool:
 
 
 def product_columns(data: ImportExport) -> tuple[str, ...]:
-    """The contract columns, optional unit price and converted columns when present, then traceability."""
+    """The contract columns, optional category/unit price/converted columns when present, then traceability."""
+    extra_cat = CATEGORY_COLUMNS if has_category(data) else ()
     extra_unit = UNIT_PRICE_COLUMNS if has_unit_price(data) else ()
     extra_fx = CONVERTED_COLUMNS if has_conversion(data) else ()
-    return (*CONTRACT_COLUMNS, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
+    return (*CONTRACT_COLUMNS, *extra_cat, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
 
 
 def product_headers(data: ImportExport) -> tuple[str, ...]:
@@ -111,9 +118,14 @@ def product_headers(data: ImportExport) -> tuple[str, ...]:
 
 
 def product_values(
-    row_number: int, record: ContractRecord, converted: bool = False, unit_price: bool = False
+    row_number: int,
+    record: ContractRecord,
+    converted: bool = False,
+    unit_price: bool = False,
+    category: bool = False,
 ) -> list[object]:
     """Typed values in `product_columns` order (Decimal/None for numbers, str for text)."""
+    extra_cat = [record.category] if category else []
     extra_unit = [record.unit_price] if unit_price else []
     extra = (
         [record.unit_cost_net_converted, record.fx_rate, record.fx_source, record.fx_date]
@@ -129,6 +141,7 @@ def product_values(
         record.units_per_pack,
         record.barcode,
         record.suggested_retail_price,
+        *extra_cat,
         *extra_unit,
         *extra,
         row_number,
@@ -172,7 +185,13 @@ def formatted_product_values(
     row_number: int, record: ContractRecord, output_format: OutputFormat
 ) -> list[object]:
     """Project already-computed values, never interpret source text as code."""
-    fields = dict(zip(OUTPUT_FIELDS, product_values(row_number, record, converted=True, unit_price=True), strict=True))
+    fields = dict(
+        zip(
+            OUTPUT_FIELDS,
+            product_values(row_number, record, converted=True, unit_price=True, category=True),
+            strict=True,
+        )
+    )
     values = []
     for column in output_format.columns:
         source = column.source
@@ -198,16 +217,19 @@ def combined_products(
     Without a layout the converted columns appear when any import was converted.
     """
     language = "es" if any(part.language == "es" for part in parts) else "en"
+    category = False
     unit_price = False
     converted = False
     if output_format is not None:
         header = [column.name for column in output_format.columns]
     else:
+        category = any(has_category(part) for part in parts)
         unit_price = any(has_unit_price(part) for part in parts)
         converted = any(has_conversion(part) for part in parts)
+        extra_cat = CATEGORY_COLUMNS if category else ()
         extra_unit = UNIT_PRICE_COLUMNS if unit_price else ()
         extra_fx = CONVERTED_COLUMNS if converted else ()
-        raw_columns = (*CONTRACT_COLUMNS, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
+        raw_columns = (*CONTRACT_COLUMNS, *extra_cat, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
         header = [column_label(col, language) for col in raw_columns]
     rows: list[list[object]] = []
     for part in parts:
@@ -220,6 +242,7 @@ def combined_products(
                     item.record,
                     converted,
                     unit_price,
+                    category,
                 )
             )
             rows.append([part.supplier_name, *values])

@@ -91,6 +91,7 @@ export const en = {
   "field.units_per_pack": "Units per pack",
   "field.barcode": "Barcode",
   "field.suggested_retail_price": "Suggested retail price",
+  "field.category": "Category",
   "field.unit_price": "Unit price",
   "field.unit_cost_net_converted": "Converted net unit cost",
   "field.fx_rate": "Exchange rate",

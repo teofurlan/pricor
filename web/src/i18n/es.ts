@@ -94,6 +94,7 @@ export const es: Record<TextKey, string> = {
   "field.units_per_pack": "Unidades por bulto",
   "field.barcode": "Código de barras",
   "field.suggested_retail_price": "Precio de venta sugerido",
+  "field.category": "Categoría",
   "field.unit_price": "Precio unitario",
   "field.unit_cost_net_converted": "Costo unitario neto convertido",
   "field.fx_rate": "Tipo de cambio",

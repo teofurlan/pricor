@@ -151,6 +151,12 @@ MIGRATIONS: tuple[Migration, ...] = (
             "alter table price_records add column unit_price text",
         ],
     ),
+    (
+        6,
+        [
+            "alter table price_records add column category text",
+        ],
+    ),
 )
 
 
@@ -441,8 +447,8 @@ class SqlitePriceHistory:
                 "insert into price_records (import_id, row_number, supplier_code, description, "
                 "unit_cost_net, currency, vat_rate, units_per_pack, barcode, "
                 "suggested_retail_price, unit_cost_net_converted, fx_rate, fx_source, fx_date, "
-                "unit_price) "
-                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "unit_price, category) "
+                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         import_id,
@@ -460,6 +466,7 @@ class SqlitePriceHistory:
                         item.record.fx_source,
                         item.record.fx_date,
                         _text(item.record.unit_price),
+                        item.record.category,
                     )
                     for item in records
                 ],
@@ -541,7 +548,7 @@ class SqlitePriceHistory:
             rows = connection.execute(
                 "select row_number, supplier_code, description, unit_cost_net, currency, "
                 "vat_rate, units_per_pack, barcode, suggested_retail_price, "
-                "unit_cost_net_converted, fx_rate, fx_source, fx_date, unit_price "
+                "unit_cost_net_converted, fx_rate, fx_source, fx_date, unit_price, category "
                 "from price_records where import_id = ? order by row_number",
                 (import_id,),
             ).fetchall()
@@ -562,6 +569,7 @@ class SqlitePriceHistory:
                     fx_source,
                     fx_date,
                     _decimal(unit_price),
+                    category,
                 ),
             )
             for (
@@ -579,6 +587,7 @@ class SqlitePriceHistory:
                 fx_source,
                 fx_date,
                 unit_price,
+                category,
             ) in rows
         )
 

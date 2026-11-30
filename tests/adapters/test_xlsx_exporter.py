@@ -108,3 +108,24 @@ def test_metadata():
     exporter = XlsxExporter()
     assert (exporter.format, exporter.extension) == ("xlsx", ".xlsx")
     assert "spreadsheetml" in exporter.media_type
+
+
+def test_silences_excel_number_stored_as_text_warning_while_keeping_leading_zeros():
+    raw = XlsxExporter().export(
+        sample(
+            accepted=[
+                ImportedRecord(
+                    2,
+                    ContractRecord("055170911", "Limpia motor", Decimal("1063.02"), "ARS"),
+                )
+            ],
+            rejected=[],
+        )
+    )
+    assert '<ignoredErrors><ignoredError sqref="A2:I2" numberStoredAsText="1"/></ignoredErrors>' in sheet_xml(raw)
+
+    cell = workbook(raw)["Products"]["A2"]
+    assert cell.value == "055170911"
+    assert cell.data_type == "s"
+    assert cell.number_format == "@"
+

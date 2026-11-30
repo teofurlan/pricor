@@ -6,7 +6,7 @@ every input row into exactly one of two buckets (accepted or rejected with
 reasons). All money math uses `Decimal`; rounding happens once, at the end.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Context, Decimal
 from typing import Any
@@ -178,12 +178,14 @@ class _RowRun:
         row,
         conversion: ConvertCurrency | None = None,
         fx: FxSnapshot | None = None,
+        category: str | None = None,
     ):
         self.plan = plan
         self.tables = tables
         self.row = row
         self.conversion = conversion
         self.fx = fx
+        self.category = category
         self.converted: Decimal | None = None
         self.fields: dict[TargetField, Decimal | str] = {}
         self.failed: set[TargetField] = set()
@@ -409,6 +411,7 @@ class _RowRun:
             fx_source=None if self.converted is None else self.fx.label,
             fx_date=None if self.converted is None else self.fx.date,
             unit_price=self.unit_price,
+            category=self.category,
         )
 
 
@@ -425,6 +428,7 @@ def execute_numbered_rows(
     headers: Sequence[str],
     numbered_rows: Iterable[tuple[int, Sequence[Any]]],
     fx: FxSnapshot | None = None,
+    categories: Mapping[int, str] | None = None,
 ) -> ImportResult:
     """Run `plan` over `(row_number, row)` pairs, which need not be contiguous.
 
@@ -446,7 +450,8 @@ def execute_numbered_rows(
     accepted: list[AcceptedRow] = []
     rejected: list[RejectedRow] = []
     for number, row in numbered_rows:
-        run = _RowRun(plan, tables, row, conversion, fx)
+        category = categories.get(number) if categories else None
+        run = _RowRun(plan, tables, row, conversion, fx, category)
         run.run()
         if run.reasons:
             rejected.append(RejectedRow(number, tuple(row), tuple(run.reasons)))

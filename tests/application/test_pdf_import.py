@@ -254,3 +254,44 @@ def test_borderless_domitec_import_preserves_optional_unit_price_and_reuses_it(t
         assert reused.columns[3].decided_by == "saved_plan"
     finally:
         db.close()
+
+
+def test_borderless_pdf_omits_two_column_section_rows_and_carries_category(tmp_path):
+    pdf = tmp_path / "domitec_sections.pdf"
+    pdf.write_bytes(
+        borderless_pdf_bytes(
+            [
+                [
+                    (["COD_ALFA", "DETALLE", "PRECIO", "PR. UNIT"], True),
+                    (["GRUPO DE PRODUCTOS    01 - AUTOMOVIL"], False),
+                    (["055170911", "DET CONC 2X10 LT LIMPIA MOTOR", "1286.26", "64.31"], False),
+                    (["GRUPO DE PRODUCTOS    02 - HOGAR"], False),
+                    (["068152912", "CERA LIQUIDA 3X4.5 LTS NEGRA", "2851.83", "42.24"], False),
+                ],
+            ],
+            right_align_cols=(2, 3),
+        )
+    )
+    reader = FileSpreadsheetReader(pdf_reader=PdfPriceListReader(vision_client=None))
+    use_case = ImportFirstTime(
+        reader,
+        InMemoryImportSessionRepository(),
+        [ClassifierStage("heuristics", HeuristicColumnClassifier(), 0.75)],
+        None,
+    )
+
+    session = use_case.start(pdf, "Domitec")
+    session = use_case.set_roles(
+        session.id,
+        {0: ColumnRole.CODE, 1: ColumnRole.DESCRIPTION, 2: ColumnRole.COST_PRICE, 3: ColumnRole.IGNORE},
+    )
+    session = use_case.answer(session.id, "price_includes_vat", "no")
+    session = use_case.answer(session.id, "currency", "ARS")
+    page = use_case.preview(session.id)
+
+    assert page.totals["accepted"] == 2
+    assert page.totals["rejected"] == 0
+    assert page.totals["skipped_rows"]["section"] == 2
+    accepted = [item for item in page.items if item.record is not None]
+    assert [item.record["category"] for item in accepted] == ["01 - AUTOMOVIL", "02 - HOGAR"]
+

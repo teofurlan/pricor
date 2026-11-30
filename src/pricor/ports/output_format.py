@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from pricor.ports.exporter import (
+    CATEGORY_COLUMNS,
     CONTRACT_COLUMNS,
     CONVERTED_COLUMNS,
     TRACEABILITY_COLUMNS,
@@ -20,7 +21,13 @@ from pricor.ports.exporter import (
     ImportExport,
 )
 
-OUTPUT_FIELDS = CONTRACT_COLUMNS + UNIT_PRICE_COLUMNS + CONVERTED_COLUMNS + TRACEABILITY_COLUMNS
+OUTPUT_FIELDS = (
+    CONTRACT_COLUMNS
+    + CATEGORY_COLUMNS
+    + UNIT_PRICE_COLUMNS
+    + CONVERTED_COLUMNS
+    + TRACEABILITY_COLUMNS
+)
 
 OUTPUT_KINDS = ("text", "description", "code", "number", "price")
 _KIND_BY_FIELD = {
