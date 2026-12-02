@@ -6,6 +6,9 @@ from pricor.domain.contract import ContractRecord
 from pricor.ports.exporter import ImportExport, RejectedEntry
 from pricor.ports.price_history import ImportedRecord
 
+# Columns of the standard file when no optional column has a value.
+ALWAYS_COLUMNS = ("supplier_code", "description", "unit_cost_net", "currency", "source_row")
+
 FULL = ContractRecord(
     "00123",
     'Tornillo 1/4", cabeza "plana"\nx100',

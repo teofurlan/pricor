@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from openpyxl import Workbook
-from openpyxl.styles import Font
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -23,9 +23,6 @@ from pricor.adapters.export_common import (
     combined_products,
     combined_rejected,
     formatted_product_values,
-    has_category,
-    has_conversion,
-    has_unit_price,
     product_columns,
     product_headers,
     product_values,
@@ -40,6 +37,14 @@ REJECTED_SHEET = "Rejected rows"
 PRODUCTS_SHEET_ES = "Productos"
 REJECTED_SHEET_ES = "Filas rechazadas"
 MAX_EXACT_DIGITS = 15
+MIN_COLUMN_WIDTH = 6
+MAX_COLUMN_WIDTH = 60
+_HEADER_PADDING = 4  # room for the bold face and the autofilter button
+_CELL_PADDING = 2
+_HEADER_FONT = Font(bold=True)
+_HEADER_FILL = PatternFill("solid", start_color="F2F2F2", end_color="F2F2F2")
+_HEADER_BORDER = Border(bottom=Side(style="thin", color="808080"))
+_HEADER_ALIGNMENT = Alignment(vertical="center", wrap_text=True)
 _TEXT_COLUMNS = frozenset(
     {"supplier_code", "description", "currency", "barcode", "category", "fx_source", "fx_date"}
 )
@@ -71,22 +76,51 @@ def _set_number(sheet: Worksheet, row: int, column: int, value: Decimal | int) -
 def _header(sheet: Worksheet, names: list[str]) -> None:
     for column, name in enumerate(names, start=1):
         _set_text(sheet, 1, column, name)
-        sheet.cell(row=1, column=column).font = Font(bold=True)
+        cell = sheet.cell(row=1, column=column)
+        cell.font = _HEADER_FONT
+        cell.fill = _HEADER_FILL
+        cell.border = _HEADER_BORDER
+        cell.alignment = _HEADER_ALIGNMENT
     sheet.freeze_panes = "A2"
+
+
+def _display_length(cell) -> int:
+    """Characters the cell shows: numbers by their number format, text by its longest line."""
+    value = cell.value
+    if value is None:
+        return 0
+    if isinstance(value, (int, Decimal)) and not isinstance(value, bool):
+        decimals = len(cell.number_format.partition(".")[2])
+        return len(f"{value:.{decimals}f}")
+    return max((len(line) for line in str(value).splitlines()), default=0)
+
+
+def _fit_sheet(sheet: Worksheet) -> None:
+    """Column widths from the content (one pass), an autofilter on the header and the data."""
+    if sheet.max_column < 1:
+        return
+    widths = [0] * sheet.max_column
+    for row in sheet.iter_rows(min_row=2):
+        for index, cell in enumerate(row):
+            length = _display_length(cell)
+            if length > widths[index]:
+                widths[index] = length
+    for index, cell in enumerate(sheet[1]):
+        width = max(_display_length(cell) + _HEADER_PADDING, widths[index] + _CELL_PADDING)
+        letter = get_column_letter(index + 1)
+        sheet.column_dimensions[letter].width = min(max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH)
+    sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
 
 
 def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None) -> None:
     keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
-    headers = keys if output_format else product_headers(data)
-    converted = has_conversion(data)
-    unit_price = has_unit_price(data)
-    category = has_category(data)
+    headers = keys if output_format else product_headers(keys, data.language)
     _header(sheet, list(headers))
     for row, item in enumerate(data.accepted, start=2):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
             if output_format
-            else product_values(item.row_number, item.record, converted, unit_price, category)
+            else product_values(item.row_number, item.record, keys)
         )
         for column, (key, value) in enumerate(zip(keys, values, strict=True), start=1):
             if value is None:
@@ -132,6 +166,8 @@ def _data_ranges(book: Workbook) -> dict[str, str]:
 
 
 def workbook_bytes(book: Workbook) -> bytes:
+    for sheet in book.worksheets:
+        _fit_sheet(sheet)
     raw = io.BytesIO()
     book.save(raw)
     ranges = _data_ranges(book)

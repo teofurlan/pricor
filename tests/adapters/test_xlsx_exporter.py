@@ -122,7 +122,7 @@ def test_silences_excel_number_stored_as_text_warning_while_keeping_leading_zero
             rejected=[],
         )
     )
-    assert '<ignoredErrors><ignoredError sqref="A2:I2" numberStoredAsText="1"/></ignoredErrors>' in sheet_xml(raw)
+    assert '<ignoredErrors><ignoredError sqref="A2:E2" numberStoredAsText="1"/></ignoredErrors>' in sheet_xml(raw)
 
     cell = workbook(raw)["Products"]["A2"]
     assert cell.value == "055170911"

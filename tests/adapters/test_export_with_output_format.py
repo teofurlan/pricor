@@ -136,4 +136,4 @@ def test_all_closed_fields_use_existing_text_and_number_rules(tmp_path, exporter
 
 
 def test_no_format_csv_stays_byte_identical():
-    assert CsvExporter().export(sample(accepted=[], rejected=[])) == b"\xef\xbb\xbfsupplier_code,description,unit_cost_net,currency,vat_rate,units_per_pack,barcode,suggested_retail_price,source_row\r\n"
+    assert CsvExporter().export(sample(accepted=[], rejected=[])) == b"\xef\xbb\xbfsupplier_code,description,unit_cost_net,currency,source_row\r\n"

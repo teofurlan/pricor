@@ -8,7 +8,6 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pricor.domain.contract import ContractRecord
 from pricor.ports.exporter import (
     CATEGORY_COLUMNS,
-    CONTRACT_COLUMNS,
     CONVERTED_COLUMNS,
     REJECTED_COLUMNS,
     SUPPLIER_COLUMN,
@@ -18,7 +17,6 @@ from pricor.ports.exporter import (
 )
 
 from pricor.ports.output_format import (
-    OUTPUT_FIELDS,
     SELLING_PRICE_SOURCE,
     OutputFormat,
     parse_decimal_text,
@@ -98,60 +96,70 @@ def rejected_width(data: ImportExport) -> int:
     return len(rejected_header(data)) - len(REJECTED_COLUMNS)
 
 
-def has_category(data: ImportExport) -> bool:
-    return any(item.record.category is not None for item in data.accepted)
+# The standard products file, in order: each group of columns with the record attribute that
+# decides whether the group is written (`None`: always). A group is written when at least one
+# exported row has a non-empty value for that attribute.
+_ALWAYS = ("supplier_code", "description", "unit_cost_net", "currency")
+_COLUMN_GROUPS: tuple[tuple[tuple[str, ...], str | None], ...] = (
+    (_ALWAYS, None),
+    (("vat_rate",), "vat_rate"),
+    (("units_per_pack",), "units_per_pack"),
+    (("barcode",), "barcode"),
+    (("suggested_retail_price",), "suggested_retail_price"),
+    (CATEGORY_COLUMNS, "category"),
+    (UNIT_PRICE_COLUMNS, "unit_price"),
+    (CONVERTED_COLUMNS, "unit_cost_net_converted"),
+    (TRACEABILITY_COLUMNS, None),
+)
 
 
-def has_unit_price(data: ImportExport) -> bool:
-    return any(item.record.unit_price is not None for item in data.accepted)
+def _filled(value: object) -> bool:
+    return value is not None and value != ""
 
 
-def has_conversion(data: ImportExport) -> bool:
-    return any(item.record.unit_cost_net_converted is not None for item in data.accepted)
+def product_columns(*parts: ImportExport) -> tuple[str, ...]:
+    """The standard columns with a value in some row of `parts`, in file order.
+
+    Several parts (a combined export) are decided together so they share one header.
+    """
+    records = [item.record for part in parts for item in part.accepted]
+    columns: list[str] = []
+    for names, driver in _COLUMN_GROUPS:
+        if driver is None or any(_filled(getattr(record, driver)) for record in records):
+            columns.extend(names)
+    return tuple(columns)
 
 
-def product_columns(data: ImportExport) -> tuple[str, ...]:
-    """The contract columns, optional category/unit price/converted columns when present, then traceability."""
-    extra_cat = CATEGORY_COLUMNS if has_category(data) else ()
-    extra_unit = UNIT_PRICE_COLUMNS if has_unit_price(data) else ()
-    extra_fx = CONVERTED_COLUMNS if has_conversion(data) else ()
-    return (*CONTRACT_COLUMNS, *extra_cat, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
+def product_headers(columns: Sequence[str], language: str = "en") -> tuple[str, ...]:
+    """Display headers for `columns` in the export's language."""
+    return tuple(column_label(col, language) for col in columns)
 
 
-def product_headers(data: ImportExport) -> tuple[str, ...]:
-    """Display headers matching `product_columns(data)` in the export's language."""
-    return tuple(column_label(col, data.language) for col in product_columns(data))
+def product_fields(row_number: int, record: ContractRecord) -> dict[str, object]:
+    """Every exportable field of one row by column name (Decimal/None for numbers, str for text)."""
+    return {
+        "supplier_code": record.supplier_code,
+        "description": record.description,
+        "unit_cost_net": record.unit_cost_net,
+        "currency": record.currency,
+        "vat_rate": record.vat_rate,
+        "units_per_pack": record.units_per_pack,
+        "barcode": record.barcode,
+        "suggested_retail_price": record.suggested_retail_price,
+        "category": record.category,
+        "unit_price": record.unit_price,
+        "unit_cost_net_converted": record.unit_cost_net_converted,
+        "fx_rate": record.fx_rate,
+        "fx_source": record.fx_source,
+        "fx_date": record.fx_date,
+        "source_row": row_number,
+    }
 
 
-def product_values(
-    row_number: int,
-    record: ContractRecord,
-    converted: bool = False,
-    unit_price: bool = False,
-    category: bool = False,
-) -> list[object]:
-    """Typed values in `product_columns` order (Decimal/None for numbers, str for text)."""
-    extra_cat = [record.category] if category else []
-    extra_unit = [record.unit_price] if unit_price else []
-    extra = (
-        [record.unit_cost_net_converted, record.fx_rate, record.fx_source, record.fx_date]
-        if converted
-        else []
-    )
-    return [
-        record.supplier_code,
-        record.description,
-        record.unit_cost_net,
-        record.currency,
-        record.vat_rate,
-        record.units_per_pack,
-        record.barcode,
-        record.suggested_retail_price,
-        *extra_cat,
-        *extra_unit,
-        *extra,
-        row_number,
-    ]
+def product_values(row_number: int, record: ContractRecord, columns: Sequence[str]) -> list[object]:
+    """Typed values of `columns` for one row."""
+    fields = product_fields(row_number, record)
+    return [fields[column] for column in columns]
 
 
 
@@ -191,13 +199,7 @@ def formatted_product_values(
     row_number: int, record: ContractRecord, output_format: OutputFormat
 ) -> list[object]:
     """Project already-computed values, never interpret source text as code."""
-    fields = dict(
-        zip(
-            OUTPUT_FIELDS,
-            product_values(row_number, record, converted=True, unit_price=True, category=True),
-            strict=True,
-        )
-    )
+    fields = product_fields(row_number, record)
     values = []
     for column in output_format.columns:
         source = column.source
@@ -223,36 +225,22 @@ def combined_products(
 ) -> tuple[list[str], list[list[object]]]:
     """Header and rows of several imports in one table, the supplier name first on every row.
 
-    Without a layout the converted columns appear when any import was converted.
+    Without a layout the optional columns appear when any import has a value for them.
     """
     language = "es" if any(part.language == "es" for part in parts) else "en"
-    category = False
-    unit_price = False
-    converted = False
+    columns: tuple[str, ...] = ()
     if output_format is not None:
         header = [column.name for column in output_format.columns]
     else:
-        category = any(has_category(part) for part in parts)
-        unit_price = any(has_unit_price(part) for part in parts)
-        converted = any(has_conversion(part) for part in parts)
-        extra_cat = CATEGORY_COLUMNS if category else ()
-        extra_unit = UNIT_PRICE_COLUMNS if unit_price else ()
-        extra_fx = CONVERTED_COLUMNS if converted else ()
-        raw_columns = (*CONTRACT_COLUMNS, *extra_cat, *extra_unit, *extra_fx, *TRACEABILITY_COLUMNS)
-        header = [column_label(col, language) for col in raw_columns]
+        columns = product_columns(*parts)
+        header = list(product_headers(columns, language))
     rows: list[list[object]] = []
     for part in parts:
         for item in part.accepted:
             values = (
                 formatted_product_values(item.row_number, item.record, output_format)
                 if output_format is not None
-                else product_values(
-                    item.row_number,
-                    item.record,
-                    converted,
-                    unit_price,
-                    category,
-                )
+                else product_values(item.row_number, item.record, columns)
             )
             rows.append([part.supplier_name, *values])
     return [column_label(SUPPLIER_COLUMN, language), *header], rows
