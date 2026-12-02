@@ -73,7 +73,7 @@ class _Look:
 @dataclass(frozen=True)
 class _ColumnLook:
     header: _Look | None
-    data: _Look | None
+    band: tuple[_Look | None, ...]  # data-row looks, applied cyclically down the rows
     width: float | None
 
 
@@ -119,7 +119,7 @@ def _template_looks(output_format: OutputFormat | None, offset: int = 0) -> Mapp
             if captured is None:
                 continue
             cache[column.template_index] = _ColumnLook(
-                _look(captured.header), _look(captured.data),
+                _look(captured.header), tuple(_look(style) for style in captured.data_band),
                 captured.width if captured.width and captured.width > 0 else None,
             )
         looks[position + offset + 1] = cache[column.template_index]
@@ -229,9 +229,12 @@ def _apply(cell, look: _Look, *, number_format: bool = False) -> None:
         cell.number_format = look.number_format
 
 
-def _style_data_cell(cell, look: _ColumnLook | None) -> None:
-    if look is not None and look.data is not None:
-        _apply(cell, look.data, number_format=cell.data_type == "n")
+def _style_data_cell(cell, look: _ColumnLook | None, index: int) -> None:
+    """Style the data cell of 0-based data row `index` with the band slot `index % len(band)`."""
+    if look is not None:
+        slot = look.band[index % len(look.band)]
+        if slot is not None:
+            _apply(cell, slot, number_format=cell.data_type == "n")
 
 
 def _products_sheet_name(language: str) -> str:
@@ -334,7 +337,7 @@ def _products(
             else:
                 _set_number(sheet, row, column, value)
             if looks:
-                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column))
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - 2)
 
 
 def _header_height(output_format: OutputFormat | None) -> float | None:
@@ -372,7 +375,7 @@ def write_table(
             else:
                 _set_number(sheet, row, column, value)
             if looks:
-                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column))
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - 2)
 
 
 def _data_ranges(book: Workbook) -> dict[str, str]:

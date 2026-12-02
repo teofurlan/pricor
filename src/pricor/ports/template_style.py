@@ -34,6 +34,7 @@ _TABLE_STYLE = re.compile(
     r"TableStyle(?:Light(?:[1-9]|1\d|2[01])|Medium(?:[1-9]|1\d|2[0-8])|Dark(?:[1-9]|10|11))"
 )
 
+MAX_BAND_LENGTH = 3
 MAX_TABLE_ELEMENTS = 30
 MAX_TABLE_STYLE_NAME = 255
 MIN_BAND_SIZE = 1
@@ -91,12 +92,22 @@ class CellStyle:
 
 @dataclass(frozen=True)
 class ColumnStyle:
-    """Style of one template column: its header cell, its first data cell and its width."""
+    """Style of one template column: its header cell, its data cells and its width.
+
+    `band` is the repeating pattern of data-row styles (1 to 3 rows, applied cyclically down
+    the exported rows); `data` is always `band[0]`, the first data row's style.
+    """
 
     index: int
     header: CellStyle | None = None
     data: CellStyle | None = None
     width: float | None = None
+    band: tuple[CellStyle | None, ...] = ()
+
+    @property
+    def data_band(self) -> tuple[CellStyle | None, ...]:
+        """The data-row styles to cycle through; legacy rows have the single `data` style."""
+        return self.band or (self.data,)
 
 
 @dataclass(frozen=True)
@@ -233,11 +244,17 @@ def column_style_from_data(data: Any) -> ColumnStyle | None:
     index = data.get("index")
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < MAX_STYLED_COLUMNS:
         return None
+    raw_band = data.get("band")
+    band: tuple[CellStyle | None, ...] = ()
+    if isinstance(raw_band, Sequence) and not isinstance(raw_band, str):
+        band = tuple(cell_style_from_data(item) for item in raw_band[:MAX_BAND_LENGTH])
+    first = band[0] if band else cell_style_from_data(data.get("data"))
     return ColumnStyle(
         index,
         cell_style_from_data(data.get("header")),
-        cell_style_from_data(data.get("data")),
+        first,
         _bounded(data.get("width"), 0, MAX_COLUMN_WIDTH),
+        band if len(band) > 1 else (),  # a band of one is just `data`
     )
 
 

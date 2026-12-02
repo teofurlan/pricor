@@ -24,6 +24,7 @@ from openpyxl.utils.cell import range_boundaries
 
 from pricor.ports.template_style import (
     BORDER_SIDES,
+    MAX_BAND_LENGTH,
     MAX_STYLED_COLUMNS,
     MAX_TABLE_ELEMENTS,
     TemplateStyle,
@@ -205,6 +206,47 @@ def _table(worksheet: Any, workbook: Any, palette: dict[int, str], header_row: i
     return None
 
 
+_MAX_BAND_ROWS = 6
+
+
+def _band_period(rows: list[tuple[Any, ...]]) -> int:
+    """Smallest period p in 1..3 such that every captured row repeats row `i % p`.
+
+    A period above 1 needs the repetition observed (at least p + 1 rows), except that exactly two
+    rows that differ count as p = 2 (the usual two sample rows). No fit means 1: the first row only.
+    """
+    for period in range(1, MAX_BAND_LENGTH + 1):
+        if period > 1 and len(rows) < period + 1 and not (period == 2 and len(rows) == 2):
+            continue
+        if all(row == rows[index % period] for index, row in enumerate(rows)):
+            return period
+    return 1
+
+
+def _band_rows(worksheet: Any, palette: dict[int, str], header_row: int, columns: int) -> list[list[dict[str, Any]]]:
+    """Raw data of up to six consecutive data rows below the header, per template column.
+
+    A row counts when one of its template cells has a value or a non-default style; the first
+    row that has neither ends the data.
+    """
+    rows: list[list[dict[str, Any]]] = []
+    for number in range(header_row + 1, header_row + 1 + _MAX_BAND_ROWS):
+        cells = [worksheet.cell(row=number, column=index + 1) for index in range(columns)]
+        if not any(cell.value is not None or cell.has_style for cell in cells):
+            break
+        rows.append([_cell_data(cell, palette) for cell in cells])
+    return rows
+
+
+def _band(worksheet: Any, palette: dict[int, str], header_row: int, columns: int) -> list[list[dict[str, Any]]]:
+    """The first `period` data rows as raw per-column data (at least the first row, even if empty)."""
+    raw = _band_rows(worksheet, palette, header_row, columns)
+    if not raw:
+        return [[_cell_data(worksheet.cell(row=header_row + 1, column=index + 1), palette) for index in range(columns)]]
+    validated = [tuple(cell_style_from_data(cell) for cell in row) for row in raw]
+    return raw[:_band_period(validated)]
+
+
 class OpenpyxlTemplateStyleReader:
     def read(self, path: Path, sheet: str, header_row: int, columns: int) -> TemplateStyle | None:
         columns = min(columns, MAX_STYLED_COLUMNS)
@@ -215,13 +257,15 @@ class OpenpyxlTemplateStyleReader:
             worksheet = workbook[sheet]
             widths = _widths(worksheet, columns)
             palette = _theme_palette(workbook.loaded_theme)
+            band = _band(worksheet, palette, header_row, columns)
             raw_columns = []
             for index in range(columns):
                 letter = get_column_letter(index + 1)
                 raw_columns.append({
                     "index": index,
                     "header": _cell_data(worksheet[f"{letter}{header_row}"], palette),
-                    "data": _cell_data(worksheet[f"{letter}{header_row + 1}"], palette),
+                    "data": band[0][index],
+                    "band": [row[index] for row in band],
                     "width": widths.get(index),
                 })
             height = worksheet.row_dimensions[header_row].height if header_row in worksheet.row_dimensions else None
