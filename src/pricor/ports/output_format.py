@@ -8,7 +8,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Protocol
 
 from pricor.ports.exporter import (
@@ -29,12 +29,21 @@ OUTPUT_FIELDS = (
     + TRACEABILITY_COLUMNS
 )
 
+# Opt-in source, deliberately outside OUTPUT_FIELDS: it is never offered to a proposer,
+# only a user can map a column to it, and only while a markup is set.
+SELLING_PRICE_FIELD = "selling_price"
+SELLING_PRICE_SOURCE = f"field:{SELLING_PRICE_FIELD}"
+MAX_MARKUP_PERCENT = Decimal("1000")
+ROUND_UP_STEPS = (1, 10, 50, 100)
+_CENTS = Decimal("0.01")
+
 OUTPUT_KINDS = ("text", "description", "code", "number", "price")
 _KIND_BY_FIELD = {
     "description": "description",
     "supplier_code": "code",
     "barcode": "code",
     "unit_cost_net": "price",
+    SELLING_PRICE_FIELD: "price",
     "unit_price": "price",
     "suggested_retail_price": "price",
     "unit_cost_net_converted": "price",
@@ -76,7 +85,7 @@ class OutputFormatNotFoundError(Exception):
 def validate_source(source: str) -> str:
     """Validate without coercion or evaluating any part of the source."""
     if isinstance(source, str):
-        if source == "empty" or source in {f"field:{name}" for name in OUTPUT_FIELDS}:
+        if source == "empty" or source == SELLING_PRICE_SOURCE or source in {f"field:{name}" for name in OUTPUT_FIELDS}:
             return source
         if source.startswith("constant:"):
             text = source.removeprefix("constant:")
@@ -110,10 +119,45 @@ class OutputColumn:
 
 
 @dataclass(frozen=True)
+class Pricing:
+    """Store-wide selling-price setting: markup on net cost and an optional round-up step."""
+
+    markup_percent: Decimal | None = None
+    round_up_to: int | None = None
+
+
+def validate_pricing(markup_percent: Decimal | None, round_up_to: int | None) -> Pricing:
+    """A markup is above 0 and at most 1000 %; the step is one of 1, 10, 50, 100 or none."""
+    if markup_percent is not None:
+        if not markup_percent.is_finite() or not Decimal(0) < markup_percent <= MAX_MARKUP_PERCENT:
+            raise ValueError(f"markup_percent must be greater than 0 and at most {MAX_MARKUP_PERCENT}")
+    if round_up_to is not None and (
+        isinstance(round_up_to, bool) or not isinstance(round_up_to, int) or round_up_to not in ROUND_UP_STEPS
+    ):
+        raise ValueError(f"round_up_to must be one of: {', '.join(str(step) for step in ROUND_UP_STEPS)}")
+    return Pricing(markup_percent, round_up_to)
+
+
+def selling_price(cost: Decimal, pricing: Pricing) -> Decimal | None:
+    """Net cost plus markup, rounded UP to the step when set, else half-up to cents; None without a markup."""
+    if pricing.markup_percent is None:
+        return None
+    price = cost * (1 + pricing.markup_percent / 100)
+    if pricing.round_up_to is not None:
+        step = Decimal(pricing.round_up_to)
+        price = (price / step).to_integral_value(rounding=ROUND_CEILING) * step
+    return price.quantize(_CENTS, rounding=ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
 class OutputFormat:
     name: str
     state: str
     columns: tuple[OutputColumn, ...]
+    pricing: Pricing = Pricing()
+
+    def uses_selling_price(self) -> bool:
+        return any(column.source == SELLING_PRICE_SOURCE for column in self.columns)
 
 
 @dataclass(frozen=True)

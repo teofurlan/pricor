@@ -19,6 +19,9 @@ Endpoints:
     GET  /output-format           saved proposed or confirmed format (404 when absent)
     PUT  /output-format/mapping   {"sources": ["field:supplier_code", "empty", "constant:..."]}
                                   -> confirmed format (422 for wrong count or invalid source)
+    PUT  /output-format/pricing   {"markup_percent": "30" | null, "round_up_to": 1|10|50|100|null}
+                                  store-wide selling-price setting; null markup clears it
+                                  (422 for an invalid value, 404 without a saved format)
     PUT  /output-format           {"columns": [{"name": "SKU", "source": "field:supplier_code",
                                   "template_index": 0 | null, "kind": "code" | null}]} -> confirmed
                                   format with exactly these columns, in this order (422 for a blank,
@@ -126,7 +129,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Body, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints
 
 from pricor.application.errors import (
     AcceptedSuggestionConflictError,
@@ -161,7 +164,14 @@ from pricor.ports.memory import Memory, MemoryNotFoundError
 from pricor.ports.plan_repository import PlanRepository
 from pricor.ports.price_history import ImportSummary
 from pricor.ports.question_model import Option
-from pricor.ports.output_format import OUTPUT_FIELDS, OutputFormat, OutputFormatNotFoundError, check_fit
+from pricor.ports.output_format import (
+    OUTPUT_FIELDS,
+    SELLING_PRICE_SOURCE,
+    OutputFormat,
+    OutputFormatNotFoundError,
+    check_fit,
+    parse_decimal_text,
+)
 from pricor.ports.model_errors import ModelError
 from pricor.ports.question_helper import (
     MAX_HISTORY_TURNS,
@@ -221,6 +231,13 @@ class OutputMappingBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sources: list[Annotated[str, StringConstraints(strict=True)]]
+
+
+class OutputPricingBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    markup_percent: StrictStr | StrictInt | None = None
+    round_up_to: StrictInt | None = None
 
 
 class OutputColumnBody(BaseModel):
@@ -364,8 +381,14 @@ def _change(change: PlanChange) -> dict[str, Any]:
 
 def output_format_body(output_format: OutputFormat) -> dict[str, Any]:
     fit = check_fit(output_format)
+    markup = output_format.pricing.markup_percent
     return {
-        **asdict(output_format),
+        **{key: value for key, value in asdict(output_format).items() if key != "pricing"},
+        "pricing": {
+            "markup_percent": None if markup is None else format(markup, "f"),
+            "round_up_to": output_format.pricing.round_up_to,
+        },
+        "selling_price_source": SELLING_PRICE_SOURCE,
         "fields": list(OUTPUT_FIELDS),
         "fit": {
             "matched": fit.matched, "total": fit.total,
@@ -861,6 +884,15 @@ def create_app(
     @app.put("/output-format/mapping")
     def confirm_output_format(body: OutputMappingBody) -> dict[str, Any]:
         return output_format_body(output_formats().confirm(body.sources))
+
+    @app.put("/output-format/pricing")
+    def set_output_pricing(body: OutputPricingBody) -> dict[str, Any]:
+        markup = None
+        if body.markup_percent is not None:
+            markup = parse_decimal_text(str(body.markup_percent))
+            if markup is None:
+                raise InvalidInputError("markup_percent must be a plain number such as 30 or 12,5")
+        return output_format_body(output_formats().set_pricing(markup, body.round_up_to))
 
     @app.put("/output-format")
     def define_output_format(body: OutputColumnsBody) -> dict[str, Any]:

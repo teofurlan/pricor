@@ -17,7 +17,13 @@ from pricor.ports.exporter import (
     ImportExport,
 )
 
-from pricor.ports.output_format import OUTPUT_FIELDS, OutputFormat, parse_decimal_text
+from pricor.ports.output_format import (
+    OUTPUT_FIELDS,
+    SELLING_PRICE_SOURCE,
+    OutputFormat,
+    parse_decimal_text,
+    selling_price,
+)
 
 _BOM = b"\xef\xbb\xbf"
 _CRLF = "\r\n"
@@ -199,6 +205,9 @@ def formatted_product_values(
             raise ValueError("output format has an unconfirmed source")
         if source == "empty":
             values.append(None)
+        elif source == SELLING_PRICE_SOURCE:
+            cost = _as_decimal(fields["unit_cost_net"])
+            values.append(None if cost is None else selling_price(cost, output_format.pricing))
         elif source.startswith("field:"):
             values.append(fields[source.removeprefix("field:")])
         elif source.startswith("constant:"):
