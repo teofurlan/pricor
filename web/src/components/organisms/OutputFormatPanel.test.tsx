@@ -77,7 +77,7 @@ describe("OutputFormatPanel", () => {
     expect(props.onSave).toHaveBeenCalledWith({ columns: [
       { name: "SKU", source: "field:supplier_code", template_index: null, kind: "code" },
       { name: "Rubro", source: "constant:Ferretería", template_index: null, kind: "text" },
-    ], pricing: null });
+    ], pricing: null, fileStyle: null });
   });
 
   it("shows each template column with its samples and proposal, applied only on save", async () => {
@@ -98,7 +98,7 @@ describe("OutputFormatPanel", () => {
       { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
       { name: "Stock", source: "empty", template_index: 1, kind: "text" },
       { name: "Moneda", source: "constant:ARS", template_index: 2, kind: "text" },
-    ], pricing: null });
+    ], pricing: null, fileStyle: null });
   });
 
   it("renames, reorders, removes and adds columns on top of a template", async () => {
@@ -119,7 +119,7 @@ describe("OutputFormatPanel", () => {
       { name: "Existencia", source: "empty", template_index: 1, kind: "text" },
       { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
       { name: "Costo", source: "field:unit_cost_net", template_index: null, kind: "price" },
-    ], pricing: null });
+    ], pricing: null, fileStyle: null });
   });
 
   it("says what is missing and blocks saving until every column is valid", async () => {
@@ -229,7 +229,7 @@ describe("OutputFormatPanel", () => {
         { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
         { name: "Stock", source: "field:unit_cost_net", template_index: 1, kind: "price" },
         { name: "Moneda", source: "constant:ARS", template_index: 2, kind: "text" },
-      ], pricing: null });
+      ], pricing: null, fileStyle: null });
     });
   });
 
@@ -277,7 +277,7 @@ describe("OutputFormatPanel", () => {
       expect(option).toBeDisabled();
       await userEvent.type(screen.getByRole("textbox", { name: "Name of column 1" }), "SKU");
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenCalledWith({ columns: [expect.objectContaining({ name: "SKU" })], pricing: null });
+      expect(props.onSave).toHaveBeenCalledWith({ columns: [expect.objectContaining({ name: "SKU" })], pricing: null, fileStyle: null });
       expect(props.onSavePricing).not.toHaveBeenCalled();
     });
 
@@ -307,7 +307,7 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByText("The selling price has unsaved changes: save to use them.")).toBeInTheDocument();
       expect(screen.queryByText(/^In use:/)).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30.5", round_up_to: 10 } });
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30.5", round_up_to: 10 }, fileStyle: null });
       expect(props.onSavePricing).not.toHaveBeenCalled();
     });
 
@@ -320,7 +320,7 @@ describe("OutputFormatPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
       expect(props.onSave).toHaveBeenCalledWith({
         columns: expect.arrayContaining([expect.objectContaining({ name: "SKU" })]),
-        pricing: { markup_percent: "305", round_up_to: null },
+        pricing: { markup_percent: "305", round_up_to: null }, fileStyle: null,
       });
     });
 
@@ -340,7 +340,7 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByLabelText("Round up")).toHaveValue("50");
       await userEvent.clear(screen.getByLabelText("Markup on cost (%)"));
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenLastCalledWith({ columns: null, pricing: { markup_percent: null, round_up_to: null } });
+      expect(props.onSave).toHaveBeenLastCalledWith({ columns: null, pricing: { markup_percent: null, round_up_to: null }, fileStyle: null });
       await userEvent.click(screen.getByRole("button", { name: "Remove markup" }));
       expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
     });
@@ -417,6 +417,60 @@ describe("OutputFormatPanel", () => {
       const used = { ...base, columns: base.columns.map((column, i) => (i === 0 ? { ...column, source: "field:selling_price" as const } : column)) };
       renderPanel({ format: withPricing(null, null, used) });
       expect(screen.getByRole("combobox", { name: "Source for Código" })).toHaveValue("field:selling_price");
+    });
+  });
+
+  describe("file style", () => {
+    const withStyle = (hasStyle: boolean, style: "standard" | "template" = "standard"): OutputFormat => ({
+      ...confirmed(),
+      file_style: style,
+      template_has_style: hasStyle,
+    });
+    const templateOption = () => screen.getByRole("radio", { name: "My template's" });
+
+    it("is hidden while no format is saved", () => {
+      renderPanel();
+      expect(screen.queryByRole("radio", { name: "Pricor standard" })).toBeNull();
+    });
+
+    it("disables the template option with a reason when the template has no style", () => {
+      renderPanel({ format: withStyle(false) });
+      expect(screen.getByRole("radio", { name: "Pricor standard" })).toBeChecked();
+      expect(templateOption()).toBeDisabled();
+      expect(templateOption()).toHaveAccessibleDescription("Available when you upload an .xlsx template with formatting.");
+    });
+
+    it("enables the template option when the template has a style", () => {
+      renderPanel({ format: withStyle(true) });
+      expect(templateOption()).toBeEnabled();
+    });
+
+    it("saves a style change alone with the single save key", async () => {
+      const props = renderPanel({ format: withStyle(true) });
+      const save = screen.getByRole("button", { name: "Use these columns" });
+      expect(save).toBeDisabled();
+      await userEvent.click(templateOption());
+      expect(screen.getByText("The file style has unsaved changes: save to use it.")).toBeInTheDocument();
+      expect(save).toBeEnabled();
+      await userEvent.click(save);
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: null, fileStyle: "template" });
+    });
+
+    it("sends the style together with changed columns", async () => {
+      const props = renderPanel({ format: withStyle(true) });
+      await userEvent.type(screen.getByRole("textbox", { name: "Name of column 1" }), "X");
+      await userEvent.click(templateOption());
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({ columns: expect.any(Array), pricing: null, fileStyle: "template" });
+    });
+
+    it("returns to the stored style when the server answers with another one", async () => {
+      const props = renderPanel({ format: withStyle(true) });
+      await userEvent.click(templateOption());
+      expect(templateOption()).toBeChecked();
+      await userEvent.click(screen.getByRole("radio", { name: "Pricor standard" }));
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
+      expect(props.onSave).not.toHaveBeenCalled();
     });
   });
 });

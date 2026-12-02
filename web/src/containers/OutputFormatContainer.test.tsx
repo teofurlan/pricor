@@ -25,6 +25,7 @@ function fakeApi(overrides: Partial<OutputFormatApiClient> = {}): OutputFormatAp
     defineOutputFormat: vi.fn().mockResolvedValue(confirmed),
     deleteOutputFormat: vi.fn().mockResolvedValue(undefined),
     setOutputPricing: vi.fn().mockResolvedValue(confirmed),
+    setOutputStyle: vi.fn().mockResolvedValue(confirmed),
     ...overrides,
   };
 }
@@ -189,6 +190,68 @@ describe("OutputFormatContainer", () => {
       await save();
       expect(api.defineOutputFormat).toHaveBeenCalledTimes(1);
       expect(api.setOutputPricing).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("file style", () => {
+    const styled = (style: "standard" | "template" = "standard"): OutputFormat => ({ ...confirmed, file_style: style, template_has_style: true });
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+    const rename = async (to: string) => {
+      const name = await screen.findByRole("textbox", { name: "Name of column 1" });
+      await userEvent.clear(name);
+      await userEvent.type(name, to);
+    };
+
+    it("saves a style-only change through the style endpoint alone", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(styled()), setOutputStyle: vi.fn().mockResolvedValue(styled("template")) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await userEvent.click(await screen.findByRole("radio", { name: "My template's" }));
+      await save();
+      await waitFor(() => expect(api.setOutputStyle).toHaveBeenCalledWith("template"));
+      expect(api.defineOutputFormat).not.toHaveBeenCalled();
+      expect(api.setOutputPricing).not.toHaveBeenCalled();
+      expect(await screen.findByRole("radio", { name: "My template's" })).toBeChecked();
+    });
+
+    it("saves the columns before the style", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(styled()), setOutputStyle: vi.fn().mockResolvedValue(styled("template")) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.click(screen.getByRole("radio", { name: "My template's" }));
+      await save();
+      await waitFor(() => expect(api.setOutputStyle).toHaveBeenCalledWith("template"));
+      expect(vi.mocked(api.defineOutputFormat).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.setOutputStyle).mock.invocationCallOrder[0]);
+    });
+
+    it("saves pricing, then the columns, then the style", async () => {
+      const withMarkup = { ...styled(), pricing: { markup_percent: "30", round_up_to: null }, selling_price_source: "field:selling_price" } as OutputFormat;
+      const api = fakeApi({
+        getOutputFormat: vi.fn().mockResolvedValue({ ...styled(), pricing: { markup_percent: null, round_up_to: null }, selling_price_source: "field:selling_price" }),
+        setOutputPricing: vi.fn().mockResolvedValue(withMarkup),
+        defineOutputFormat: vi.fn().mockResolvedValue(withMarkup),
+        setOutputStyle: vi.fn().mockResolvedValue({ ...withMarkup, file_style: "template" }),
+      });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.type(await screen.findByLabelText("Markup on cost (%)"), "30");
+      await userEvent.click(screen.getByRole("radio", { name: "My template's" }));
+      await save();
+      await waitFor(() => expect(api.setOutputStyle).toHaveBeenCalledTimes(1));
+      const order = [api.setOutputPricing, api.defineOutputFormat, api.setOutputStyle].map((fn) => vi.mocked(fn).mock.invocationCallOrder[0]);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    it("stops at a failed columns save, skips the style and shows the error", async () => {
+      const api = fakeApi({
+        getOutputFormat: vi.fn().mockResolvedValue(styled()),
+        defineOutputFormat: vi.fn().mockRejectedValue(new ApiError(422, "invalid_input", "The columns were refused.")),
+      });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.click(screen.getByRole("radio", { name: "My template's" }));
+      await save();
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(api.setOutputStyle).not.toHaveBeenCalled();
     });
   });
 });

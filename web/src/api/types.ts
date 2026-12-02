@@ -193,7 +193,16 @@ export interface OutputFormat {
   pricing?: OutputPricing;
   /** The source of the computed selling price; it is not in `fields` and needs a markup. */
   selling_price_source?: string;
+  /** Absent only in fixtures that predate styling; the server always sends it. */
+  file_style?: FileStyle;
+  /** A style was captured from an .xlsx/.xlsm template, even while the format is still proposed. */
+  template_has_style?: boolean;
+  /** The template style can be used now: captured, confirmed and at least one template column. */
+  template_style_available?: boolean;
 }
+
+/** The look of the XLSX file: Pricor's own, or the one copied from the user's template. */
+export type FileStyle = "standard" | "template";
 
 /** One column of a hand-edited output format; `template_index` links it to a template column. */
 export interface OutputColumnDefinition {
