@@ -2,6 +2,7 @@ import type { CsvDelimiter } from "../lib/csvDelimiter";
 import { parseCsv } from "./csv";
 import type {
   OutputColumnDefinition,
+  FileStyle,
   OutputFormat,
   OutputPricing,
   OutputSource,
@@ -123,6 +124,8 @@ export interface OutputFormatApiClient {
   deleteOutputFormat(): Promise<void>;
   /** Sets or clears the store-wide markup; `markup_percent` is text such as "30,5" and null clears it. */
   setOutputPricing(pricing: { markup_percent: string | null; round_up_to: OutputPricing["round_up_to"] }): Promise<OutputFormat>;
+  /** Chooses the look of the XLSX file: Pricor's standard style or the template's. */
+  setOutputStyle(fileStyle: FileStyle): Promise<OutputFormat>;
 }
 
 /** One file made from several approved imports (`POST /imports/combined-export`). */
@@ -239,6 +242,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     defineOutputFormat: (columns) => call<OutputFormat>("/output-format", json("PUT", { columns })),
     deleteOutputFormat: () => call<void>("/output-format", { method: "DELETE" }),
     setOutputPricing: (pricing) => call<OutputFormat>("/output-format/pricing", json("PUT", pricing)),
+    setOutputStyle: (fileStyle) => call<OutputFormat>("/output-format/style", json("PUT", { file_style: fileStyle })),
     askQuestion: (id, questionId, message, history) =>
       call<AskReply>(`${base(id)}/questions/${encodeURIComponent(questionId)}/ask`, json("POST", { message, history })),
     async exportSheet(id, file, limit = 10) {

@@ -26,6 +26,7 @@ function fakeApi(): ApiClient & MemoryApiClient & OutputFormatApiClient {
     confirmOutputFormat: vi.fn(unexpected("confirmOutputFormat")), defineOutputFormat: vi.fn(unexpected("defineOutputFormat")),
     deleteOutputFormat: vi.fn(unexpected("deleteOutputFormat")),
     setOutputPricing: vi.fn(unexpected("setOutputPricing")),
+    setOutputStyle: vi.fn(unexpected("setOutputStyle")),
   };
 }
 

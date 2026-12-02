@@ -12,6 +12,8 @@ from pricor.ports.price_history import ImportedRecord
 
 from .exports import BARE, sample
 
+ALWAYS = ("supplier_code", "description", "unit_cost_net", "currency")
+
 CONVERTED = ContractRecord(
     "E1",
     "Antenna",
@@ -40,7 +42,7 @@ def test_the_converted_columns_are_named_in_the_port():
 def test_csv_adds_the_converted_columns_between_the_contract_and_the_source_row():
     rows = csv_rows(CsvExporter().export(view()))
 
-    assert rows[0] == [*CONTRACT_COLUMNS, *CONVERTED_COLUMNS, "source_row"]
+    assert rows[0] == [*ALWAYS, *CONVERTED_COLUMNS, "source_row"]
     assert rows[1][2:4] == ["2.50", "USD"]  # the original cost and currency stay put
     assert rows[1][-5:] == ["3837.50", "1535", "dolarapi:oficial:venta", "2026-10-14", "2"]
     assert rows[2][-5:] == ["", "", "", "", "3"]  # rows already in pesos have them blank
@@ -49,14 +51,14 @@ def test_csv_adds_the_converted_columns_between_the_contract_and_the_source_row(
 def test_csv_without_any_conversion_keeps_the_original_layout():
     rows = csv_rows(CsvExporter().export(sample([ImportedRecord(8, BARE)])))
 
-    assert rows[0] == [*CONTRACT_COLUMNS, "source_row"]
+    assert rows[0] == [*ALWAYS, "source_row"]
 
 
 def test_xlsx_adds_numeric_converted_cells_and_a_text_source():
     sheet = load_workbook(io.BytesIO(XlsxExporter().export(view())))["Products"]
 
     header = [cell.value for cell in sheet[1]]
-    assert header == [*CONTRACT_COLUMNS, *CONVERTED_COLUMNS, "source_row"]
+    assert header == [*ALWAYS, *CONVERTED_COLUMNS, "source_row"]
     column = {name: header.index(name) + 1 for name in header}
     converted = sheet.cell(row=2, column=column["unit_cost_net_converted"])
     assert (converted.value, converted.data_type, converted.number_format) == (3837.5, "n", "0.00")
@@ -68,4 +70,4 @@ def test_xlsx_adds_numeric_converted_cells_and_a_text_source():
 def test_xlsx_without_any_conversion_keeps_the_original_layout():
     sheet = load_workbook(io.BytesIO(XlsxExporter().export(sample())))["Products"]
 
-    assert [cell.value for cell in sheet[1]] == [*CONTRACT_COLUMNS, "source_row"]
+    assert [cell.value for cell in sheet[1]] == [*CONTRACT_COLUMNS, "source_row"]  # the sample fills every optional column

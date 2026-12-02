@@ -7,7 +7,7 @@ from pricor.domain.contract import TargetField
 from pricor.ports.exporter import CONTRACT_COLUMNS, PRODUCT_COLUMNS, RejectedEntry
 from pricor.ports.price_history import ImportedRecord
 
-from .exports import BARE, FULL, sample
+from .exports import ALWAYS_COLUMNS, BARE, FULL, sample
 
 
 def parse(content: bytes) -> list[list[str]]:
@@ -39,7 +39,7 @@ def test_products_are_exact_text_with_traceability():
         "1234.50",
         "3",
     ]
-    assert rows[2] == ["A2", "Tuerca", "0.1", "USD", "", "", "", "", "8"]
+    assert rows[2] == ["A2", "Tuerca", "0.1", "USD", "", "", "", "", "8"]  # the other row has values
 
 
 def test_decimals_are_never_written_in_scientific_notation():
@@ -48,11 +48,12 @@ def test_decimals_are_never_written_in_scientific_notation():
     record = ContractRecord("A", "B", Decimal("1E+2"), "ARS", units_per_pack=Decimal("1E-7"))
     row = parse(CsvExporter().export(sample([ImportedRecord(1, record)])))[1]
     assert row[2] == "100"
-    assert row[5] == "0.0000001"
+    assert row[4] == "0.0000001"
 
 
 def test_no_products_still_writes_the_header():
-    assert parse(CsvExporter().export(sample(accepted=[]))) == [list(PRODUCT_COLUMNS)]
+    # No rows, so no optional column has a value: only the always-written ones remain.
+    assert parse(CsvExporter().export(sample(accepted=[]))) == [list(ALWAYS_COLUMNS)]
 
 
 def test_formula_like_text_is_neutralized_but_plain_numbers_are_not():
@@ -64,7 +65,7 @@ def test_formula_like_text_is_neutralized_but_plain_numbers_are_not():
     row = parse(CsvExporter().export(sample([ImportedRecord(1, record)])))[1]
     assert row[0] == "-123"  # a plain number is not a formula
     assert row[1].startswith("'=HYPERLINK")
-    assert row[6] == "'+54 11 4444"
+    assert row[4] == "'+54 11 4444"  # vat and units are empty, so barcode is the fifth column
     other = ContractRecord("@SUM(A1)", "\tcmd", Decimal("1"), "ARS")
     row = parse(CsvExporter().export(sample([ImportedRecord(1, other)])))[1]
     assert row[0] == "'@SUM(A1)" and row[1] == "'\tcmd"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, type OutputFormatApiClient } from "../api/client";
-import type { OutputColumnDefinition, OutputFormat } from "../api/types";
+import type { FileStyle, OutputColumnDefinition, OutputFormat } from "../api/types";
 import type { PricingChange } from "../components/molecules/PricingControl";
 import { OutputFormatPanel } from "../components/organisms/OutputFormatPanel";
 import { useI18n } from "../i18n";
@@ -63,13 +63,16 @@ export function OutputFormatContainer({ api, onChange }: Props) {
   /**
    * Saves the columns and the pricing that changed, stopping at the first failure. The server
    * refuses a selling-price column while no markup is stored, and refuses to clear the markup while
-   * a column uses it, so a markup that is set lands before the columns and one that is cleared after.
+   * a column uses it, so a markup that is set lands before the columns and one that is cleared after. The file style
+   * goes after the columns: the server only accepts the template style once a confirmed
+   * template-linked column exists.
    */
-  async function save({ columns, pricing }: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null }) {
+  async function save({ columns, pricing, fileStyle }: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null; fileStyle: FileStyle | null }) {
     setBusy(true);
     setFailure(null);
     const steps: Array<() => Promise<OutputFormat | null>> = [];
     if (columns) steps.push(() => api.defineOutputFormat(columns));
+    if (fileStyle) steps.push(() => api.setOutputStyle(fileStyle));
     if (pricing) {
       const pricingStep = () => api.setOutputPricing(pricing);
       if (pricing.markup_percent === null) steps.push(pricingStep);

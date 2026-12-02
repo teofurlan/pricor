@@ -33,7 +33,7 @@ def test_products_export_matches_the_approved_result():
     accepted = session.approved_result.accepted
     assert len(rows) - 1 == len(accepted)
     assert [row[0] for row in rows[1:]] == [item.record.supplier_code for item in accepted]
-    assert [int(row[8]) for row in rows[1:]] == [item.row_number for item in accepted]
+    assert [int(row[-1]) for row in rows[1:]] == [item.row_number for item in accepted]
     assert "00123" in [row[0] for row in rows[1:]]  # leading zero kept
     assert [Decimal(row[2]) for row in rows[1:]] == [item.record.unit_cost_net for item in accepted]
     assert file.media_type.startswith("text/csv")

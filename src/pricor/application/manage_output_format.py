@@ -25,6 +25,15 @@ from pricor.ports.output_format import (
     validate_source,
 )
 from pricor.ports.spreadsheet import SpreadsheetError, SpreadsheetReader, UnsupportedFormatError
+from pricor.ports.template_style import (
+    FILE_STYLE_STANDARD,
+    FILE_STYLE_TEMPLATE,
+    FILE_STYLES,
+    TemplateStyle,
+    TemplateStyleReader,
+)
+
+_STYLE_SUFFIXES = frozenset({".xlsx", ".xlsm"})
 
 MAX_COLUMNS = 200
 MAX_NAME_LENGTH = 100
@@ -39,7 +48,9 @@ class ManageOutputFormat:
         fallback: OutputFormatProposer,
         proposer: OutputFormatProposer | None = None,
         pdf_reader: SpreadsheetReader | None = None,
+        style_reader: TemplateStyleReader | None = None,
     ):
+        self._style_reader = style_reader
         self._reader = reader
         self._pdf_reader = pdf_reader
         self.store = store
@@ -57,8 +68,11 @@ class ManageOutputFormat:
             if self._pdf_reader is None:
                 raise UnsupportedFormatError("PDF templates are not supported here")
             rows = self._pdf_reader.read_sheet(path, None).rows
+            read_sheet = None
         else:
-            rows = self._reader.read_sheet(path, sheet).rows
+            read = self._reader.read_sheet(path, sheet)
+            rows = read.rows
+            read_sheet = read.name
         header_index = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
         if header_index is None:
             raise SpreadsheetError("the template has no non-empty row")
@@ -85,15 +99,29 @@ class ManageOutputFormat:
             OutputProposal("empty", p.proposed_by, 0.0) if p.source == SELLING_PRICE_SOURCE else p
             for p in proposals
         )
+        style = self._capture_style(path, read_sheet, header_index, len(columns))
         stored = self.store.get()
+        # A new template replaces the captured style; the option survives only when the new one has a style.
+        file_style = stored.file_style if stored and style is not None else FILE_STYLE_STANDARD
         result = OutputFormat(
             name if name is not None else path.name,
             "proposed",
-            tuple(OutputColumn(c.index, c.name, c.samples, p, kind=default_kind(p.source)) for c, p in zip(columns, proposals, strict=True)),
+            tuple(OutputColumn(c.index, c.name, c.samples, p, kind=default_kind(p.source), template_index=c.index) for c, p in zip(columns, proposals, strict=True)),
             stored.pricing if stored else Pricing(),
+            file_style,
+            style,
         )
         self.store.save(result)
         return result
+
+    def _capture_style(self, path: Path, sheet: str | None, header_index: int, width: int) -> TemplateStyle | None:
+        """The template's look for XLSX/XLSM files; any failure just means no captured style."""
+        if self._style_reader is None or sheet is None or path.suffix.lower() not in _STYLE_SUFFIXES:
+            return None
+        try:
+            return self._style_reader.read(path, sheet, header_index + 1, width)
+        except Exception:  # noqa: BLE001 - style is optional, the upload must not fail because of it
+            return None
 
     def confirm(self, sources: Sequence[str]) -> OutputFormat:
         proposed = self.get()
@@ -159,11 +187,14 @@ class ManageOutputFormat:
             linked = template.get(template_index)
             if linked is None:
                 raise InvalidInputError(f"there is no template column {template_index}")
-            result.append(OutputColumn(position, name, linked.samples, linked.proposal, validated, kind))
+            origin = linked.template_index if linked.template_index is not None else template_index
+            result.append(OutputColumn(position, name, linked.samples, linked.proposal, validated, kind, origin))
         linked_template = any(column[2] is not None for column in columns)
         defined = OutputFormat(
             stored.name if stored and linked_template else "", "confirmed", tuple(result),
             stored.pricing if stored else Pricing(),
+            stored.file_style if stored and linked_template else FILE_STYLE_STANDARD,
+            stored.template_style if stored and linked_template else None,
         )
         self.store.save(defined)
         return defined
@@ -181,6 +212,19 @@ class ManageOutputFormat:
             if stored.uses_selling_price():
                 raise InvalidInputError("a column uses the selling price: remove it before clearing the markup")
         updated = replace(stored, pricing=pricing)
+        self.store.save(updated)
+        return updated
+
+    def set_file_style(self, file_style: str) -> OutputFormat:
+        """Choose Pricor's standard look or the captured template look for XLSX exports."""
+        stored = self.get()
+        if not isinstance(file_style, str) or file_style not in FILE_STYLES:
+            raise InvalidInputError(f"file_style must be one of: {', '.join(FILE_STYLES)}")
+        if file_style == FILE_STYLE_TEMPLATE and not stored.template_style_available():
+            raise InvalidInputError(
+                "the template style needs an XLSX template with a captured style and a confirmed column from it"
+            )
+        updated = replace(stored, file_style=file_style)
         self.store.save(updated)
         return updated
 

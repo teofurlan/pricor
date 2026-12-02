@@ -64,6 +64,7 @@ from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.adapters.google_auth import GoogleOidcVerifier
 from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
 from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
 from pricor.adapters.pdf_price_list_reader import PdfPriceListReader
 from pricor.adapters.pdf_table_reader import PdfTableReader
 from pricor.adapters.laya_classifier import (
@@ -387,6 +388,7 @@ def database_dependencies(
         output_format=ManageOutputFormat(
             FileSpreadsheetReader(), database.output_format, HeuristicOutputFormat(),
             GemmaOutputFormat(client), pdf_reader=PdfTableReader(),
+            style_reader=OpenpyxlTemplateStyleReader(),
         ),
         model_provider=shared.provider,
         demo=shared.demo,

@@ -1,11 +1,12 @@
 import { useId, useRef, useState } from "react";
-import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../api/types";
+import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../api/types";
 import { isTextKey, useI18n, type TextKey } from "../../i18n";
 import { confidenceLevel } from "../../lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
 import { Button } from "../atoms/Button";
 import { TapeLoader } from "../atoms/TapeLoader";
 import { usePendingAction } from "../atoms/usePendingAction";
+import { FileStyleControl } from "../molecules/FileStyleControl";
 import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "../molecules/PricingControl";
 
 /** The computed selling price, offered as a column source only once a markup is set. */
@@ -23,9 +24,9 @@ interface Props {
   onUpload(file: File): void;
   /**
    * Saves what changed: exactly these columns, in this order, become the confirmed format, and the
-   * pricing becomes the stored one. A part that did not change is null.
+   * pricing and the file style become the stored ones. A part that did not change is null.
    */
-  onSave(changes: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null }): void;
+  onSave(changes: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null; fileStyle: FileStyle | null }): void;
   onRemove(): void;
   /** Removes the store-wide markup on cost at once. */
   onSavePricing(pricing: PricingChange): void;
@@ -121,6 +122,15 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
     setDraft(draftFrom(format?.pricing ?? NO_PRICING, language));
   }
 
+  // The file style being edited; a style from the server replaces it.
+  const storedStyle: FileStyle = format?.file_style ?? "standard";
+  const [fileStyle, setFileStyle] = useState<FileStyle>(storedStyle);
+  const [shownStyle, setShownStyle] = useState(storedStyle);
+  if (storedStyle !== shownStyle) {
+    setShownStyle(storedStyle);
+    setFileStyle(storedStyle);
+  }
+
   const available = format?.fields ?? fields;
   const fieldLabel = (name: string) => {
     const key = `field.${name}`;
@@ -145,7 +155,8 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
     : parseMarkup(draftPricing.markup_percent) !== parseMarkup(storedMarkup);
   const pricingChanged = format !== null && !draftInvalid &&
     (markupChanged || draftPricing.round_up_to !== (format.pricing?.round_up_to ?? null));
-  const canSave = !busy && columnsValid && !draftInvalid && (columnsChanged || pricingChanged);
+  const styleChanged = format !== null && fileStyle !== storedStyle;
+  const canSave = !busy && columnsValid && !draftInvalid && (columnsChanged || pricingChanged || styleChanged);
 
   /** A chosen or dropped file is read at once; there is no separate "read" step. */
   function chooseFile(chosen: File | null) {
@@ -206,8 +217,9 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
 
   if (loading) return <TapeLoader text={t("common.loading")} />;
 
-  const state = rows.length === 0 ? "standard" : unchanged && !pricingChanged ? "confirmed" : "proposed";
-  const pricingOnly = rows.length > 0 && unchanged && pricingChanged;
+  const state = rows.length === 0 ? "standard" : unchanged && !pricingChanged && !styleChanged ? "confirmed" : "proposed";
+  const pricingOnly = rows.length > 0 && unchanged && pricingChanged && !styleChanged;
+  const styleOnly = rows.length > 0 && unchanged && styleChanged;
   const blocked = format?.fit?.mismatch === true && !vouched;
 
   return (
@@ -291,6 +303,15 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
           busy={busy}
           locked={format === null}
           onClear={() => onSavePricing({ markup_percent: null, round_up_to: null })}
+        />
+      )}
+
+      {!blocked && format !== null && (
+        <FileStyleControl
+          value={fileStyle}
+          onChange={setFileStyle}
+          templateAvailable={format.template_has_style === true}
+          busy={busy}
         />
       )}
 
@@ -392,7 +413,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
       )}
 
       <p className={`output-format__state output-format__state--${state}`}>
-        {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : "format.proposed")}
+        {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : styleOnly ? "format.stylePending" : "format.proposed")}
       </p>
       {!blocked && rows.length > 0 && <p className="hint">{t("format.exact")}</p>}
 
@@ -402,7 +423,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
             variant="primary"
             disabled={!canSave}
             loading={pending.isLoading("save")}
-            onClick={() => { pending.mark("save"); onSave({ columns: columnsChanged ? definitions : null, pricing: pricingChanged ? draftPricing : null }); }}
+            onClick={() => { pending.mark("save"); onSave({ columns: columnsChanged ? definitions : null, pricing: pricingChanged ? draftPricing : null, fileStyle: styleChanged ? fileStyle : null }); }}
           >
             {t("format.confirm")}
           </Button>

@@ -11,11 +11,12 @@ being rounded silently.
 
 import io
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 
 from openpyxl import Workbook
-from openpyxl.styles import Font
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -23,9 +24,6 @@ from pricor.adapters.export_common import (
     combined_products,
     combined_rejected,
     formatted_product_values,
-    has_category,
-    has_conversion,
-    has_unit_price,
     product_columns,
     product_headers,
     product_values,
@@ -34,15 +32,106 @@ from pricor.adapters.export_common import (
 )
 from pricor.ports.exporter import ImportExport
 from pricor.ports.output_format import OutputFormat
+from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle
 
 PRODUCTS_SHEET = "Products"
 REJECTED_SHEET = "Rejected rows"
 PRODUCTS_SHEET_ES = "Productos"
 REJECTED_SHEET_ES = "Filas rechazadas"
 MAX_EXACT_DIGITS = 15
+MIN_COLUMN_WIDTH = 6
+MAX_COLUMN_WIDTH = 60
+_HEADER_PADDING = 4  # room for the bold face and the autofilter button
+_CELL_PADDING = 2
+_HEADER_FONT = Font(bold=True)
+_HEADER_FILL = PatternFill("solid", start_color="F2F2F2", end_color="F2F2F2")
+_HEADER_BORDER = Border(bottom=Side(style="thin", color="808080"))
+_HEADER_ALIGNMENT = Alignment(vertical="center", wrap_text=True)
 _TEXT_COLUMNS = frozenset(
     {"supplier_code", "description", "currency", "barcode", "category", "fx_source", "fx_date"}
 )
+
+
+@dataclass(frozen=True)
+class _Look:
+    """openpyxl style objects built once per template cell style and shared by every cell."""
+
+    font: Font
+    fill: PatternFill | None
+    border: Border
+    alignment: Alignment
+    number_format: str | None
+
+
+@dataclass(frozen=True)
+class _ColumnLook:
+    header: _Look | None
+    data: _Look | None
+    width: float | None
+
+
+def _argb(color: str | None) -> str | None:
+    return None if color is None else f"FF{color}"
+
+
+def _side(side: BorderSide | None) -> Side:
+    return Side() if side is None else Side(style=side.style, color=_argb(side.color))
+
+
+def _look(style: CellStyle | None) -> _Look | None:
+    if style is None:
+        return None
+    return _Look(
+        Font(
+            name=style.font_name, size=style.font_size, bold=style.bold, italic=style.italic,
+            underline=style.underline, color=_argb(style.font_color),
+        ),
+        PatternFill("solid", start_color=_argb(style.fill_color), end_color=_argb(style.fill_color))
+        if style.fill_color else None,
+        Border(left=_side(style.left), right=_side(style.right), top=_side(style.top), bottom=_side(style.bottom)),
+        Alignment(horizontal=style.horizontal, vertical=style.vertical, wrap_text=style.wrap_text),
+        None if style.number_format in (None, "General") else style.number_format,
+    )
+
+
+def _template_looks(output_format: OutputFormat | None, offset: int = 0) -> Mapping[int, _ColumnLook]:
+    """Look per 1-based sheet column for the output columns that come from a template column.
+
+    Empty unless the format asks for the template style and has a captured one. `offset` is the
+    number of leading columns the sheet adds before the output columns (the combined supplier).
+    """
+    if output_format is None or output_format.file_style != FILE_STYLE_TEMPLATE or output_format.template_style is None:
+        return {}
+    cache: dict[int, _ColumnLook] = {}
+    looks: dict[int, _ColumnLook] = {}
+    for position, column in enumerate(output_format.columns):
+        if column.template_index is None:
+            continue
+        if column.template_index not in cache:
+            captured = output_format.template_style.column(column.template_index)
+            if captured is None:
+                continue
+            cache[column.template_index] = _ColumnLook(
+                _look(captured.header), _look(captured.data),
+                captured.width if captured.width and captured.width > 0 else None,
+            )
+        looks[position + offset + 1] = cache[column.template_index]
+    return looks
+
+
+def _apply(cell, look: _Look, *, number_format: bool = False) -> None:
+    cell.font = look.font
+    if look.fill is not None:
+        cell.fill = look.fill
+    cell.border = look.border
+    cell.alignment = look.alignment
+    if number_format and look.number_format is not None:
+        cell.number_format = look.number_format
+
+
+def _style_data_cell(cell, look: _ColumnLook | None) -> None:
+    if look is not None and look.data is not None:
+        _apply(cell, look.data, number_format=cell.data_type == "n")
 
 
 def _products_sheet_name(language: str) -> str:
@@ -68,25 +157,69 @@ def _set_number(sheet: Worksheet, row: int, column: int, value: Decimal | int) -
     cell.number_format = "0." + "0" * decimals if decimals > 0 else "0"
 
 
-def _header(sheet: Worksheet, names: list[str]) -> None:
+def _header(
+    sheet: Worksheet, names: list[str], looks: Mapping[int, _ColumnLook] | None = None,
+    header_height: float | None = None,
+) -> None:
     for column, name in enumerate(names, start=1):
         _set_text(sheet, 1, column, name)
-        sheet.cell(row=1, column=column).font = Font(bold=True)
+        cell = sheet.cell(row=1, column=column)
+        look = looks.get(column) if looks else None
+        if look is not None and look.header is not None:
+            _apply(cell, look.header)
+            continue
+        cell.font = _HEADER_FONT
+        cell.fill = _HEADER_FILL
+        cell.border = _HEADER_BORDER
+        cell.alignment = _HEADER_ALIGNMENT
+    if header_height:
+        sheet.row_dimensions[1].height = header_height
     sheet.freeze_panes = "A2"
+
+
+def _display_length(cell) -> int:
+    """Characters the cell shows: numbers by their number format, text by its longest line."""
+    value = cell.value
+    if value is None:
+        return 0
+    if isinstance(value, (int, Decimal)) and not isinstance(value, bool):
+        decimals = len(cell.number_format.partition(".")[2])
+        return len(f"{value:.{decimals}f}")
+    return max((len(line) for line in str(value).splitlines()), default=0)
+
+
+def _fit_sheet(sheet: Worksheet, fixed: Mapping[int, float] | None = None) -> None:
+    """Column widths from the content (one pass; `fixed` 1-based columns keep their width),
+    an autofilter on the header and the data."""
+    if sheet.max_column < 1:
+        return
+    widths = [0] * sheet.max_column
+    for row in sheet.iter_rows(min_row=2):
+        for index, cell in enumerate(row):
+            length = _display_length(cell)
+            if length > widths[index]:
+                widths[index] = length
+    for index, cell in enumerate(sheet[1]):
+        width = max(_display_length(cell) + _HEADER_PADDING, widths[index] + _CELL_PADDING)
+        letter = get_column_letter(index + 1)
+        if fixed and index + 1 in fixed:
+            width = fixed[index + 1]
+        else:
+            width = min(max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH)
+        sheet.column_dimensions[letter].width = width
+    sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
 
 
 def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None) -> None:
     keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
-    headers = keys if output_format else product_headers(data)
-    converted = has_conversion(data)
-    unit_price = has_unit_price(data)
-    category = has_category(data)
-    _header(sheet, list(headers))
+    headers = keys if output_format else product_headers(keys, data.language)
+    looks = _template_looks(output_format)
+    _header(sheet, list(headers), looks, _header_height(output_format) if looks else None)
     for row, item in enumerate(data.accepted, start=2):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
             if output_format
-            else product_values(item.row_number, item.record, converted, unit_price, category)
+            else product_values(item.row_number, item.record, keys)
         )
         for column, (key, value) in enumerate(zip(keys, values, strict=True), start=1):
             if value is None:
@@ -95,6 +228,16 @@ def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat 
                 _set_text(sheet, row, column, value)
             else:
                 _set_number(sheet, row, column, value)
+            if looks:
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column))
+
+
+def _header_height(output_format: OutputFormat | None) -> float | None:
+    return output_format.template_style.header_height if output_format and output_format.template_style else None
+
+
+def _fixed_widths(looks: Mapping[int, _ColumnLook]) -> dict[int, float]:
+    return {column: look.width for column, look in looks.items() if look.width is not None}
 
 
 def _rejected(sheet: Worksheet, data: ImportExport) -> None:
@@ -108,9 +251,12 @@ def _rejected(sheet: Worksheet, data: ImportExport) -> None:
                 _set_text(sheet, row, 3 + offset, entry.cells[offset])
 
 
-def write_table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -> None:
+def write_table(
+    sheet: Worksheet, header: list[str], rows: list[list[object]],
+    looks: Mapping[int, _ColumnLook] | None = None, header_height: float | None = None,
+) -> None:
     """Header and rows: strings as text cells, numbers as numeric cells."""
-    _header(sheet, header)
+    _header(sheet, header, looks, header_height)
     for row, values in enumerate(rows, start=2):
         for column, value in enumerate(values, start=1):
             if value is None or value == "":
@@ -119,6 +265,8 @@ def write_table(sheet: Worksheet, header: list[str], rows: list[list[object]]) -
                 _set_text(sheet, row, column, value)
             else:
                 _set_number(sheet, row, column, value)
+            if looks:
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column))
 
 
 def _data_ranges(book: Workbook) -> dict[str, str]:
@@ -131,7 +279,9 @@ def _data_ranges(book: Workbook) -> dict[str, str]:
     return ranges
 
 
-def workbook_bytes(book: Workbook) -> bytes:
+def workbook_bytes(book: Workbook, fixed_widths: Mapping[str, Mapping[int, float]] | None = None) -> bytes:
+    for sheet in book.worksheets:
+        _fit_sheet(sheet, (fixed_widths or {}).get(sheet.title))
     raw = io.BytesIO()
     book.save(raw)
     ranges = _data_ranges(book)
@@ -177,7 +327,7 @@ class XlsxExporter:
         products.title = _products_sheet_name(data.language)
         _products(products, data, output_format)
         _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
-        return workbook_bytes(book)
+        return workbook_bytes(book, {products.title: _fixed_widths(_template_looks(output_format))})
 
     def export_rejected(self, data: ImportExport) -> bytes:
         book = Workbook()
@@ -192,8 +342,9 @@ class XlsxExporter:
         book = Workbook()
         products = book.active
         products.title = _products_sheet_name(language)
-        write_table(products, header, rows)
-        return workbook_bytes(book)
+        looks = _template_looks(output_format, offset=1)
+        write_table(products, header, rows, looks, _header_height(output_format) if looks else None)
+        return workbook_bytes(book, {products.title: _fixed_widths(looks)})
 
     def export_rejected_combined(self, parts: Sequence[ImportExport]) -> bytes:
         language = "es" if any(part.language == "es" for part in parts) else "en"

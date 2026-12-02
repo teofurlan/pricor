@@ -18,9 +18,7 @@ from pricor.adapters.export_common import (
     combined_rejected,
     csv_bytes,
     formatted_product_values,
-    has_category,
-    has_conversion,
-    has_unit_price,
+    product_columns,
     product_headers,
     product_values,
     rejected_header,
@@ -43,14 +41,9 @@ class CsvExporter:
         return CsvExporter(delimiter)
 
     def export(self, data: ImportExport) -> bytes:
-        converted = has_conversion(data)
-        unit_price = has_unit_price(data)
-        category = has_category(data)
-        rows = (
-            product_values(item.row_number, item.record, converted, unit_price, category)
-            for item in data.accepted
-        )
-        return csv_bytes(product_headers(data), rows, self.delimiter)
+        columns = product_columns(data)
+        rows = (product_values(item.row_number, item.record, columns) for item in data.accepted)
+        return csv_bytes(product_headers(columns, data.language), rows, self.delimiter)
 
     def export_formatted(self, data: ImportExport, output_format: OutputFormat) -> bytes:
         if output_format.state != "confirmed":
