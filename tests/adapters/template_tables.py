@@ -1,0 +1,31 @@
+"""Template workbooks with an Excel table and a custom theme for the table/theme tests."""
+
+from pathlib import Path
+
+from openpyxl import load_workbook
+from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.writer.theme import theme_xml
+
+from .template_styles import styled_template
+
+
+def custom_theme() -> bytes:
+    """The default Office theme with its first accent colour changed to a recognisable green."""
+    return theme_xml.replace("4F81BD", "00AA55").encode("utf-8")
+
+
+def table_template(
+    path: Path, *, style: str | None = "TableStyleMedium9", ref: str = "A1:D2", theme: bytes | None = None,
+    **options: bool,
+) -> Path:
+    """Like `styled_template` plus an Excel table (and optionally a custom theme) over `ref`."""
+    styled_template(path)
+    book = load_workbook(path)
+    table = Table(displayName="Lista1", ref=ref)
+    if style is not None:
+        table.tableStyleInfo = TableStyleInfo(name=style, **options)
+    book["Lista"].add_table(table)
+    if theme is not None:
+        book.loaded_theme = theme
+    book.save(path)
+    return path

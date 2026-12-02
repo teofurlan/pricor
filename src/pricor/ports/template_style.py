@@ -6,11 +6,14 @@ evaluated or coerced into something else. Colours are `RRGGBB` hex strings; them
 colours and any colour that cannot be resolved deterministically are not captured.
 """
 
+import base64
+import binascii
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+from xml.etree import ElementTree
 
 FILE_STYLE_STANDARD = "standard"
 FILE_STYLE_TEMPLATE = "template"
@@ -23,6 +26,13 @@ MIN_FONT_SIZE = 1
 MAX_FONT_SIZE = 409
 MAX_COLUMN_WIDTH = 255
 MAX_ROW_HEIGHT = 409
+
+MAX_THEME_BYTES = 256 * 1024
+_THEME_ROOT = "{http://schemas.openxmlformats.org/drawingml/2006/main}theme"
+# Only Excel's built-in table styles are recreated; a custom style name has no definition to copy.
+_TABLE_STYLE = re.compile(
+    r"TableStyle(?:Light(?:[1-9]|1\d|2[01])|Medium(?:[1-9]|1\d|2[0-8])|Dark(?:[1-9]|10|11))"
+)
 
 BORDER_STYLES = frozenset({
     "thin", "medium", "thick", "dashed", "dotted", "double", "hair", "mediumDashed",
@@ -74,9 +84,26 @@ class ColumnStyle:
 
 
 @dataclass(frozen=True)
+class TableStyle:
+    """Excel table style of the template: a built-in style name and its banding options.
+
+    `totals_row` records that the template showed a totals row; exports never write one.
+    """
+
+    name: str
+    row_stripes: bool = True
+    column_stripes: bool = False
+    first_column: bool = False
+    last_column: bool = False
+    totals_row: bool = False
+
+
+@dataclass(frozen=True)
 class TemplateStyle:
     columns: tuple[ColumnStyle, ...] = ()
     header_height: float | None = None
+    table: TableStyle | None = None
+    theme: str | None = None  # base64 of the template's theme XML (JSON-safe)
 
     def column(self, index: int) -> ColumnStyle | None:
         return next((column for column in self.columns if column.index == index), None)
@@ -162,6 +189,51 @@ def column_style_from_data(data: Any) -> ColumnStyle | None:
     )
 
 
+def table_style_from_data(data: Any) -> TableStyle | None:
+    if not isinstance(data, Mapping):
+        return None
+    name = data.get("name")
+    if not (isinstance(name, str) and _TABLE_STYLE.fullmatch(name)):
+        return None
+    return TableStyle(
+        name,
+        data.get("row_stripes") is True,
+        data.get("column_stripes") is True,
+        data.get("first_column") is True,
+        data.get("last_column") is True,
+        data.get("totals_row") is True,
+    )
+
+
+def theme_xml(theme: Any) -> bytes | None:
+    """The theme XML bytes behind a captured/stored theme, or None unless it is safe to keep.
+
+    Accepts raw bytes (a workbook capture) or a base64 string (a stored row). Untrusted XML:
+    size-capped, DOCTYPE/ENTITY refused, well-formed, and its root must be `a:theme`.
+    """
+    if isinstance(theme, str):
+        try:
+            theme = base64.b64decode(theme, validate=True)
+        except (binascii.Error, ValueError):
+            return None
+    if not isinstance(theme, bytes | bytearray) or not theme or len(theme) > MAX_THEME_BYTES:
+        return None
+    raw = bytes(theme)
+    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+        return None
+    try:
+        root = ElementTree.fromstring(raw)
+    except ElementTree.ParseError:
+        return None
+    return raw if root.tag == _THEME_ROOT else None
+
+
+def theme_from_data(theme: Any) -> str | None:
+    """Base64 text of a safe theme, or None."""
+    raw = theme_xml(theme)
+    return None if raw is None else base64.b64encode(raw).decode("ascii")
+
+
 def template_style_from_data(data: Any) -> TemplateStyle | None:
     """Build a template style from untrusted data (a workbook capture or a stored row)."""
     if not isinstance(data, Mapping):
@@ -179,4 +251,6 @@ def template_style_from_data(data: Any) -> TemplateStyle | None:
     return TemplateStyle(
         tuple(sorted(columns.values(), key=lambda column: column.index)),
         _bounded(data.get("header_height"), 0, MAX_ROW_HEIGHT),
+        table_style_from_data(data.get("table")),
+        theme_from_data(data.get("theme")),
     )

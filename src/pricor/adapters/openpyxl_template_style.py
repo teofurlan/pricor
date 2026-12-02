@@ -5,7 +5,8 @@ sheet the output format was read from. The workbook is loaded normally (not read
 because column widths are invisible to a read-only load. Colours are kept only when they
 resolve deterministically: RGB, indexed and theme colours (the theme is read from the
 workbook with the stdlib XML parser) with their tint applied by Excel's HLS rule; automatic
-colours and anything malformed are left unset. Conditional formatting, merged cells and images are not
+colours and anything malformed are left unset. An Excel table over the header (built-in style only) and the workbook theme are kept
+as declarative data. Conditional formatting, merged cells and images are not
 captured. Everything is passed through the port's validators, nothing is evaluated.
 """
 
@@ -19,6 +20,7 @@ from xml.etree import ElementTree
 import openpyxl
 from openpyxl.styles.colors import COLOR_INDEX, Color
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.cell import range_boundaries
 
 from pricor.ports.template_style import (
     BORDER_SIDES,
@@ -136,6 +138,27 @@ def _widths(worksheet: Any, columns: int) -> dict[int, float]:
     return widths
 
 
+def _table(worksheet: Any, header_row: int, columns: int) -> dict[str, Any] | None:
+    """Style info of the Excel table that starts at the header row and spans the template columns."""
+    for table in worksheet.tables.values():
+        try:
+            first_col, first_row, last_col, _ = range_boundaries(table.ref)
+        except (TypeError, ValueError):
+            continue
+        info = table.tableStyleInfo
+        if first_row != header_row or first_col > 1 or last_col < columns or info is None or not info.name:
+            continue
+        return {
+            "name": info.name,
+            "row_stripes": bool(info.showRowStripes),
+            "column_stripes": bool(info.showColumnStripes),
+            "first_column": bool(info.showFirstColumn),
+            "last_column": bool(info.showLastColumn),
+            "totals_row": bool(table.totalsRowCount),
+        }
+    return None
+
+
 class OpenpyxlTemplateStyleReader:
     def read(self, path: Path, sheet: str, header_row: int, columns: int) -> TemplateStyle | None:
         columns = min(columns, MAX_STYLED_COLUMNS)
@@ -156,6 +179,9 @@ class OpenpyxlTemplateStyleReader:
                     "width": widths.get(index),
                 })
             height = worksheet.row_dimensions[header_row].height if header_row in worksheet.row_dimensions else None
-            return template_style_from_data({"columns": raw_columns, "header_height": height})
+            return template_style_from_data({
+                "columns": raw_columns, "header_height": height,
+                "table": _table(worksheet, header_row, columns), "theme": workbook.loaded_theme,
+            })
         finally:
             workbook.close()

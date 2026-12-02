@@ -85,3 +85,15 @@ def test_a_new_csv_upload_resets_the_option(client, tmp_path):
     client.put("/output-format/style", json={"file_style": "template"})
     again = client.post("/output-format", files={"file": ("t.csv", b"SKU,Price\n001,12\n")}).json()
     assert again["file_style"] == "standard" and again["template_style_available"] is False
+
+
+def test_table_and_theme_are_never_leaked_by_the_api(client, tmp_path):
+    from ..adapters.template_tables import custom_theme, table_template
+
+    path = table_template(tmp_path / "t.xlsx", theme=custom_theme())
+    body = client.post("/output-format", files={"file": ("t.xlsx", path.read_bytes())}).json()
+    client.put("/output-format/mapping", json={"sources": SOURCES})
+    text = client.get("/output-format").text
+    assert body["template_has_style"] is True
+    for leaked in ("TableStyle", "theme", "00AA55"):
+        assert leaked not in text and leaked not in str(body)

@@ -9,7 +9,9 @@ significant digits: a decimal with more digits is written as text instead of
 being rounded silently.
 """
 
+import base64
 import io
+import re
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -18,6 +20,7 @@ from decimal import Decimal
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
 from pricor.adapters.export_common import (
@@ -32,7 +35,7 @@ from pricor.adapters.export_common import (
 )
 from pricor.ports.exporter import ImportExport
 from pricor.ports.output_format import OutputFormat
-from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle
+from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle, TableStyle, TemplateStyle
 
 PRODUCTS_SHEET = "Products"
 REJECTED_SHEET = "Rejected rows"
@@ -119,6 +122,60 @@ def _template_looks(output_format: OutputFormat | None, offset: int = 0) -> Mapp
     return looks
 
 
+def _template_style(output_format: OutputFormat | None) -> TemplateStyle | None:
+    if output_format is None or output_format.file_style != FILE_STYLE_TEMPLATE:
+        return None
+    return output_format.template_style
+
+
+def _table_style(output_format: OutputFormat | None) -> TableStyle | None:
+    style = _template_style(output_format)
+    return None if style is None else style.table
+
+
+def _apply_theme(book: Workbook, output_format: OutputFormat | None) -> None:
+    """Write the template's theme so theme-based colours render with its palette."""
+    style = _template_style(output_format)
+    if style is not None and style.theme:
+        book.loaded_theme = base64.b64decode(style.theme)
+
+
+def _table_name(book: Workbook, sheet: Worksheet) -> str:
+    base = re.sub(r"\W", "_", sheet.title) or "Table"
+    if not (base[0].isalpha() or base[0] == "_"):
+        base = f"_{base}"
+    taken = {name.lower() for worksheet in book.worksheets for name in worksheet.tables}
+    name, number = base, 1
+    while name.lower() in taken:
+        number += 1
+        name = f"{base}_{number}"
+    return name
+
+
+def _usable_table(output_format: OutputFormat | None, headers: Sequence[str]) -> TableStyle | None:
+    """The template's table style, unless the headers are not unique non-empty text (Excel would repair)."""
+    style = _table_style(output_format)
+    keys = {header.lower() for header in headers if header}
+    return style if style is not None and headers and len(keys) == len(headers) == sum(map(bool, headers)) else None
+
+
+def _add_table(book: Workbook, sheet: Worksheet, style: TableStyle) -> None:
+    """An Excel table over the header and every data row (the sheet's own autofilter is skipped).
+
+    A table without data rows spans the header and one empty row, as Excel represents it.
+    """
+    headers = [cell.value for cell in sheet[1]]
+    table = Table(
+        displayName=_table_name(book, sheet),
+        ref=f"A1:{get_column_letter(len(headers))}{max(sheet.max_row, 2)}",
+    )
+    table.tableStyleInfo = TableStyleInfo(
+        name=style.name, showRowStripes=style.row_stripes, showColumnStripes=style.column_stripes,
+        showFirstColumn=style.first_column, showLastColumn=style.last_column,
+    )
+    sheet.add_table(table)
+
+
 def _apply(cell, look: _Look, *, number_format: bool = False) -> None:
     cell.font = look.font
     if look.fill is not None:
@@ -159,7 +216,7 @@ def _set_number(sheet: Worksheet, row: int, column: int, value: Decimal | int) -
 
 def _header(
     sheet: Worksheet, names: list[str], looks: Mapping[int, _ColumnLook] | None = None,
-    header_height: float | None = None,
+    header_height: float | None = None, plain: bool = False,
 ) -> None:
     for column, name in enumerate(names, start=1):
         _set_text(sheet, 1, column, name)
@@ -167,6 +224,8 @@ def _header(
         look = looks.get(column) if looks else None
         if look is not None and look.header is not None:
             _apply(cell, look.header)
+            continue
+        if plain:  # an Excel table styles its own header
             continue
         cell.font = _HEADER_FONT
         cell.fill = _HEADER_FILL
@@ -207,14 +266,17 @@ def _fit_sheet(sheet: Worksheet, fixed: Mapping[int, float] | None = None) -> No
         else:
             width = min(max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH)
         sheet.column_dimensions[letter].width = width
-    sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
+    if not sheet.tables:  # a table brings its own filter
+        sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
 
 
-def _products(sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None) -> None:
+def _products(
+    sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None, plain_header: bool = False,
+) -> None:
     keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
     headers = keys if output_format else product_headers(keys, data.language)
     looks = _template_looks(output_format)
-    _header(sheet, list(headers), looks, _header_height(output_format) if looks else None)
+    _header(sheet, list(headers), looks, _header_height(output_format) if looks else None, plain_header)
     for row, item in enumerate(data.accepted, start=2):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
@@ -254,9 +316,10 @@ def _rejected(sheet: Worksheet, data: ImportExport) -> None:
 def write_table(
     sheet: Worksheet, header: list[str], rows: list[list[object]],
     looks: Mapping[int, _ColumnLook] | None = None, header_height: float | None = None,
+    plain_header: bool = False,
 ) -> None:
     """Header and rows: strings as text cells, numbers as numeric cells."""
-    _header(sheet, header, looks, header_height)
+    _header(sheet, header, looks, header_height, plain_header)
     for row, values in enumerate(rows, start=2):
         for column, value in enumerate(values, start=1):
             if value is None or value == "":
@@ -300,7 +363,9 @@ def workbook_bytes(book: Workbook, fixed_widths: Mapping[str, Mapping[int, float
                 xml = payload.decode("utf-8")
                 tag = f'<ignoredErrors><ignoredError sqref="{sqref}" numberStoredAsText="1"/></ignoredErrors>'
                 if "</worksheet>" in xml and "<ignoredErrors>" not in xml:
-                    xml = xml.replace("</worksheet>", f"{tag}</worksheet>", 1)
+                    # OOXML order: ignoredErrors comes before tableParts
+                    anchor = "<tableParts" if "<tableParts" in xml else "</worksheet>"
+                    xml = xml.replace(anchor, f"{tag}{anchor}", 1)
                     payload = xml.encode("utf-8")
             zout.writestr(item, payload)
     return out.getvalue()
@@ -325,7 +390,11 @@ class XlsxExporter:
         book = Workbook()
         products = book.active
         products.title = _products_sheet_name(data.language)
-        _products(products, data, output_format)
+        table = _usable_table(output_format, [column.name for column in output_format.columns])
+        _products(products, data, output_format, plain_header=table is not None)
+        if table is not None:
+            _add_table(book, products, table)
+        _apply_theme(book, output_format)
         _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
         return workbook_bytes(book, {products.title: _fixed_widths(_template_looks(output_format))})
 
@@ -343,7 +412,14 @@ class XlsxExporter:
         products = book.active
         products.title = _products_sheet_name(language)
         looks = _template_looks(output_format, offset=1)
-        write_table(products, header, rows, looks, _header_height(output_format) if looks else None)
+        table = _usable_table(output_format, header)
+        write_table(
+            products, header, rows, looks, _header_height(output_format) if looks else None,
+            plain_header=table is not None,
+        )
+        if table is not None:
+            _add_table(book, products, table)
+        _apply_theme(book, output_format)
         return workbook_bytes(book, {products.title: _fixed_widths(looks)})
 
     def export_rejected_combined(self, parts: Sequence[ImportExport]) -> bytes:
