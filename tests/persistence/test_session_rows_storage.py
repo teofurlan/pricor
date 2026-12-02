@@ -148,7 +148,7 @@ def test_rows_never_rebuild_foreign_types():
         session_codec.decode_rows(hostile)
 
 
-def test_a_schema_6_database_upgrades_to_7(tmp_path):
+def test_a_schema_6_database_upgrades_to_latest(tmp_path):
     path = tmp_path / "old.db"
     old = SqliteDatabase(path, migrations=MIGRATIONS[:6])
     session = Flow().start()
@@ -162,7 +162,7 @@ def test_a_schema_6_database_upgrades_to_7(tmp_path):
 
     upgraded = SqliteDatabase(path)
     try:
-        assert upgraded.schema_version() == 7
+        assert upgraded.schema_version() == MIGRATIONS[-1][0]
         assert repr(upgraded.sessions.get(session.id).rows) == repr(session.rows)
     finally:
         upgraded.close()

@@ -169,6 +169,15 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ],
     ),
+    (
+        8,
+        [
+            """create table session_approved_results (
+                session_id text primary key references sessions(id) on delete cascade,
+                data text not null
+            )""",
+        ],
+    ),
 )
 
 
@@ -330,38 +339,73 @@ class SqliteOutputFormatStore:
 _ROWS_CACHE_SIZE = 4
 
 
-class SqliteImportSessionRepository:
-    """Sessions as a blob without `rows` and `result`, plus their rows stored once.
+class _Lru:
+    """A tiny thread-safe LRU of values that never change once stored."""
 
-    `rows` never change after a session is created, so they live in `session_rows`
-    and are written by `add` only (or by the first `save` of a legacy session whose
-    blob still carried them). `result` is a recomputable cache and is not stored:
-    a loaded session has `result=None`. A small LRU keeps the decoded rows of the
-    latest sessions; they are immutable (a tuple of tuples), so it is shared as is.
+    def __init__(self, size: int):
+        self._size = size
+        self._items: OrderedDict[str, Any] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def put(self, key: str, value: Any) -> None:
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self._size:
+                self._items.popitem(last=False)
+
+    def get(self, key: str) -> Any | None:
+        with self._lock:
+            value = self._items.get(key)
+            if value is not None:
+                self._items.move_to_end(key)
+            return value
+
+    def discard(self, key: str) -> None:
+        with self._lock:
+            self._items.pop(key, None)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+class SqliteImportSessionRepository:
+    """Sessions as a blob without the bulky, write-once parts, which live in their own tables.
+
+    - `rows` never change after a session is created: `session_rows`, written by `add`
+      (or by the first `save` of a legacy session whose blob still carried them).
+    - `approved_result` goes from None to a value once, at approval, and never changes:
+      `session_approved_results`, written by the first `save` or `add` that sees it.
+    - `result` is a recomputable cache and is not stored: a loaded session has
+      `result=None`.
+
+    Small LRUs keep the decoded rows and approved results of the latest sessions.
+    Both are immutable (tuples, frozen dataclasses), so they are shared as they are.
+    Only a non-None approved result is cached, and it never changes, so the cache
+    stays correct even if another repository instance wrote it.
     """
 
     def __init__(self, database: SqliteDatabase):
         self._db = database
-        self._rows_cache: OrderedDict[str, Any] = OrderedDict()
-        self._cache_lock = threading.Lock()
-
-    def _cache_put(self, session_id: str, rows: Any) -> None:
-        with self._cache_lock:
-            self._rows_cache[session_id] = rows
-            self._rows_cache.move_to_end(session_id)
-            while len(self._rows_cache) > _ROWS_CACHE_SIZE:
-                self._rows_cache.popitem(last=False)
-
-    def _cache_get(self, session_id: str) -> Any | None:
-        with self._cache_lock:
-            rows = self._rows_cache.get(session_id)
-            if rows is not None:
-                self._rows_cache.move_to_end(session_id)
-            return rows
+        self._rows_cache = _Lru(_ROWS_CACHE_SIZE)
+        self._approved_cache = _Lru(_ROWS_CACHE_SIZE)
 
     @staticmethod
     def _blob(session: ImportSession) -> str:
-        return encode(replace(session, rows=(), result=None))
+        return encode(replace(session, rows=(), result=None, approved_result=None))
+
+    @staticmethod
+    def _store_approved_once(connection: sqlite3.Connection, session: ImportSession) -> None:
+        if session.approved_result is None:
+            return
+        exists = connection.execute(
+            "select 1 from session_approved_results where session_id = ?", (session.id,)
+        ).fetchone()
+        if exists is None:  # immutable once set: never rewritten
+            connection.execute(
+                "insert or ignore into session_approved_results (session_id, data) values (?, ?)",
+                (session.id, encode(session.approved_result)),
+            )
 
     def add(self, session: ImportSession) -> None:
         with self._db.transaction() as connection:
@@ -373,7 +417,15 @@ class SqliteImportSessionRepository:
                 "insert or replace into session_rows (session_id, data) values (?, ?)",
                 (session.id, encode_rows(session.rows)),
             )
-        self._cache_put(session.id, session.rows)
+            # a replaced session starts over: drop any approved result of the old one
+            connection.execute(
+                "delete from session_approved_results where session_id = ?", (session.id,)
+            )
+            self._store_approved_once(connection, session)
+        self._rows_cache.put(session.id, session.rows)
+        self._approved_cache.discard(session.id)
+        if session.approved_result is not None:
+            self._approved_cache.put(session.id, session.approved_result)
 
     def get(self, session_id: str) -> ImportSession:
         with self._db.transaction() as connection:
@@ -382,19 +434,33 @@ class SqliteImportSessionRepository:
             ).fetchone()
             if row is None:
                 raise SessionNotFoundError(f"no import session {session_id!r}")
-            rows = self._cache_get(session_id)
-            stored = None
+            rows = self._rows_cache.get(session_id)
+            stored_rows = None
             if rows is None:
-                stored = connection.execute(
+                stored_rows = connection.execute(
                     "select data from session_rows where session_id = ?", (session_id,)
                 ).fetchone()
+            approved = self._approved_cache.get(session_id)
+            stored_approved = None
+            if approved is None:
+                stored_approved = connection.execute(
+                    "select data from session_approved_results where session_id = ?",
+                    (session_id,),
+                ).fetchone()
         session = decode(row[0])
-        if rows is None and stored is not None:
-            rows = decode_rows(stored[0])
+        if rows is None and stored_rows is not None:
+            rows = decode_rows(stored_rows[0])
         if rows is not None:
             session.rows = rows
         # else: a legacy blob, which decoded with its own rows
-        self._cache_put(session_id, session.rows)
+        if approved is None and stored_approved is not None:
+            approved = decode(stored_approved[0])
+        if approved is not None:
+            session.approved_result = approved
+        # else: a legacy blob, which decoded with its own approved result (or none)
+        self._rows_cache.put(session_id, session.rows)
+        if session.approved_result is not None:
+            self._approved_cache.put(session_id, session.approved_result)
         return session
 
     def save(self, session: ImportSession) -> None:
@@ -413,6 +479,7 @@ class SqliteImportSessionRepository:
                     "insert or ignore into session_rows (session_id, data) values (?, ?)",
                     (session.id, encode_rows(session.rows)),
                 )
+            self._store_approved_once(connection, session)
 
 
 # -- plans --------------------------------------------------------------------------
