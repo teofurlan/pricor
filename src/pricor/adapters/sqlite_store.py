@@ -31,6 +31,7 @@ from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
 from pricor.ports.fx_rates import CachedQuote
 from pricor.ports.import_session import ImportSession
 from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
+from pricor.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
 from pricor.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.plan_repository import ColumnFingerprint, SheetFingerprint, StoredPlan
 from pricor.ports.price_history import (
@@ -260,6 +261,15 @@ def _pricing_of(data: dict | None) -> Pricing:
     return Pricing(Decimal(markup) if markup is not None else None, data.get("round_up_to"))
 
 
+def _file_style_of(value: object) -> str:
+    """Legacy rows have no `file_style`: read as the standard look."""
+    return value if isinstance(value, str) and value in FILE_STYLES else FILE_STYLE_STANDARD
+
+
+def _template_index_of(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
 def _output_format_json(output_format: OutputFormat) -> dict:
     data = asdict(output_format)
     markup = output_format.pricing.markup_percent
@@ -284,9 +294,11 @@ class SqliteOutputFormatStore:
             OutputColumn(
                 column["index"], column["name"], tuple(column["samples"]),
                 OutputProposal(**column["proposal"]), column["source"], column.get("kind"),
+                _template_index_of(column.get("template_index")),
             )
             for column in data["columns"]
-        ), _pricing_of(data.get("pricing")))
+        ), _pricing_of(data.get("pricing")), _file_style_of(data.get("file_style")),
+            template_style_from_data(data.get("template_style")))
 
     def save(self, output_format: OutputFormat) -> None:
         with self._db.transaction() as connection:

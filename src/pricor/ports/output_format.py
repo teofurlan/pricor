@@ -20,6 +20,7 @@ from pricor.ports.exporter import (
     Exporter,
     ImportExport,
 )
+from pricor.ports.template_style import FILE_STYLE_STANDARD, TemplateStyle
 
 OUTPUT_FIELDS = (
     CONTRACT_COLUMNS
@@ -116,6 +117,7 @@ class OutputColumn:
     proposal: OutputProposal
     source: str | None = None
     kind: str | None = None  # None: legacy column, the value is written exactly as before
+    template_index: int | None = None  # the template column it comes from; None: hand-added
 
 
 @dataclass(frozen=True)
@@ -155,6 +157,16 @@ class OutputFormat:
     state: str
     columns: tuple[OutputColumn, ...]
     pricing: Pricing = Pricing()
+    file_style: str = FILE_STYLE_STANDARD
+    template_style: TemplateStyle | None = None  # captured from an XLSX template; never sent to clients
+
+    def template_style_available(self) -> bool:
+        """The template look can be used: a captured style and a confirmed column from the template."""
+        return (
+            self.template_style is not None
+            and self.state == "confirmed"
+            and any(column.template_index is not None for column in self.columns)
+        )
 
     def uses_selling_price(self) -> bool:
         return any(column.source == SELLING_PRICE_SOURCE for column in self.columns)

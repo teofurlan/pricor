@@ -22,6 +22,11 @@ Endpoints:
     PUT  /output-format/pricing   {"markup_percent": "30" | null, "round_up_to": 1|10|50|100|null}
                                   store-wide selling-price setting; null markup clears it
                                   (422 for an invalid value, 404 without a saved format)
+    (every output-format body also carries "file_style", "template_style_available" -- usable now --
+     and "template_has_style" -- a style was captured, whatever the state)
+    PUT  /output-format/style     {"file_style": "standard" | "template"} -> full output-format body
+                                  (404 without a format, 422 when "template" has no captured XLSX
+                                  template style or no confirmed template column)
     PUT  /output-format           {"columns": [{"name": "SKU", "source": "field:supplier_code",
                                   "template_index": 0 | null, "kind": "code" | null}]} -> confirmed
                                   format with exactly these columns, in this order (422 for a blank,
@@ -240,6 +245,12 @@ class OutputPricingBody(BaseModel):
     round_up_to: StrictInt | None = None
 
 
+class OutputStyleBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_style: StrictStr
+
+
 class OutputColumnBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -383,7 +394,16 @@ def output_format_body(output_format: OutputFormat) -> dict[str, Any]:
     fit = check_fit(output_format)
     markup = output_format.pricing.markup_percent
     return {
-        **{key: value for key, value in asdict(output_format).items() if key != "pricing"},
+        **{
+            key: value for key, value in asdict(output_format).items()
+            if key not in ("pricing", "template_style", "columns")  # the raw captured style never leaves the server
+        },
+        "columns": [
+            {key: value for key, value in column.items() if key != "template_index"}
+            for column in asdict(output_format)["columns"]
+        ],
+        "template_style_available": output_format.template_style_available(),
+        "template_has_style": output_format.template_style is not None,
         "pricing": {
             "markup_percent": None if markup is None else format(markup, "f"),
             "round_up_to": output_format.pricing.round_up_to,
@@ -893,6 +913,10 @@ def create_app(
             if markup is None:
                 raise InvalidInputError("markup_percent must be a plain number such as 30 or 12,5")
         return output_format_body(output_formats().set_pricing(markup, body.round_up_to))
+
+    @app.put("/output-format/style")
+    def set_output_style(body: OutputStyleBody) -> dict[str, Any]:
+        return output_format_body(output_formats().set_file_style(body.file_style))
 
     @app.put("/output-format")
     def define_output_format(body: OutputColumnsBody) -> dict[str, Any]:
