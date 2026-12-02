@@ -74,6 +74,7 @@ export const es: Record<TextKey, string> = {
   "pricing.exampleEmpty": "Escriba un porcentaje para ver un ejemplo.",
   "pricing.save": "Guardar ganancia",
   "pricing.clear": "Quitar ganancia",
+  "pricing.locked": "Guarde las columnas para configurar el precio de venta.",
   "format.drawerTitle": "Formato de exportación",
   "format.drawerClose": "Cerrar formato",
   "format.mastheadStandard": "Formato: Estándar",

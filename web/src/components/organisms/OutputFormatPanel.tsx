@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, RoundUpStep } from "../../api/types";
+import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing, RoundUpStep } from "../../api/types";
 import { isTextKey, useI18n, type TextKey } from "../../i18n";
 import { confidenceLevel } from "../../lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
@@ -10,6 +10,8 @@ import { PricingControl } from "../molecules/PricingControl";
 
 /** The computed selling price, offered as a column source only once a markup is set. */
 const SELLING_PRICE_SOURCE = "field:selling_price";
+/** Before any format is saved there is no stored markup to show. */
+const NO_PRICING: OutputPricing = { markup_percent: null, round_up_to: null };
 
 interface Props {
   format: OutputFormat | null;
@@ -257,7 +259,9 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
         </div>
       )}
 
-      {!blocked && format && format.pricing && <PricingControl pricing={format.pricing} busy={busy} onSave={onSavePricing} />}
+      {!blocked && (format?.pricing
+        ? <PricingControl pricing={format.pricing} busy={busy} onSave={onSavePricing} />
+        : <PricingControl pricing={NO_PRICING} busy={busy} locked onSave={onSavePricing} />)}
 
       {!blocked && rows.length > 0 && (
         <ol className="output-format__columns" aria-label={t("format.columns")}>
@@ -309,7 +313,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
                             <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>
                           ))}
                           {(markupSet || row.kind === sellingPrice) && <option value={sellingPrice}>{fieldLabel("selling_price")}</option>}
-                          {format?.pricing && !markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
+                          {!markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
                         </optgroup>
                         <optgroup label={t("format.group.other")}>
                           <option value="empty">{t("format.empty")}</option>

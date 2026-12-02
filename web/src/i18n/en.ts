@@ -71,6 +71,7 @@ export const en = {
   "pricing.exampleEmpty": "Type a percentage to see an example.",
   "pricing.save": "Save markup",
   "pricing.clear": "Remove markup",
+  "pricing.locked": "Save the columns to set up the selling price.",
   "format.drawerTitle": "Export format",
   "format.drawerClose": "Close format",
   "format.mastheadStandard": "Format: Standard",

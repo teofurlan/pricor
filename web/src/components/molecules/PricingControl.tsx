@@ -38,6 +38,8 @@ interface Props {
   /** What the server stores now. */
   pricing: OutputPricing;
   busy: boolean;
+  /** No output format is saved yet, so there is nowhere to store a markup: shown but unusable. */
+  locked?: boolean;
   /** Saves the markup as the user typed it; null clears it, and the round-up goes with it. */
   onSave(pricing: { markup_percent: string | null; round_up_to: RoundUpStep | null }): void;
 }
@@ -46,7 +48,7 @@ interface Props {
  * The optional store-wide markup on net cost. It only matters once a column takes the selling
  * price from it, so it stays quiet: one line of input, one line of example.
  */
-export function PricingControl({ pricing, busy, onSave }: Props) {
+export function PricingControl({ pricing, busy, locked = false, onSave }: Props) {
   const { t, language } = useI18n();
   const id = useId();
   const [markup, setMarkup] = useState(() => markupText(pricing.markup_percent, language));
@@ -65,14 +67,20 @@ export function PricingControl({ pricing, busy, onSave }: Props) {
   const effectiveStep = empty ? null : step;
   const saved = markupText(pricing.markup_percent, language);
   const changed = markup.trim() !== saved || effectiveStep !== pricing.round_up_to;
-  const canSave = !busy && !invalid && changed;
+  const canSave = !busy && !locked && !invalid && changed;
   const errorId = `${id}-error`;
   const exampleId = `${id}-example`;
+  const lockedId = `${id}-locked`;
 
   return (
-    <fieldset className="pricing" disabled={busy}>
+    <fieldset
+      className={locked ? "pricing pricing--locked" : "pricing"}
+      disabled={busy || locked}
+      aria-describedby={locked ? lockedId : undefined}
+    >
       <legend className="pricing__legend">{t("pricing.title")}</legend>
       <p className="hint">{t("pricing.hint")}</p>
+      {locked && <p id={lockedId} className="pricing__locked">{t("pricing.locked")}</p>}
       <div className="pricing__row">
         <div className="output-format__field">
           <label className="output-format__field-label" htmlFor={`${id}-markup`}>{t("pricing.markup")}</label>

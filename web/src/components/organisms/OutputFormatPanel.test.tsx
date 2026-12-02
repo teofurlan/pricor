@@ -143,7 +143,7 @@ describe("OutputFormatPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add column" }));
     const source = screen.getByRole("combobox", { name: "Source for column 1" });
     const labels = within(source).getAllByRole("option").map((option) => option.textContent);
-    expect(labels).toEqual(["Product code", "Description", "Net unit cost", "Currency", "Row in the supplier file", "Leave empty", "Fixed value"]);
+    expect(labels).toEqual(["Product code", "Description", "Net unit cost", "Currency", "Row in the supplier file", "Selling price (set the markup first)", "Leave empty", "Fixed value"]);
   });
 
   it("says when the columns are in use and can go back to the standard ones", async () => {
@@ -264,11 +264,18 @@ describe("OutputFormatPanel", () => {
     });
   });
   describe("selling price", () => {
-    it("offers neither pricing nor the source before a format is saved", async () => {
-      renderPanel();
-      expect(screen.queryByLabelText("Markup on cost (%)")).toBeNull();
+    it("shows pricing locked, with the reason, before a format is saved", async () => {
+      const props = renderPanel();
+      const group = screen.getByRole("group", { name: "Selling price" });
+      expect(group).toBeDisabled();
+      expect(group).toHaveAccessibleDescription("Save the columns to set up the selling price.");
+      expect(screen.getByLabelText("Markup on cost (%)")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
       await userEvent.click(screen.getByRole("button", { name: "Add column" }));
-      expect(sellingPrice("Source for column 1")).toBeNull();
+      const option = sellingPrice("Source for column 1");
+      expect(option).toHaveTextContent("Selling price (set the markup first)");
+      expect(option).toBeDisabled();
+      expect(props.onSavePricing).not.toHaveBeenCalled();
     });
 
     it("keeps the source disabled with its reason while no markup is set", () => {
