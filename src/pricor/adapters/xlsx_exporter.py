@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import ColorScale, DataBar, FormatObject, IconSet, Rule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.styles.colors import Color
 from openpyxl.styles.differential import DifferentialStyle
 from openpyxl.styles.numbers import NumberFormat
 from openpyxl.styles.table import TableStyle as WorkbookTableStyle
@@ -39,7 +41,16 @@ from pricor.adapters.export_common import (
 )
 from pricor.ports.exporter import ImportExport
 from pricor.ports.output_format import OutputFormat
-from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle, DxfStyle, TableStyle, TemplateStyle
+from pricor.ports.template_style import (
+    FILE_STYLE_TEMPLATE,
+    BorderSide,
+    CellStyle,
+    ConditionalRule,
+    DxfStyle,
+    RulePoint,
+    TableStyle,
+    TemplateStyle,
+)
 
 PRODUCTS_SHEET = "Products"
 REJECTED_SHEET = "Rejected rows"
@@ -217,6 +228,84 @@ def _add_table(book: Workbook, sheet: Worksheet, style: TableStyle) -> None:
     if style.custom:
         _define_custom_style(book, style)
     sheet.add_table(table)
+
+
+def _number_text(value: float) -> str:
+    return str(int(value)) if value == int(value) else repr(value)
+
+
+def _points(points: Sequence[RulePoint]) -> list[FormatObject]:
+    return [
+        FormatObject(
+            type=point.type, val=None if point.value is None else _number_text(point.value),
+            gte=None if point.gte else False,
+        )
+        for point in points
+    ]
+
+
+def _rule(rule: ConditionalRule) -> Rule:
+    """An openpyxl rule rebuilt from stored data; the template's XML is never copied."""
+    stop = True if rule.stop_if_true else None
+    dxf = _dxf(rule.format) if rule.format is not None else None
+    if rule.kind == "cellIs":
+        return Rule(type="cellIs", operator=rule.operator, formula=list(rule.operands), dxf=dxf, stopIfTrue=stop)
+    if rule.kind == "colorScale":
+        scale = ColorScale(cfvo=_points(rule.points), color=[Color(rgb=_argb(c)) for c in rule.colors])
+        return Rule(type="colorScale", colorScale=scale, stopIfTrue=stop)
+    if rule.kind == "dataBar":
+        bar = DataBar(
+            cfvo=_points(rule.points), color=Color(rgb=_argb(rule.colors[0])),
+            showValue=None if rule.show_value else False,
+        )
+        return Rule(type="dataBar", dataBar=bar, stopIfTrue=stop)
+    if rule.kind == "iconSet":
+        icons = IconSet(
+            iconSet=rule.icon_set, cfvo=_points(rule.points), showValue=None if rule.show_value else False,
+            reverse=True if rule.reverse else None,
+        )
+        return Rule(type="iconSet", iconSet=icons, stopIfTrue=stop)
+    if rule.kind == "top10":
+        return Rule(
+            type="top10", rank=rule.rank, percent=True if rule.percent else None,
+            bottom=True if rule.bottom else None, dxf=dxf, stopIfTrue=stop,
+        )
+    return Rule(
+        type="aboveAverage", aboveAverage=None if rule.above else False,
+        equalAverage=True if rule.equal_average else None, stdDev=rule.std_dev, dxf=dxf, stopIfTrue=stop,
+    )
+
+
+def _column_ranges(columns: Sequence[int], last_row: int) -> str:
+    """`A2:C9 E2:E9`: the data rows of the given sheet columns, adjacent columns merged."""
+    groups: list[list[int]] = []
+    for column in sorted(set(columns)):
+        if groups and column == groups[-1][-1] + 1:
+            groups[-1].append(column)
+        else:
+            groups.append([column])
+    return " ".join(
+        f"{get_column_letter(group[0])}2:{get_column_letter(group[-1])}{last_row}" for group in groups
+    )
+
+
+def _apply_rules(sheet: Worksheet, output_format: OutputFormat | None, offset: int = 0) -> None:
+    """Conditional formatting of the template over the exported data rows of its linked columns.
+
+    A rule keeps its template priority order; columns that are not exported are dropped and a rule
+    left with none is skipped. A sheet without data rows gets none.
+    """
+    style = _template_style(output_format)
+    if style is None or not style.rules or output_format is None or sheet.max_row < 2:
+        return
+    sheet_columns: dict[int, list[int]] = {}
+    for position, column in enumerate(output_format.columns):
+        if column.template_index is not None:
+            sheet_columns.setdefault(column.template_index, []).append(position + offset + 1)
+    for rule in style.rules:
+        linked = [column for index in rule.columns for column in sheet_columns.get(index, ())]
+        if linked:
+            sheet.conditional_formatting.add(_column_ranges(linked, sheet.max_row), _rule(rule))
 
 
 def _apply(cell, look: _Look, *, number_format: bool = False) -> None:
@@ -440,6 +529,7 @@ class XlsxExporter:
         _products(products, data, output_format, plain_header=table is not None)
         if table is not None:
             _add_table(book, products, table)
+        _apply_rules(products, output_format)
         _apply_theme(book, output_format)
         _rejected(book.create_sheet(_rejected_sheet_name(data.language)), data)
         return workbook_bytes(book, {products.title: _fixed_widths(_template_looks(output_format))})
@@ -465,6 +555,7 @@ class XlsxExporter:
         )
         if table is not None:
             _add_table(book, products, table)
+        _apply_rules(products, output_format, offset=1)
         _apply_theme(book, output_format)
         return workbook_bytes(book, {products.title: _fixed_widths(looks)})
 

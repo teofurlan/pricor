@@ -35,6 +35,27 @@ _TABLE_STYLE = re.compile(
 )
 
 MAX_BAND_LENGTH = 3
+MAX_RULES = 20
+MAX_RULE_SCAN = 200  # stored/captured rules looked at to find up to MAX_RULES valid ones
+MAX_RANK = 1000
+MAX_PERCENT = 100
+MAX_STD_DEV = 3
+MAX_CONSTANT = 10 ** 15
+# A conditional-format threshold is a constant and nothing else: a plain decimal number or a
+# quoted string literal without quotes inside. Never a reference, a name or a function.
+_NUMBER_CONSTANT = re.compile(r"-?\d{1,15}(?:\.\d{1,15})?")
+_STRING_CONSTANT = re.compile(r'"[^"\x00-\x1f\x7f]{1,100}"')
+RULE_KINDS = frozenset({"cellIs", "colorScale", "dataBar", "iconSet", "top10", "aboveAverage"})
+CELL_IS_OPERATORS = frozenset({
+    "between", "notBetween", "equal", "notEqual", "greaterThan", "lessThan",
+    "greaterThanOrEqual", "lessThanOrEqual",
+})
+POINT_TYPES = frozenset({"min", "max", "num", "percent", "percentile"})
+ICON_SETS = frozenset({
+    "3Arrows", "3ArrowsGray", "3Flags", "3TrafficLights1", "3TrafficLights2", "3Signs", "3Symbols",
+    "3Symbols2", "4Arrows", "4ArrowsGray", "4RedToBlack", "4Rating", "4TrafficLights", "5Arrows",
+    "5ArrowsGray", "5Rating", "5Quarters",
+})
 MAX_TABLE_ELEMENTS = 30
 MAX_TABLE_STYLE_NAME = 255
 MIN_BAND_SIZE = 1
@@ -162,11 +183,50 @@ class TableStyle:
 
 
 @dataclass(frozen=True)
+class RulePoint:
+    """One threshold (`cfvo`) of a colour scale, data bar or icon set: constant, never a formula."""
+
+    type: str
+    value: float | None = None  # only for num, percent and percentile
+    gte: bool = True
+
+
+@dataclass(frozen=True)
+class ConditionalRule:
+    """An allow-listed conditional-format rule over template columns (0-based `columns`).
+
+    Which fields apply depends on `kind`: `cellIs` uses operator/operands/format; `colorScale`
+    points/colors; `dataBar` points and one colour; `iconSet` icon_set/points/reverse/show_value;
+    `top10` rank/percent/bottom/format; `aboveAverage` above/equal_average/std_dev/format.
+    `operands` are validated constants kept as formula text (`12.5` or `"text"`).
+    """
+
+    kind: str
+    columns: tuple[int, ...]
+    stop_if_true: bool = False
+    operator: str | None = None
+    operands: tuple[str, ...] = ()
+    format: DxfStyle | None = None
+    points: tuple[RulePoint, ...] = ()
+    colors: tuple[str, ...] = ()
+    icon_set: str | None = None
+    show_value: bool = True
+    reverse: bool = False
+    rank: int | None = None
+    percent: bool = False
+    bottom: bool = False
+    above: bool = True
+    equal_average: bool = False
+    std_dev: int | None = None
+
+
+@dataclass(frozen=True)
 class TemplateStyle:
     columns: tuple[ColumnStyle, ...] = ()
     header_height: float | None = None
     table: TableStyle | None = None
     theme: str | None = None  # base64 of the template's theme XML (JSON-safe)
+    rules: tuple[ConditionalRule, ...] = ()  # in the template's priority order
 
     def column(self, index: int) -> ColumnStyle | None:
         return next((column for column in self.columns if column.index == index), None)
@@ -329,6 +389,118 @@ def table_style_from_data(data: Any) -> TableStyle | None:
     )
 
 
+def constant(value: Any) -> str | None:
+    """`value` when it is a plain decimal number or a quoted string literal, else None."""
+    if isinstance(value, str) and (_NUMBER_CONSTANT.fullmatch(value) or _STRING_CONSTANT.fullmatch(value)):
+        return value
+    return None
+
+
+def _number_constant(value: Any) -> float | None:
+    if isinstance(value, str):
+        return float(value) if _NUMBER_CONSTANT.fullmatch(value) else None
+    if _is_number(value) and abs(value) < MAX_CONSTANT:
+        return float(value)
+    return None
+
+
+def _points(raw: Any, low: int, high: int) -> tuple[RulePoint, ...] | None:
+    if not isinstance(raw, Sequence) or isinstance(raw, str) or not low <= len(raw) <= high:
+        return None
+    points = []
+    for item in raw:
+        if not isinstance(item, Mapping) or item.get("type") not in POINT_TYPES:
+            return None
+        kind = item["type"]
+        value = None
+        if kind not in ("min", "max"):
+            value = _number_constant(item.get("value"))
+            if value is None:
+                return None
+        points.append(RulePoint(kind, value, item.get("gte") is not False))
+    return tuple(points)
+
+
+def _colors(raw: Any, count: int) -> tuple[str, ...] | None:
+    if not isinstance(raw, Sequence) or isinstance(raw, str) or len(raw) != count:
+        return None
+    colors = [_color(item) for item in raw]
+    return None if any(color is None for color in colors) else tuple(colors)  # type: ignore[arg-type]
+
+
+def _rule_columns(raw: Any) -> tuple[int, ...] | None:
+    if not isinstance(raw, Sequence) or isinstance(raw, str) or not raw:
+        return None
+    indexes = set()
+    for item in raw[:MAX_STYLED_COLUMNS]:
+        if isinstance(item, bool) or not isinstance(item, int) or not 0 <= item < MAX_STYLED_COLUMNS:
+            return None
+        indexes.add(item)
+    return tuple(sorted(indexes))
+
+
+def conditional_rule_from_data(data: Any) -> ConditionalRule | None:
+    """Build an allow-listed rule from untrusted data; None unless every part is valid.
+
+    A rule is all or nothing: one threshold that is not a constant drops the whole rule.
+    """
+    if not isinstance(data, Mapping):
+        return None
+    kind = data.get("kind")
+    columns = _rule_columns(data.get("columns"))
+    if kind not in RULE_KINDS or columns is None:
+        return None
+    stop = data.get("stop_if_true") is True
+    fmt = dxf_style_from_data(data.get("format"))
+    if kind == "cellIs":
+        operator, raw = data.get("operator"), data.get("operands")
+        if operator not in CELL_IS_OPERATORS or fmt is None or not isinstance(raw, Sequence) or isinstance(raw, str):
+            return None
+        operands = tuple(constant(item) for item in raw)
+        if len(operands) != (2 if operator in ("between", "notBetween") else 1) or None in operands:
+            return None
+        return ConditionalRule(kind, columns, stop, operator=operator, operands=operands, format=fmt)  # type: ignore[arg-type]
+    if kind == "colorScale":
+        points = _points(data.get("points"), 2, 3)
+        colors = None if points is None else _colors(data.get("colors"), len(points))
+        return None if colors is None else ConditionalRule(kind, columns, stop, points=points, colors=colors)
+    if kind == "dataBar":
+        points, colors = _points(data.get("points"), 2, 2), _colors(data.get("colors"), 1)
+        if points is None or colors is None:
+            return None
+        return ConditionalRule(kind, columns, stop, points=points, colors=colors, show_value=data.get("show_value") is not False)
+    if kind == "iconSet":
+        name = data.get("icon_set")
+        points = _points(data.get("points"), 3, 5) if name in ICON_SETS else None
+        if points is None or len(points) != int(name[0]):
+            return None
+        return ConditionalRule(
+            kind, columns, stop, icon_set=name, points=points, reverse=data.get("reverse") is True,
+            show_value=data.get("show_value") is not False,
+        )
+    if fmt is None:
+        return None
+    if kind == "top10":
+        rank, percent = data.get("rank"), data.get("percent") is True
+        if isinstance(rank, bool) or not isinstance(rank, int) or not 1 <= rank <= (MAX_PERCENT if percent else MAX_RANK):
+            return None
+        return ConditionalRule(kind, columns, stop, rank=rank, percent=percent, bottom=data.get("bottom") is True, format=fmt)
+    std_dev = data.get("std_dev")
+    if std_dev is not None and (isinstance(std_dev, bool) or not isinstance(std_dev, int) or not 0 <= std_dev <= MAX_STD_DEV):
+        return None
+    return ConditionalRule(
+        kind, columns, stop, above=data.get("above") is not False,
+        equal_average=data.get("equal_average") is True, std_dev=std_dev, format=fmt,
+    )
+
+
+def _rules_from_data(raw: Any) -> tuple[ConditionalRule, ...]:
+    if not isinstance(raw, Sequence) or isinstance(raw, str):
+        return ()
+    rules = (conditional_rule_from_data(item) for item in raw[:MAX_RULE_SCAN])
+    return tuple([rule for rule in rules if rule is not None][:MAX_RULES])
+
+
 def theme_xml(theme: Any) -> bytes | None:
     """The theme XML bytes behind a captured/stored theme, or None unless it is safe to keep.
 
@@ -377,4 +549,5 @@ def template_style_from_data(data: Any) -> TemplateStyle | None:
         _bounded(data.get("header_height"), 0, MAX_ROW_HEIGHT),
         table_style_from_data(data.get("table")),
         theme_from_data(data.get("theme")),
+        _rules_from_data(data.get("rules")),
     )
