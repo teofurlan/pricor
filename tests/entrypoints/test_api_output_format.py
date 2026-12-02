@@ -40,7 +40,8 @@ def test_wire_contract_upload_get_confirm_delete_and_export(api):
     expected = {"name": "template.csv", "state": "proposed", "fields": list(OUTPUT_FIELDS), "columns": [
         {"index": 0, "name": "SKU", "samples": ["001"], "proposal": {"source": "field:supplier_code", "proposed_by": "heuristics", "confidence": 0.9}, "source": None, "kind": "code"},
         {"index": 1, "name": "Note", "samples": ["example"], "proposal": {"source": "empty", "proposed_by": "heuristics", "confidence": 0.0}, "source": None, "kind": "text"},
-    ], "fit": {"matched": 1, "total": 2, "unmatched": ["Note"], "mismatch": True}}
+    ], "fit": {"matched": 1, "total": 2, "unmatched": ["Note"], "mismatch": True},
+        "pricing": {"markup_percent": None, "round_up_to": None}, "selling_price_source": "field:selling_price"}
     assert response.json() == expected
     assert client.get("/output-format").json() == expected
     session = flow.approved()

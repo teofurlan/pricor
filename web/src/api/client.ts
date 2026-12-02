@@ -3,6 +3,7 @@ import { parseCsv } from "./csv";
 import type {
   OutputColumnDefinition,
   OutputFormat,
+  OutputPricing,
   OutputSource,
   AskReply,
   AskTurn,
@@ -120,6 +121,8 @@ export interface OutputFormatApiClient {
   /** Save exactly these columns, in this order, as the confirmed format. */
   defineOutputFormat(columns: OutputColumnDefinition[]): Promise<OutputFormat>;
   deleteOutputFormat(): Promise<void>;
+  /** Sets or clears the store-wide markup; `markup_percent` is text such as "30,5" and null clears it. */
+  setOutputPricing(pricing: { markup_percent: string | null; round_up_to: OutputPricing["round_up_to"] }): Promise<OutputFormat>;
 }
 
 /** One file made from several approved imports (`POST /imports/combined-export`). */
@@ -235,6 +238,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     confirmOutputFormat: (sources) => call<OutputFormat>("/output-format/mapping", json("PUT", { sources })),
     defineOutputFormat: (columns) => call<OutputFormat>("/output-format", json("PUT", { columns })),
     deleteOutputFormat: () => call<void>("/output-format", { method: "DELETE" }),
+    setOutputPricing: (pricing) => call<OutputFormat>("/output-format/pricing", json("PUT", pricing)),
     askQuestion: (id, questionId, message, history) =>
       call<AskReply>(`${base(id)}/questions/${encodeURIComponent(questionId)}/ask`, json("POST", { message, history })),
     async exportSheet(id, file, limit = 10) {

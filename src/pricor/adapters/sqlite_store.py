@@ -30,7 +30,7 @@ from pricor.domain.parsing import lookup_key
 from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
 from pricor.ports.fx_rates import CachedQuote
 from pricor.ports.import_session import ImportSession
-from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal
+from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
 from pricor.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.plan_repository import ColumnFingerprint, SheetFingerprint, StoredPlan
 from pricor.ports.price_history import (
@@ -252,6 +252,24 @@ class SqliteDatabase:
 # -- store-wide output format -------------------------------------------------------
 
 
+def _pricing_of(data: dict | None) -> Pricing:
+    """Rows saved before the pricing setting existed have no `pricing` key: read as unset."""
+    if not data:
+        return Pricing()
+    markup = data.get("markup_percent")
+    return Pricing(Decimal(markup) if markup is not None else None, data.get("round_up_to"))
+
+
+def _output_format_json(output_format: OutputFormat) -> dict:
+    data = asdict(output_format)
+    markup = output_format.pricing.markup_percent
+    data["pricing"] = {
+        "markup_percent": None if markup is None else str(markup),
+        "round_up_to": output_format.pricing.round_up_to,
+    }
+    return data
+
+
 class SqliteOutputFormatStore:
     def __init__(self, database: SqliteDatabase):
         self._db = database
@@ -268,14 +286,14 @@ class SqliteOutputFormatStore:
                 OutputProposal(**column["proposal"]), column["source"], column.get("kind"),
             )
             for column in data["columns"]
-        ))
+        ), _pricing_of(data.get("pricing")))
 
     def save(self, output_format: OutputFormat) -> None:
         with self._db.transaction() as connection:
             connection.execute(
                 "insert into output_format (id, data) values (1, ?) "
                 "on conflict(id) do update set data = excluded.data",
-                (json.dumps(asdict(output_format), ensure_ascii=False),),
+                (json.dumps(_output_format_json(output_format), ensure_ascii=False),),
             )
 
     def delete(self) -> None:

@@ -1,11 +1,17 @@
 import { useId, useRef, useState } from "react";
-import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind } from "../../api/types";
+import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../api/types";
 import { isTextKey, useI18n, type TextKey } from "../../i18n";
 import { confidenceLevel } from "../../lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
 import { Button } from "../atoms/Button";
 import { TapeLoader } from "../atoms/TapeLoader";
 import { usePendingAction } from "../atoms/usePendingAction";
+import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "../molecules/PricingControl";
+
+/** The computed selling price, offered as a column source only once a markup is set. */
+const SELLING_PRICE_SOURCE = "field:selling_price";
+/** Before any format is saved there is no stored markup to show. */
+const NO_PRICING: OutputPricing = { markup_percent: null, round_up_to: null };
 
 interface Props {
   format: OutputFormat | null;
@@ -15,9 +21,14 @@ interface Props {
   /** The product file's fields a column can take its value from, in file order. */
   fields: string[];
   onUpload(file: File): void;
-  /** Exactly these columns, in this order, become the confirmed format. */
-  onSave(columns: OutputColumnDefinition[]): void;
+  /**
+   * Saves what changed: exactly these columns, in this order, become the confirmed format, and the
+   * pricing becomes the stored one. A part that did not change is null.
+   */
+  onSave(changes: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null }): void;
   onRemove(): void;
+  /** Removes the store-wide markup on cost at once. */
+  onSavePricing(pricing: PricingChange): void;
 }
 
 interface Row {
@@ -30,6 +41,11 @@ interface Row {
   fixed: string;
   /** The template column this row came from; null for a column added by hand. */
   template: OutputFormatColumn | null;
+}
+
+/** What the rows are built from; the markup is not part of it. */
+function layoutOf(format: OutputFormat | null) {
+  return format && { name: format.name, state: format.state, columns: format.columns, fit: format.fit };
 }
 
 function rowsFrom(format: OutputFormat | null, nextKey: () => number): Row[] {
@@ -72,8 +88,8 @@ function problem(row: Row, earlier: Row[]): TextKey | null {
  * each column comes from), adds columns by hand, or both. The file has exactly these columns,
  * in this order, and only once the user saves them.
  */
-export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove }: Props) {
-  const { t } = useI18n();
+export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing }: Props) {
+  const { t, language } = useI18n();
   const pending = usePendingAction<"upload" | "save" | "remove">(busy);
   const fileId = useId();
   const hintId = useId();
@@ -90,8 +106,19 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   const [shown, setShown] = useState(format);
   if (format !== shown) {
     setShown(format);
-    setVouched(false);
-    setRows(rowsFrom(format, nextKey));
+    // A pricing change returns the same columns; the edits in progress stay.
+    if (JSON.stringify(layoutOf(format)) !== JSON.stringify(layoutOf(shown))) {
+      setVouched(false);
+      setRows(rowsFrom(format, nextKey));
+    }
+  }
+
+  // The markup being edited; a pricing change from the server replaces it.
+  const [draft, setDraft] = useState<PricingDraft>(() => draftFrom(format?.pricing ?? NO_PRICING, language));
+  const [shownPricing, setShownPricing] = useState(format?.pricing);
+  if (format?.pricing !== shownPricing) {
+    setShownPricing(format?.pricing);
+    setDraft(draftFrom(format?.pricing ?? NO_PRICING, language));
   }
 
   const available = format?.fields ?? fields;
@@ -99,11 +126,26 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
     const key = `field.${name}`;
     return isTextKey(key) ? t(key) : name;
   };
+  // The selling price needs a stored markup; a column that already uses it keeps its option.
+  const markupSet = format?.pricing?.markup_percent != null;
+  const sellingPrice = format?.selling_price_source ?? SELLING_PRICE_SOURCE;
   const problems = rows.map((row, index) => problem(row, rows.slice(0, index)));
   const definitions = rows.map(definition);
   const saved = format?.state === "confirmed" ? rowsFrom(format, () => 0).map(definition) : null;
   const unchanged = saved !== null && JSON.stringify(saved) === JSON.stringify(definitions);
-  const canSave = rows.length > 0 && problems.every((item) => item === null) && !unchanged && !busy;
+  const columnsChanged = rows.length > 0 && !unchanged;
+  const columnsValid = problems.every((item) => item === null);
+  // Before a format is saved there is nowhere to store a markup.
+  const draftInvalid = format !== null && draft.markup.trim() !== "" && parseMarkup(draft.markup) === null;
+  const draftPricing = pricingOf(draft);
+  // Compare the markup by value: the draft shows "30,5" in Spanish while the server stores "30.5".
+  const storedMarkup = format?.pricing?.markup_percent ?? null;
+  const markupChanged = draftPricing.markup_percent === null || storedMarkup === null
+    ? draftPricing.markup_percent !== storedMarkup
+    : parseMarkup(draftPricing.markup_percent) !== parseMarkup(storedMarkup);
+  const pricingChanged = format !== null && !draftInvalid &&
+    (markupChanged || draftPricing.round_up_to !== (format.pricing?.round_up_to ?? null));
+  const canSave = !busy && columnsValid && !draftInvalid && (columnsChanged || pricingChanged);
 
   /** A chosen or dropped file is read at once; there is no separate "read" step. */
   function chooseFile(chosen: File | null) {
@@ -164,7 +206,8 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
 
   if (loading) return <TapeLoader text={t("common.loading")} />;
 
-  const state = rows.length === 0 ? "standard" : unchanged ? "confirmed" : "proposed";
+  const state = rows.length === 0 ? "standard" : unchanged && !pricingChanged ? "confirmed" : "proposed";
+  const pricingOnly = rows.length > 0 && unchanged && pricingChanged;
   const blocked = format?.fit?.mismatch === true && !vouched;
 
   return (
@@ -240,6 +283,17 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
         </div>
       )}
 
+      {!blocked && (
+        <PricingControl
+          draft={draft}
+          onDraft={setDraft}
+          stored={format?.pricing?.markup_percent != null}
+          busy={busy}
+          locked={format === null}
+          onClear={() => onSavePricing({ markup_percent: null, round_up_to: null })}
+        />
+      )}
+
       {!blocked && rows.length > 0 && (
         <ol className="output-format__columns" aria-label={t("format.columns")}>
           {rows.map((row, index) => {
@@ -289,6 +343,8 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
                           {available.filter((field) => !["supplier_code", "description", "unit_cost_net", "currency"].includes(field)).map((field) => (
                             <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>
                           ))}
+                          {(markupSet || row.kind === sellingPrice) && <option value={sellingPrice}>{fieldLabel("selling_price")}</option>}
+                          {!markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
                         </optgroup>
                         <optgroup label={t("format.group.other")}>
                           <option value="empty">{t("format.empty")}</option>
@@ -336,7 +392,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
       )}
 
       <p className={`output-format__state output-format__state--${state}`}>
-        {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : "format.proposed")}
+        {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : "format.proposed")}
       </p>
       {!blocked && rows.length > 0 && <p className="hint">{t("format.exact")}</p>}
 
@@ -346,7 +402,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
             variant="primary"
             disabled={!canSave}
             loading={pending.isLoading("save")}
-            onClick={() => { pending.mark("save"); onSave(definitions); }}
+            onClick={() => { pending.mark("save"); onSave({ columns: columnsChanged ? definitions : null, pricing: pricingChanged ? draftPricing : null }); }}
           >
             {t("format.confirm")}
           </Button>

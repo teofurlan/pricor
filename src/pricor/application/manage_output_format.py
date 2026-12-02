@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 from pricor.application.errors import InvalidInputError
@@ -14,16 +15,20 @@ from pricor.ports.output_format import (
     OutputFormatProposer,
     OutputFormatStore,
     OutputProposal,
+    Pricing,
     TemplateColumn,
+    SELLING_PRICE_SOURCE,
     default_kind,
     parse_decimal_text,
     validate_kind,
+    validate_pricing,
     validate_source,
 )
 from pricor.ports.spreadsheet import SpreadsheetError, SpreadsheetReader, UnsupportedFormatError
 
 MAX_COLUMNS = 200
 MAX_NAME_LENGTH = 100
+NEEDS_MARKUP = "the selling price needs a markup: set it before using that source"
 
 
 class ManageOutputFormat:
@@ -75,10 +80,17 @@ class ManageOutputFormat:
             proposals = self._proposer.propose(columns) if self._proposer else self._fallback.propose(columns)
         except ModelError:
             proposals = self._fallback.propose(columns)
+        # The selling price is opt-in: whatever a proposer says, only the user maps to it.
+        proposals = tuple(
+            OutputProposal("empty", p.proposed_by, 0.0) if p.source == SELLING_PRICE_SOURCE else p
+            for p in proposals
+        )
+        stored = self.store.get()
         result = OutputFormat(
             name if name is not None else path.name,
             "proposed",
             tuple(OutputColumn(c.index, c.name, c.samples, p, kind=default_kind(p.source)) for c, p in zip(columns, proposals, strict=True)),
+            stored.pricing if stored else Pricing(),
         )
         self.store.save(result)
         return result
@@ -91,6 +103,8 @@ class ManageOutputFormat:
             validated = tuple(validate_source(source) for source in sources)
         except ValueError as error:
             raise InvalidInputError(str(error)) from error
+        if SELLING_PRICE_SOURCE in validated and proposed.pricing.markup_percent is None:
+            raise InvalidInputError(NEEDS_MARKUP)
         confirmed = replace(
             proposed,
             state="confirmed",
@@ -122,6 +136,8 @@ class ManageOutputFormat:
             if name.casefold() in seen:
                 raise InvalidInputError(f"column names must be unique; {name!r} is repeated")
             seen.add(name.casefold())
+            if source == SELLING_PRICE_SOURCE and (stored is None or stored.pricing.markup_percent is None):
+                raise InvalidInputError(f"column {name!r}: {NEEDS_MARKUP}")
             try:
                 validated = validate_source(source)
             except ValueError as error:
@@ -145,9 +161,28 @@ class ManageOutputFormat:
                 raise InvalidInputError(f"there is no template column {template_index}")
             result.append(OutputColumn(position, name, linked.samples, linked.proposal, validated, kind))
         linked_template = any(column[2] is not None for column in columns)
-        defined = OutputFormat(stored.name if stored and linked_template else "", "confirmed", tuple(result))
+        defined = OutputFormat(
+            stored.name if stored and linked_template else "", "confirmed", tuple(result),
+            stored.pricing if stored else Pricing(),
+        )
         self.store.save(defined)
         return defined
+
+    def set_pricing(self, markup_percent: Decimal | None, round_up_to: int | None) -> OutputFormat:
+        """Set or clear the store-wide selling-price setting; `None` markup clears it (and the round-up)."""
+        stored = self.get()
+        try:
+            pricing = validate_pricing(markup_percent, round_up_to)
+        except ValueError as error:
+            raise InvalidInputError(str(error)) from error
+        if pricing.markup_percent is None:
+            if round_up_to is not None:
+                raise InvalidInputError("round_up_to needs a markup_percent")
+            if stored.uses_selling_price():
+                raise InvalidInputError("a column uses the selling price: remove it before clearing the markup")
+        updated = replace(stored, pricing=pricing)
+        self.store.save(updated)
+        return updated
 
     def delete(self) -> None:
         self.store.delete()

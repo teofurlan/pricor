@@ -169,6 +169,16 @@ export interface OutputFormatFit {
   mismatch: boolean;
 }
 
+/** The step a selling price is rounded UP to; null keeps two decimals. */
+export type RoundUpStep = 1 | 10 | 50 | 100;
+
+/** The store-wide markup on net cost behind the optional selling-price column. */
+export interface OutputPricing {
+  /** Exact decimal text such as "30.5"; null while no markup is set. */
+  markup_percent: string | null;
+  round_up_to: RoundUpStep | null;
+}
+
 /**
  * The store-wide layout of the products file: a template the user uploaded, columns the user
  * defined by hand, or both. `name` is the template file name, or empty for a hand-made list.
@@ -179,6 +189,10 @@ export interface OutputFormat {
   fields: string[];
   columns: OutputFormatColumn[];
   fit?: OutputFormatFit;
+  /** Absent only in fixtures that predate pricing; the server always sends it. */
+  pricing?: OutputPricing;
+  /** The source of the computed selling price; it is not in `fields` and needs a markup. */
+  selling_price_source?: string;
 }
 
 /** One column of a hand-edited output format; `template_index` links it to a template column. */

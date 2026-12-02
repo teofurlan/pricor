@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, type OutputFormatApiClient } from "../api/client";
-import type { OutputFormat } from "../api/types";
+import type { OutputColumnDefinition, OutputFormat } from "../api/types";
+import type { PricingChange } from "../components/molecules/PricingControl";
 import { OutputFormatPanel } from "../components/organisms/OutputFormatPanel";
 import { useI18n } from "../i18n";
 import { describeError } from "../i18n/serverText";
@@ -59,6 +60,30 @@ export function OutputFormatContainer({ api, onChange }: Props) {
     }
   }
 
+  /**
+   * Saves the columns and the pricing that changed, stopping at the first failure. The server
+   * refuses a selling-price column while no markup is stored, and refuses to clear the markup while
+   * a column uses it, so a markup that is set lands before the columns and one that is cleared after.
+   */
+  async function save({ columns, pricing }: { columns: OutputColumnDefinition[] | null; pricing: PricingChange | null }) {
+    setBusy(true);
+    setFailure(null);
+    const steps: Array<() => Promise<OutputFormat | null>> = [];
+    if (columns) steps.push(() => api.defineOutputFormat(columns));
+    if (pricing) {
+      const pricingStep = () => api.setOutputPricing(pricing);
+      if (pricing.markup_percent === null) steps.push(pricingStep);
+      else steps.unshift(pricingStep);
+    }
+    try {
+      for (const step of steps) publish(await step());
+    } catch (caught) {
+      setFailure(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <OutputFormatPanel
       format={format}
@@ -67,7 +92,8 @@ export function OutputFormatContainer({ api, onChange }: Props) {
       error={failure === null ? null : message(failure)}
       fields={OUTPUT_FIELDS}
       onUpload={(file) => void change(() => api.uploadOutputFormat(file))}
-      onSave={(columns) => void change(() => api.defineOutputFormat(columns))}
+      onSave={(changes) => void save(changes)}
+      onSavePricing={(pricing) => void change(() => api.setOutputPricing(pricing))}
       onRemove={() => void change(async () => { await api.deleteOutputFormat(); return null; })}
     />
   );
