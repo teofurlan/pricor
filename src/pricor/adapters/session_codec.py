@@ -10,6 +10,7 @@ corrupted or hostile row in the database cannot name an arbitrary class.
 """
 
 import dataclasses
+import functools
 import importlib
 import json
 from datetime import date, datetime
@@ -64,6 +65,17 @@ def _to_node(value: Any) -> Any:
 def _resolve(name: Any, kind: type) -> type:
     if not isinstance(name, str) or not name.startswith(_ALLOWED_PREFIX) or "." not in name:
         raise SessionCodecError(f"refusing to load {name!r}")
+    return _load_type(name, kind)
+
+
+@functools.cache
+def _load_type(name: str, kind: type) -> type:
+    """Import and check a stored type once per process.
+
+    A session holds the same few types in every row, so this runs once per type
+    instead of once per node. A refused name raises, and raising is never cached,
+    so the cache only ever holds checked `pricor.` types.
+    """
     module_name, _, attribute = name.rpartition(".")
     try:
         cls = getattr(importlib.import_module(module_name), attribute)

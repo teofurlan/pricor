@@ -57,6 +57,46 @@ def test_untrusted_or_corrupt_payloads_are_refused(payload):
         decode(payload)
 
 
+def _stored_type_names(node, names):
+    if isinstance(node, dict):
+        if node.get("$t") in ("dc", "enum"):
+            names.add(node["c"])
+        for value in node.values():
+            _stored_type_names(value, names)
+    elif isinstance(node, list):
+        for item in node:
+            _stored_type_names(item, names)
+    return names
+
+
+def test_decoding_imports_each_stored_type_once(monkeypatch):
+    from pricor.adapters import session_codec
+
+    session_codec._load_type.cache_clear()
+    imports = []
+    real_import = session_codec.importlib.import_module
+    monkeypatch.setattr(
+        session_codec.importlib,
+        "import_module",
+        lambda name: imports.append(name) or real_import(name),
+    )
+    text = encode(Flow().approved())
+
+    decode(text)
+    decode(text)
+
+    assert len(imports) == len(_stored_type_names(json.loads(text), set()))
+
+
+def test_a_refused_type_stays_refused_after_valid_types_were_loaded():
+    decode(encode(Flow().approved()))
+    for _ in range(2):
+        with pytest.raises(SessionCodecError):
+            decode('{"$t": "dc", "c": "pricor.domain.plan.Nope", "f": []}')
+        with pytest.raises(SessionCodecError):
+            decode('{"$t": "enum", "c": "pricor.ports.question_model.Suggestion", "v": "x"}')
+
+
 def test_a_reuse_session_round_trips_with_its_change_list():
     from dataclasses import replace
 
