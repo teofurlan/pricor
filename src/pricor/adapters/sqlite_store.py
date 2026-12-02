@@ -18,12 +18,14 @@ import sqlite3
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict
+from collections import OrderedDict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
-from pricor.adapters.session_codec import decode, encode
+from pricor.adapters.session_codec import decode, decode_rows, encode, encode_rows
 from pricor.domain.contract import ContractRecord
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
@@ -156,6 +158,15 @@ MIGRATIONS: tuple[Migration, ...] = (
         6,
         [
             "alter table price_records add column category text",
+        ],
+    ),
+    (
+        7,
+        [
+            """create table session_rows (
+                session_id text primary key references sessions(id) on delete cascade,
+                data text not null
+            )""",
         ],
     ),
 )
@@ -316,34 +327,92 @@ class SqliteOutputFormatStore:
 # -- sessions -----------------------------------------------------------------------
 
 
+_ROWS_CACHE_SIZE = 4
+
+
 class SqliteImportSessionRepository:
+    """Sessions as a blob without `rows` and `result`, plus their rows stored once.
+
+    `rows` never change after a session is created, so they live in `session_rows`
+    and are written by `add` only (or by the first `save` of a legacy session whose
+    blob still carried them). `result` is a recomputable cache and is not stored:
+    a loaded session has `result=None`. A small LRU keeps the decoded rows of the
+    latest sessions; they are immutable (a tuple of tuples), so it is shared as is.
+    """
+
     def __init__(self, database: SqliteDatabase):
         self._db = database
+        self._rows_cache: OrderedDict[str, Any] = OrderedDict()
+        self._cache_lock = threading.Lock()
+
+    def _cache_put(self, session_id: str, rows: Any) -> None:
+        with self._cache_lock:
+            self._rows_cache[session_id] = rows
+            self._rows_cache.move_to_end(session_id)
+            while len(self._rows_cache) > _ROWS_CACHE_SIZE:
+                self._rows_cache.popitem(last=False)
+
+    def _cache_get(self, session_id: str) -> Any | None:
+        with self._cache_lock:
+            rows = self._rows_cache.get(session_id)
+            if rows is not None:
+                self._rows_cache.move_to_end(session_id)
+            return rows
+
+    @staticmethod
+    def _blob(session: ImportSession) -> str:
+        return encode(replace(session, rows=(), result=None))
 
     def add(self, session: ImportSession) -> None:
         with self._db.transaction() as connection:
             connection.execute(
                 "insert or replace into sessions (id, data, updated_at) values (?, ?, ?)",
-                (session.id, encode(session), _now()),
+                (session.id, self._blob(session), _now()),
             )
+            connection.execute(
+                "insert or replace into session_rows (session_id, data) values (?, ?)",
+                (session.id, encode_rows(session.rows)),
+            )
+        self._cache_put(session.id, session.rows)
 
     def get(self, session_id: str) -> ImportSession:
         with self._db.transaction() as connection:
             row = connection.execute(
                 "select data from sessions where id = ?", (session_id,)
             ).fetchone()
-        if row is None:
-            raise SessionNotFoundError(f"no import session {session_id!r}")
-        return decode(row[0])
+            if row is None:
+                raise SessionNotFoundError(f"no import session {session_id!r}")
+            rows = self._cache_get(session_id)
+            stored = None
+            if rows is None:
+                stored = connection.execute(
+                    "select data from session_rows where session_id = ?", (session_id,)
+                ).fetchone()
+        session = decode(row[0])
+        if rows is None and stored is not None:
+            rows = decode_rows(stored[0])
+        if rows is not None:
+            session.rows = rows
+        # else: a legacy blob, which decoded with its own rows
+        self._cache_put(session_id, session.rows)
+        return session
 
     def save(self, session: ImportSession) -> None:
         with self._db.transaction() as connection:
             updated = connection.execute(
                 "update sessions set data = ?, updated_at = ? where id = ?",
-                (encode(session), _now(), session.id),
+                (self._blob(session), _now(), session.id),
             )
             if updated.rowcount == 0:
                 raise SessionNotFoundError(f"no import session {session.id!r}")
+            has_rows = connection.execute(
+                "select 1 from session_rows where session_id = ?", (session.id,)
+            ).fetchone()
+            if has_rows is None:  # a legacy session: its rows leave the blob now
+                connection.execute(
+                    "insert or ignore into session_rows (session_id, data) values (?, ?)",
+                    (session.id, encode_rows(session.rows)),
+                )
 
 
 # -- plans --------------------------------------------------------------------------

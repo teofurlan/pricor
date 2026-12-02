@@ -1,4 +1,10 @@
-"""One contract, every adapter: sessions must come back exactly as they were saved."""
+"""One contract, every adapter: sessions must come back exactly as they were saved.
+
+The one exception is `result`, a recomputable cache that a store may drop (the SQLite
+store does); it is normalized to None before comparing.
+"""
+
+import dataclasses
 
 import pytest
 
@@ -10,6 +16,11 @@ from pricor.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.plan_advisor import ParameterId
 
 from .sessions import Flow
+
+
+def _stored(session):
+    """The session as the contract promises it back: everything but the `result` cache."""
+    return dataclasses.replace(session, result=None)
 
 
 @pytest.fixture(params=["memory", "sqlite"])
@@ -26,8 +37,8 @@ def test_get_returns_what_the_use_case_added(repository):
     flow = Flow(repository)
     session = flow.start()
     loaded = repository.get(session.id)
-    assert loaded == session
-    assert repr(loaded) == repr(session)
+    assert _stored(loaded) == _stored(session)
+    assert repr(_stored(loaded)) == repr(_stored(session))
 
 
 def test_unknown_sessions_are_reported(repository):
@@ -46,7 +57,7 @@ def test_saved_changes_are_visible_to_the_next_get(repository):
     loaded = repository.get(session.id)
     assert loaded.decisions[0].decided_by == "user"
     assert loaded.answers == {ParameterId.CURRENCY: "USD"}
-    assert loaded == flow.use_case.get(session.id)
+    assert _stored(loaded) == _stored(flow.use_case.get(session.id))
 
 
 def test_a_full_flow_to_approval_survives_every_step(repository):
@@ -76,7 +87,7 @@ def test_sqlite_sessions_survive_reopening_the_file(tmp_path):
     reopened = SqliteDatabase(path)
     try:
         loaded = reopened.sessions.get(session.id)
-        assert loaded == session
-        assert repr(loaded) == repr(session)
+        assert _stored(loaded) == _stored(session)
+        assert repr(_stored(loaded)) == repr(_stored(session))
     finally:
         reopened.close()

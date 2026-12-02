@@ -138,3 +138,42 @@ def decode(text: str) -> Any:
     except (TypeError, ValueError) as error:
         raise SessionCodecError("stored document is not valid JSON") from error
     return _from_node(node)
+
+
+_RAW_SCALARS = (type(None), bool, int, float, str)
+
+
+def encode_rows(rows: Any) -> str:
+    """Encode raw sheet rows compactly.
+
+    A tuple of tuples (what the readers produce) becomes a JSON array of arrays in
+    which None, bool, int, float and str cells are written raw and every other cell
+    goes through the tagged node form. Anything that is not a tuple of tuples (a list
+    row, a list of rows) is stored as a tagged node in its place, so the container
+    kinds always come back exactly. A raw cell is never a JSON object and a tagged
+    cell always is, which keeps the two apart.
+    """
+    if not isinstance(rows, tuple):
+        return json.dumps(_to_node(rows), ensure_ascii=False, separators=(",", ":"))
+    encoded = [
+        [value if type(value) in _RAW_SCALARS else _to_node(value) for value in row]
+        if isinstance(row, tuple)
+        else _to_node(row)
+        for row in rows
+    ]
+    return json.dumps(encoded, ensure_ascii=False, separators=(",", ":"))
+
+
+def decode_rows(text: str) -> Any:
+    try:
+        node = json.loads(text)
+    except (TypeError, ValueError) as error:
+        raise SessionCodecError("stored rows are not valid JSON") from error
+    if not isinstance(node, list):
+        return _from_node(node)  # a tagged container: the rows were not a tuple
+    return tuple(
+        tuple(_from_node(cell) if isinstance(cell, dict) else cell for cell in row)
+        if isinstance(row, list)
+        else _from_node(row)
+        for row in node
+    )
