@@ -19,6 +19,10 @@ from decimal import Decimal
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.styles.differential import DifferentialStyle
+from openpyxl.styles.numbers import NumberFormat
+from openpyxl.styles.table import TableStyle as WorkbookTableStyle
+from openpyxl.styles.table import TableStyleElement, TableStyleList
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
@@ -35,7 +39,7 @@ from pricor.adapters.export_common import (
 )
 from pricor.ports.exporter import ImportExport
 from pricor.ports.output_format import OutputFormat
-from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle, TableStyle, TemplateStyle
+from pricor.ports.template_style import FILE_STYLE_TEMPLATE, BorderSide, CellStyle, DxfStyle, TableStyle, TemplateStyle
 
 PRODUCTS_SHEET = "Products"
 REJECTED_SHEET = "Rejected rows"
@@ -152,6 +156,43 @@ def _table_name(book: Workbook, sheet: Worksheet) -> str:
     return name
 
 
+_DXF_NUMBER_FORMAT_ID = 164
+
+
+def _dxf(style: DxfStyle) -> DifferentialStyle:
+    border = Border(
+        left=_side(style.left), right=_side(style.right), top=_side(style.top), bottom=_side(style.bottom),
+        horizontal=_side(style.horizontal), vertical=_side(style.vertical),
+    )
+    has_font = any((style.font_name, style.font_size, style.bold, style.italic, style.underline, style.font_color))
+    has_border = any((style.left, style.right, style.top, style.bottom, style.horizontal, style.vertical))
+    return DifferentialStyle(
+        font=Font(
+            name=style.font_name, size=style.font_size, bold=style.bold or None, italic=style.italic or None,
+            underline=style.underline, color=_argb(style.font_color),
+        ) if has_font else None,
+        fill=PatternFill("solid", start_color=_argb(style.fill_color), end_color=_argb(style.fill_color))
+        if style.fill_color else None,
+        border=border if has_border else None,
+        numFmt=NumberFormat(numFmtId=_DXF_NUMBER_FORMAT_ID, formatCode=style.number_format)
+        if style.number_format else None,
+    )
+
+
+def _define_custom_style(book: Workbook, style: TableStyle) -> None:
+    """Add a custom table style to the workbook: its formats are appended to the differential
+    styles and each element's `dxfId` is remapped to the position the format got there."""
+    styles = book._table_styles
+    if not isinstance(styles, TableStyleList) or any(s.name == style.name for s in styles.tableStyle):
+        return
+    elements = [
+        TableStyleElement(type=element.type, size=element.size, dxfId=book._differential_styles.add(_dxf(element.format)))
+        for element in style.elements
+        if element.format is not None
+    ]
+    styles.tableStyle = [*styles.tableStyle, WorkbookTableStyle(name=style.name, table=True, pivot=False, tableStyleElement=elements)]
+
+
 def _usable_table(output_format: OutputFormat | None, headers: Sequence[str]) -> TableStyle | None:
     """The template's table style, unless the headers are not unique non-empty text (Excel would repair)."""
     style = _table_style(output_format)
@@ -173,6 +214,8 @@ def _add_table(book: Workbook, sheet: Worksheet, style: TableStyle) -> None:
         name=style.name, showRowStripes=style.row_stripes, showColumnStripes=style.column_stripes,
         showFirstColumn=style.first_column, showLastColumn=style.last_column,
     )
+    if style.custom:
+        _define_custom_style(book, style)
     sheet.add_table(table)
 
 

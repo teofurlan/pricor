@@ -34,6 +34,22 @@ _TABLE_STYLE = re.compile(
     r"TableStyle(?:Light(?:[1-9]|1\d|2[01])|Medium(?:[1-9]|1\d|2[0-8])|Dark(?:[1-9]|10|11))"
 )
 
+MAX_TABLE_ELEMENTS = 30
+MAX_TABLE_STYLE_NAME = 255
+MIN_BAND_SIZE = 1
+MAX_BAND_SIZE = 9
+TABLE_ELEMENT_TYPES = frozenset({
+    "wholeTable", "headerRow", "totalRow", "firstColumn", "lastColumn", "firstRowStripe",
+    "secondRowStripe", "firstColumnStripe", "secondColumnStripe", "firstHeaderCell",
+    "lastHeaderCell", "firstTotalCell", "lastTotalCell", "firstSubtotalColumn",
+    "secondSubtotalColumn", "thirdSubtotalColumn", "firstSubtotalRow", "secondSubtotalRow",
+    "thirdSubtotalRow", "blankRow", "firstColumnSubheading", "secondColumnSubheading",
+    "thirdColumnSubheading", "firstRowSubheading", "secondRowSubheading", "thirdRowSubheading",
+    "pageFieldLabels", "pageFieldValues",
+})
+# Names Excel reserves for its own styles: a custom style may never borrow them.
+_RESERVED_PREFIXES = ("tablestyle", "pivotstyle")
+
 BORDER_STYLES = frozenset({
     "thin", "medium", "thick", "dashed", "dotted", "double", "hair", "mediumDashed",
     "dashDot", "mediumDashDot", "dashDotDot", "mediumDashDotDot", "slantDashDot",
@@ -84,10 +100,41 @@ class ColumnStyle:
 
 
 @dataclass(frozen=True)
-class TableStyle:
-    """Excel table style of the template: a built-in style name and its banding options.
+class DxfStyle:
+    """A table style's differential format: only what the style sets, colours as `RRGGBB`."""
 
-    `totals_row` records that the template showed a totals row; exports never write one.
+    font_name: str | None = None
+    font_size: float | None = None
+    bold: bool = False
+    italic: bool = False
+    underline: str | None = None
+    font_color: str | None = None
+    fill_color: str | None = None
+    left: BorderSide | None = None
+    right: BorderSide | None = None
+    top: BorderSide | None = None
+    bottom: BorderSide | None = None
+    horizontal: BorderSide | None = None  # the line between rows
+    vertical: BorderSide | None = None  # the line between columns
+    number_format: str | None = None
+
+
+@dataclass(frozen=True)
+class TableElement:
+    """One `tableStyleElement` of a custom table style (for example `headerRow`)."""
+
+    type: str
+    size: int | None = None  # stripe band size
+    format: DxfStyle | None = None
+
+
+@dataclass(frozen=True)
+class TableStyle:
+    """Excel table style of the template and its banding options.
+
+    `name` is a built-in style (`elements` empty) or a custom style defined by the template,
+    whose definition travels in `elements`. `totals_row` records that the template showed a
+    totals row; exports never write one.
     """
 
     name: str
@@ -96,6 +143,11 @@ class TableStyle:
     first_column: bool = False
     last_column: bool = False
     totals_row: bool = False
+    elements: tuple[TableElement, ...] = ()
+
+    @property
+    def custom(self) -> bool:
+        return bool(self.elements)
 
 
 @dataclass(frozen=True)
@@ -189,12 +241,66 @@ def column_style_from_data(data: Any) -> ColumnStyle | None:
     )
 
 
+def _text(value: Any, high: int) -> str | None:
+    if isinstance(value, str) and 1 <= len(value) <= high and not _CONTROL.search(value):
+        return value
+    return None
+
+
+def dxf_style_from_data(data: Any) -> DxfStyle | None:
+    """Bounded differential format from untrusted data; None when nothing valid is set."""
+    if not isinstance(data, Mapping):
+        return None
+    style = DxfStyle(
+        font_name=_text(data.get("font_name"), MAX_FONT_NAME_LENGTH),
+        font_size=_bounded(data.get("font_size"), MIN_FONT_SIZE, MAX_FONT_SIZE),
+        bold=data.get("bold") is True,
+        italic=data.get("italic") is True,
+        underline=_choice(data.get("underline"), UNDERLINES),
+        font_color=_color(data.get("font_color")),
+        fill_color=_color(data.get("fill_color")),
+        left=_side(data.get("left")),
+        right=_side(data.get("right")),
+        top=_side(data.get("top")),
+        bottom=_side(data.get("bottom")),
+        horizontal=_side(data.get("horizontal")),
+        vertical=_side(data.get("vertical")),
+        number_format=_text(data.get("number_format"), MAX_NUMBER_FORMAT_LENGTH),
+    )
+    return None if style == DxfStyle() else style
+
+
+def _elements_from_data(raw: Any) -> tuple[TableElement, ...]:
+    if not isinstance(raw, Sequence) or isinstance(raw, str):
+        return ()
+    elements: list[TableElement] = []
+    for item in raw[:MAX_TABLE_ELEMENTS]:
+        if not isinstance(item, Mapping) or item.get("type") not in TABLE_ELEMENT_TYPES:
+            continue
+        style = dxf_style_from_data(item.get("format"))
+        if style is None:
+            continue
+        size = item.get("size")
+        if isinstance(size, bool) or not isinstance(size, int) or not MIN_BAND_SIZE <= size <= MAX_BAND_SIZE:
+            size = None
+        elements.append(TableElement(item["type"], size, style))
+    return tuple(elements)
+
+
 def table_style_from_data(data: Any) -> TableStyle | None:
     if not isinstance(data, Mapping):
         return None
     name = data.get("name")
-    if not (isinstance(name, str) and _TABLE_STYLE.fullmatch(name)):
-        return None
+    elements: tuple[TableElement, ...] = ()
+    if isinstance(name, str) and _TABLE_STYLE.fullmatch(name):
+        pass  # built-in: Excel owns the definition, anything sent with it is dropped
+    else:
+        name = _text(name, MAX_TABLE_STYLE_NAME)
+        if name is None or name.casefold().startswith(_RESERVED_PREFIXES):
+            return None
+        elements = _elements_from_data(data.get("elements"))
+        if not elements:
+            return None  # a custom name without a usable definition renders as nothing
     return TableStyle(
         name,
         data.get("row_stripes") is True,
@@ -202,6 +308,7 @@ def table_style_from_data(data: Any) -> TableStyle | None:
         data.get("first_column") is True,
         data.get("last_column") is True,
         data.get("totals_row") is True,
+        elements,
     )
 
 
