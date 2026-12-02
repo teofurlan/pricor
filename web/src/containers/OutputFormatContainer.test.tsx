@@ -24,6 +24,7 @@ function fakeApi(overrides: Partial<OutputFormatApiClient> = {}): OutputFormatAp
     confirmOutputFormat: vi.fn().mockResolvedValue(confirmed),
     defineOutputFormat: vi.fn().mockResolvedValue(confirmed),
     deleteOutputFormat: vi.fn().mockResolvedValue(undefined),
+    setOutputPricing: vi.fn().mockResolvedValue(confirmed),
     ...overrides,
   };
 }
@@ -95,5 +96,21 @@ describe("OutputFormatContainer", () => {
     const options = screen.getByRole("combobox", { name: "Source for column 1" }).querySelectorAll("option");
     expect(options).toHaveLength(17); // 15 fields, empty and fixed value
     expect([...options].map((o) => o.textContent)).toContain("Category");
+  });
+
+  it("saves the markup through the pricing endpoint and shows the server's refusal", async () => {
+    const withMarkup: OutputFormat = { ...confirmed, pricing: { markup_percent: "30", round_up_to: 10 }, selling_price_source: "field:selling_price" };
+    const api = fakeApi({
+      getOutputFormat: vi.fn().mockResolvedValue({ ...confirmed, pricing: { markup_percent: null, round_up_to: null }, selling_price_source: "field:selling_price" }),
+      setOutputPricing: vi.fn().mockResolvedValueOnce(withMarkup).mockRejectedValueOnce(new ApiError(422, "invalid_input", "bad")),
+    });
+    renderWithI18n(<OutputFormatContainer api={api} />);
+    await userEvent.type(await screen.findByLabelText("Markup on cost (%)"), "30");
+    await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
+    expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: 10 });
+    await userEvent.click(await screen.findByRole("button", { name: "Remove markup" }));
+    expect(api.setOutputPricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 });

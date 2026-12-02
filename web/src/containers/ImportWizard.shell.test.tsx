@@ -25,6 +25,7 @@ function fakeApi(): ApiClient & MemoryApiClient & OutputFormatApiClient {
     getOutputFormat: vi.fn().mockResolvedValue(null), uploadOutputFormat: vi.fn(unexpected("uploadOutputFormat")),
     confirmOutputFormat: vi.fn(unexpected("confirmOutputFormat")), defineOutputFormat: vi.fn(unexpected("defineOutputFormat")),
     deleteOutputFormat: vi.fn(unexpected("deleteOutputFormat")),
+    setOutputPricing: vi.fn(unexpected("setOutputPricing")),
   };
 }
 

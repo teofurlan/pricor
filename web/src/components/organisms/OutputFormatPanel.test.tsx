@@ -36,11 +36,19 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof OutputFormat
     onUpload: vi.fn(),
     onSave: vi.fn(),
     onRemove: vi.fn(),
+    onSavePricing: vi.fn(),
     ...overrides,
   };
   renderWithI18n(<OutputFormatPanel {...props} />);
   return props;
 }
+
+const withPricing = (markup: string | null, roundUp: 1 | 10 | 50 | 100 | null = null, base: OutputFormat = confirmed()): OutputFormat => ({
+  ...base,
+  pricing: { markup_percent: markup, round_up_to: roundUp },
+  selling_price_source: "field:selling_price",
+});
+const sellingPrice = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: /Selling price/ });
 
 const rows = () => screen.getAllByRole("listitem");
 const mismatching = (): OutputFormat => format({ fit: { matched: 1, total: 3, unmatched: ["Stock", "Moneda"], mismatch: true } });
@@ -253,6 +261,111 @@ describe("OutputFormatPanel", () => {
       renderPanel({ format: format({ fit: { matched: 3, total: 3, unmatched: [], mismatch: false } }) });
       expect(rows()).toHaveLength(3);
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+  describe("selling price", () => {
+    it("offers neither pricing nor the source before a format is saved", async () => {
+      renderPanel();
+      expect(screen.queryByLabelText("Markup on cost (%)")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Add column" }));
+      expect(sellingPrice("Source for column 1")).toBeNull();
+    });
+
+    it("keeps the source disabled with its reason while no markup is set", () => {
+      renderPanel({ format: withPricing(null) });
+      const option = sellingPrice("Source for Código");
+      expect(option).toHaveTextContent("Selling price (set the markup first)");
+      expect(option).toBeDisabled();
+      expect(screen.getByLabelText("Round up")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Remove markup" })).toBeNull();
+    });
+
+    it("offers the source once a markup is stored, never preselected", () => {
+      renderPanel({ format: withPricing("30") });
+      const option = sellingPrice("Source for Código");
+      expect(option).toHaveTextContent("Selling price");
+      expect(option).not.toBeDisabled();
+      expect(screen.getByRole("combobox", { name: "Source for Código" })).toHaveValue("field:supplier_code");
+    });
+
+    it("saves the markup and round-up exactly as typed", async () => {
+      const props = renderPanel({ format: withPricing(null) });
+      await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "30.5");
+      await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
+      await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
+      expect(props.onSavePricing).toHaveBeenCalledWith({ markup_percent: "30.5", round_up_to: 10 });
+    });
+
+    it("sends an empty field as a clear, and the clear key clears at once", async () => {
+      const props = renderPanel({ format: withPricing("30", 50) });
+      expect(screen.getByLabelText("Markup on cost (%)")).toHaveValue("30");
+      expect(screen.getByLabelText("Round up")).toHaveValue("50");
+      await userEvent.clear(screen.getByLabelText("Markup on cost (%)"));
+      await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
+      expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
+      await userEvent.click(screen.getByRole("button", { name: "Remove markup" }));
+      expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
+    });
+
+    it("updates the example as the markup and the round-up change", async () => {
+      renderPanel({ format: withPricing(null) });
+      expect(screen.getByText("Type a percentage to see an example.")).toBeInTheDocument();
+      await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "30,5");
+      expect(screen.getByText("Cost $100.00 → $130.50")).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
+      expect(screen.getByText("Cost $100.00 → $140.00")).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("Round up"), "100");
+      expect(screen.getByText("Cost $100.00 → $200.00")).toBeInTheDocument();
+    });
+
+    it("writes the example with Spanish number marks", async () => {
+      renderWithI18n(<OutputFormatPanel format={withPricing(null)} loading={false} busy={false} error={null} fields={fields} onUpload={vi.fn()} onSave={vi.fn()} onRemove={vi.fn()} onSavePricing={vi.fn()} />, "es");
+      await userEvent.type(screen.getByLabelText("Ganancia sobre costo (%)"), "30");
+      expect(screen.getByText("Costo $100,00 → $130,00")).toBeInTheDocument();
+      expect(screen.getByLabelText("Redondear hacia arriba")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Sin redondeo" })).toBeInTheDocument();
+    });
+
+    it("refuses a markup outside 0 to 1000 before asking the server", async () => {
+      const props = renderPanel({ format: withPricing(null) });
+      for (const bad of ["0", "1001", "abc", "-5"]) {
+        const input = screen.getByLabelText("Markup on cost (%)");
+        await userEvent.clear(input);
+        await userEvent.type(input, bad);
+        expect(screen.getByText("Type a percentage above 0 and up to 1000.")).toBeInTheDocument();
+        expect(input).toBeInvalid();
+        expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
+      }
+      expect(props.onSavePricing).not.toHaveBeenCalled();
+    });
+
+    it("shows the server error", () => {
+      renderPanel({ format: withPricing(null), error: "The server rejected that." });
+      expect(screen.getByRole("alert")).toHaveTextContent("The server rejected that.");
+    });
+
+    it("keeps column edits in progress when the server answers a pricing save", async () => {
+      const base = confirmed();
+      const props: React.ComponentProps<typeof OutputFormatPanel> = {
+        format: withPricing(null, null, base), loading: false, busy: false, error: null, fields,
+        onUpload: vi.fn(), onSave: vi.fn(), onRemove: vi.fn(), onSavePricing: vi.fn(),
+      };
+      const { rerender } = renderWithI18n(<OutputFormatPanel {...props} />);
+      const name = screen.getByRole("textbox", { name: "Name of column 1" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "SKU");
+      rerender(<OutputFormatPanel {...props} format={withPricing("30", null, base)} />);
+      expect(screen.getByRole("textbox", { name: "Name of column 1" })).toHaveValue("SKU");
+      expect(screen.getByLabelText("Markup on cost (%)")).toHaveValue("30");
+      expect(sellingPrice("Source for SKU")).not.toBeDisabled();
+    });
+
+    it("keeps the option for a column that already uses it, even without a markup", () => {
+      const base = confirmed();
+      const used = { ...base, columns: base.columns.map((column, i) => (i === 0 ? { ...column, source: "field:selling_price" as const } : column)) };
+      renderPanel({ format: withPricing(null, null, used) });
+      expect(screen.getByRole("combobox", { name: "Source for Código" })).toHaveValue("field:selling_price");
     });
   });
 });

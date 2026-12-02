@@ -68,6 +68,7 @@ export function OutputFormatContainer({ api, onChange }: Props) {
       fields={OUTPUT_FIELDS}
       onUpload={(file) => void change(() => api.uploadOutputFormat(file))}
       onSave={(columns) => void change(() => api.defineOutputFormat(columns))}
+      onSavePricing={(pricing) => void change(() => api.setOutputPricing(pricing))}
       onRemove={() => void change(async () => { await api.deleteOutputFormat(); return null; })}
     />
   );

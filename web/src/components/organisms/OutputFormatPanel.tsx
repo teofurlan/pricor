@@ -1,11 +1,15 @@
 import { useId, useRef, useState } from "react";
-import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind } from "../../api/types";
+import type { OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, RoundUpStep } from "../../api/types";
 import { isTextKey, useI18n, type TextKey } from "../../i18n";
 import { confidenceLevel } from "../../lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
 import { Button } from "../atoms/Button";
 import { TapeLoader } from "../atoms/TapeLoader";
 import { usePendingAction } from "../atoms/usePendingAction";
+import { PricingControl } from "../molecules/PricingControl";
+
+/** The computed selling price, offered as a column source only once a markup is set. */
+const SELLING_PRICE_SOURCE = "field:selling_price";
 
 interface Props {
   format: OutputFormat | null;
@@ -18,6 +22,8 @@ interface Props {
   /** Exactly these columns, in this order, become the confirmed format. */
   onSave(columns: OutputColumnDefinition[]): void;
   onRemove(): void;
+  /** Sets the store-wide markup on cost (null clears it) and its round-up step. */
+  onSavePricing(pricing: { markup_percent: string | null; round_up_to: RoundUpStep | null }): void;
 }
 
 interface Row {
@@ -30,6 +36,11 @@ interface Row {
   fixed: string;
   /** The template column this row came from; null for a column added by hand. */
   template: OutputFormatColumn | null;
+}
+
+/** What the rows are built from; the markup is not part of it. */
+function layoutOf(format: OutputFormat | null) {
+  return format && { name: format.name, state: format.state, columns: format.columns, fit: format.fit };
 }
 
 function rowsFrom(format: OutputFormat | null, nextKey: () => number): Row[] {
@@ -72,7 +83,7 @@ function problem(row: Row, earlier: Row[]): TextKey | null {
  * each column comes from), adds columns by hand, or both. The file has exactly these columns,
  * in this order, and only once the user saves them.
  */
-export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove }: Props) {
+export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing }: Props) {
   const { t } = useI18n();
   const pending = usePendingAction<"upload" | "save" | "remove">(busy);
   const fileId = useId();
@@ -90,8 +101,11 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   const [shown, setShown] = useState(format);
   if (format !== shown) {
     setShown(format);
-    setVouched(false);
-    setRows(rowsFrom(format, nextKey));
+    // A pricing change returns the same columns; the edits in progress stay.
+    if (JSON.stringify(layoutOf(format)) !== JSON.stringify(layoutOf(shown))) {
+      setVouched(false);
+      setRows(rowsFrom(format, nextKey));
+    }
   }
 
   const available = format?.fields ?? fields;
@@ -99,6 +113,9 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
     const key = `field.${name}`;
     return isTextKey(key) ? t(key) : name;
   };
+  // The selling price needs a stored markup; a column that already uses it keeps its option.
+  const markupSet = format?.pricing?.markup_percent != null;
+  const sellingPrice = format?.selling_price_source ?? SELLING_PRICE_SOURCE;
   const problems = rows.map((row, index) => problem(row, rows.slice(0, index)));
   const definitions = rows.map(definition);
   const saved = format?.state === "confirmed" ? rowsFrom(format, () => 0).map(definition) : null;
@@ -240,6 +257,8 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
         </div>
       )}
 
+      {!blocked && format && format.pricing && <PricingControl pricing={format.pricing} busy={busy} onSave={onSavePricing} />}
+
       {!blocked && rows.length > 0 && (
         <ol className="output-format__columns" aria-label={t("format.columns")}>
           {rows.map((row, index) => {
@@ -289,6 +308,8 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
                           {available.filter((field) => !["supplier_code", "description", "unit_cost_net", "currency"].includes(field)).map((field) => (
                             <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>
                           ))}
+                          {(markupSet || row.kind === sellingPrice) && <option value={sellingPrice}>{fieldLabel("selling_price")}</option>}
+                          {format?.pricing && !markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
                         </optgroup>
                         <optgroup label={t("format.group.other")}>
                           <option value="empty">{t("format.empty")}</option>

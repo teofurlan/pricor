@@ -46,6 +46,7 @@ function fakeApi(stored: OutputFormat | null, overrides: Partial<ApiClient> = {}
     confirmOutputFormat: vi.fn(),
     defineOutputFormat: vi.fn(),
     deleteOutputFormat: vi.fn(),
+    setOutputPricing: vi.fn(),
     ...overrides,
   };
 }
