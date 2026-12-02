@@ -5,7 +5,8 @@ sheet the output format was read from. The workbook is loaded normally (not read
 because column widths are invisible to a read-only load. Colours are kept only when they
 resolve deterministically: RGB, indexed and theme colours (the theme is read from the
 workbook with the stdlib XML parser) with their tint applied by Excel's HLS rule; automatic
-colours and anything malformed are left unset. Conditional formatting, merged cells and images are not
+colours and anything malformed are left unset. An Excel table over the header (a built-in style, or a custom style with its definition) and the workbook theme are kept
+as declarative data. Conditional formatting, merged cells and images are not
 captured. Everything is passed through the port's validators, nothing is evaluated.
 """
 
@@ -19,10 +20,12 @@ from xml.etree import ElementTree
 import openpyxl
 from openpyxl.styles.colors import COLOR_INDEX, Color
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.cell import range_boundaries
 
 from pricor.ports.template_style import (
     BORDER_SIDES,
     MAX_STYLED_COLUMNS,
+    MAX_TABLE_ELEMENTS,
     TemplateStyle,
     cell_style_from_data,
     template_style_from_data,
@@ -136,6 +139,72 @@ def _widths(worksheet: Any, columns: int) -> dict[int, float]:
     return widths
 
 
+def _dxf_data(dxf: Any, palette: dict[int, str]) -> dict[str, Any]:
+    """A differential format as plain data. Colours are resolved to RGB (theme and tint applied
+    with the template's own palette), so the export does not depend on theme references."""
+    data: dict[str, Any] = {}
+    font, fill, border = dxf.font, dxf.fill, dxf.border
+    if font is not None:
+        data.update({
+            "font_name": font.name, "font_size": font.sz, "bold": bool(font.b), "italic": bool(font.i),
+            "underline": font.u, "font_color": _resolve(font.color, palette),
+        })
+    if fill is not None:
+        # a differential solid fill keeps its colour in bgColor (Excel) or fgColor (openpyxl)
+        data["fill_color"] = _resolve(getattr(fill, "bgColor", None), palette) or _resolve(
+            getattr(fill, "fgColor", None), palette
+        )
+    if border is not None:
+        for name in (*BORDER_SIDES, "horizontal", "vertical"):
+            side = getattr(border, name, None)
+            if side is not None and side.style:
+                data[name] = {"style": side.style, "color": _resolve(side.color, palette)}
+    if dxf.numFmt is not None:
+        data["number_format"] = dxf.numFmt.formatCode
+    return data
+
+
+def _custom_elements(workbook: Any, name: str, palette: dict[int, str]) -> list[dict[str, Any]] | None:
+    """Elements of the custom table style `name` defined in the template's styles, or None."""
+    try:
+        definition = next((s for s in workbook._table_styles.tableStyle if s.name == name), None)
+        if definition is None:
+            return None
+        dxfs = workbook._differential_styles.styles
+        elements = []
+        for element in list(definition.tableStyleElement)[:MAX_TABLE_ELEMENTS]:
+            if element.dxfId is None or not 0 <= element.dxfId < len(dxfs):
+                continue
+            elements.append({
+                "type": element.type, "size": element.size, "format": _dxf_data(dxfs[element.dxfId], palette),
+            })
+        return elements
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _table(worksheet: Any, workbook: Any, palette: dict[int, str], header_row: int, columns: int) -> dict[str, Any] | None:
+    """Style info of the Excel table that starts at the header row and spans the template columns."""
+    for table in worksheet.tables.values():
+        try:
+            first_col, first_row, last_col, _ = range_boundaries(table.ref)
+        except (TypeError, ValueError):
+            continue
+        info = table.tableStyleInfo
+        if first_row != header_row or first_col > 1 or last_col < columns or info is None or not info.name:
+            continue
+        return {
+            "elements": _custom_elements(workbook, info.name, palette),
+            "name": info.name,
+            "row_stripes": bool(info.showRowStripes),
+            "column_stripes": bool(info.showColumnStripes),
+            "first_column": bool(info.showFirstColumn),
+            "last_column": bool(info.showLastColumn),
+            "totals_row": bool(table.totalsRowCount),
+        }
+    return None
+
+
 class OpenpyxlTemplateStyleReader:
     def read(self, path: Path, sheet: str, header_row: int, columns: int) -> TemplateStyle | None:
         columns = min(columns, MAX_STYLED_COLUMNS)
@@ -156,6 +225,9 @@ class OpenpyxlTemplateStyleReader:
                     "width": widths.get(index),
                 })
             height = worksheet.row_dimensions[header_row].height if header_row in worksheet.row_dimensions else None
-            return template_style_from_data({"columns": raw_columns, "header_height": height})
+            return template_style_from_data({
+                "columns": raw_columns, "header_height": height,
+                "table": _table(worksheet, workbook, palette, header_row, columns), "theme": workbook.loaded_theme,
+            })
         finally:
             workbook.close()
