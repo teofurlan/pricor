@@ -90,7 +90,16 @@ def test_standard_option_is_exactly_the_pricor_presentation(manager):
     from dataclasses import replace
 
     unstyled = replace(fmt, template_style=None, file_style="standard")
-    assert XlsxExporter().export_formatted(sample(), unstyled) == plain
+    assert _content_parts(XlsxExporter().export_formatted(sample(), unstyled)) == _content_parts(plain)
+
+
+def _content_parts(data: bytes) -> dict[str, bytes]:
+    """Every part of the workbook except `docProps/core.xml`, which stamps the creation time."""
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {name: archive.read(name) for name in archive.namelist() if name != "docProps/core.xml"}
 
 
 def test_template_option_without_captured_style_falls_back_to_pricor(manager):
