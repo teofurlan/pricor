@@ -1,0 +1,66 @@
+# Contributing to Pricor
+
+This is the standard way of working in this repository: how a change moves from an idea to `main`, and where code belongs.
+
+## Workflow
+
+1. **Start from an issue.** Every change has a GitHub issue created with one of the forms (`[fix]`, `[improve]`, `[idea]`). Scope and open questions are settled in the issue, not in the PR.
+2. **Branch from an up-to-date `main`.** Name it `<type>/<short-description>`, where `type` is one of `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `ci`.
+3. **Keep PRs small.** One issue per PR, ideally under about 400 changed lines. Larger work is split into a chain of PRs, each one reviewable and green on its own (see the numbered refactor issues for an example).
+4. **Use Conventional Commits** (`feat(export): ...`, `fix(web): ...`, `refactor(import): ...`). No AI attribution trailers.
+5. **Write the PR for the reviewer.** Include a summary, `Closes #N`, notes for review (risky parts, how to read the commits) and the checks you ran.
+6. **CI must be green** before merging. PRs are squash-merged so `main` keeps one commit per PR.
+7. **UI changes go through Impeccable**, as described in [`AGENTS.md`](AGENTS.md).
+
+## Architecture
+
+A diagram of the current architecture lives in [`docs/architecture/pricor-hexagonal.html`](docs/architecture/pricor-hexagonal.html) (open it in a browser). Its source is `docs/architecture/pricor-hexagonal.archify.json`, generated with [Archify](https://github.com/tt-a1i/archify); update both when the structure changes.
+
+### Backend: hexagonal, sliced by feature
+
+The backend (`src/pricor/`) follows hexagonal architecture (ports and adapters). Dependencies always point inward:
+
+| Layer | Contains | May depend on |
+|---|---|---|
+| `domain` | Deterministic price math, plans, parsing, FX, price report | Python standard library only. No I/O. |
+| `application` | Use cases | `domain`, `ports` |
+| `ports` | Interfaces the use cases need (classifiers, stores, exporters, FX rates, model clients) | `domain` |
+| `adapters` | Implementations of ports (SQLite, openpyxl, PDF readers, Gemini, Ollama, Laya, DolarAPI, GCS) | `domain`, `ports` |
+| `entrypoints` | HTTP API, CLI and `wiring.py`, the composition root and the only place that picks concrete adapters | everything |
+
+These rules are enforced by `tests/test_layering.py`, which runs in CI.
+
+On top of the layers, code is grouped by **feature** (vertical slices), so the folder tree names what the product does: `importing`, `export`, `price_report`, `memory`, plus `shared` for ports and adapters used by several slices. `domain` stays a single shared core. The migration to this layout is tracked in #37 and #38. Until a slice exists, new code goes in the current layer folders with feature-specific module names, so it can move later without renaming.
+
+### Frontend: modular monolith by feature
+
+The web app (`web/src/`) is one React application organized by feature:
+
+```
+web/src/
+  app/            shell, providers, entry point
+  features/       one folder per feature: import, export, price-report, memory, home
+  shared/
+    ui/           reusable components, organized with atomic design (atoms, molecules, organisms)
+    api/          the only code that talks to the backend
+    lib/          generic helpers
+    i18n/
+```
+
+Rules:
+
+- Inside a feature, use the **container-presentational** pattern: containers own state and data fetching; presentational components receive props and never fetch.
+- A feature exposes a public `index.ts`. Other features and `app/` import only from it.
+- `shared/` never imports from `features/` or `app/`.
+- A component used by two or more features moves to `shared/ui/`.
+
+The boundaries check that enforces these rules, and the migration from the current `containers/` and `components/` folders, are tracked in #34, #35 and #36.
+
+### Why not micro-frontends
+
+Micro-frontends solve an organizational problem: several teams that need to deploy parts of the UI independently. Pricor has one team, one main flow and one visual language, so they would add build, runtime and consistency costs without a benefit. Feature folders with enforced boundaries give the same separation at almost no cost, and each feature remains a candidate to split out if that need ever appears.
+
+## Checks
+
+- Backend: `uv run pytest`
+- Web: `npm test` and `npm run build`, run from `web/`
