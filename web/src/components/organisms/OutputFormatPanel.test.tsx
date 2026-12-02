@@ -74,10 +74,10 @@ describe("OutputFormatPanel", () => {
     expect(screen.getByText("Only these columns will be in the products file, in this order.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-    expect(props.onSave).toHaveBeenCalledWith([
+    expect(props.onSave).toHaveBeenCalledWith({ columns: [
       { name: "SKU", source: "field:supplier_code", template_index: null, kind: "code" },
       { name: "Rubro", source: "constant:Ferretería", template_index: null, kind: "text" },
-    ]);
+    ], pricing: null });
   });
 
   it("shows each template column with its samples and proposal, applied only on save", async () => {
@@ -94,11 +94,11 @@ describe("OutputFormatPanel", () => {
     expect(props.onSave).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-    expect(props.onSave).toHaveBeenCalledWith([
+    expect(props.onSave).toHaveBeenCalledWith({ columns: [
       { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
       { name: "Stock", source: "empty", template_index: 1, kind: "text" },
       { name: "Moneda", source: "constant:ARS", template_index: 2, kind: "text" },
-    ]);
+    ], pricing: null });
   });
 
   it("renames, reorders, removes and adds columns on top of a template", async () => {
@@ -115,11 +115,11 @@ describe("OutputFormatPanel", () => {
     expect(screen.getByText("Not in use yet: save to use these columns.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-    expect(props.onSave).toHaveBeenCalledWith([
+    expect(props.onSave).toHaveBeenCalledWith({ columns: [
       { name: "Existencia", source: "empty", template_index: 1, kind: "text" },
       { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
       { name: "Costo", source: "field:unit_cost_net", template_index: null, kind: "price" },
-    ]);
+    ], pricing: null });
   });
 
   it("says what is missing and blocks saving until every column is valid", async () => {
@@ -225,11 +225,11 @@ describe("OutputFormatPanel", () => {
       const props = renderPanel({ format: confirmed() });
       await userEvent.selectOptions(type("Stock"), "price");
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenCalledWith([
+      expect(props.onSave).toHaveBeenCalledWith({ columns: [
         { name: "Código", source: "field:supplier_code", template_index: 0, kind: "code" },
         { name: "Stock", source: "field:unit_cost_net", template_index: 1, kind: "price" },
         { name: "Moneda", source: "constant:ARS", template_index: 2, kind: "text" },
-      ]);
+      ], pricing: null });
     });
   });
 
@@ -270,11 +270,14 @@ describe("OutputFormatPanel", () => {
       expect(group).toBeDisabled();
       expect(group).toHaveAccessibleDescription("Save the columns to set up the selling price.");
       expect(screen.getByLabelText("Markup on cost (%)")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Save markup" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Add column" }));
       const option = sellingPrice("Source for column 1");
       expect(option).toHaveTextContent("Selling price (set the markup first)");
       expect(option).toBeDisabled();
+      await userEvent.type(screen.getByRole("textbox", { name: "Name of column 1" }), "SKU");
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({ columns: [expect.objectContaining({ name: "SKU" })], pricing: null });
       expect(props.onSavePricing).not.toHaveBeenCalled();
     });
 
@@ -284,7 +287,7 @@ describe("OutputFormatPanel", () => {
       expect(option).toHaveTextContent("Selling price (set the markup first)");
       expect(option).toBeDisabled();
       expect(screen.getByLabelText("Round up")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
       expect(screen.queryByRole("button", { name: "Remove markup" })).toBeNull();
     });
 
@@ -296,12 +299,39 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByRole("combobox", { name: "Source for Código" })).toHaveValue("field:supplier_code");
     });
 
-    it("saves the markup and round-up exactly as typed", async () => {
+    it("saves a markup-only change exactly as typed, with no columns", async () => {
       const props = renderPanel({ format: withPricing(null) });
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
       await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "30.5");
       await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
-      await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
-      expect(props.onSavePricing).toHaveBeenCalledWith({ markup_percent: "30.5", round_up_to: 10 });
+      expect(screen.getByText("The selling price has unsaved changes: save to use them.")).toBeInTheDocument();
+      expect(screen.queryByText(/^In use:/)).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30.5", round_up_to: 10 } });
+      expect(props.onSavePricing).not.toHaveBeenCalled();
+    });
+
+    it("sends the changed columns and the changed markup together", async () => {
+      const props = renderPanel({ format: withPricing("30") });
+      await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "5");
+      const name = screen.getByRole("textbox", { name: "Name of column 1" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "SKU");
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({
+        columns: expect.arrayContaining([expect.objectContaining({ name: "SKU" })]),
+        pricing: { markup_percent: "305", round_up_to: null },
+      });
+    });
+
+    it("keeps the save key off while an invalid markup sits next to changed columns", async () => {
+      renderPanel({ format: withPricing("30") });
+      const name = screen.getByRole("textbox", { name: "Name of column 1" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "SKU");
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeEnabled();
+      await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "x");
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
     });
 
     it("sends an empty field as a clear, and the clear key clears at once", async () => {
@@ -309,8 +339,8 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByLabelText("Markup on cost (%)")).toHaveValue("30");
       expect(screen.getByLabelText("Round up")).toHaveValue("50");
       await userEvent.clear(screen.getByLabelText("Markup on cost (%)"));
-      await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
-      expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenLastCalledWith({ columns: null, pricing: { markup_percent: null, round_up_to: null } });
       await userEvent.click(screen.getByRole("button", { name: "Remove markup" }));
       expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
     });
@@ -334,6 +364,20 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByRole("option", { name: "Sin redondeo" })).toBeInTheDocument();
     });
 
+    it("treats a stored decimal markup shown with a Spanish comma as unchanged", async () => {
+      const onSave = vi.fn();
+      renderWithI18n(<OutputFormatPanel format={withPricing("30.5", 10)} loading={false} busy={false} error={null} fields={fields} onUpload={vi.fn()} onSave={onSave} onRemove={vi.fn()} onSavePricing={vi.fn()} />, "es");
+      expect(screen.getByLabelText("Ganancia sobre costo (%)")).toHaveValue("30,5");
+      expect(screen.getByRole("button", { name: "Usar estas columnas" })).toBeDisabled();
+      // The same value typed with a dot is still no change.
+      await userEvent.clear(screen.getByLabelText("Ganancia sobre costo (%)"));
+      await userEvent.type(screen.getByLabelText("Ganancia sobre costo (%)"), "30.5");
+      expect(screen.getByRole("button", { name: "Usar estas columnas" })).toBeDisabled();
+      await userEvent.clear(screen.getByLabelText("Ganancia sobre costo (%)"));
+      await userEvent.type(screen.getByLabelText("Ganancia sobre costo (%)"), "31");
+      expect(screen.getByRole("button", { name: "Usar estas columnas" })).toBeEnabled();
+    });
+
     it("refuses a markup outside 0 to 1000 before asking the server", async () => {
       const props = renderPanel({ format: withPricing(null) });
       for (const bad of ["0", "1001", "abc", "-5"]) {
@@ -342,9 +386,9 @@ describe("OutputFormatPanel", () => {
         await userEvent.type(input, bad);
         expect(screen.getByText("Type a percentage above 0 and up to 1000.")).toBeInTheDocument();
         expect(input).toBeInvalid();
-        expect(screen.getByRole("button", { name: "Save markup" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
       }
-      expect(props.onSavePricing).not.toHaveBeenCalled();
+      expect(props.onSave).not.toHaveBeenCalled();
     });
 
     it("shows the server error", () => {

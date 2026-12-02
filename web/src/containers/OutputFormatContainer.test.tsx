@@ -98,19 +98,97 @@ describe("OutputFormatContainer", () => {
     expect([...options].map((o) => o.textContent)).toContain("Category");
   });
 
-  it("saves the markup through the pricing endpoint and shows the server's refusal", async () => {
-    const withMarkup: OutputFormat = { ...confirmed, pricing: { markup_percent: "30", round_up_to: 10 }, selling_price_source: "field:selling_price" };
-    const api = fakeApi({
-      getOutputFormat: vi.fn().mockResolvedValue({ ...confirmed, pricing: { markup_percent: null, round_up_to: null }, selling_price_source: "field:selling_price" }),
-      setOutputPricing: vi.fn().mockResolvedValueOnce(withMarkup).mockRejectedValueOnce(new ApiError(422, "invalid_input", "bad")),
+  describe("selling price", () => {
+    const none = { markup_percent: null, round_up_to: null };
+    const stored = (markup: string | null): OutputFormat => ({
+      ...confirmed,
+      pricing: { markup_percent: markup, round_up_to: null },
+      selling_price_source: "field:selling_price",
     });
-    renderWithI18n(<OutputFormatContainer api={api} />);
-    await userEvent.type(await screen.findByLabelText("Markup on cost (%)"), "30");
-    await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
-    await userEvent.click(screen.getByRole("button", { name: "Save markup" }));
-    expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: 10 });
-    await userEvent.click(await screen.findByRole("button", { name: "Remove markup" }));
-    expect(api.setOutputPricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    const markup = () => screen.findByLabelText("Markup on cost (%)");
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+    const rename = async (to: string) => {
+      const name = await screen.findByRole("textbox", { name: "Name of column 1" });
+      await userEvent.clear(name);
+      await userEvent.type(name, to);
+    };
+
+    it("saves a markup-only change through the pricing endpoint alone", async () => {
+      const onChange = vi.fn();
+      const api = fakeApi({
+        getOutputFormat: vi.fn().mockResolvedValue(stored(null)),
+        setOutputPricing: vi.fn().mockResolvedValue(stored("30")),
+      });
+      renderWithI18n(<OutputFormatContainer api={api} onChange={onChange} />);
+      await userEvent.type(await markup(), "30");
+      await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
+      await save();
+      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: 10 });
+      expect(api.defineOutputFormat).not.toHaveBeenCalled();
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(stored("30")));
+      expect(await screen.findByRole("button", { name: "Remove markup" })).toBeInTheDocument();
+    });
+
+    it("saves a new markup before the changed columns", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(stored(null)), setOutputPricing: vi.fn().mockResolvedValue(stored("30")) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.type(await markup(), "30");
+      await save();
+      await waitFor(() => expect(api.defineOutputFormat).toHaveBeenCalledTimes(1));
+      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: null });
+      expect(vi.mocked(api.setOutputPricing).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.defineOutputFormat).mock.invocationCallOrder[0]);
+    });
+
+    it("saves the changed columns before clearing the markup", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(stored("30")), setOutputPricing: vi.fn().mockResolvedValue(stored(null)) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.clear(await markup());
+      await save();
+      await waitFor(() => expect(api.setOutputPricing).toHaveBeenCalledWith(none));
+      expect(api.defineOutputFormat).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.defineOutputFormat).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.setOutputPricing).mock.invocationCallOrder[0]);
+    });
+
+    it("stops at a failed pricing save, skips the columns and shows the error", async () => {
+      const api = fakeApi({
+        getOutputFormat: vi.fn().mockResolvedValue(stored(null)),
+        setOutputPricing: vi.fn().mockRejectedValue(new ApiError(422, "invalid_input", "The markup was refused.")),
+      });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.type(await markup(), "30");
+      await save();
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(api.defineOutputFormat).not.toHaveBeenCalled();
+      expect(screen.getByRole("textbox", { name: "Name of column 1" })).toHaveValue("SKU");
+    });
+
+    it("keeps the save key off for an invalid markup even when the columns changed", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(stored(null)) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await rename("SKU");
+      await userEvent.type(await markup(), "abc");
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
+    });
+
+    it("clears the stored markup at once with the remove key", async () => {
+      const api = fakeApi({ getOutputFormat: vi.fn().mockResolvedValue(stored("30")), setOutputPricing: vi.fn().mockResolvedValue(stored(null)) });
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Remove markup" }));
+      expect(api.setOutputPricing).toHaveBeenCalledWith(none);
+      expect(api.defineOutputFormat).not.toHaveBeenCalled();
+    });
+
+    it("saves only the columns while no format is stored, without calling pricing", async () => {
+      const api = fakeApi();
+      renderWithI18n(<OutputFormatContainer api={api} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Add column" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Name of column 1" }), "SKU");
+      await save();
+      expect(api.defineOutputFormat).toHaveBeenCalledTimes(1);
+      expect(api.setOutputPricing).not.toHaveBeenCalled();
+    });
   });
 });

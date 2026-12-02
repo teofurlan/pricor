@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { Language, OutputPricing, RoundUpStep } from "../../api/types";
 import { decimalMark, formatDecimalText } from "../../lib/decimalText";
 import { useI18n } from "../../i18n";
@@ -30,44 +30,58 @@ function money(cents: number, language: Language): string {
   return `$${formatDecimalText(`${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`, language)}`;
 }
 
-function markupText(markup: string | null, language: Language): string {
+export function markupText(markup: string | null, language: Language): string {
   return markup === null ? "" : markup.replace(".", decimalMark(language));
 }
 
+/** What the user is editing: the markup exactly as typed, and the round-up step. */
+export interface PricingDraft {
+  markup: string;
+  step: RoundUpStep | null;
+}
+
+/** The pricing as the server stores it, ready to send. */
+export interface PricingChange {
+  markup_percent: string | null;
+  round_up_to: RoundUpStep | null;
+}
+
+/** The draft a stored pricing starts from. */
+export function draftFrom(pricing: OutputPricing, language: Language): PricingDraft {
+  return { markup: markupText(pricing.markup_percent, language), step: pricing.round_up_to };
+}
+
+/** What the draft means: a markup left empty clears it, and the round-up goes with it. */
+export function pricingOf(draft: PricingDraft): PricingChange {
+  const empty = draft.markup.trim() === "";
+  return { markup_percent: empty ? null : draft.markup.trim(), round_up_to: empty ? null : draft.step };
+}
+
 interface Props {
-  /** What the server stores now. */
-  pricing: OutputPricing;
+  /** The draft being edited; the panel owns it and saves it with the columns. */
+  draft: PricingDraft;
+  onDraft(draft: PricingDraft): void;
+  /** A markup is stored now, so it can be removed. */
+  stored: boolean;
   busy: boolean;
   /** No output format is saved yet, so there is nowhere to store a markup: shown but unusable. */
   locked?: boolean;
-  /** Saves the markup as the user typed it; null clears it, and the round-up goes with it. */
-  onSave(pricing: { markup_percent: string | null; round_up_to: RoundUpStep | null }): void;
+  /** Removes the stored markup at once, and the round-up with it. */
+  onClear(): void;
 }
 
 /**
  * The optional store-wide markup on net cost. It only matters once a column takes the selling
  * price from it, so it stays quiet: one line of input, one line of example.
  */
-export function PricingControl({ pricing, busy, locked = false, onSave }: Props) {
+export function PricingControl({ draft, onDraft, stored, busy, locked = false, onClear }: Props) {
   const { t, language } = useI18n();
   const id = useId();
-  const [markup, setMarkup] = useState(() => markupText(pricing.markup_percent, language));
-  const [step, setStep] = useState<RoundUpStep | null>(pricing.round_up_to);
-  // A pricing change that came from the server replaces the draft.
-  const [shown, setShown] = useState(pricing);
-  if (pricing !== shown) {
-    setShown(pricing);
-    setMarkup(markupText(pricing.markup_percent, language));
-    setStep(pricing.round_up_to);
-  }
-
+  const { markup } = draft;
   const empty = markup.trim() === "";
   const value = parseMarkup(markup);
   const invalid = !empty && value === null;
-  const effectiveStep = empty ? null : step;
-  const saved = markupText(pricing.markup_percent, language);
-  const changed = markup.trim() !== saved || effectiveStep !== pricing.round_up_to;
-  const canSave = !busy && !locked && !invalid && changed;
+  const effectiveStep = empty ? null : draft.step;
   const errorId = `${id}-error`;
   const exampleId = `${id}-example`;
   const lockedId = `${id}-locked`;
@@ -94,7 +108,7 @@ export function PricingControl({ pricing, busy, locked = false, onSave }: Props)
             value={markup}
             aria-invalid={invalid}
             aria-describedby={invalid ? errorId : exampleId}
-            onChange={(event) => setMarkup(event.target.value)}
+            onChange={(event) => onDraft({ ...draft, markup: event.target.value })}
           />
         </div>
         <div className="output-format__field">
@@ -103,7 +117,7 @@ export function PricingControl({ pricing, busy, locked = false, onSave }: Props)
             id={`${id}-round`}
             value={effectiveStep === null ? "" : String(effectiveStep)}
             disabled={empty}
-            onChange={(event) => setStep(event.target.value === "" ? null : (Number(event.target.value) as RoundUpStep))}
+            onChange={(event) => onDraft({ ...draft, step: event.target.value === "" ? null : (Number(event.target.value) as RoundUpStep) })}
           >
             <option value="">{t("pricing.round.none")}</option>
             {STEPS.map((option) => <option key={option} value={option}>{`$${option}`}</option>)}
@@ -116,20 +130,11 @@ export function PricingControl({ pricing, busy, locked = false, onSave }: Props)
           ? t("pricing.exampleEmpty")
           : t("pricing.example", { cost: money(EXAMPLE_COST_CENTS, language), price: money(examplePriceCents(value, effectiveStep), language) })}
       </p>
-      <div className="actions">
-        <Button
-          variant="primary"
-          disabled={!canSave}
-          onClick={() => onSave({ markup_percent: empty ? null : markup.trim(), round_up_to: effectiveStep })}
-        >
-          {t("pricing.save")}
-        </Button>
-        {pricing.markup_percent !== null && (
-          <Button variant="link" className="button--danger" onClick={() => onSave({ markup_percent: null, round_up_to: null })}>
-            {t("pricing.clear")}
-          </Button>
-        )}
-      </div>
+      {stored && (
+        <div className="actions">
+          <Button variant="link" className="button--danger" onClick={onClear}>{t("pricing.clear")}</Button>
+        </div>
+      )}
     </fieldset>
   );
 }
