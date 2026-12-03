@@ -59,7 +59,7 @@ def test_untrusted_or_corrupt_payloads_are_refused(payload):
 
 def _stored_type_names(node, names):
     if isinstance(node, dict):
-        if node.get("$t") in ("dc", "enum"):
+        if node.get("$t") in ("dc", "dcs", "enum", "enums"):
             names.add(node["c"])
         for value in node.values():
             _stored_type_names(value, names)
@@ -148,3 +148,129 @@ def test_ignored_rows_and_cell_overrides_round_trip_and_stay_backward_compatible
     legacy_restored = decode(json.dumps(legacy_doc))
     assert legacy_restored.ignored_rows == set()
     assert legacy_restored.cell_overrides == {}
+
+
+# -- compact enum sequences ---------------------------------------------------------
+
+
+def _row_classes(session):
+    return session.profile.row_classes
+
+
+def test_homogeneous_enum_sequences_round_trip_as_tuple_and_list():
+    from pricor.domain.profile import RowClass
+    from pricor.domain.roles import ColumnRole
+
+    for value in (
+        (RowClass.DATA, RowClass.EMPTY, RowClass.DATA),
+        [RowClass.DATA, RowClass.DATA],
+        (ColumnRole.CODE,),
+        [ColumnRole.CODE, ColumnRole.DESCRIPTION],
+    ):
+        node = json.loads(encode(value))
+        assert node["$t"] == "enums"
+        restored = decode(encode(value))
+        assert restored == value and repr(restored) == repr(value)
+        assert type(restored) is type(value)
+        assert all(type(a) is type(b) for a, b in zip(restored, value, strict=True))
+
+
+def test_plain_and_int_enums_use_the_compact_node_too():
+    import enum
+
+    class Level(enum.IntEnum):
+        LOW = 1
+        HIGH = 2
+
+    class Mode(enum.Enum):
+        A = "a"
+
+    assert json.loads(encode((Level.LOW, Level.HIGH)))["v"] == [1, 2]
+    assert json.loads(encode([Mode.A]))["v"] == ["a"]  # decoding is refused: not a pricor type
+
+
+def test_mixed_sequences_take_the_generic_path():
+    from pricor.domain.profile import RowClass
+    from pricor.domain.roles import ColumnRole
+
+    for value in (
+        (RowClass.DATA, ColumnRole.CODE),
+        (RowClass.DATA, "data"),
+        (RowClass.DATA, None),
+        (),
+    ):
+        assert json.loads(encode(value))["$t"] == "tuple"
+        restored = decode(encode(value))
+        assert restored == value and repr(restored) == repr(value)
+
+
+def test_old_per_item_enum_nodes_still_decode():
+    from pricor.domain.profile import RowClass
+
+    item = '{"$t":"enum","c":"pricor.domain.profile.RowClass","v":"data"}'
+    restored = decode('{"$t":"tuple","v":[%s,%s]}' % (item, item))
+    assert restored == (RowClass.DATA, RowClass.DATA)
+
+
+def test_a_session_stores_row_classes_without_per_item_nodes():
+    session = Flow().start()
+    text = encode(session)
+    assert session.profile.row_classes
+    assert '"$t":"dcs"' in text
+    assert text.count("RowClassification") == 1
+    assert text.count('"$t":"enum"') < len(session.profile.row_classes)
+    assert decode(text).profile.row_classes == session.profile.row_classes
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"$t":"enums","k":"tuple","c":"enum.Enum","v":["a"]}',
+        '{"$t":"enums","k":"tuple","c":"os.path","v":["a"]}',
+        '{"$t":"enums","k":"tuple","c":"pricor.domain.profile.RowClass","v":["nope"]}',
+        '{"$t":"enums","k":"set","c":"pricor.domain.profile.RowClass","v":["data"]}',
+        '{"$t":"enums","c":"pricor.domain.profile.RowClass","v":["data"]}',
+        '{"$t":"enums","k":"tuple","c":"pricor.domain.profile.RowClass"}',
+        '{"$t":"enums","k":"tuple","c":"pricor.domain.profile.RowClass","v":[[1]]}',
+        '{"$t":"enums","k":"tuple","c":"pricor.domain.plan.Plan","v":[]}',
+    ],
+)
+def test_malformed_or_foreign_enum_sequences_are_refused(payload):
+    with pytest.raises(SessionCodecError):
+        decode(payload)
+
+
+def test_homogeneous_dataclass_sequences_are_columnar_and_exact():
+    from pricor.domain.profile import RowClass, RowClassification
+
+    for value in (
+        (RowClassification(0, RowClass.DATA), RowClassification(5, RowClass.EMPTY)),
+        [RowClassification(1, RowClass.DATA)],
+    ):
+        assert json.loads(encode(value))["$t"] == "dcs"
+        restored = decode(encode(value))
+        assert restored == value and repr(restored) == repr(value)
+        assert type(restored) is type(value)
+
+
+def test_mixed_dataclass_sequences_take_the_generic_path():
+    from pricor.domain.profile import RowClass, RowClassification
+
+    value = (RowClassification(0, RowClass.DATA), "x")
+    assert json.loads(encode(value))["$t"] == "tuple"
+    assert decode(encode(value)) == value
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"$t":"dcs","k":"tuple","c":"os.path","f":{"a":{"$t":"list","v":[1]}}}',
+        '{"$t":"dcs","k":"tuple","c":"pricor.domain.profile.RowClassification","f":{"index":{"$t":"list","v":[1,2]},"kind":{"$t":"list","v":[]}}}',
+        '{"$t":"dcs","k":"tuple","c":"pricor.domain.profile.RowClassification","f":{"index":1,"kind":2}}',
+        '{"$t":"dcs","k":"set","c":"pricor.domain.profile.RowClassification","f":{"index":{"$t":"list","v":[1]},"kind":{"$t":"list","v":["data"]}}}',
+        '{"$t":"dcs","k":"tuple","c":"pricor.domain.profile.RowClassification","f":{"nope":{"$t":"list","v":[1]}}}',
+    ],
+)
+def test_malformed_dataclass_sequences_are_refused(payload):
+    with pytest.raises(SessionCodecError):
+        decode(payload)

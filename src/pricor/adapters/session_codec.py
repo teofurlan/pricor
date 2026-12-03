@@ -2,8 +2,9 @@
 
 The encoded document is self-describing: every JSON object is a tagged node
 (`{"$t": kind, ...}`), so cell text or a model-written table key can never be
-mistaken for structure. Decimals travel as strings (exponent included), tuples
-stay tuples and dicts keep non-string keys.
+mistaken for structure. Decimals travel as strings (exponent included), a tuple or
+list whose items are all members of one enum is stored as one node naming the class
+once, tuples stay tuples and dicts keep non-string keys.
 
 Decoding only rebuilds dataclasses and enums that live under `pricor.`, so a
 corrupted or hostile row in the database cannot name an arbitrary class.
@@ -29,6 +30,10 @@ def _qualified_name(cls: type) -> str:
     return f"{cls.__module__}.{cls.__qualname__}"
 
 
+def _is_dataclass_instance(value: Any) -> bool:
+    return dataclasses.is_dataclass(value) and not isinstance(value, type)
+
+
 def _to_node(value: Any) -> Any:
     if isinstance(value, Enum):  # before the primitives: StrEnum members are also str
         return {"$t": "enum", "c": _qualified_name(type(value)), "v": _to_node(value.value)}
@@ -50,6 +55,27 @@ def _to_node(value: Any) -> Any:
                 if field.init
             },
         }
+    if isinstance(value, tuple | list) and value and _is_dataclass_instance(value[0]):
+        cls = type(value[0])
+        names = [field.name for field in dataclasses.fields(cls) if field.init]
+        if names and all(type(item) is cls for item in value):
+            # Columnar: each field becomes one list node, so a field of enums or ints
+            # collapses further and no per-item tag or field name is repeated.
+            return {
+                "$t": "dcs",
+                "k": "tuple" if isinstance(value, tuple) else "list",
+                "c": _qualified_name(cls),
+                "f": {name: _to_node([getattr(item, name) for item in value]) for name in names},
+            }
+    if isinstance(value, tuple | list) and value and isinstance(value[0], Enum):
+        cls = type(value[0])
+        if all(type(item) is cls for item in value):  # exact class: subclasses go generic
+            return {
+                "$t": "enums",
+                "k": "tuple" if isinstance(value, tuple) else "list",
+                "c": _qualified_name(cls),
+                "v": [_to_node(item.value) for item in value],
+            }
     if isinstance(value, tuple):
         return {"$t": "tuple", "v": [_to_node(item) for item in value]}
     if isinstance(value, list):
@@ -108,6 +134,27 @@ def _from_node(node: Any) -> Any:
                 return date.fromisoformat(node["v"])
             case "enum":
                 return _resolve(node["c"], Enum)(_from_node(node["v"]))
+            case "enums":
+                # One class lookup for the whole sequence (e.g. one RowClass per sheet row).
+                cls = _resolve(node["c"], Enum)
+                members = [cls(_from_node(item)) for item in node["v"]]
+                if node["k"] == "tuple":
+                    return tuple(members)
+                if node["k"] == "list":
+                    return members
+                raise SessionCodecError(f"unknown enum sequence kind {node['k']!r}")
+            case "dcs":
+                cls = _resolve(node["c"], type(None))
+                columns = {name: _from_node(item) for name, item in node["f"].items()}
+                lengths = {len(column) for column in columns.values()}
+                if len(lengths) != 1 or not all(isinstance(c, list) for c in columns.values()):
+                    raise SessionCodecError("malformed stored 'dcs' node")
+                items = [cls(**dict(zip(columns, row, strict=True))) for row in zip(*columns.values())]
+                if node["k"] == "tuple":
+                    return tuple(items)
+                if node["k"] == "list":
+                    return items
+                raise SessionCodecError(f"unknown dataclass sequence kind {node['k']!r}")
             case "dc":
                 cls = _resolve(node["c"], type(None))
                 return cls(**{name: _from_node(item) for name, item in node["f"].items()})
