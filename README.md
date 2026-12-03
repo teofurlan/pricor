@@ -49,11 +49,11 @@ npm --prefix web run build
 uv run pricor
 ```
 
-`pricor` listens on `http://127.0.0.1:8000` (a free port is used if 8000 is busy) and opens the browser once the server is up. Use `pricor --no-browser` to skip the browser, `--port N` to choose the port. If you start it before building the web app, `/` shows how to build it and the API keeps working.
+`pricor` listens on `http://127.0.0.1:8000` (a free port is used if 8000 is busy) and opens the app (`/app`) in the browser once the server is up; `/` is the public landing page. Use `pricor --no-browser` to skip the browser, `--port N` to choose the port. If you start it before building the web app, `/` shows how to build it and the API keeps working.
 
 Without Ollama the import still works: Gemma is skipped, you confirm the columns and answer every question yourself, and the page says so.
 
-For front-end development, run `uv run pricor --no-browser` and, in another terminal, `npm --prefix web run dev` (http://localhost:5173; API calls are proxied to port 8000, set `PRICOR_API` to proxy elsewhere).
+For front-end development, run `uv run pricor --no-browser` and, in another terminal, `npm --prefix web run dev` (Astro at http://localhost:4321, the app at `/app`; API calls are proxied to port 8000, set `PRICOR_API` to proxy elsewhere).
 
 ## Running the tests
 

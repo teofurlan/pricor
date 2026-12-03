@@ -24,6 +24,8 @@ def dist(tmp_path: Path) -> Path:
     site = tmp_path / "site"
     (site / "assets").mkdir(parents=True)
     (site / "index.html").write_text("<!doctype html><title>Pricor</title><div id=root></div>")
+    (site / "app").mkdir()
+    (site / "app" / "index.html").write_text("<!doctype html><title>Pricor app</title><astro-island>")
     (site / "assets" / "app.js").write_text("console.log('pricor')")
     (site / "favicon.svg").write_text("<svg/>")
     (tmp_path / "secret.txt").write_text("outside the site")
@@ -49,6 +51,27 @@ def test_unknown_client_routes_fall_back_to_the_shell(dist):
     response = make_client(dist).get("/review/anything")
     assert response.status_code == 200
     assert "<div id=root>" in response.text
+
+
+def test_a_folder_route_serves_its_own_page(dist):
+    client = make_client(dist)
+    for path in ("/app", "/app/", "/app/index.html"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert "<astro-island>" in response.text, path
+        assert response.headers["cache-control"] == "no-cache", path
+
+
+def test_client_routes_inside_a_section_keep_that_section_page(dist):
+    response = make_client(dist).get("/app/review/42")
+    assert response.status_code == 200
+    assert "<astro-island>" in response.text
+
+
+def test_pages_are_never_cached_but_assets_are_cacheable(dist):
+    client = make_client(dist)
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/assets/app.js").headers
 
 
 def test_api_paths_keep_working_and_keep_their_json_errors(dist):

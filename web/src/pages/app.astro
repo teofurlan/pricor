@@ -1,0 +1,9 @@
+---
+import { AppIsland } from "../app/AppIsland";
+import Page from "../layouts/Page.astro";
+import "../styles.css";
+---
+
+<Page title="Pricor">
+  <AppIsland client:only="react" />
+</Page>

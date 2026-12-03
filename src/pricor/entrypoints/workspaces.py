@@ -1,7 +1,7 @@
 """Private workspaces for the hosted demo: one SQLite database per visitor.
 
 A visitor gets a random token, kept in an HttpOnly cookie and shown as a personal link
-(`/#w=<token>`, the token in the URL fragment so it never reaches a server log) to come back from another device. Requests to the data paths (imports,
+(`/app#w=<token>`, the token in the URL fragment so it never reaches a server log) to come back from another device. Requests to the data paths (imports,
 memories, output format, sheets, suppliers) go to that visitor's own app over its own database; the
 configuration, the sample lists and the web shell are public. The models are built once and
 shared by every workspace (see `wiring.workspace_app_from_env`).
@@ -311,7 +311,7 @@ def _no_store(response: Response) -> Response:
 
 def _link(request: Request, token: str) -> str:
     host = request.headers.get("host") or request.url.netloc
-    return f"{_scheme(request)}://{host}/#w={token}"
+    return f"{_scheme(request)}://{host}/app#w={token}"
 
 
 def _is_json(request: Request) -> bool:
