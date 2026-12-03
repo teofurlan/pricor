@@ -97,6 +97,12 @@ class _Entry:
     saving: threading.Lock = field(default_factory=threading.Lock)
 
 
+@dataclass
+class _RestoreSlot:
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    waiters: int = 0
+
+
 @dataclass(frozen=True)
 class Lease:
     key: str
@@ -130,7 +136,7 @@ class WorkspaceRegistry:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._open: OrderedDict[str, _Entry] = OrderedDict()
-        self._restoring: dict[str, threading.Lock] = {}
+        self._restoring: dict[str, _RestoreSlot] = {}
         self._freezing: set[str] = set()
         self._revoked_local: set[str] = set()
         self._is_revoked: Callable[[str], bool] | None = None
@@ -179,12 +185,20 @@ class WorkspaceRegistry:
             self._freezing.add(old_key)
             while old_key in self._open and self._open[old_key].users > 0:
                 self._cond.wait()
-            in_flight_restore = self._restoring.get(old_key)
+            in_flight_slot = self._restoring.get(old_key)
+            if in_flight_slot is not None:
+                in_flight_slot.waiters += 1
 
         # Wait for any concurrent `_restore` on `old_key` without holding `_cond` (deadlock-free).
-        if in_flight_restore is not None:
-            with in_flight_restore:
-                pass
+        if in_flight_slot is not None:
+            try:
+                with in_flight_slot.lock:
+                    pass
+            finally:
+                with self._cond:
+                    in_flight_slot.waiters -= 1
+                    if in_flight_slot.waiters == 0 and self._restoring.get(old_key) is in_flight_slot:
+                        self._restoring.pop(old_key, None)
 
         new_token = secrets.token_urlsafe(32)
         new_key = workspace_key(new_token)
@@ -370,45 +384,47 @@ class WorkspaceRegistry:
                 entry.users += 1
                 self._evict_idle()
                 return Lease(key, entry.workspace)
-            restore_lock = self._restoring.setdefault(key, threading.Lock())
+            slot = self._restoring.get(key)
+            if slot is None:
+                slot = _RestoreSlot()
+                self._restoring[key] = slot
+            slot.waiters += 1
 
-        with restore_lock:
-            with self._cond:
-                if key in self._freezing:
-                    self._restoring.pop(key, None)
-                    raise WorkspaceBusyError("workspace is rotating; retry shortly")
-                if self._is_key_revoked(key):
-                    self._restoring.pop(key, None)
-                    return None
-                entry = self._open.get(key)
-                if entry is not None:
+        try:
+            with slot.lock:
+                with self._cond:
+                    if key in self._freezing:
+                        raise WorkspaceBusyError("workspace is rotating; retry shortly")
+                    if self._is_key_revoked(key):
+                        return None
+                    entry = self._open.get(key)
+                    if entry is not None:
+                        self._open.move_to_end(key)
+                        entry.users += 1
+                        self._evict_idle()
+                        return Lease(key, entry.workspace)
+                restored = path.is_file() or self._restore(key, path, strict=strict_restore)
+                with self._cond:
+                    if self._is_key_revoked(key):
+                        path.unlink(missing_ok=True)
+                        return None
+                    if key in self._freezing:
+                        raise WorkspaceBusyError("workspace is rotating; retry shortly")
+                    if not restored:
+                        return None
+                    entry = self._open.get(key)
+                    if entry is None:
+                        entry = _Entry(self._open_workspace(path))
+                        self._open[key] = entry
                     self._open.move_to_end(key)
                     entry.users += 1
                     self._evict_idle()
                     return Lease(key, entry.workspace)
-            try:
-                restored = path.is_file() or self._restore(key, path, strict=strict_restore)
-            except BaseException:
-                with self._cond:
-                    self._restoring.pop(key, None)
-                raise
+        finally:
             with self._cond:
-                self._restoring.pop(key, None)
-                if self._is_key_revoked(key):
-                    path.unlink(missing_ok=True)
-                    return None
-                if key in self._freezing:
-                    raise WorkspaceBusyError("workspace is rotating; retry shortly")
-                if not restored:
-                    return None
-                entry = self._open.get(key)
-                if entry is None:
-                    entry = _Entry(self._open_workspace(path))
-                    self._open[key] = entry
-                self._open.move_to_end(key)
-                entry.users += 1
-                self._evict_idle()
-                return Lease(key, entry.workspace)
+                slot.waiters -= 1
+                if slot.waiters == 0 and self._restoring.get(key) is slot:
+                    self._restoring.pop(key, None)
 
     def _restore(self, key: str, path: Path, *, strict: bool = False) -> bool:
         try:
@@ -603,6 +619,10 @@ def _confirm_reset_and_rotate(
                 if completed is None:
                     raise _ResetTokenInvalidError()
                 return ("ok", current_token)
+        except AccountLocalInstallError:
+            # Remote `_accounts` already published the new password, token consumption, and
+            # old-key revocation; local disk will reconcile automatically on the next access.
+            return ("ok", current_token)
         except WorkspaceMovedError as moved:
             current_token = moved.current_token
             continue
@@ -697,7 +717,7 @@ async def _resolve_workspace_signin(
     on_switch: Callable[[str], None] | None = None,
 ) -> Response:
     current_token = request.cookies.get(COOKIE_NAME)
-    has_current = await run_in_threadpool(registry.exists, current_token)
+    has_current = await run_in_threadpool(registry.exists_strict, current_token)
     current_owned_by_other = False
     if has_current and current_token is not None:
         current_owner = await run_in_threadpool(
@@ -857,7 +877,7 @@ def install_workspace_routes(
         normalized = normalize_email(email_raw)
 
         current_token = request.cookies.get(COOKIE_NAME)
-        has_current = await run_in_threadpool(registry.exists, current_token)
+        has_current = await run_in_threadpool(registry.exists_strict, current_token)
         target_token: str | None = None
         if has_current and current_token is not None:
             current_owner = await run_in_threadpool(
@@ -958,6 +978,11 @@ def install_workspace_routes(
             account_email=account.email,
             resolution=resolution,
             on_link=lambda token: accounts.update_password_workspace(
+                account.email,
+                token,
+                expected_credential_version=account.credential_version,
+            ),
+            on_switch=lambda token: accounts.assert_password_workspace_current(
                 account.email,
                 token,
                 expected_credential_version=account.credential_version,

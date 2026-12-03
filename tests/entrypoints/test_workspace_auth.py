@@ -864,7 +864,8 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     assert set(backup.saved.keys()) == saved_before
     assert len(backup.deleted) == 1
 
-    # Case 2: `_accounts` backup SUCCEEDS, then local SQLite install fails -> remote clone MUST stay!
+    # Case 2: `_accounts` backup SUCCEEDS, then local SQLite install fails -> reset IS confirmed (200),
+    # remote clone MUST stay, and the caller's revoked workspace cookie is cleared!
     backup.fail_accounts = False
     backup.deleted.clear()
     real_copy = wa._sqlite_copy
@@ -879,13 +880,40 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
         "/workspace/password-reset/confirm",
         json={"token": reset_tok, "password": "new-password-123"},
     )
-    assert res2.status_code == 503
+    assert res2.status_code == 200
+    assert res2.json() == {"status": "reset"}
     assert backup.deleted == []
+    assert not client.cookies.get(COOKIE_NAME)
     # Reconciling after local disk recovers keeps the published new workspace accessible
     monkeypatch.setattr(wa, "_sqlite_copy", real_copy)
     fresh = client_for(app)
     assert (
         fresh.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}).status_code
+        == 200
+    )
+
+    # Case 3: if removing `_pending_path` raises OSError after install, remote clone still stays intact
+    assert fresh.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
+    backup.deleted.clear()
+    real_unlink = Path.unlink
+
+    def fail_pending_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self == accounts._pending_path:
+            raise OSError("pending file locked")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", fail_pending_unlink)
+    res3 = fresh.post(
+        "/workspace/password-reset/confirm",
+        json={"token": reset_tok2, "password": "third-password-456"},
+    )
+    assert res3.status_code == 200
+    assert backup.deleted == []
+    monkeypatch.setattr(Path, "unlink", real_unlink)
+    fresh2 = client_for(app)
+    assert (
+        fresh2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "third-password-456"}).status_code
         == 200
     )
 
@@ -912,7 +940,7 @@ def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_bu
         try:
             with registry.freeze_and_clone(token):
                 frozen.set()
-                release.wait(timeout=5.0)
+                release.wait()
                 raise RuntimeError("abort test rotation")
         except RuntimeError:
             pass
@@ -920,13 +948,13 @@ def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_bu
     worker = threading.Thread(target=hold_freeze)
     worker.start()
     try:
-        assert frozen.wait(timeout=3.0)
-        busy_data = client.get(f"/imports/{imp}")
+        assert frozen.wait(timeout=5.0)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            busy_data = pool.submit(client.get, f"/imports/{imp}").result(timeout=5.0)
+            busy_cur = pool.submit(client.get, "/workspace/current").result(timeout=5.0)
         assert busy_data.status_code == 503
         assert busy_data.json()["error"]["code"] == "workspace_busy"
         assert busy_data.headers.get("retry-after") == "1"
-
-        busy_cur = client.get("/workspace/current")
         assert busy_cur.status_code == 503
         assert busy_cur.json()["error"]["code"] == "workspace_busy"
     finally:
@@ -1029,3 +1057,156 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
     owner2 = client_for(app)
     assert owner2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "brand-new-password"}).status_code == 200
     assert owner2.get(f"/imports/{imp}").status_code == 200
+
+    # Also cover the `switched` branch: fresh browser verifies password + old workspace exists,
+    # then a concurrent reset rotates it before the switch completes -> must return 401 and no cookie
+    assert owner2.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
+    real_exists_strict = registry.exists_strict
+    switched_race = {"done": False}
+
+    def exists_then_reset(token: str | None) -> bool:
+        ok = real_exists_strict(token)
+        if ok and not switched_race["done"]:
+            switched_race["done"] = True
+            r = client_for(app).post(
+                "/workspace/password-reset/confirm",
+                json={"token": reset_tok2, "password": "third-password-789"},
+            )
+            assert r.status_code == 200
+        return ok
+
+    monkeypatch.setattr(registry, "exists_strict", exists_then_reset)
+    fresh_browser = client_for(app)
+    stale_switch = fresh_browser.post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "brand-new-password"},
+    )
+    assert stale_switch.status_code == 401
+    assert stale_switch.json()["error"]["code"] == "invalid_credentials"
+    assert not fresh_browser.cookies.get(COOKIE_NAME)
+
+
+def test_link_current_returns_503_when_current_workspace_restore_fails(tmp_path: Path):
+    from pricor.entrypoints.workspaces import workspace_key
+
+    class SelectiveRestoreBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_key: str | None = None
+
+        def restore(self, key: str, target: Path) -> bool:
+            if self.fail_key is not None and key == self.fail_key:
+                raise OSError("temporary restore outage")
+            return super().restore(key, target)
+
+    clock = MutableClock()
+    backup = SelectiveRestoreBackup()
+    app1 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "b1", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "b1", backup, clock=clock),
+    )
+    owner = client_for(app1)
+    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    account_imp = upload(owner).json()["id"]
+
+    anon = client_for(app1)
+    anon_token = new_workspace(anon)
+    anon_imp = upload(anon).json()["id"]
+
+    # Restart on fresh disk; fail restoring ONLY the anonymous current workspace during `link_current`
+    backup.fail_key = workspace_key(anon_token)
+    app2 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "b2", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "b2", backup, clock=clock),
+    )
+    browser = client_for(app2)
+    browser.cookies.set(COOKIE_NAME, anon_token)
+    outage = browser.post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "old-password", "resolution": "link_current"},
+    )
+    assert outage.status_code == 503
+    assert outage.json()["error"]["code"] == "workspace_unavailable"
+
+    # Original account workspace is preserved and `link_current` succeeds once restore recovers
+    backup.fail_key = None
+    verify = client_for(app2)
+    assert verify.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "old-password"}).status_code == 200
+    assert verify.get(f"/imports/{account_imp}").status_code == 200
+
+    ok_link = browser.post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "old-password", "resolution": "link_current"},
+    )
+    assert ok_link.status_code == 200
+    assert browser.get(f"/imports/{anon_imp}").status_code == 200
+
+
+def test_concurrent_restores_for_same_key_never_overlap_even_after_initial_failure(tmp_path: Path):
+    import threading
+
+    class OverlapDetectingBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self._guard = threading.Lock()
+            self.active_for_key = 0
+            self.max_overlap = 0
+            self.calls = 0
+            self.first_entered = threading.Event()
+            self.release_first = threading.Event()
+
+        def restore(self, key: str, target: Path) -> bool:
+            with self._guard:
+                self.calls += 1
+                call_num = self.calls
+                self.active_for_key += 1
+                self.max_overlap = max(self.max_overlap, self.active_for_key)
+            try:
+                if call_num == 1:
+                    self.first_entered.set()
+                    self.release_first.wait()
+                    raise OSError("first restore failed")
+                return super().restore(key, target)
+            finally:
+                with self._guard:
+                    self.active_for_key -= 1
+
+    backup = OverlapDetectingBackup()
+    reg1 = WorkspaceRegistry(tmp_path / "r1", opener(), backup)
+    token = reg1.create()
+
+    reg2 = WorkspaceRegistry(tmp_path / "r2", opener(), backup)
+
+    def acquire_once():
+        lease = reg2.acquire(token)
+        if lease is not None:
+            reg2.release(lease)
+            return True
+        return False
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        try:
+            f1 = pool.submit(acquire_once)
+            assert backup.first_entered.wait(timeout=5.0)
+            f2 = pool.submit(acquire_once)
+            f3 = pool.submit(acquire_once)
+            # Wait until both waiters have queued behind the same `_RestoreSlot`
+            for _ in range(500):
+                with reg2._cond:
+                    slot = next(iter(reg2._restoring.values()), None)
+                    if slot is not None and slot.waiters >= 3:
+                        break
+                threading.Event().wait(0.01)
+            with reg2._cond:
+                slot = next(iter(reg2._restoring.values()), None)
+                assert slot is not None and slot.waiters == 3
+        finally:
+            backup.release_first.set()
+        results = [f1.result(timeout=5.0), f2.result(timeout=5.0), f3.result(timeout=5.0)]
+
+    assert backup.max_overlap == 1
+    assert results == [False, True, True]
+    assert reg2._restoring == {}

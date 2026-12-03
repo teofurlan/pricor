@@ -682,6 +682,30 @@ class WorkspaceAccountStore:
             credential_version=_credential_version(str(row[1])),
         )
 
+    def assert_password_workspace_current(
+        self,
+        email: str,
+        token: str,
+        *,
+        expected_credential_version: str,
+    ) -> None:
+        """Verify `email` still owns `token` and its password hash matches the verified proof."""
+        normalized = normalize_email(email)
+        expected_key = _workspace_key(token)
+        with self._lock:
+            self._ensure_ready(strict=True)
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT password_hash, workspace_key FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+        if (
+            row is None
+            or _credential_version(str(row[0])) != expected_credential_version
+            or str(row[1]) != expected_key
+        ):
+            raise StaleCredentialsError("password or workspace changed concurrently")
+
     def update_password_workspace(
         self,
         email: str,
@@ -948,8 +972,19 @@ class WorkspaceAccountStore:
                         raise AccountLocalInstallError(
                             "could not install updated account store locally"
                         ) from error
-                    self._pending_path.unlink(missing_ok=True)
                     self._revoked_keys.add(current_key)
+                    try:
+                        self._pending_path.unlink(missing_ok=True)
+                    except OSError as error:
+                        self._initialized = False
+                        self._needs_reconcile = True
+                        logger.warning(
+                            "failed to remove pending account store marker after install (%s)",
+                            type(error).__name__,
+                        )
+                        raise AccountLocalInstallError(
+                            "could not clean up pending account store marker"
+                        ) from error
         return PasswordAccount(
             email=email,
             token=new_token,
