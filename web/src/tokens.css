@@ -32,7 +32,10 @@
   --radius-field: 10px;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 24px rgb(0 0 0 / 0.05);
   --ui: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --figures: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Figures: Azeret Mono, self-hosted, with tabular digits; system monospace as fallback. */
+  --figures: "Azeret Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Brand and headings: Archivo (Omnibus-Type, Buenos Aires), self-hosted; running text stays on --ui. */
+  --display: "Archivo Variable", var(--ui);
   color-scheme: light;
   font-family: var(--ui);
   /* 100% is the reader's own browser text size (16px by default); laptop screens read the UI at its natural density. */
@@ -47,7 +50,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; min-width: 320px; min-height: 100vh; overflow-x: clip; max-width: 100%; }
 p, h1, h2, h3 { margin: 0; }
-h1, h2, h3 { text-wrap: balance; }
+h1, h2, h3 { text-wrap: balance; font-family: var(--display); }
+/* The Pricor lockup: symbol plus name, sized by the surrounding font size. */
+.brand { display: inline-flex; align-items: center; gap: 0.36em; font-family: var(--display); font-weight: 760; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+.brand__symbol { width: 1.2em; height: 1.2em; flex: none; }
 p { overflow-wrap: anywhere; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }

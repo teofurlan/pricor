@@ -1,4 +1,5 @@
 import { useI18n } from "../../i18n";
+import { Logo } from "../atoms/Logo";
 
 /** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
 export type ShellView = "home" | "upload";
@@ -79,7 +80,9 @@ export function Sidebar({
   return (
     <nav className={`sidebar${collapsed ? " sidebar--collapsed" : ""}`} aria-label={t("nav.label")}>
       <div className="sidebar__head">
-        <div className="sidebar__brand">{t("app.name")}</div>
+        <div className="sidebar__brand">
+          <Logo />
+        </div>
         {onToggleCollapse && (
           <button
             type="button"

@@ -6,7 +6,7 @@
 .shell--collapsed { grid-template-columns: 4.5rem minmax(0, 1fr); }
 .sidebar { position: sticky; top: 0; height: 100vh; padding: 24px 14px; display: flex; flex-direction: column; gap: 6px; background: rgb(236 236 240 / 0.75); backdrop-filter: blur(20px) saturate(160%); border-right: 1px solid var(--rule); overflow: hidden; }
 .sidebar__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 18px 10px; }
-.sidebar__brand { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.sidebar__brand { font-size: 1.4rem; white-space: nowrap; }
 .sidebar__toggle { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--muted); cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
 .sidebar__toggle:hover { background: rgb(0 0 0 / 0.07); color: var(--ink); }
 .sidebar__nav { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }

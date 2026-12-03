@@ -1,10 +1,11 @@
 ---
+import Logo from "../../shared/Logo.astro";
 import { t } from "./text";
 ---
 
 <header class="topbar">
   <div class="topbar__inner">
-    <a class="topbar__brand" href="/" aria-label={t("landing.nav.home")}>Pricor</a>
+    <a class="topbar__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="top" /></a>
     <a class="topbar__signin" href="/app">{t("landing.nav.signIn")}</a>
   </div>
 </header>
