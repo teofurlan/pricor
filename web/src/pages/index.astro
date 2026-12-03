@@ -1,0 +1,22 @@
+---
+import Page from "../layouts/Page.astro";
+import "../styles.css";
+---
+
+<Page
+  title="Pricor: la lista del proveedor, lista para tu sistema"
+  description="Pricor lee la lista de precios de tu proveedor, te pregunta solo lo dudoso, calcula los costos con matemática exacta y te da el archivo que importa tu sistema."
+>
+  <script is:inline slot="head">
+    // Personal links used to point at the site root (`/#w=<token>`, tester links `/?g=<group>`).
+    // The app now lives at /app, so old links continue there with their query and fragment.
+    if (/^#w=/.test(location.hash) || /(^|[?&])g=/.test(location.search)) {
+      location.replace("/app" + location.search + location.hash);
+    }
+  </script>
+  <main class="landing-placeholder">
+    <h1>Pricor</h1>
+    <p>La lista del proveedor, lista para tu sistema.</p>
+    <p><a href="/app">Abrir Pricor</a></p>
+  </main>
+</Page>

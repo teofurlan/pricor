@@ -1,7 +1,8 @@
 """Serves the built React app next to the API.
 
-`npm --prefix web run build` writes the app to `src/pricor/web_dist/`. The build
-output is generated, not committed. When it is missing, `/` answers with a short
+`npm --prefix web run build` (Astro) writes the site to `src/pricor/web_dist/`: one HTML
+page per route (`index.html` is the public landing, `app/index.html` the React app) plus
+hashed assets. The build output is generated, not committed. When it is missing, `/` answers with a short
 plain-text note on how to build it and the API keeps working.
 """
 
@@ -28,28 +29,47 @@ _NOT_BUILT = (
 
 
 def install_web_app(app: FastAPI, directory: Path) -> None:
-    """Add the catch-all routes for the app shell. Call it after the API routes."""
+    """Add the catch-all routes for the site. Call it after the API routes.
+
+    A path is answered by, in order: the file itself; the page of that folder
+    (`/app` -> `app/index.html`); the page of its first segment, so client-side routes
+    inside a section keep their shell (`/app/anything` -> `app/index.html`); and finally
+    the landing page.
+    """
     root = directory.resolve()
     index = root / "index.html"
 
     @app.get("/", include_in_schema=False)
-    def shell() -> Response:
-        return _shell(index)
+    def landing() -> Response:
+        return _page(index)
 
     @app.get("/{path:path}", include_in_schema=False)
-    def asset_or_shell(path: str) -> Response:
-        if path.split("/", 1)[0] in _API_PREFIXES:
+    def asset_or_page(path: str) -> Response:
+        first = path.split("/", 1)[0]
+        if first in _API_PREFIXES:
             return JSONResponse(
                 {"error": {"code": "not_found", "message": "unknown path"}}, status_code=404
             )
-        candidate = (root / path).resolve()
-        if candidate.is_file() and candidate.is_relative_to(root):
+        candidate = _inside(root, path)
+        if candidate is not None and candidate.is_file():
+            if candidate.suffix == ".html":
+                return _page(candidate)
             return FileResponse(candidate)
-        return _shell(index)
+        for folder in (path, first):
+            page = _inside(root, folder)
+            if page is not None and (page / "index.html").is_file():
+                return _page(page / "index.html")
+        return _page(index)
 
 
-def _shell(index: Path) -> Response:
-    if not index.is_file():
+def _inside(root: Path, path: str) -> Path | None:
+    """`path` resolved under `root`, or None when it points outside the site."""
+    candidate = (root / path).resolve()
+    return candidate if candidate.is_relative_to(root) else None
+
+
+def _page(page: Path) -> Response:
+    if not page.is_file():
         return PlainTextResponse(_NOT_BUILT)
-    # The shell names hashed assets, so it must never be cached across rebuilds.
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    # Pages name hashed assets, so they must never be cached across rebuilds.
+    return FileResponse(page, headers={"Cache-Control": "no-cache"})

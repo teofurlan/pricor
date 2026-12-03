@@ -26,7 +26,7 @@ from pricor.entrypoints.workspaces import (
 from ..application.fakes import FakeClassifier
 from .test_api import ROLES, upload
 
-TOKEN = re.compile(r"/#w=([A-Za-z0-9_-]{43})$")
+TOKEN = re.compile(r"/app#w=([A-Za-z0-9_-]{43})$")
 
 
 class RecordingBackup:
@@ -105,7 +105,7 @@ def test_get_workspace_creates_one_and_returns_a_personal_link(tmp_path):
     assert response.status_code == 200
     assert set(response.json()) == {"link"}
     token = TOKEN.search(response.json()["link"]).group(1)
-    assert response.json()["link"] == f"http://testserver/#w={token}"
+    assert response.json()["link"] == f"http://testserver/app#w={token}"
     assert client.cookies.get(COOKIE_NAME) == token
 
 
@@ -128,7 +128,7 @@ def test_the_cookie_is_secure_and_the_link_https_behind_an_https_proxy(tmp_path)
     response = client_for(app).get("/workspace", headers={"X-Forwarded-Proto": "https"})
 
     assert "Secure" in response.headers["set-cookie"]
-    assert response.json()["link"].startswith("https://testserver/#w=")
+    assert response.json()["link"].startswith("https://testserver/app#w=")
 
 
 def test_the_cookie_is_secure_over_https(tmp_path):
@@ -146,7 +146,7 @@ def test_get_workspace_keeps_the_existing_workspace(tmp_path):
 
     again = client.get("/workspace")
 
-    assert again.json()["link"].endswith(f"/#w={token}")
+    assert again.json()["link"].endswith(f"/app#w={token}")
     assert len(list((tmp_path / "workspaces").glob("*.sqlite"))) == 1
 
 
@@ -164,7 +164,7 @@ def test_the_personal_link_opens_the_same_workspace_from_another_device(tmp_path
     response = claim(laptop, token)
 
     assert response.status_code == 200
-    assert response.json() == {"link": f"http://testserver/#w={token}"}
+    assert response.json() == {"link": f"http://testserver/app#w={token}"}
     assert laptop.cookies.get(COOKIE_NAME) == token
     assert COOKIE_NAME in response.headers["set-cookie"]
     assert "HttpOnly" in response.headers["set-cookie"]
@@ -278,7 +278,7 @@ def test_a_claim_over_https_sets_a_secure_cookie_and_an_https_link(tmp_path):
     response = claim(client_for(app), token, headers={"X-Forwarded-Proto": "https"})
 
     assert "Secure" in response.headers["set-cookie"]
-    assert response.json()["link"] == f"https://testserver/#w={token}"
+    assert response.json()["link"] == f"https://testserver/app#w={token}"
 
 
 def test_current_returns_the_link_for_a_valid_cookie_without_changing_the_cookie(tmp_path):
@@ -289,7 +289,7 @@ def test_current_returns_the_link_for_a_valid_cookie_without_changing_the_cookie
     response = client.get("/workspace/current")
 
     assert response.status_code == 200
-    assert response.json() == {"link": f"http://testserver/#w={token}"}
+    assert response.json() == {"link": f"http://testserver/app#w={token}"}
     assert len(list((tmp_path / "workspaces").glob("*.sqlite"))) == 1
 
 
@@ -760,7 +760,7 @@ def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_
     assert response.status_code == 200
     assert response.json() == {
         "status": "linked",
-        "link": f"http://testserver/#w={token}",
+        "link": f"http://testserver/app#w={token}",
         "account": {"email": "ada@example.com"},
     }
     # Re-signing in while already on the same workspace keeps status "linked"
@@ -772,7 +772,7 @@ def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_
     claimed = claim(other, token)
     assert claimed.status_code == 200
     assert claimed.json() == {
-        "link": f"http://testserver/#w={token}",
+        "link": f"http://testserver/app#w={token}",
         "account": {"email": "ada@example.com"},
     }
 
@@ -791,7 +791,7 @@ def test_google_sign_in_switches_automatically_from_new_or_empty_device(tmp_path
     assert switched.status_code == 200
     assert switched.json() == {
         "status": "switched",
-        "link": f"http://testserver/#w={phone_token}",
+        "link": f"http://testserver/app#w={phone_token}",
         "account": {"email": "ada@example.com"},
     }
     assert tablet.cookies.get(COOKIE_NAME) == phone_token
@@ -825,7 +825,7 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
     assert conflict.status_code == 200
     assert conflict.json() == {
         "status": "conflict",
-        "link": f"http://testserver/#w={laptop_token}",
+        "link": f"http://testserver/app#w={laptop_token}",
         "account": {"email": "ada@example.com"},
     }
     assert laptop.cookies.get(COOKIE_NAME) == laptop_token
@@ -838,7 +838,7 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
     assert use_acct.status_code == 200
     assert use_acct.json() == {
         "status": "switched",
-        "link": f"http://testserver/#w={phone_token}",
+        "link": f"http://testserver/app#w={phone_token}",
         "account": {"email": "ada@example.com"},
     }
     assert laptop.cookies.get(COOKIE_NAME) == phone_token
@@ -854,7 +854,7 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
     assert relinked.status_code == 200
     assert relinked.json() == {
         "status": "linked",
-        "link": f"http://testserver/#w={desktop_token}",
+        "link": f"http://testserver/app#w={desktop_token}",
         "account": {"email": "ada@example.com"},
     }
     assert accounts.get_by_sub("sub-ada").token == desktop_token
@@ -878,11 +878,11 @@ def test_delete_workspace_google_unlinks_and_requires_workspace(tmp_path):
     unlinked = client.delete("/workspace/google")
     assert unlinked.status_code == 200
     assert unlinked.headers["cache-control"] == "no-store"
-    assert unlinked.json() == {"link": f"http://testserver/#w={token}", "account": None}
+    assert unlinked.json() == {"link": f"http://testserver/app#w={token}", "account": None}
 
     current_after = client.get("/workspace/current")
     assert current_after.status_code == 200
-    assert current_after.json() == {"link": f"http://testserver/#w={token}"}
+    assert current_after.json() == {"link": f"http://testserver/app#w={token}"}
 
 
 def test_google_account_mapping_survives_server_restart_on_empty_disk(tmp_path):
@@ -904,7 +904,7 @@ def test_google_account_mapping_survives_server_restart_on_empty_disk(tmp_path):
     assert res.status_code == 200
     assert res.json() == {
         "status": "switched",
-        "link": f"http://testserver/#w={phone_token}",
+        "link": f"http://testserver/app#w={phone_token}",
         "account": {"email": "ada@example.com"},
     }
     assert laptop.get(f"/imports/{created}").status_code == 200

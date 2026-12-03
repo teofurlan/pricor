@@ -1,6 +1,6 @@
 """Command line entry point.
 
-    pricor                     serve on http://127.0.0.1:8000 and open the browser
+    pricor                     serve on http://127.0.0.1:8000 and open the app (/app)
     pricor --no-browser        serve only
     pricor serve --port 9000   the same options, spelled with the subcommand
 
@@ -92,7 +92,7 @@ def main(
     else:
         port = find_free_port(args.host)
 
-    url = f"http://{args.host}:{port}/"
+    url = f"http://{args.host}:{port}/app"
 
     def started() -> None:
         print(f"Pricor is running at {url}", file=sys.stderr, flush=True)

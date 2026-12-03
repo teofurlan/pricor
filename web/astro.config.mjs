@@ -1,0 +1,32 @@
+// @ts-check
+import react from "@astrojs/react";
+import { defineConfig } from "astro/config";
+
+// In development the site runs on :4321 and forwards API calls to the FastAPI
+// server (`pricor serve --no-browser`, port 8000 by default).
+const API = process.env.PRICOR_API ?? "http://127.0.0.1:8000";
+const API_PATHS = [
+  "/activity",
+  "/config",
+  "/events",
+  "/imports",
+  "/memories",
+  "/output-format",
+  "/samples",
+  "/sheets",
+  "/suppliers",
+  "/warm-up",
+  "/workspace",
+];
+
+export default defineConfig({
+  integrations: [react()],
+  // FastAPI serves this folder: `/` -> index.html, `/app` -> app/index.html (see web_app.py).
+  outDir: "../src/pricor/web_dist",
+  build: { format: "directory" },
+  vite: {
+    server: {
+      proxy: Object.fromEntries(API_PATHS.map((path) => [path, { target: API, changeOrigin: false }])),
+    },
+  },
+});

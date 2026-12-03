@@ -106,7 +106,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [workspaceAccount, setWorkspaceAccount] = useState<WorkspaceAccount | null>(null);
   const [workspaceSettled, setWorkspaceSettled] = useState(false);
   const workspaceRequested = useRef(false);
-  // The token of a personal link (`/#w=<token>`), read once and removed from the URL at once.
+  // The token of a personal link (`/app#w=<token>`), read once and removed from the URL at once.
   const [linkToken] = useState(takeLinkToken);
   useEffect(() => { pendingLinkToken = null; }, []);
   const [switchPrompt, setSwitchPrompt] = useState(false);

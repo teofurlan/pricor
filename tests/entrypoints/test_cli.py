@@ -32,7 +32,7 @@ def run(argv, recorder=None, **kwargs):
 def test_bare_command_serves_on_loopback_and_opens_the_browser():
     recorder = run([], preferred_port_is_free=lambda host, port: True)
     assert recorder.served == [("127.0.0.1", 8000)]
-    assert recorder.opened == ["http://127.0.0.1:8000/"]
+    assert recorder.opened == ["http://127.0.0.1:8000/app"]
 
 
 def test_no_browser_flag_only_serves():
@@ -57,7 +57,7 @@ def test_a_busy_default_port_falls_back_to_a_free_one():
     (host, port), = recorder.served
     assert host == "127.0.0.1"
     assert port != 8000 and port > 0
-    assert recorder.opened == [f"http://127.0.0.1:{port}/"]
+    assert recorder.opened == [f"http://127.0.0.1:{port}/app"]
 
 
 def test_an_explicit_port_is_never_replaced(capsys):
