@@ -32,7 +32,8 @@
   --radius-field: 10px;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 24px rgb(0 0 0 / 0.05);
   --ui: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --figures: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Figures: Azeret Mono, self-hosted, with tabular digits; system monospace as fallback. */
+  --figures: "Azeret Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* Brand and headings: Archivo (Omnibus-Type, Buenos Aires), self-hosted; running text stays on --ui. */
   --display: "Archivo Variable", var(--ui);
   color-scheme: light;
