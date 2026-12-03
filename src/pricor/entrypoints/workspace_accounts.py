@@ -1,13 +1,17 @@
-"""Persistent mapping between verified Google accounts and private workspaces."""
+"""Persistent mapping between Google / email-password accounts and private workspaces."""
 
+import base64
 import contextlib
 import hashlib
+import hmac
 import logging
+import secrets
 import sqlite3
 import tempfile
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from pricor.ports.workspace_backup import WorkspaceBackup
@@ -15,6 +19,20 @@ from pricor.ports.workspace_backup import WorkspaceBackup
 logger = logging.getLogger(__name__)
 
 ACCOUNT_BACKUP_KEY = "_accounts"
+
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 128
+RESET_TOKEN_TTL_SECONDS = 3600
+
+_SCRYPT_N = 2**14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
+_SCRYPT_MAXMEM = 64 * 1024 * 1024
+
+
+class AccountEmailExistsError(Exception):
+    """Raised when registering an email that already belongs to an existing account."""
 
 
 @dataclass(frozen=True)
@@ -27,17 +45,126 @@ class LinkedAccount:
     workspace_key: str
 
 
+@dataclass(frozen=True)
+class PasswordAccount:
+    """An email/password account linked to a private workspace (never carries a password hash)."""
+
+    email: str
+    token: str
+    workspace_key: str
+
+
+def normalize_email(raw: str) -> str:
+    return raw.strip().lower()
+
+
+def is_valid_email(raw: str) -> bool:
+    if not isinstance(raw, str):
+        return False
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        return False
+    email = normalize_email(raw)
+    if not email or len(email) > 254:
+        return False
+    if any(ch.isspace() for ch in email):
+        return False
+    if email.count("@") != 1:
+        return False
+    local, domain = email.split("@", 1)
+    if not local or len(local) > 64 or not domain or "." not in domain:
+        return False
+    labels = domain.split(".")
+    return all(label and not label.startswith("-") and not label.endswith("-") for label in labels)
+
+
+def hash_password(password: str, *, salt: bytes | None = None) -> str:
+    """Hash a password with stdlib `hashlib.scrypt` in a self-describing format."""
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"password must be at least {MIN_PASSWORD_LENGTH} characters")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError(f"password must be at most {MAX_PASSWORD_LENGTH} characters")
+    salt_bytes = salt if salt is not None else secrets.token_bytes(16)
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt_bytes,
+        n=_SCRYPT_N,
+        r=_SCRYPT_R,
+        p=_SCRYPT_P,
+        maxmem=_SCRYPT_MAXMEM,
+        dklen=_SCRYPT_DKLEN,
+    )
+    salt_b64 = base64.b64encode(salt_bytes).decode("ascii")
+    dk_b64 = base64.b64encode(derived).decode("ascii")
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt_b64}${dk_b64}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify `password` against an encoded `scrypt` hash in constant time."""
+    if not isinstance(password, str) or not isinstance(stored_hash, str):
+        return False
+    if len(password) > MAX_PASSWORD_LENGTH:
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 6 or parts[0] != "scrypt":
+        return False
+    try:
+        n = int(parts[1])
+        r = int(parts[2])
+        p = int(parts[3])
+        salt_bytes = base64.b64decode(parts[4].encode("ascii"), validate=True)
+        expected = base64.b64decode(parts[5].encode("ascii"), validate=True)
+    except (ValueError, TypeError):
+        return False
+    if n < 2 or r < 1 or p < 1 or not salt_bytes or not expected:
+        return False
+    try:
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt_bytes,
+            n=n,
+            r=r,
+            p=p,
+            maxmem=_SCRYPT_MAXMEM,
+            dklen=len(expected),
+        )
+    except ValueError:
+        return False
+    return hmac.compare_digest(derived, expected)
+
+
+# Precomputed dummy hash so unknown-email sign-ins spend the same scrypt work as wrong passwords.
+_DUMMY_PASSWORD_HASH = hash_password("pricor-dummy-password-for-timing-equalization", salt=b"0" * 16)
+
+
+def verify_password_constant_time(password: str, stored_hash: str | None) -> bool:
+    if stored_hash is None:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        return False
+    return verify_password(password, stored_hash)
+
+
 def _workspace_key(token: str) -> str:
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
-class WorkspaceAccountStore:
-    """Stores Google-to-workspace links in `_accounts.sqlite` and syncs them via `WorkspaceBackup`."""
+def _reset_token_hash(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
-    def __init__(self, directory: Path, backup: WorkspaceBackup) -> None:
+
+class WorkspaceAccountStore:
+    """Stores Google and email/password account links in `_accounts.sqlite` via `WorkspaceBackup`."""
+
+    def __init__(
+        self,
+        directory: Path,
+        backup: WorkspaceBackup,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self._directory = Path(directory)
         self._path = self._directory / "_accounts.sqlite"
         self._backup = backup
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._lock = threading.Lock()
         self._initialized = False
 
@@ -70,6 +197,35 @@ class WorkspaceAccountStore:
             )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_workspace_accounts_key ON workspace_accounts(workspace_key)"
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS password_accounts (
+                    email TEXT PRIMARY KEY,
+                    password_hash TEXT NOT NULL,
+                    token TEXT NOT NULL,
+                    workspace_key TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_password_accounts_key ON password_accounts(workspace_key)"
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                    token_hash TEXT PRIMARY KEY,
+                    email TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_password_reset_email ON password_reset_tokens(email)"
             )
         self._initialized = True
 
@@ -113,9 +269,66 @@ class WorkspaceAccountStore:
             return None
         return LinkedAccount(sub=row[0], email=row[1], token=row[2], workspace_key=row[3])
 
+    def get_account_email_by_workspace_key(self, key: str) -> str | None:
+        """Return the email of whichever account (password or Google) owns `key`, if any."""
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT email FROM password_accounts WHERE workspace_key = ?",
+                    (key,),
+                ).fetchone()
+                if row is not None:
+                    return str(row[0])
+                row = conn.execute(
+                    "SELECT email FROM workspace_accounts WHERE workspace_key = ?",
+                    (key,),
+                ).fetchone()
+        if row is None:
+            return None
+        return str(row[0])
+
+    def get_google_by_email(self, email: str) -> LinkedAccount | None:
+        normalized = normalize_email(email)
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT google_sub, email, token, workspace_key FROM workspace_accounts WHERE LOWER(email) = ?",
+                    (normalized,),
+                ).fetchone()
+        if row is None:
+            return None
+        return LinkedAccount(sub=row[0], email=row[1], token=row[2], workspace_key=row[3])
+
+    def get_password_by_email(self, email: str) -> PasswordAccount | None:
+        normalized = normalize_email(email)
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT email, token, workspace_key FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+        if row is None:
+            return None
+        return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
+
+    def get_password_by_workspace_key(self, key: str) -> PasswordAccount | None:
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT email, token, workspace_key FROM password_accounts WHERE workspace_key = ?",
+                    (key,),
+                ).fetchone()
+        if row is None:
+            return None
+        return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
+
     def link(self, sub: str, email: str, token: str) -> LinkedAccount:
         key = _workspace_key(token)
-        now = datetime.now(UTC).isoformat()
+        now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
@@ -138,6 +351,41 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return LinkedAccount(sub=sub, email=email, token=token, workspace_key=key)
 
+    def link_google_to_password_account(self, sub: str, email: str, token: str) -> LinkedAccount:
+        """Link a verified Google subject to the workspace of a confirmed password account."""
+        normalized = normalize_email(email)
+        key = _workspace_key(token)
+        now = self._clock().isoformat()
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                conn.execute(
+                    "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
+                    (key, sub),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO workspace_accounts (google_sub, email, token, workspace_key, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(google_sub) DO UPDATE SET
+                        email = excluded.email,
+                        token = excluded.token,
+                        workspace_key = excluded.workspace_key,
+                        updated_at = excluded.updated_at
+                    """,
+                    (sub, normalized, token, key, now),
+                )
+                conn.execute(
+                    """
+                    UPDATE password_accounts
+                    SET token = ?, workspace_key = ?, updated_at = ?
+                    WHERE email = ?
+                    """,
+                    (token, key, now, normalized),
+                )
+            self._backup_quietly()
+        return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
+
     def unlink_by_workspace_key(self, key: str) -> bool:
         with self._lock:
             self._ensure_ready()
@@ -150,3 +398,156 @@ class WorkspaceAccountStore:
             if deleted:
                 self._backup_quietly()
         return deleted
+
+    def create_password_account(self, email: str, password: str, token: str) -> PasswordAccount:
+        normalized = normalize_email(email)
+        if not is_valid_email(normalized):
+            raise ValueError("invalid email address")
+        password_hash = hash_password(password)
+        key = _workspace_key(token)
+        now = self._clock().isoformat()
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                existing_pwd = conn.execute(
+                    "SELECT 1 FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if existing_pwd is not None:
+                    raise AccountEmailExistsError("an account with this email already exists")
+
+                existing_google = conn.execute(
+                    "SELECT workspace_key FROM workspace_accounts WHERE LOWER(email) = ?",
+                    (normalized,),
+                ).fetchone()
+                if existing_google is not None and existing_google[0] != key:
+                    raise AccountEmailExistsError("an account with this email already exists")
+
+                conn.execute(
+                    """
+                    INSERT INTO password_accounts (email, password_hash, token, workspace_key, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (normalized, password_hash, token, key, now, now),
+                )
+            self._backup_quietly()
+        return PasswordAccount(email=normalized, token=token, workspace_key=key)
+
+    def authenticate_password(self, email: str, password: str) -> PasswordAccount | None:
+        normalized = normalize_email(email)
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT email, password_hash, token, workspace_key FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+        stored_hash = str(row[1]) if row is not None else None
+        if not verify_password_constant_time(password, stored_hash) or row is None:
+            return None
+        return PasswordAccount(email=str(row[0]), token=str(row[2]), workspace_key=str(row[3]))
+
+    def update_password_workspace(self, email: str, token: str) -> PasswordAccount | None:
+        """Move a password account (and any same-email Google link on its old workspace) to `token`."""
+        normalized = normalize_email(email)
+        new_key = _workspace_key(token)
+        now = self._clock().isoformat()
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                row = conn.execute(
+                    "SELECT workspace_key FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if row is None:
+                    return None
+                old_key = str(row[0])
+                conn.execute(
+                    """
+                    UPDATE password_accounts
+                    SET token = ?, workspace_key = ?, updated_at = ?
+                    WHERE email = ?
+                    """,
+                    (token, new_key, now, normalized),
+                )
+                conn.execute(
+                    """
+                    UPDATE workspace_accounts
+                    SET token = ?, workspace_key = ?, updated_at = ?
+                    WHERE workspace_key = ? AND LOWER(email) = ?
+                    """,
+                    (token, new_key, now, old_key, normalized),
+                )
+            self._backup_quietly()
+        return PasswordAccount(email=normalized, token=token, workspace_key=new_key)
+
+    def create_password_reset_token(
+        self, email: str, *, ttl_seconds: int = RESET_TOKEN_TTL_SECONDS
+    ) -> str | None:
+        """Create a single-use short-lived reset token for an existing password account, stored hashed."""
+        normalized = normalize_email(email)
+        now = self._clock()
+        expires = now + timedelta(seconds=ttl_seconds)
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = _reset_token_hash(raw_token)
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                exists = conn.execute(
+                    "SELECT 1 FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if exists is None:
+                    return None
+                conn.execute(
+                    "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
+                    (now.isoformat(), normalized),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO password_reset_tokens (token_hash, email, expires_at, used_at, created_at)
+                    VALUES (?, ?, ?, NULL, ?)
+                    """,
+                    (token_hash, normalized, expires.isoformat(), now.isoformat()),
+                )
+            self._backup_quietly()
+        return raw_token
+
+    def consume_password_reset_token(self, raw_token: str, new_password: str) -> PasswordAccount | None:
+        """Atomically verify, consume, and apply a password reset token."""
+        if not isinstance(raw_token, str) or not raw_token.strip():
+            return None
+        new_hash = hash_password(new_password)
+        token_hash = _reset_token_hash(raw_token.strip())
+        now = self._clock()
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                row = conn.execute(
+                    "SELECT email, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
+                    (token_hash,),
+                ).fetchone()
+                if row is None:
+                    return None
+                email, expires_raw, used_at = str(row[0]), str(row[1]), row[2]
+                if used_at is not None:
+                    return None
+                if datetime.fromisoformat(expires_raw) <= now:
+                    return None
+                acct = conn.execute(
+                    "SELECT token, workspace_key FROM password_accounts WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if acct is None:
+                    return None
+                now_iso = now.isoformat()
+                conn.execute(
+                    "UPDATE password_accounts SET password_hash = ?, updated_at = ? WHERE email = ?",
+                    (new_hash, now_iso, email),
+                )
+                conn.execute(
+                    "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
+                    (now_iso, email),
+                )
+            self._backup_quietly()
+        return PasswordAccount(email=email, token=str(acct[0]), workspace_key=str(acct[1]))
