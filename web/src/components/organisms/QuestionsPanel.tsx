@@ -37,6 +37,8 @@ interface Props {
   onAnswer(questionId: string, option: string): void;
   onContinue(): void;
   memories?: Memory[];
+  /** The note given with the file; quoted on suggestions that cite it. */
+  note?: string | null;
   onRemember?(questionId: string): Promise<string | null>;
   /** Asks Gemma about one question; absent when no model client is wired. */
   onAsk?(questionId: string, message: string, history: AskTurn[]): Promise<AskReply>;
@@ -62,6 +64,7 @@ export function QuestionsPanel({
   onAnswer,
   onContinue,
   memories = [],
+  note,
   onRemember,
   onAsk,
   sample,
@@ -194,6 +197,7 @@ export function QuestionsPanel({
             answer={answers[current.id]}
             onAnswer={answer}
             memories={memories}
+            note={note}
             onRemember={onRemember}
             chatSuggestion={chatSuggestions[current.id] ?? null}
           />

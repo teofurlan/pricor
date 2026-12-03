@@ -9,6 +9,7 @@ import { useCsvDelimiter } from "../lib/csvDelimiter";
 import { DownloadList } from "../components/molecules/DownloadList";
 import { NoticeList } from "../components/molecules/NoticeList";
 import { type SampleData } from "../components/molecules/SamplePreview";
+import { SaveNoteOffer } from "../components/molecules/RememberSuggestion";
 import { SheetPreview } from "../components/organisms/ApprovePanel";
 import { ColumnsTable } from "../components/organisms/ColumnsTable";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
@@ -28,6 +29,7 @@ import { UploadForm } from "../components/organisms/UploadForm";
 import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
 import { captureGroup, storedGroup } from "../lib/group";
+import { handoffExpected, takeHandoff, type Handoff } from "../lib/handoff";
 import { formatDate } from "../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalText";
 import { describeError, formatTypedValue } from "../i18n/serverText";
@@ -429,6 +431,32 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       }
     });
 
+  // A file or sample chosen on the landing page: taken once (it is deleted as it is read), then imported.
+  const handoffTried = useRef(false);
+  const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
+  startHandoffRef.current = async (handoff) => {
+    setView("upload");
+    let file = handoff.file;
+    if (!file) {
+      const sampleId = handoff.sampleId;
+      if (!sampleApi || !sampleId) return;
+      await run(async () => {
+        const listing = (await sampleApi.listSamples()).find((item) => item.id === sampleId);
+        if (!listing) throw new Error(`Unknown sample ${sampleId}`);
+        file = await sampleApi.downloadSample(listing);
+      });
+      if (!file) return;
+    }
+    await upload({ file, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) });
+  };
+  useEffect(() => {
+    if (!dataReady || handoffTried.current) return;
+    handoffTried.current = true;
+    void takeHandoff().then((handoff) => {
+      if (handoff) return startHandoffRef.current(handoff);
+    });
+  }, [dataReady]);
+
   // Several files: each one stays its own import; the queue only lives here in the client.
   const [csvDelimiter] = useCsvDelimiter();
   const combinedApi = typeof (api as Partial<CombinedExportApiClient>).downloadCombined === "function" ? (api as ApiClient & CombinedExportApiClient) : null;
@@ -592,6 +620,19 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       setStep("approve");
     });
 
+  /** Saves the note given with this file as a supplier note; the message is the error to show, or null. */
+  async function saveNote(): Promise<string | null> {
+    const note = session?.note?.trim();
+    if (!session || !memoryApi || !note) return null;
+    try {
+      const created = await memoryApi.createMemoryNote(note, session.supplier_name);
+      setMemories((known) => known.some((item) => item.id === created.id) ? known : [...known, created]);
+      return null;
+    } catch (failure) {
+      return failure instanceof Error ? failure.message : String(failure);
+    }
+  }
+
   async function rememberSuggestion(questionId: string): Promise<string | null> {
     if (!session || !memoryApi) return null;
     try {
@@ -657,7 +698,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }
 
   // Home needs the activity endpoint; without it the app is the upload flow, as before.
-  const [view, setView] = useState<ShellView>(() => (api.activity ? "home" : "upload"));
+  const [view, setView] = useState<ShellView>(() => (api.activity && !handoffExpected() ? "home" : "upload"));
   function navigate(target: ShellView) {
     if (target === "home" && api.activity) {
       setError(null);
@@ -1035,6 +1076,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                   if (latest) setStep(stepAfterColumns(latest));
                 }}
                 memories={memories}
+                note={session?.note}
                 onRemember={memoryApi ? rememberSuggestion : undefined}
                 onAsk={(questionId, message, history) => api.askQuestion(session.id, questionId, message, history)}
                 sample={sample}
@@ -1121,6 +1163,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               <div className="stack">
                 <section className="remito__done" aria-label={t("remito.downloads")}>
                   <DownloadList links={links(session.id)} />
+                  {memoryApi && session.note?.trim() && <SaveNoteOffer key={session.id} supplier={session.supplier_name} onSave={saveNote} />}
                   <div className="actions">
                     {queue &&
                       (queue.some((item) => item.status === "pending") ? (

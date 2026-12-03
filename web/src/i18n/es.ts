@@ -141,9 +141,11 @@ export const es: Record<TextKey, string> = {
   "memory.delete.confirmAction": "Confirmar eliminación",
   "memory.unavailable": "Las notas guardadas no están disponibles en este momento. Puede continuar con la importación normalmente.",
   "memory.citation": "Según sus notas guardadas:",
+  "memory.citation.note": "Según su nota:",
   "memory.deleted": "una nota que fue eliminada",
   "memory.remember": "Recordar esto",
   "memory.saved": "Guardado en notas",
+  "memory.saveNote": "Guardar esta nota para {supplier}",
 
   "trace.original": "Original",
   "trace.parse_number": "Leído como número",

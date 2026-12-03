@@ -100,4 +100,63 @@ describe("ImportWizard memory", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The recorded answer is not the suggestion.");
   });
+
+  it("quotes the note on a suggestion that cites it", async () => {
+    const citing = question({
+      suggestion: { suggested_by: "model", option: "USD", confidence: 0.6, calibrated: false, evidence: [], memory_ids: [], cites_note: true },
+    });
+    const api = fakeApi({ createImport: vi.fn().mockResolvedValue(session({ note: "Prices are in dollars", questions: [citing] })) });
+    renderWithI18n(<ImportWizard api={api} />);
+    await startImport();
+    expect(await screen.findByText("Based on your note:")).toBeInTheDocument();
+    expect(screen.getByText("Prices are in dollars")).toBeInTheDocument();
+  });
+
+  describe("saving the note at approval", () => {
+    const ready = session({ status: "ready_for_preview", note: "Prices are in dollars", questions: [] });
+    const signed = { ...ready, status: "approved" as const, approved: true };
+
+    async function sign(api: ApiClient & MemoryApiClient) {
+      renderWithI18n(<ImportWizard api={api} />);
+      await startImport();
+      await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+      await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });
+    }
+
+    it("offers it once, saves it for the supplier, then shows it saved", async () => {
+      const saved: Memory = { ...memory, id: "m2", text: "Prices are in dollars" };
+      const api = fakeApi({
+        createImport: vi.fn().mockResolvedValue(ready),
+        approve: vi.fn().mockResolvedValue(signed),
+        createMemoryNote: vi.fn().mockResolvedValue(saved),
+      });
+      await sign(api);
+      await userEvent.click(screen.getByRole("button", { name: "Save this note for Ferreteria Ejemplo" }));
+      expect(await screen.findByText("Saved to notes")).toBeInTheDocument();
+      expect(api.createMemoryNote).toHaveBeenCalledTimes(1);
+      expect(api.createMemoryNote).toHaveBeenCalledWith("Prices are in dollars", "Ferreteria Ejemplo");
+      expect(screen.queryByRole("button", { name: /Save this note/ })).toBeNull();
+    });
+
+    it("shows the server message when saving fails, and lets the user try again", async () => {
+      const api = fakeApi({
+        createImport: vi.fn().mockResolvedValue(ready),
+        approve: vi.fn().mockResolvedValue(signed),
+        createMemoryNote: vi.fn().mockRejectedValue(new ApiError(422, "invalid_memory", "The note is not valid.")),
+      });
+      await sign(api);
+      await userEvent.click(screen.getByRole("button", { name: /Save this note/ }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The note is not valid.");
+      expect(screen.getByRole("button", { name: /Save this note/ })).toBeInTheDocument();
+    });
+
+    it("is not offered when the import had no note", async () => {
+      const api = fakeApi({
+        createImport: vi.fn().mockResolvedValue({ ...ready, note: null }),
+        approve: vi.fn().mockResolvedValue({ ...signed, note: null }),
+      });
+      await sign(api);
+      expect(screen.queryByRole("button", { name: /Save this note/ })).toBeNull();
+    });
+  });
 });

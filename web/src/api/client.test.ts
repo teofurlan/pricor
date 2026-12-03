@@ -34,6 +34,21 @@ describe("api client", () => {
     expect((fetchMock.mock.calls[0][1].body as FormData).has("sheet")).toBe(false);
   });
 
+  it("sends the note trimmed, and leaves it out when blank", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ id: "s1" }, 201));
+    const api = createApiClient(fetchMock);
+    const file = new File(["a"], "a.csv");
+
+    await api.createImport({ file, supplierName: "Acme", language: "es", note: "  precios con IVA  " });
+    await api.createImport({ file, supplierName: "Acme", language: "es", note: "   " });
+    await api.createImport({ file, supplierName: "Acme", language: "es" });
+
+    const forms = fetchMock.mock.calls.map(([, init]) => init.body as FormData);
+    expect(forms[0].get("note")).toBe("precios con IVA");
+    expect(forms[1].has("note")).toBe(false);
+    expect(forms[2].has("note")).toBe(false);
+  });
+
   it("asks for a fresh import only when told to", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ id: "s1" }, 201));
     const api = createApiClient(fetchMock);
