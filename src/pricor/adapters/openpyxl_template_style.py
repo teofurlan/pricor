@@ -6,8 +6,8 @@ because column widths are invisible to a read-only load. Colours are kept only w
 resolve deterministically: RGB, indexed and theme colours (the theme is read from the
 workbook with the stdlib XML parser) with their tint applied by Excel's HLS rule; automatic
 colours and anything malformed are left unset. An Excel table over the header (a built-in style, or a custom style with its definition) and the workbook theme are kept
-as declarative data. Conditional formatting, merged cells and images are not
-captured. Everything is passed through the port's validators, nothing is evaluated.
+as declarative data, and so are allow-listed conditional formatting rules (see `_rules`). Merged
+cells and images are not captured. Everything is passed through the port's validators, nothing is evaluated.
 """
 
 import colorsys
@@ -25,6 +25,7 @@ from openpyxl.utils.cell import range_boundaries
 from pricor.ports.template_style import (
     BORDER_SIDES,
     MAX_BAND_LENGTH,
+    MAX_RULE_SCAN,
     MAX_STYLED_COLUMNS,
     MAX_TABLE_ELEMENTS,
     TemplateStyle,
@@ -247,6 +248,84 @@ def _band(worksheet: Any, palette: dict[int, str], header_row: int, columns: int
     return raw[:_band_period(validated)]
 
 
+def _points_data(cfvo: Any) -> list[dict[str, Any]]:
+    return [{"type": point.type, "value": point.val, "gte": point.gte is not False} for point in cfvo or ()]
+
+
+def _rule_data(rule: Any, palette: dict[int, str]) -> dict[str, Any] | None:
+    """A rule of an allow-listed type as raw data; the port validates every part (constants only)."""
+    data: dict[str, Any] = {"kind": rule.type, "stop_if_true": bool(rule.stopIfTrue)}
+    if rule.type == "cellIs":
+        data.update({
+            "operator": rule.operator, "operands": [str(item) for item in rule.formula or ()],
+            "format": _dxf_data(rule.dxf, palette) if rule.dxf is not None else None,
+        })
+    elif rule.type == "colorScale" and rule.colorScale is not None:
+        data.update({
+            "points": _points_data(rule.colorScale.cfvo),
+            "colors": [_resolve(color, palette) for color in rule.colorScale.color or ()],
+        })
+    elif rule.type == "dataBar" and rule.dataBar is not None:
+        data.update({
+            "points": _points_data(rule.dataBar.cfvo), "colors": [_resolve(rule.dataBar.color, palette)],
+            "show_value": rule.dataBar.showValue is not False,
+        })
+    elif rule.type == "iconSet" and rule.iconSet is not None:
+        data.update({
+            "icon_set": rule.iconSet.iconSet, "points": _points_data(rule.iconSet.cfvo),
+            "reverse": bool(rule.iconSet.reverse), "show_value": rule.iconSet.showValue is not False,
+        })
+    elif rule.type == "top10":
+        data.update({
+            "rank": rule.rank, "percent": bool(rule.percent), "bottom": bool(rule.bottom),
+            "format": _dxf_data(rule.dxf, palette) if rule.dxf is not None else None,
+        })
+    elif rule.type == "aboveAverage":
+        data.update({
+            "above": rule.aboveAverage is not False, "equal_average": bool(rule.equalAverage),
+            "std_dev": rule.stdDev, "format": _dxf_data(rule.dxf, palette) if rule.dxf is not None else None,
+        })
+    else:
+        return None  # formula, expression, containsText, timePeriod and anything else
+    return data
+
+
+def _rule_columns(sqref: Any, first_row: int, columns: int) -> list[int] | None:
+    """0-based template columns a rule covers, or None unless every range sits in template
+    columns and starts at or below the first data row."""
+    found: set[int] = set()
+    for cells in sqref.ranges:
+        if cells.min_row is None or cells.min_row < first_row or cells.min_col is None or cells.max_col is None:
+            return None
+        if cells.min_col < 1 or cells.max_col > columns:
+            return None
+        found.update(range(cells.min_col - 1, cells.max_col))
+    return sorted(found) or None
+
+
+def _rules(worksheet: Any, palette: dict[int, str], header_row: int, columns: int) -> list[dict[str, Any]]:
+    """Allow-listed conditional formatting rules over template data cells, in priority order.
+
+    Each rule is raw data targeting template column indexes (never A1 ranges); the port keeps
+    it only when every threshold is a constant. Reading is best effort and never fails the
+    upload: whatever openpyxl cannot make sense of is simply not captured.
+    """
+    found: list[tuple[int, dict[str, Any]]] = []
+    try:
+        for formatting in worksheet.conditional_formatting:
+            targets = _rule_columns(formatting.sqref, header_row + 1, columns)
+            if targets is None:
+                continue
+            for rule in formatting.rules:
+                data = _rule_data(rule, palette)
+                if data is not None:
+                    found.append((rule.priority or 0, {**data, "columns": targets}))
+    except Exception:  # noqa: BLE001 - untrusted workbook: a malformed rule part must not fail the upload
+        return []
+    found.sort(key=lambda item: item[0])  # stable: equal priorities keep their file order
+    return [data for _, data in found[:MAX_RULE_SCAN]]
+
+
 class OpenpyxlTemplateStyleReader:
     def read(self, path: Path, sheet: str, header_row: int, columns: int) -> TemplateStyle | None:
         columns = min(columns, MAX_STYLED_COLUMNS)
@@ -272,6 +351,7 @@ class OpenpyxlTemplateStyleReader:
             return template_style_from_data({
                 "columns": raw_columns, "header_height": height,
                 "table": _table(worksheet, workbook, palette, header_row, columns), "theme": workbook.loaded_theme,
+                "rules": _rules(worksheet, palette, header_row, columns),
             })
         finally:
             workbook.close()
