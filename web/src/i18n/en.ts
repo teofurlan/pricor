@@ -138,9 +138,11 @@ export const en = {
   "memory.delete.confirmAction": "Confirm delete",
   "memory.unavailable": "Saved notes are temporarily unavailable. You can continue importing normally.",
   "memory.citation": "Based on your saved notes:",
+  "memory.citation.note": "Based on your note:",
   "memory.deleted": "a note that was deleted",
   "memory.remember": "Remember this",
   "memory.saved": "Saved to notes",
+  "memory.saveNote": "Save this note for {supplier}",
 
   "trace.original": "Original",
   "trace.parse_number": "Read as number",

@@ -497,6 +497,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .badge--chat { color: var(--ink-sage); margin-left: auto; }
 .memory-citation { border-top: 1px dashed var(--muted); padding-top: 12px; font-size: 0.8125rem; }
 .memory-citation ul { padding-left: 20px; margin: 8px 0 0; }
+.memory-citation__note { display: block; margin-top: 8px; overflow-wrap: anywhere; font-style: italic; }
+.note-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .memory-saved { font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
 
 .table-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; min-width: 0; }

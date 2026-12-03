@@ -43,3 +43,31 @@ export function RememberSuggestion({ questionId, disabled = false, onRemember }:
     </div>
   );
 }
+
+/** "Save this note for <supplier>" after approval; nothing is saved without this press. */
+export function SaveNoteOffer({ supplier, onSave }: { supplier: string; onSave(): Promise<string | null> }) {
+  const { t } = useI18n();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const message = await onSave();
+    if (message) setError(message);
+    else setSaved(true);
+    setSaving(false);
+  }
+
+  return (
+    <div className="note-offer">
+      {saved ? (
+        <span className="memory-saved" role="status">{t("memory.saved")}</span>
+      ) : (
+        <Button variant="quiet" loading={saving} onClick={() => void save()}>{t("memory.saveNote", { supplier })}</Button>
+      )}
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
