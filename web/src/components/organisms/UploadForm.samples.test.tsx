@@ -95,3 +95,22 @@ describe("UploadForm sample picker", () => {
     expect(screen.queryByText("Don't have a list at hand? Try an example")).not.toBeInTheDocument();
   });
 });
+
+describe("UploadForm reading state", () => {
+  it("replaces the prompt with the file being read and takes no drops", () => {
+    const onSubmitMany = vi.fn();
+    renderWithI18n(
+      <UploadForm busy onSubmit={vi.fn()} onSubmitMany={onSubmitMany}
+        reading={{ fileName: "lista.xlsx", supplierName: "Acme", wait: "Procesando la lista…" }} />,
+      "es",
+    );
+
+    expect(screen.getByText("lista.xlsx")).toBeInTheDocument();
+    expect(screen.getByText("Acme")).toBeInTheDocument();
+    expect(screen.getByText("Leyendo el archivo…")).toBeInTheDocument();
+    expect(screen.getByText("Procesando la lista…")).toBeInTheDocument();
+    expect(screen.queryByText("Seleccionar archivo")).toBeNull();
+    expect(document.querySelector(".dropzone")).toHaveAttribute("aria-busy", "true");
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+});

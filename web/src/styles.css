@@ -1151,3 +1151,13 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .csv-delimiter__input:focus-visible + .csv-delimiter__key { outline: 2px solid var(--ink); outline-offset: 2px; }
 .download--option { justify-content: flex-end; border-bottom: 0; }
 @media (max-width: 640px) { .csv-delimiter__key { min-width: 44px; min-height: 44px; } }
+
+/* The reading variant of the dropzone: a file handed over from the landing page, already being read. */
+.dropzone--reading, .dropzone--reading:hover { cursor: default; border-style: solid; border-color: var(--rule-strong); background: var(--paper); }
+.dropzone__reading { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.dropzone__reading-file { display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; text-align: left; }
+.dropzone__reading-text { display: flex; flex-direction: column; min-width: 0; }
+.dropzone__reading-name { font: 600 0.9375rem/1.3 var(--figures); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropzone__reading-supplier { font-size: 0.8125rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropzone__reading-wait { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+@media (max-width: 640px) { .dropzone--reading { aspect-ratio: auto; } }

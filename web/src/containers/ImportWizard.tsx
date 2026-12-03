@@ -433,22 +433,30 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
 
   // A file or sample chosen on the landing page: taken once (it is deleted as it is read), then imported.
+  const [handoffReading, setHandoffReading] = useState<{ fileName: string; supplierName: string } | null>(null);
   const handoffTried = useRef(false);
   const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
   startHandoffRef.current = async (handoff) => {
     setView("upload");
-    let file = handoff.file;
-    if (!file) {
-      const sampleId = handoff.sampleId;
-      if (!sampleApi || !sampleId) return;
-      await run(async () => {
-        const listing = (await sampleApi.listSamples()).find((item) => item.id === sampleId);
-        if (!listing) throw new Error(`Unknown sample ${sampleId}`);
-        file = await sampleApi.downloadSample(listing);
-      });
-      if (!file) return;
+    // The reading state shows in the dropzone from the first moment, sample download included.
+    setHandoffReading({ fileName: handoff.file?.name ?? "", supplierName: handoff.supplierName });
+    try {
+      let file = handoff.file;
+      if (!file) {
+        const sampleId = handoff.sampleId;
+        if (!sampleApi || !sampleId) return;
+        await run(async () => {
+          const listing = (await sampleApi.listSamples()).find((item) => item.id === sampleId);
+          if (!listing) throw new Error(`Unknown sample ${sampleId}`);
+          setHandoffReading({ fileName: listing.title[language] || listing.file_name, supplierName: handoff.supplierName });
+          file = await sampleApi.downloadSample(listing);
+        });
+        if (!file) return;
+      }
+      await upload({ file, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) });
+    } finally {
+      setHandoffReading(null);
     }
-    await upload({ file, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) });
   };
   useEffect(() => {
     if (!dataReady || handoffTried.current) return;
@@ -944,7 +952,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           {queue && !queueDone && session && !session.approved && (
             <div className="actions"><Button variant="quiet" disabled={busy} onClick={skipCurrent}>{t("queue.skip")}</Button></div>
           )}
-          {busy && (
+          {busy && !handoffReading && (
             <div className="working" role="status">
               {step === "upload" ? (
                 <span>{t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working")}</span>
@@ -1029,6 +1037,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             <div className="upload-step">
               <UploadForm
                 busy={busy}
+                {...(handoffReading && { reading: { ...handoffReading, wait: t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working") } })}
                 onSubmit={upload}
                 {...(combinedApi && { onSubmitMany: startQueue })}
                 onInspectSheets={(file) => api.listSheets(file)}

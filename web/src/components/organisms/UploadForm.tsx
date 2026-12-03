@@ -34,6 +34,8 @@ interface Chosen extends QueueDraft {
 
 interface Props {
   busy: boolean;
+  /** A file handed over from the landing page is being read: the dropzone shows it instead of the prompt. */
+  reading?: { fileName: string; supplierName: string; wait: string };
   onSubmit(input: CreateImportInput): void;
   onInspectSheets?(file: File): Promise<string[]>;
   /** Several files at once: when given, files are added side by side and two or more start a queue. */
@@ -57,7 +59,7 @@ function splitName(name: string): { stem: string; extension: string } {
 
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
-export function UploadForm({ busy, onSubmit, onSubmitMany, onInspectSheets, onListSamples, onLoadSample, savedSuppliers = [] }: Props) {
+export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectSheets, onListSamples, onLoadSample, savedSuppliers = [] }: Props) {
   const { t, language: interfaceLanguage } = useI18n();
   const many = onSubmitMany !== undefined;
   const [chosen, setChosen] = useState<Chosen[]>([]);
@@ -157,7 +159,21 @@ export function UploadForm({ busy, onSubmit, onSubmitMany, onInspectSheets, onLi
         <label className="field__label" htmlFor={fileId}>
           {t("upload.file")}
         </label>
-        {chosen.length === 0 ? (
+        {chosen.length === 0 && reading ? (
+          <div className="dropzone dropzone--reading" aria-busy="true">
+            <div className="dropzone__reading">
+              <div className="dropzone__reading-file">
+                {reading.fileName && <FileMark name={reading.fileName} />}
+                <span className="dropzone__reading-text">
+                  {reading.fileName && <span className="dropzone__reading-name">{reading.fileName}</span>}
+                  <span className="dropzone__reading-supplier">{reading.supplierName}</span>
+                </span>
+              </div>
+              <TapeLoader size="normal" text={t("upload.reading")} />
+              <p className="dropzone__reading-wait">{reading.wait}</p>
+            </div>
+          </div>
+        ) : chosen.length === 0 ? (
           <div className={`dropzone${dragOver ? " dropzone--active" : ""}`} onClick={pick} {...dropTarget}>
             <input
               id={fileId}
@@ -300,7 +316,7 @@ export function UploadForm({ busy, onSubmit, onSubmitMany, onInspectSheets, onLi
         </div>
       </details>
       <Button type="submit" variant="primary" disabled={!ready || busy} className={busy ? "button--busy" : undefined}>
-        {busy ? <TapeLoader size="normal" text={t("upload.reading")} /> : t("upload.start")}
+        {busy && !reading ? <TapeLoader size="normal" text={t("upload.reading")} /> : t("upload.start")}
       </Button>
     </form>
     </div>
