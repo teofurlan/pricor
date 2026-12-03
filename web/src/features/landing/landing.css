@@ -29,25 +29,26 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .hero__title { max-width: 13em; margin: 0 auto; font-size: clamp(2.375rem, 5.6vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 700; }
 .hero__lead { max-width: 40ch; margin: 20px auto 0; color: var(--muted); font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; }
 
-.composer { max-width: 760px; margin: clamp(32px, 5vw, 48px) auto 0; padding: 12px; background: var(--paper); border-radius: 24px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.07); text-align: left; }
-.composer__choose { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 18px 18px 18px 20px; border: 1.5px solid var(--rule); border-radius: 16px; color: var(--ink); text-decoration: none; transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 160ms var(--ease-out); }
+.composer { max-width: 1040px; margin: clamp(32px, 5vw, 48px) auto 0; padding: 16px; background: var(--paper); border-radius: 24px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.07); text-align: left; }
+.composer__choose { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 30px 28px 30px 30px; border: 1.5px solid var(--rule); border-radius: 18px; color: var(--ink); text-decoration: none; transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 160ms var(--ease-out); }
 .composer__choose:hover { border-color: var(--accent); background: var(--accent-soft); text-decoration: none; }
 .composer__choose:hover .cta { background: var(--accent-hover); }
 .composer__choose:active { transform: scale(0.99); }
 .composer__file { display: grid; place-items: center; padding-left: 4px; color: var(--accent); }
 .composer__text { display: grid; gap: 2px; min-width: 0; }
-.composer__label { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.01em; }
-.composer__formats { color: var(--muted); font-size: 0.9375rem; }
-.composer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 10px 4px; font-size: 0.9375rem; }
+.composer__label { font-size: 1.25rem; font-weight: 650; letter-spacing: -0.01em; }
+.composer__formats { color: var(--muted); font-size: 1rem; }
+.composer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px 12px 6px; font-size: 0.9375rem; }
 .composer__note { color: var(--muted); }
 
 
-/* Ember glow: warm light behind the real app in the hero. */
-/* Ember ribbon: one blurred wave down the whole light page at two thirds of the width,
-   drifting slowly downwards. The dark and ember bands have their own ground and cover it. */
+/* Ember ribbon: one blurred wave fixed to the screen at two thirds of the width, seen through
+   every light part of the page and covered by the dark and ember bands. It drifts slowly, and
+   holds still while the mapping section is pinned (mapping.ts sets .is-pinned). */
 .landing { position: relative; isolation: isolate; overflow-x: clip; }
-.landing__ember { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
-.landing__ember::before { content: ""; position: absolute; top: -600px; bottom: 0; left: calc(66.667% - 130px); width: 260px; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22600%22 viewBox=%220 0 260 600%22%3E%3Cpath d=%22M130 0 C190 100 190 200 130 300 C70 400 70 500 130 600%22 fill=%22none%22 stroke=%22%23f0532a%22 stroke-opacity=%22.28%22 stroke-width=%22120%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M130 0 C190 100 190 200 130 300 C70 400 70 500 130 600%22 fill=%22none%22 stroke=%22%23ff8a3d%22 stroke-opacity=%22.6%22 stroke-width=%2246%22 stroke-linecap=%22round%22/%3E%3C/svg%3E") center top / 260px 600px repeat-y; filter: blur(26px); opacity: 0.85; will-change: transform; animation: ember-drift 48s linear infinite; }
+.landing__ember { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.landing__ember::before { content: ""; position: absolute; top: -600px; bottom: 0; left: calc(66.667% - 190px); width: 380px; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22380%22 height=%22600%22 viewBox=%220 0 380 600%22%3E%3Cpath d=%22M190 0 C262 100 262 200 190 300 C118 400 118 500 190 600%22 fill=%22none%22 stroke=%22%23f0532a%22 stroke-opacity=%22.26%22 stroke-width=%22190%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M190 0 C262 100 262 200 190 300 C118 400 118 500 190 600%22 fill=%22none%22 stroke=%22%23ff8a3d%22 stroke-opacity=%22.5%22 stroke-width=%2296%22 stroke-linecap=%22round%22/%3E%3C/svg%3E") center top / 380px 600px repeat-y; filter: blur(48px); opacity: 0.9; will-change: transform; animation: ember-drift 48s linear infinite; }
+.landing.is-pinned .landing__ember::before { animation-play-state: paused; }
 @keyframes ember-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 600px, 0); } }
 @media (prefers-reduced-motion: reduce) { .landing__ember::before { animation: none; } }
 

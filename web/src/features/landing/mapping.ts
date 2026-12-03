@@ -87,9 +87,13 @@ export function initMapping(section: HTMLElement): void {
   let frame = 0;
   let shown = -1;
 
+  const page = section.closest<HTMLElement>(".landing");
+
   function render(): void {
     frame = 0;
     const box = section.getBoundingClientRect();
+    // While the stage is pinned, the page's moving decoration holds still with it.
+    page?.classList.toggle("is-pinned", live.matches && box.top <= 0 && box.bottom >= window.innerHeight);
     const step = stepFor(scrollProgress(box.top, box.height, window.innerHeight), steps);
     if (step === shown) return;
     shown = step;
@@ -108,6 +112,7 @@ export function initMapping(section: HTMLElement): void {
       window.addEventListener("scroll", onScroll, { passive: true });
       window.addEventListener("resize", onScroll, { passive: true });
     } else {
+      page?.classList.remove("is-pinned");
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     }
