@@ -1,0 +1,31 @@
+---
+import { SYMBOL_STEM, SYMBOL_STEM_WIDTH, SYMBOL_STRANDS, SYMBOL_STRAND_WIDTH, SYMBOL_TONES, SYMBOL_VIEWBOX, type SymbolTone } from "./brand";
+
+interface Props {
+  /** Unique on the page: names the symbol's gradient. */
+  id: string;
+  tone?: SymbolTone;
+  class?: string;
+}
+
+const { id, tone = "light", class: className } = Astro.props;
+const colors = SYMBOL_TONES[tone];
+const gradient = `brand-${id}`;
+---
+
+<span class:list={["brand", className]}>
+  <svg class="brand__symbol" viewBox={SYMBOL_VIEWBOX} aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="20">
+        <stop offset="0" stop-color={colors.from} />
+        <stop offset="0.55" stop-color={colors.from} />
+        <stop offset="1" stop-color={colors.to} />
+      </linearGradient>
+    </defs>
+    <g fill="none" stroke-linecap="round">
+      {SYMBOL_STRANDS.map((d) => <path d={d} stroke={`url(#${gradient})`} stroke-width={SYMBOL_STRAND_WIDTH} />)}
+      <path d={SYMBOL_STEM} stroke={colors.stem} stroke-width={SYMBOL_STEM_WIDTH} />
+    </g>
+  </svg>
+  <span class="brand__name">Pricor</span>
+</span>
