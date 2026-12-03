@@ -204,7 +204,7 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
   .map__result-total { min-width: 0; text-align: left; flex-basis: 100%; }
   .tree__wires { display: none; }
   .tree__sources { grid-template-columns: minmax(0, 1fr); }
-  .tree__head, .tree__value { padding: 8px 6px; font-size: 0.6875rem; overflow-wrap: normal; }
+  .tree__head, .tree__value { padding: 8px 6px; font-size: 0.6875rem; overflow-wrap: anywhere; }
   .tree__value--text, .tree__list--to .tree__head { font-size: 0.8125rem; }
   .tree .tree__gap { height: auto; display: grid; gap: 10px; padding: 18px 0; }
   .tree .tree__ask { position: static; transform: none; max-width: none; width: auto; }

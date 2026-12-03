@@ -110,9 +110,12 @@ def test_hosted_app_enforces_rate_limit_end_to_end_and_allows_opting_out(tmp_pat
     assert limited.status_code == 429
     assert limited.json()["error"]["code"] == "rate_limited"
 
-    # Public warm-up endpoint uses heavy bucket (limit 1).
-    assert client.post("/warm-up").status_code == 200
+    # Warm-up shares the general bucket (already used up above), never the heavy one.
     assert client.post("/warm-up").status_code == 429
+
+    # Heavy operations keep their own bucket (limit 1).
+    assert client.get("/workspace").status_code == 200
+    assert client.get("/workspace").status_code == 429
 
     # Opting out via PRICOR_RATE_LIMIT_RPM=0 removes the limit.
     disabled = TestClient(

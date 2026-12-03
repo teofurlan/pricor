@@ -29,7 +29,9 @@ Bucket = Literal["heavy", "general"]
 _RATE_LIMITED_PREFIXES = frozenset(
     {"imports", "output-format", "sheets", "memories", "workspace", "events", "warm-up"}
 )
-_HEAVY_POST_ROOTS = frozenset({"output-format", "sheets", "memories", "warm-up"})
+# `warm-up` stays in the general bucket: the model load runs once per process and the request
+# waits without a worker, so a landing visit never spends the allowance imports depend on.
+_HEAVY_POST_ROOTS = frozenset({"output-format", "sheets", "memories"})
 
 
 @dataclass(frozen=True)

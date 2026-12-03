@@ -4,6 +4,8 @@
  * /app does not wait for either.
  */
 
+import { requestWarmUp } from "../../api/warmUp";
+
 const APP_PATH = "/app";
 
 /** Every built asset (`/_astro/...`) the app page references: scripts, islands and styles. */
@@ -37,7 +39,7 @@ function savesData(): boolean {
 export function preloadApp(): void {
   // The server only gets CPU for the model load while a request is open; keepalive lets the
   // request outlive a quick click into the app.
-  void fetch("/warm-up", { method: "POST", keepalive: true }).catch(() => undefined);
+  void requestWarmUp(undefined, "", { keepalive: true });
   if (savesData()) return;
   whenIdle(() => {
     void fetch(APP_PATH, { credentials: "same-origin" })

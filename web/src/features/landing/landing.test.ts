@@ -1,4 +1,4 @@
-import { appAssetUrls } from "./preload";
+import { appAssetUrls, preloadApp } from "./preload";
 import { pointOnWire, scrollProgress, stepFor, wirePath } from "./mapping";
 
 describe("appAssetUrls", () => {
@@ -57,5 +57,18 @@ describe("pointOnWire", () => {
 
   it("crosses the middle halfway down", () => {
     expect(pointOnWire(a, b, 0.5)).toEqual({ x: 50, y: 100 });
+  });
+});
+
+describe("preloadApp", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks the server to warm up at once, with a request that survives leaving the page", () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    preloadApp();
+
+    expect(fetchMock).toHaveBeenCalledWith("/warm-up", { method: "POST", keepalive: true });
   });
 });
