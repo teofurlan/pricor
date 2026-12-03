@@ -77,7 +77,15 @@ def classify_request(method: str, path: str) -> Bucket | None:
             return "heavy"
         if first in _HEAVY_POST_ROOTS and len(segments) == 1:
             return "heavy"
-        if segments in (["workspace", "claim"], ["workspace", "google"]):
+        if segments in (
+            ["workspace", "claim"],
+            ["workspace", "google"],
+            ["workspace", "sign-up"],
+            ["workspace", "sign-in"],
+            ["workspace", "sign-out"],
+            ["workspace", "password-reset"],
+            ["workspace", "password-reset", "confirm"],
+        ):
             return "heavy"
     elif verb == "DELETE" and segments == ["workspace", "google"]:
         return "heavy"

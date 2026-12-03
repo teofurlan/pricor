@@ -28,6 +28,15 @@ Environment variables:
                            (default 16)
     PRICOR_GOOGLE_CLIENT_ID OAuth client ID for optional "Continue with Google" workspace linking
                            (default: off)
+    PRICOR_SMTP_HOST       SMTP server host for password reset emails (default: unset, logs link)
+    PRICOR_SMTP_PORT       SMTP port (default 587)
+    PRICOR_SMTP_FROM       From address for password reset emails (required with PRICOR_SMTP_HOST)
+    PRICOR_SMTP_USER       SMTP username (optional)
+    PRICOR_SMTP_PASSWORD   SMTP password (optional)
+    PRICOR_SMTP_TLS        starttls | ssl | none (default starttls)
+    PRICOR_SMTP_TIMEOUT    seconds per SMTP connection (default 10)
+    PRICOR_PUBLIC_URL      canonical public origin for password reset links (required when
+                           PRICOR_SMTP_HOST is set; default: request host locally)
     PRICOR_RATE_LIMIT_RPM  per-IP requests/min for general API and public endpoints
                            (default 120 in hosted mode, 0 = off locally)
     PRICOR_RATE_LIMIT_HEAVY_RPM per-IP requests/min for model/upload/warm-up/workspace creation
@@ -38,11 +47,15 @@ Environment variables:
 Run with: uv run uvicorn pricor.entrypoints.wiring:app_from_env --factory
 """
 
+import ipaddress
 import logging
+import math
 import os
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp
 
@@ -62,6 +75,12 @@ from pricor.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.adapters.google_auth import GoogleOidcVerifier
+from pricor.adapters.password_reset_mailer import (
+    LogPasswordResetMailer,
+    SmtpConfig,
+    SmtpPasswordResetMailer,
+    SmtpTlsMode,
+)
 from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
 from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
@@ -436,6 +455,100 @@ def google_client_id_from_env(env: Mapping[str, str]) -> str | None:
     return value or None
 
 
+_PUBLIC_HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _is_valid_public_hostname(hostname: str) -> bool:
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        pass
+    lowered = hostname.lower()
+    if not lowered or len(lowered) > 253 or lowered.endswith("."):
+        return False
+    labels = lowered.split(".")
+    if labels[-1].isdigit():
+        return False
+    return all(_PUBLIC_HOST_LABEL.fullmatch(label) is not None for label in labels)
+
+
+def public_url_from_env(env: Mapping[str, str]) -> str | None:
+    raw = env.get("PRICOR_PUBLIC_URL", "").strip()
+    if not raw:
+        return None
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError("PRICOR_PUBLIC_URL must not contain whitespace or control characters")
+    parsed = urlsplit(raw)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("PRICOR_PUBLIC_URL must start with http:// or https://")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("PRICOR_PUBLIC_URL must not include credentials")
+    if not parsed.hostname or not _is_valid_public_hostname(parsed.hostname):
+        raise ValueError("PRICOR_PUBLIC_URL must include a valid host name")
+    if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise ValueError("PRICOR_PUBLIC_URL must be an origin without path, query, or fragment")
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("PRICOR_PUBLIC_URL has an invalid port") from error
+    host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+    netloc = f"{host}:{port}" if port is not None else host
+    return f"{parsed.scheme}://{netloc}"
+
+
+def _smtp_tls_from_env(env: Mapping[str, str]) -> SmtpTlsMode:
+    raw = env.get("PRICOR_SMTP_TLS", "").strip().lower()
+    if not raw or raw in ("starttls", "1", "true", "yes"):
+        return "starttls"
+    if raw == "ssl":
+        return "ssl"
+    if raw in ("none", "0", "false", "no"):
+        return "none"
+    raise ValueError("PRICOR_SMTP_TLS must be 'starttls', 'ssl', or 'none'")
+
+
+def password_reset_mailer_from_env(
+    env: Mapping[str, str],
+) -> LogPasswordResetMailer | SmtpPasswordResetMailer:
+    host = env.get("PRICOR_SMTP_HOST", "").strip()
+    if not host:
+        return LogPasswordResetMailer()
+    from_address = env.get("PRICOR_SMTP_FROM", "").strip()
+    if not from_address:
+        raise ValueError("PRICOR_SMTP_FROM is required when PRICOR_SMTP_HOST is set")
+    port_raw = env.get("PRICOR_SMTP_PORT", "").strip()
+    if port_raw:
+        try:
+            port = int(port_raw)
+        except ValueError as error:
+            raise ValueError("PRICOR_SMTP_PORT must be a whole number between 1 and 65535") from error
+    else:
+        port = 587
+    timeout_raw = env.get("PRICOR_SMTP_TIMEOUT", "").strip()
+    if timeout_raw:
+        try:
+            timeout = float(timeout_raw)
+        except ValueError as error:
+            raise ValueError("PRICOR_SMTP_TIMEOUT must be a finite positive number of seconds") from error
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("PRICOR_SMTP_TIMEOUT must be a finite positive number of seconds")
+    else:
+        timeout = 10.0
+    username = env.get("PRICOR_SMTP_USER", "").strip() or None
+    password = env.get("PRICOR_SMTP_PASSWORD") or None
+    config = SmtpConfig(
+        host=host,
+        from_address=from_address,
+        port=port,
+        username=username,
+        password=password,
+        tls=_smtp_tls_from_env(env),
+        timeout=timeout,
+    )
+    return SmtpPasswordResetMailer(config)
+
+
 def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
     """Hosted demo: a private database per visitor, the models built once and shared."""
     shared = shared_services_from_env(env)
@@ -449,8 +562,15 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         directory, open_workspace, backup, workspaces_max_open_from_env(env)
     )
     google_client_id = google_client_id_from_env(env)
-    accounts = WorkspaceAccountStore(directory, backup) if google_client_id else None
+    accounts = WorkspaceAccountStore(directory, backup)
     google_verifier = GoogleOidcVerifier(google_client_id) if google_client_id else None
+    mailer = password_reset_mailer_from_env(env)
+    public_url = public_url_from_env(env)
+    if isinstance(mailer, SmtpPasswordResetMailer):
+        if public_url is None:
+            raise ValueError("PRICOR_PUBLIC_URL is required when PRICOR_SMTP_HOST is set")
+        if not public_url.startswith("https://"):
+            raise ValueError("PRICOR_PUBLIC_URL must use https:// when PRICOR_SMTP_HOST is set")
     public = ApiDependencies(
         ImportFirstTime(FileSpreadsheetReader(), InMemoryImportSessionRepository(), []),
         web_dist=DEFAULT_WEB_DIST,
@@ -459,7 +579,14 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         warm_up=shared.warm_up,
         google_client_id=google_client_id,
     )
-    return create_workspace_app(public, registry, accounts=accounts, google_verifier=google_verifier)
+    return create_workspace_app(
+        public,
+        registry,
+        accounts=accounts,
+        google_verifier=google_verifier,
+        mailer=mailer,
+        public_url=public_url,
+    )
 
 
 def _parse_int_env(env: Mapping[str, str], name: str, *, minimum: int, label: str) -> int | None:

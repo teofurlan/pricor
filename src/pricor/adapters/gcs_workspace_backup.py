@@ -72,3 +72,10 @@ class GcsWorkspaceBackup(WorkspaceBackup):
         except Exception:
             tmp_path.unlink(missing_ok=True)
             raise
+
+    def delete(self, key: str) -> None:
+        client = self._get_client()
+        bucket = client.bucket(self._bucket_name)
+        blob = bucket.blob(self._blob_name(key))
+        if blob.exists():
+            blob.delete()

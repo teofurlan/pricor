@@ -1,0 +1,12 @@
+---
+import { AuthIsland } from "../features/auth";
+import { tStatic } from "../i18n/static";
+import Page from "../layouts/Page.astro";
+import "../tokens.css";
+import "../features/auth/auth.css";
+---
+
+<Page title={tStatic("auth.meta.title")} description={tStatic("auth.meta.description")}>
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <AuthIsland client:only="react" />
+</Page>

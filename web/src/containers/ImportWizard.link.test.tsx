@@ -353,4 +353,20 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
     expect(screen.getByRole("button", { name: "Guardar el espacio actual en mi cuenta" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
   });
+
+  it("does not mark the workspace linked when Google sign-in requires password confirmation", async () => {
+    installGooglePrompt("cred-pwd");
+    const googleSignIn = vi.fn().mockResolvedValue({
+      status: "password_required",
+      account: { email: "ada@example.com" },
+    });
+    const client = api(GOOGLE_CONFIG, { googleSignIn });
+    mount(client, "es");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("ada@example.com");
+    expect(alert.querySelector('a[href="/ingresar"]')).toBeInTheDocument();
+    expect(screen.queryByText(/ada@example\.com.*guardad/i)).not.toBeInTheDocument();
+  });
 });

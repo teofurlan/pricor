@@ -8,6 +8,7 @@ import type {
   OutputSource,
   AskReply,
   AskTurn,
+  AuthWorkspaceReply,
   CreateImportInput,
   ExportFormat,
   PreviewFilter,
@@ -101,8 +102,21 @@ export interface WorkspaceApiClient {
   currentWorkspace(): Promise<WorkspaceInfo | null>;
   /** Switch this browser to the workspace of a personal link's token (sets the cookie). */
   claimWorkspace(token: string): Promise<WorkspaceInfo>;
-  googleSignIn?(credential: string, resolution?: GoogleResolution): Promise<GoogleWorkspaceReply>;
+  googleSignIn?(
+    credential: string,
+    resolution?: GoogleResolution,
+    password?: string,
+  ): Promise<GoogleWorkspaceReply>;
   unlinkGoogleAccount?(): Promise<WorkspaceInfo>;
+  signUp?(email: string, password: string): Promise<AuthWorkspaceReply>;
+  signIn?(
+    email: string,
+    password: string,
+    resolution?: GoogleResolution,
+  ): Promise<AuthWorkspaceReply>;
+  signOut?(): Promise<{ status: "signed_out" }>;
+  requestPasswordReset?(email: string): Promise<{ status: "sent" }>;
+  confirmPasswordReset?(token: string, password: string): Promise<{ status: "reset" }>;
 }
 
 export interface MemoryApiClient {
@@ -279,9 +293,31 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       }
     },
     claimWorkspace: (token) => call<WorkspaceInfo>("/workspace/claim", json("POST", { token })),
-    googleSignIn: (credential, resolution = "auto") =>
-      call<GoogleWorkspaceReply>("/workspace/google", json("POST", { credential, resolution })),
+    googleSignIn: (credential, resolution = "auto", password) =>
+      call<GoogleWorkspaceReply>(
+        "/workspace/google",
+        json("POST", {
+          credential,
+          resolution,
+          ...(password !== undefined ? { password } : {}),
+        }),
+      ),
     unlinkGoogleAccount: () => call<WorkspaceInfo>("/workspace/google", { method: "DELETE" }),
+    signUp: (email, password) =>
+      call<AuthWorkspaceReply>("/workspace/sign-up", json("POST", { email, password })),
+    signIn: (email, password, resolution = "auto") =>
+      call<AuthWorkspaceReply>(
+        "/workspace/sign-in",
+        json("POST", { email, password, resolution }),
+      ),
+    signOut: () => call<{ status: "signed_out" }>("/workspace/sign-out", json("POST", {})),
+    requestPasswordReset: (email) =>
+      call<{ status: "sent" }>("/workspace/password-reset", json("POST", { email })),
+    confirmPasswordReset: (token, password) =>
+      call<{ status: "reset" }>(
+        "/workspace/password-reset/confirm",
+        json("POST", { token, password }),
+      ),
     async downloadCombined(sessionIds, format, kind, delimiter) {
       let response: Response;
       try {
