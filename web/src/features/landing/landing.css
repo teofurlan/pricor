@@ -46,9 +46,6 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .hero__ember { position: absolute; z-index: -1; top: -80px; bottom: -40px; left: calc(50% + 16.667vw); width: clamp(220px, 26vw, 380px); transform: translateX(-50%); pointer-events: none; }
 .hero__ember svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hero__ember-glow { filter: blur(28px); opacity: 0.75; }
-.hero__ember-core path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ember-draw 1800ms var(--ease-out) 200ms forwards; }
-@keyframes ember-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .hero__ember-core path { animation: none; stroke-dashoffset: 0; } }
 
 /* Real screenshots of the app: a white frame lifted off the ground. */
 .frame { margin: 0; padding: clamp(6px, 0.8vw, 10px); background: #e3e3e8; border-radius: clamp(16px, 2vw, 24px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px rgb(0 0 0 / 0.04), 0 28px 70px rgb(0 0 0 / 0.14); }
