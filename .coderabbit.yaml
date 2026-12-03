@@ -18,7 +18,10 @@ reviews:
         Hexagonal architecture; dependencies point inward:
         application -> domain, ports; ports -> domain; adapters -> domain, ports.
         Only `entrypoints/wiring.py` picks concrete adapters. Flag imports that
-        break these rules (they are enforced by `tests/test_layering.py`).
+        break these rules. `tests/test_layering.py` only checks absolute imports
+        in top-level modules of domain, ports, application and adapters; it
+        misses relative imports, modules in subfolders and `entrypoints`, so
+        review those cases by hand.
         New feature code uses feature-specific module names so it can move into
         vertical slices (importing, export, price_report, memory, shared) later.
     - path: "web/src/**"
