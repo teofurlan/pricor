@@ -30,9 +30,18 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from pricor.adapters.password_reset_mailer import LogPasswordResetMailer
 from pricor.entrypoints.api import ApiDependencies, create_app
-from pricor.entrypoints.workspace_accounts import WorkspaceAccountStore
+from pricor.entrypoints.workspace_accounts import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    AccountEmailExistsError,
+    WorkspaceAccountStore,
+    is_valid_email,
+    normalize_email,
+)
 from pricor.ports.google_auth import GoogleTokenVerifier, InvalidGoogleTokenError
+from pricor.ports.password_reset_mailer import PasswordResetDeliveryError, PasswordResetMailer
 from pricor.ports.workspace_backup import WorkspaceBackup
 
 logger = logging.getLogger(__name__)
@@ -43,7 +52,9 @@ DEFAULT_MAX_OPEN = 16
 # First path segments that hold a visitor's data; everything else is public.
 WORKSPACE_PREFIXES = frozenset({"imports", "memories", "output-format", "sheets", "suppliers"})
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
+_SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
+_RESOLUTIONS = ("auto", "use_account", "link_current")
 
 
 @dataclass(frozen=True)
@@ -273,6 +284,17 @@ def _with_cookie(response: Response, token: str, request: Request) -> Response:
     return response
 
 
+def _clear_cookie(response: Response, request: Request) -> Response:
+    response.delete_cookie(
+        COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_scheme(request) == "https",
+    )
+    return response
+
+
 def _not_found() -> JSONResponse:
     return JSONResponse(
         {"error": {"code": "workspace_not_found", "message": "this workspace link does not exist"}},
@@ -314,6 +336,14 @@ def _link(request: Request, token: str) -> str:
     return f"{_scheme(request)}://{host}/app#w={token}"
 
 
+def _reset_link(request: Request, raw_token: str, public_url: str | None) -> str:
+    if public_url:
+        return f"{public_url.rstrip('/')}/ingresar?reset={raw_token}"
+    raw_host = (request.headers.get("host") or "").strip()
+    host = raw_host if raw_host and _SAFE_HOST.fullmatch(raw_host) else request.url.netloc
+    return f"{_scheme(request)}://{host}/ingresar?reset={raw_token}"
+
+
 def _is_json(request: Request) -> bool:
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     return media_type == "application/json"
@@ -323,15 +353,115 @@ def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status_code)
 
 
+def _invalid_credentials() -> JSONResponse:
+    return _error_response(401, "invalid_credentials", "invalid email or password")
+
+
+async def _read_json_object(request: Request) -> tuple[dict[str, Any] | None, JSONResponse | None]:
+    if not _is_json(request):
+        return None, _no_store(_unsupported_media_type())
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        return None, _no_store(_error_response(422, "invalid_input", "expected a JSON object"))
+    return body, None
+
+
+def _validate_new_password(password: Any) -> str | None:
+    if not isinstance(password, str):
+        return "password must be a string"
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"password must be at least {MIN_PASSWORD_LENGTH} characters"
+    if len(password) > MAX_PASSWORD_LENGTH:
+        return f"password must be at most {MAX_PASSWORD_LENGTH} characters"
+    return None
+
+
 def _workspace_body(
     request: Request, token: str, accounts: WorkspaceAccountStore | None
 ) -> dict[str, Any]:
     body: dict[str, Any] = {"link": _link(request, token)}
     if accounts is not None:
-        linked = accounts.get_by_workspace_key(workspace_key(token))
-        if linked is not None:
-            body["account"] = {"email": linked.email}
+        email = accounts.get_account_email_by_workspace_key(workspace_key(token))
+        if email is not None:
+            body["account"] = {"email": email}
     return body
+
+
+async def _resolve_workspace_signin(
+    request: Request,
+    registry: WorkspaceRegistry,
+    accounts: WorkspaceAccountStore,
+    *,
+    account_token: str | None,
+    account_email: str,
+    resolution: str,
+    on_link: Callable[[str], None],
+    on_switch: Callable[[str], None] | None = None,
+) -> Response:
+    current_token = request.cookies.get(COOKIE_NAME)
+    has_current = await run_in_threadpool(registry.exists, current_token)
+    current_owned_by_other = False
+    if has_current and current_token is not None:
+        current_owner = await run_in_threadpool(
+            accounts.get_account_email_by_workspace_key, workspace_key(current_token)
+        )
+        current_owned_by_other = (
+            current_owner is not None
+            and normalize_email(current_owner) != normalize_email(account_email)
+        )
+
+    if account_token is None or account_token == current_token or resolution == "link_current":
+        if resolution == "link_current" and has_current and current_owned_by_other:
+            return _no_store(
+                _error_response(
+                    409,
+                    "workspace_already_linked",
+                    "current workspace already belongs to another account",
+                )
+            )
+        if not has_current or current_owned_by_other:
+            current_token = await run_in_threadpool(registry.create)
+        assert current_token is not None
+        await run_in_threadpool(on_link, current_token)
+        response = JSONResponse(
+            {
+                "status": "linked",
+                "link": _link(request, current_token),
+                "account": {"email": account_email},
+            }
+        )
+        return _no_store(_with_cookie(response, current_token, request))
+
+    if (
+        resolution == "use_account"
+        or not has_current
+        or current_owned_by_other
+        or await run_in_threadpool(registry.is_empty, current_token)
+    ):
+        if on_switch is not None:
+            await run_in_threadpool(on_switch, account_token)
+        response = JSONResponse(
+            {
+                "status": "switched",
+                "link": _link(request, account_token),
+                "account": {"email": account_email},
+            }
+        )
+        return _no_store(_with_cookie(response, account_token, request))
+
+    assert current_token is not None
+    return _no_store(
+        JSONResponse(
+            {
+                "status": "conflict",
+                "link": _link(request, current_token),
+                "account": {"email": account_email},
+            }
+        )
+    )
 
 
 def install_workspace_routes(
@@ -339,6 +469,8 @@ def install_workspace_routes(
     registry: WorkspaceRegistry,
     accounts: WorkspaceAccountStore | None = None,
     google_verifier: GoogleTokenVerifier | None = None,
+    mailer: PasswordResetMailer | None = None,
+    public_url: str | None = None,
 ) -> None:
     @app.get("/workspace")
     def workspace(request: Request) -> Response:
@@ -373,6 +505,180 @@ def install_workspace_routes(
         response = JSONResponse(payload)
         return _no_store(_with_cookie(response, token, request))
 
+    @app.post("/workspace/sign-up")
+    async def sign_up(request: Request) -> Response:
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        if accounts is None:
+            return _no_store(
+                _error_response(404, "auth_unavailable", "accounts are not enabled on this server")
+            )
+        email_raw = body.get("email")
+        if not isinstance(email_raw, str) or not is_valid_email(email_raw):
+            return _no_store(_error_response(422, "invalid_input", "valid email is required"))
+        pwd_error = _validate_new_password(body.get("password"))
+        if pwd_error is not None:
+            return _no_store(_error_response(422, "invalid_input", pwd_error))
+        password = str(body["password"])
+        normalized = normalize_email(email_raw)
+
+        current_token = request.cookies.get(COOKIE_NAME)
+        has_current = await run_in_threadpool(registry.exists, current_token)
+        target_token: str | None = None
+        if has_current and current_token is not None:
+            current_owner = await run_in_threadpool(
+                accounts.get_account_email_by_workspace_key, workspace_key(current_token)
+            )
+            if current_owner is None or normalize_email(current_owner) == normalized:
+                target_token = current_token
+
+        # Pre-check before creating a new workspace so duplicate sign-ups never leave orphan DBs.
+        existing_pwd = await run_in_threadpool(accounts.get_password_by_email, normalized)
+        if existing_pwd is not None:
+            return _no_store(
+                _error_response(409, "email_in_use", "an account with this email already exists")
+            )
+        existing_google = await run_in_threadpool(accounts.get_google_by_email, normalized)
+        if existing_google is not None and (
+            target_token is None or existing_google.workspace_key != workspace_key(target_token)
+        ):
+            return _no_store(
+                _error_response(409, "email_in_use", "an account with this email already exists")
+            )
+
+        if target_token is None:
+            target_token = await run_in_threadpool(registry.create)
+
+        try:
+            created = await run_in_threadpool(
+                accounts.create_password_account, normalized, password, target_token
+            )
+        except AccountEmailExistsError:
+            return _no_store(
+                _error_response(409, "email_in_use", "an account with this email already exists")
+            )
+
+        response = JSONResponse(
+            {
+                "status": "linked",
+                "link": _link(request, created.token),
+                "account": {"email": created.email},
+            },
+            status_code=201,
+        )
+        return _no_store(_with_cookie(response, created.token, request))
+
+    @app.post("/workspace/sign-in")
+    async def sign_in(request: Request) -> Response:
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        if accounts is None:
+            return _no_store(
+                _error_response(404, "auth_unavailable", "accounts are not enabled on this server")
+            )
+        email_raw = body.get("email")
+        password_raw = body.get("password")
+        if not isinstance(email_raw, str) or not email_raw.strip():
+            return _no_store(_error_response(422, "invalid_input", "email must be a non-empty string"))
+        if not isinstance(password_raw, str) or not password_raw:
+            return _no_store(
+                _error_response(422, "invalid_input", "password must be a non-empty string")
+            )
+        resolution = body.get("resolution", "auto")
+        if resolution not in _RESOLUTIONS:
+            return _no_store(
+                _error_response(
+                    422,
+                    "invalid_input",
+                    "resolution must be 'auto', 'use_account', or 'link_current'",
+                )
+            )
+
+        account = await run_in_threadpool(accounts.authenticate_password, email_raw, password_raw)
+        if account is None:
+            return _no_store(_invalid_credentials())
+
+        account_token = (
+            account.token if await run_in_threadpool(registry.exists, account.token) else None
+        )
+        return await _resolve_workspace_signin(
+            request,
+            registry,
+            accounts,
+            account_token=account_token,
+            account_email=account.email,
+            resolution=resolution,
+            on_link=lambda token: accounts.update_password_workspace(account.email, token),
+        )
+
+    @app.post("/workspace/sign-out")
+    async def sign_out(request: Request) -> Response:
+        if not _is_json(request):
+            return _no_store(_unsupported_media_type())
+        response = JSONResponse({"status": "signed_out"})
+        return _no_store(_clear_cookie(response, request))
+
+    @app.post("/workspace/password-reset")
+    async def request_password_reset(request: Request) -> Response:
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        if accounts is None:
+            return _no_store(
+                _error_response(404, "auth_unavailable", "accounts are not enabled on this server")
+            )
+        email_raw = body.get("email")
+        if not isinstance(email_raw, str) or not is_valid_email(email_raw):
+            return _no_store(_error_response(422, "invalid_input", "valid email is required"))
+        normalized = normalize_email(email_raw)
+
+        raw_token = await run_in_threadpool(accounts.create_password_reset_token, normalized)
+        if raw_token is not None:
+            reset_url = _reset_link(request, raw_token, public_url)
+            active_mailer: PasswordResetMailer = mailer or LogPasswordResetMailer()
+            try:
+                await run_in_threadpool(active_mailer.send_password_reset, normalized, reset_url)
+            except PasswordResetDeliveryError:
+                return _no_store(
+                    _error_response(
+                        503, "email_delivery_failed", "could not send password reset email"
+                    )
+                )
+        return _no_store(JSONResponse({"status": "sent"}))
+
+    @app.post("/workspace/password-reset/confirm")
+    async def confirm_password_reset(request: Request) -> Response:
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        if accounts is None:
+            return _no_store(
+                _error_response(404, "auth_unavailable", "accounts are not enabled on this server")
+            )
+        token_raw = body.get("token")
+        if not isinstance(token_raw, str) or not token_raw.strip():
+            return _no_store(_error_response(422, "invalid_input", "token must be a non-empty string"))
+        pwd_error = _validate_new_password(body.get("password"))
+        if pwd_error is not None:
+            return _no_store(_error_response(422, "invalid_input", pwd_error))
+
+        updated = await run_in_threadpool(
+            accounts.consume_password_reset_token, token_raw.strip(), str(body["password"])
+        )
+        if updated is None:
+            return _no_store(
+                _error_response(
+                    400, "invalid_reset_token", "reset link is invalid or has expired"
+                )
+            )
+        return _no_store(JSONResponse({"status": "reset"}))
+
     @app.post("/workspace/google")
     async def google_sign_in(request: Request) -> Response:
         if not _is_json(request):
@@ -397,7 +703,7 @@ def install_workspace_routes(
                 _error_response(422, "invalid_input", "credential must be a non-empty string")
             )
         resolution = body.get("resolution", "auto")
-        if resolution not in ("auto", "use_account", "link_current"):
+        if resolution not in _RESOLUTIONS:
             return _no_store(
                 _error_response(
                     422,
@@ -405,57 +711,66 @@ def install_workspace_routes(
                     "resolution must be 'auto', 'use_account', or 'link_current'",
                 )
             )
+        password = body.get("password")
+        if password is not None and not isinstance(password, str):
+            return _no_store(_error_response(422, "invalid_input", "password must be a string"))
+
         try:
             identity = await run_in_threadpool(google_verifier.verify, credential)
         except InvalidGoogleTokenError as err:
             return _no_store(_error_response(401, "invalid_google_token", str(err)))
 
         existing = await run_in_threadpool(accounts.get_by_sub, identity.sub)
+        if existing is None:
+            existing_pwd = await run_in_threadpool(accounts.get_password_by_email, identity.email)
+            if existing_pwd is not None:
+                if not password:
+                    return _no_store(
+                        JSONResponse(
+                            {
+                                "status": "password_required",
+                                "account": {"email": existing_pwd.email},
+                            }
+                        )
+                    )
+                verified = await run_in_threadpool(
+                    accounts.authenticate_password, existing_pwd.email, password
+                )
+                if verified is None:
+                    return _no_store(_invalid_credentials())
+                pwd_token = (
+                    verified.token
+                    if await run_in_threadpool(registry.exists, verified.token)
+                    else None
+                )
+                return await _resolve_workspace_signin(
+                    request,
+                    registry,
+                    accounts,
+                    account_token=pwd_token,
+                    account_email=verified.email,
+                    resolution=resolution,
+                    on_link=lambda token: accounts.link_google_to_password_account(
+                        identity.sub, verified.email, token
+                    ),
+                    on_switch=lambda token: accounts.link_google_to_password_account(
+                        identity.sub, verified.email, token
+                    ),
+                )
+
         if existing is not None and await run_in_threadpool(registry.exists, existing.token):
             account_token: str | None = existing.token
         else:
             account_token = None
 
-        current_token = request.cookies.get(COOKIE_NAME)
-        has_current = await run_in_threadpool(registry.exists, current_token)
-
-        if account_token is None or account_token == current_token or resolution == "link_current":
-            if not has_current:
-                current_token = await run_in_threadpool(registry.create)
-            assert current_token is not None
-            await run_in_threadpool(accounts.link, identity.sub, identity.email, current_token)
-            response = JSONResponse(
-                {
-                    "status": "linked",
-                    "link": _link(request, current_token),
-                    "account": {"email": identity.email},
-                }
-            )
-            return _no_store(_with_cookie(response, current_token, request))
-
-        if (
-            resolution == "use_account"
-            or not has_current
-            or await run_in_threadpool(registry.is_empty, current_token)
-        ):
-            response = JSONResponse(
-                {
-                    "status": "switched",
-                    "link": _link(request, account_token),
-                    "account": {"email": identity.email},
-                }
-            )
-            return _no_store(_with_cookie(response, account_token, request))
-
-        assert current_token is not None
-        return _no_store(
-            JSONResponse(
-                {
-                    "status": "conflict",
-                    "link": _link(request, current_token),
-                    "account": {"email": identity.email},
-                }
-            )
+        return await _resolve_workspace_signin(
+            request,
+            registry,
+            accounts,
+            account_token=account_token,
+            account_email=identity.email,
+            resolution=resolution,
+            on_link=lambda token: accounts.link(identity.sub, identity.email, token),
         )
 
     @app.delete("/workspace/google")
@@ -463,11 +778,21 @@ def install_workspace_routes(
         current_token = request.cookies.get(COOKIE_NAME)
         if not current_token or not await run_in_threadpool(registry.exists, current_token):
             return _no_store(_workspace_required())
+        remaining_email: str | None = None
         if accounts is not None:
-            await run_in_threadpool(
-                accounts.unlink_by_workspace_key, workspace_key(current_token)
+            key = workspace_key(current_token)
+            await run_in_threadpool(accounts.unlink_by_workspace_key, key)
+            remaining_email = await run_in_threadpool(
+                accounts.get_account_email_by_workspace_key, key
             )
-        return _no_store(JSONResponse({"link": _link(request, current_token), "account": None}))
+        return _no_store(
+            JSONResponse(
+                {
+                    "link": _link(request, current_token),
+                    "account": {"email": remaining_email} if remaining_email else None,
+                }
+            )
+        )
 
 
 class WorkspaceDispatcher:
@@ -516,10 +841,19 @@ def create_workspace_app(
     registry: WorkspaceRegistry,
     accounts: WorkspaceAccountStore | None = None,
     google_verifier: GoogleTokenVerifier | None = None,
+    mailer: PasswordResetMailer | None = None,
+    public_url: str | None = None,
 ) -> ASGIApp:
     """The public app (config, samples, web shell, workspace links) in front of the workspaces."""
     app = create_app(
         replace(public, workspaces=True),
-        extra_routes=lambda app: install_workspace_routes(app, registry, accounts, google_verifier),
+        extra_routes=lambda app: install_workspace_routes(
+            app,
+            registry,
+            accounts,
+            google_verifier,
+            mailer=mailer,
+            public_url=public_url,
+        ),
     )
     return WorkspaceDispatcher(app, registry)

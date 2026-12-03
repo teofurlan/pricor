@@ -90,8 +90,16 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_WORKSPACES_BUCKET` | unset (when set with `PRICOR_WORKSPACES_DIR`, backs up and restores each workspace's SQLite file in that Google Cloud Storage bucket under `workspaces/<sha256>.sqlite`) |
 | `PRICOR_WORKSPACES_MAX_OPEN` | `16` (maximum workspaces kept open in memory before closing the least recently used idle one) |
 | `PRICOR_GOOGLE_CLIENT_ID` | unset (when set with `PRICOR_WORKSPACES_DIR`, enables optional "Continue with Google" OIDC sign-in to link a visitor's private workspace to their Google account) |
+| `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP) |
+| `PRICOR_SMTP_PORT` | `587` (SMTP server port when `PRICOR_SMTP_HOST` is set) |
+| `PRICOR_SMTP_FROM` | unset (required when `PRICOR_SMTP_HOST` is set; `From` address on password reset emails) |
+| `PRICOR_SMTP_USER` | unset (optional SMTP login username) |
+| `PRICOR_SMTP_PASSWORD` | unset (optional SMTP login password) |
+| `PRICOR_SMTP_TLS` | `starttls` (`starttls`, `ssl` or `none`) |
+| `PRICOR_SMTP_TIMEOUT` | `10` (seconds per SMTP connection) |
+| `PRICOR_PUBLIC_URL` | unset (canonical public origin such as `https://pricor.app` used in password reset links; defaults to the request host) |
 | `PRICOR_RATE_LIMIT_RPM` | `120` in hosted mode, `0` (off) locally (per-IP requests per minute for general API and public endpoints; `0` disables) |
-| `PRICOR_RATE_LIMIT_HEAVY_RPM` | `30` (capped at `PRICOR_RATE_LIMIT_RPM`; per-IP requests per minute for imports, AI questions, templates, warm-up and workspace creation) |
+| `PRICOR_RATE_LIMIT_HEAVY_RPM` | `30` (capped at `PRICOR_RATE_LIMIT_RPM`; per-IP requests per minute for imports, AI questions, templates, warm-up, workspace creation and auth endpoints) |
 | `PRICOR_TRUSTED_PROXIES` | `1` in hosted mode, `0` locally (trusted reverse-proxy hops used from the right of `X-Forwarded-For`; `0` uses the direct peer IP) |
 
 `gemma4:e4b` crashes with flash attention on the tested setup (`fattn.cu:110`), hence `OLLAMA_FLASH_ATTENTION=0` in the quick start.

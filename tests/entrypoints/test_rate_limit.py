@@ -364,3 +364,17 @@ def test_warm_up_visits_never_spend_the_heavy_allowance_imports_need():
     for _ in range(5):
         assert client.post("/warm-up", headers=headers).status_code == 200
     assert client.post("/imports", headers=headers).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/workspace/sign-up"),
+        ("POST", "/workspace/sign-in"),
+        ("POST", "/workspace/sign-out"),
+        ("POST", "/workspace/password-reset"),
+        ("POST", "/workspace/password-reset/confirm"),
+    ],
+)
+def test_auth_endpoints_use_heavy_rate_limit_bucket(method: str, path: str):
+    assert classify_request(method, path) == "heavy"
