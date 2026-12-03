@@ -25,7 +25,7 @@ a.cta:active { transform: scale(0.97); }
 a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e77; color: var(--ink); }
 
 /* Hero: the composer is the first thing to do. */
-.hero { position: relative; isolation: isolate; max-width: var(--measure); margin: 0 auto; padding: clamp(48px, 9vh, 104px) var(--gutter) clamp(56px, 8vw, 96px); text-align: center; }
+.hero { position: relative; max-width: var(--measure); margin: 0 auto; padding: clamp(48px, 9vh, 104px) var(--gutter) clamp(56px, 8vw, 96px); text-align: center; }
 .hero__title { max-width: 13em; margin: 0 auto; font-size: clamp(2.375rem, 5.6vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 700; }
 .hero__lead { max-width: 40ch; margin: 20px auto 0; color: var(--muted); font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; }
 
@@ -43,9 +43,13 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 
 
 /* Ember glow: warm light behind the real app in the hero. */
-.hero__ember { position: absolute; z-index: -1; top: -80px; bottom: -40px; left: calc(50% + 16.667vw); width: clamp(220px, 26vw, 380px); transform: translateX(-50%); pointer-events: none; }
-.hero__ember svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.hero__ember-glow { filter: blur(28px); opacity: 0.75; }
+/* Ember ribbon: one blurred wave down the whole light page at two thirds of the width,
+   drifting slowly downwards. The dark and ember bands have their own ground and cover it. */
+.landing { position: relative; isolation: isolate; overflow-x: clip; }
+.landing__ember { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.landing__ember::before { content: ""; position: absolute; top: -600px; bottom: 0; left: calc(66.667% - 130px); width: 260px; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22600%22 viewBox=%220 0 260 600%22%3E%3Cpath d=%22M130 0 C190 100 190 200 130 300 C70 400 70 500 130 600%22 fill=%22none%22 stroke=%22%23f0532a%22 stroke-opacity=%22.28%22 stroke-width=%22120%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M130 0 C190 100 190 200 130 300 C70 400 70 500 130 600%22 fill=%22none%22 stroke=%22%23ff8a3d%22 stroke-opacity=%22.6%22 stroke-width=%2246%22 stroke-linecap=%22round%22/%3E%3C/svg%3E") center top / 260px 600px repeat-y; filter: blur(26px); opacity: 0.85; will-change: transform; animation: ember-drift 48s linear infinite; }
+@keyframes ember-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 600px, 0); } }
+@media (prefers-reduced-motion: reduce) { .landing__ember::before { animation: none; } }
 
 /* Real screenshots of the app: a white frame lifted off the ground. */
 .frame { margin: 0; padding: clamp(6px, 0.8vw, 10px); background: #e3e3e8; border-radius: clamp(16px, 2vw, 24px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px rgb(0 0 0 / 0.04), 0 28px 70px rgb(0 0 0 / 0.14); }
