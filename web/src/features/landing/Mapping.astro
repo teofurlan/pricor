@@ -1,0 +1,58 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+
+// One synthetic row of a sample list; 12.100,00 ÷ 1,21 ÷ 10 = 1.000,00.
+const rows = [
+  { at: 1, from: "COD_PROV", value: "A-1203", to: t("landing.mapping.code") },
+  { at: 2, from: "DESCRIPCION", value: "Tornillo 6x40 zinc", text: true, to: t("landing.mapping.description") },
+  { at: 3, from: "PRECIO C/IVA", value: "12.100,00", to: t("landing.mapping.cost"), ask: t("landing.mapping.askVat"), answer: t("landing.mapping.answerVat") },
+  { at: 4, from: "X CAJA", value: "10", to: t("landing.mapping.usedInMath"), ask: t("landing.mapping.askBox"), answer: t("landing.mapping.answerBox"), quiet: true },
+];
+---
+
+<section class="mapping" data-mapping aria-labelledby="mapping-title">
+  <div class="mapping__stage">
+    <div class="mapping__head">
+      <h2 id="mapping-title" class="section-title">{t("landing.mapping.title")}</h2>
+      <p class="section-body">{t("landing.mapping.lead")}</p>
+    </div>
+
+    <div class="map" role="table" aria-labelledby="mapping-title">
+      <div class="map__row map__row--head" role="row">
+        <span role="columnheader">{t("landing.mapping.from")}</span>
+        <span aria-hidden="true"></span>
+        <span role="columnheader">{t("landing.mapping.to")}</span>
+      </div>
+      {rows.map((row) => (
+        <div class="map__row" role="row" data-at={row.at}>
+          <span class="map__from" role="cell">
+            <span class="map__column">{row.from}</span>
+            <span class:list={["map__value", { "map__value--text": row.text }]}>{row.value}</span>
+          </span>
+          <span class="map__link" role="cell">
+            <span class="map__line" aria-hidden="true"></span>
+            {row.ask && (
+              <span class="map__ask">
+                <span class="map__question">{row.ask}</span>
+                <span class="map__answer"><Icon name="check" size={16} /><span class="map__who">{t("landing.mapping.yourAnswer")}</span> {row.answer}</span>
+              </span>
+            )}
+          </span>
+          <span class:list={["map__to", { "map__to--quiet": row.quiet }]} role="cell"><span class="map__to-arrow"><Icon name="arrow" size={16} /></span>{row.to}</span>
+        </div>
+      ))}
+    </div>
+
+    <p class="map__result" data-at="5">
+      <span class="map__result-item">A-1203 · Tornillo 6x40 zinc</span>
+      <span class="map__result-math">12.100,00 ÷ 1,21 ÷ 10 =</span>
+      <span class="map__result-total"><span class="sr-only">{t("landing.mapping.result")}: </span>1.000,00</span>
+    </p>
+  </div>
+</section>
+
+<script>
+  import { initMapping } from "./mapping";
+  for (const section of document.querySelectorAll<HTMLElement>("[data-mapping]")) initMapping(section);
+</script>

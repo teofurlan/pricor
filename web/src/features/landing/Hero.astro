@@ -1,0 +1,41 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+
+const steps = [
+  { title: t("landing.steps.read.title"), body: t("landing.steps.read.body") },
+  { title: t("landing.steps.ask.title"), body: t("landing.steps.ask.body") },
+  { title: t("landing.steps.math.title"), body: t("landing.steps.math.body") },
+];
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="hero__title">{t("landing.hero.title")}</h1>
+  <p class="hero__lead">{t("landing.hero.lead")}</p>
+
+  <div class="composer" role="group" aria-labelledby="composer-heading">
+    <h2 id="composer-heading" class="sr-only">{t("landing.composer.heading")}</h2>
+    <a class="composer__choose" href="/app">
+      <span class="composer__file"><Icon name="file" size={26} /></span>
+      <span class="composer__text">
+        <span class="composer__label">{t("landing.composer.choose")}</span>
+        <span class="composer__formats">{t("landing.composer.formats")}</span>
+      </span>
+      <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
+    </a>
+    <div class="composer__foot">
+      <a class="composer__sample" href="/app">{t("landing.composer.sample")}</a>
+      <span class="composer__note">{t("landing.composer.noAccount")}</span>
+    </div>
+  </div>
+
+  <ol class="steps" aria-label={t("landing.steps.label")}>
+    {steps.map((step, index) => (
+      <li class="steps__item">
+        <span class="steps__n">{index + 1}</span>
+        <h3 class="steps__title">{step.title}</h3>
+        <p class="steps__body">{step.body}</p>
+      </li>
+    ))}
+  </ol>
+</section>

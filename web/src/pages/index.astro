@@ -1,12 +1,18 @@
 ---
+import Close from "../features/landing/Close.astro";
+import DoesAndDoesNot from "../features/landing/DoesAndDoesNot.astro";
+import Hero from "../features/landing/Hero.astro";
+import Mapping from "../features/landing/Mapping.astro";
+import Pain from "../features/landing/Pain.astro";
+import TopBar from "../features/landing/TopBar.astro";
+import WhyNotChat from "../features/landing/WhyNotChat.astro";
+import { t } from "../features/landing/text";
 import Page from "../layouts/Page.astro";
-import "../styles.css";
+import "../tokens.css";
+import "../features/landing/landing.css";
 ---
 
-<Page
-  title="Pricor: la lista del proveedor, lista para tu sistema"
-  description="Pricor lee la lista de precios de tu proveedor, te pregunta solo lo dudoso, calcula los costos con matemática exacta y te da el archivo que importa tu sistema."
->
+<Page title={t("landing.meta.title")} description={t("landing.meta.description")}>
   <script is:inline slot="head">
     // Personal links used to point at the site root (`/#w=<token>`, tester links `/?g=<group>`).
     // The app now lives at /app, so old links continue there with their query and fragment.
@@ -14,9 +20,21 @@ import "../styles.css";
       location.replace("/app" + location.search + location.hash);
     }
   </script>
-  <main class="landing-placeholder">
-    <h1>Pricor</h1>
-    <p>La lista del proveedor, lista para tu sistema.</p>
-    <p><a href="/app">Abrir Pricor</a></p>
-  </main>
+  <link slot="head" rel="prefetch" href="/app" />
+  <div class="landing">
+    <TopBar />
+    <main>
+      <Hero />
+      <Pain />
+      <Mapping />
+      <DoesAndDoesNot />
+      <WhyNotChat />
+      <Close />
+    </main>
+  </div>
 </Page>
+
+<script>
+  import { preloadApp } from "../features/landing/preload";
+  preloadApp();
+</script>

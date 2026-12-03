@@ -1,0 +1,19 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+---
+
+<section class="close" aria-labelledby="close-title">
+  <h2 id="close-title" class="close__title">{t("landing.close.title")}</h2>
+  <p class="close__body">{t("landing.close.body")}</p>
+  <div class="close__actions">
+    <a class="cta cta--large" href="/app">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></a>
+    <a class="close__sample" href="/app">{t("landing.composer.sample")}</a>
+  </div>
+  <p class="close__signin">{t("landing.close.signInPrompt")} <a href="/app">{t("landing.nav.signIn")}</a></p>
+</section>
+
+<footer class="footer">
+  <span class="footer__brand">Pricor</span>
+  <span>{t("landing.footer.scope")}</span>
+</footer>

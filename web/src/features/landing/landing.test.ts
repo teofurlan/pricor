@@ -1,0 +1,41 @@
+import { appAssetUrls } from "./preload";
+import { scrollProgress, stepFor } from "./mapping";
+
+describe("appAssetUrls", () => {
+  it("collects every built asset the app page references, once", () => {
+    const html = `<link rel="stylesheet" href="/_astro/styles.A1.css">
+      <astro-island component-url="/_astro/AppIsland.B2.js" renderer-url="/_astro/client.C3.js"></astro-island>
+      <script type="module" src="/_astro/client.C3.js"></script>
+      <link rel="icon" href="/favicon.svg">`;
+    expect(appAssetUrls(html)).toEqual(["/_astro/styles.A1.css", "/_astro/AppIsland.B2.js", "/_astro/client.C3.js"]);
+  });
+
+  it("finds nothing in an unexpected page", () => {
+    expect(appAssetUrls("<p>Pricor is running, but the web app has not been built yet.</p>")).toEqual([]);
+  });
+});
+
+describe("scrollProgress", () => {
+  it("goes from 0 when the section reaches the top to 1 when its end reaches the bottom", () => {
+    expect(scrollProgress(200, 3000, 1000)).toBe(0);
+    expect(scrollProgress(0, 3000, 1000)).toBe(0);
+    expect(scrollProgress(-1000, 3000, 1000)).toBe(0.5);
+    expect(scrollProgress(-2000, 3000, 1000)).toBe(1);
+    expect(scrollProgress(-2600, 3000, 1000)).toBe(1);
+  });
+
+  it("treats a section no taller than the viewport as done once it is in view", () => {
+    expect(scrollProgress(0, 800, 1000)).toBe(1);
+    expect(scrollProgress(50, 800, 1000)).toBe(0);
+  });
+});
+
+describe("stepFor", () => {
+  it("splits the scroll into equal bands, one per step plus the empty start", () => {
+    expect(stepFor(0, 5)).toBe(0);
+    expect(stepFor(0.17, 5)).toBe(1);
+    expect(stepFor(0.5, 5)).toBe(3);
+    expect(stepFor(0.99, 5)).toBe(5);
+    expect(stepFor(1, 5)).toBe(5);
+  });
+});
