@@ -195,3 +195,31 @@ def test_the_rows_cache_is_bounded(database):
         repository.add(dataclasses.replace(base, id=f"s{index}", rows=((index,),)))
     assert len(repository._rows_cache) == 4
     assert repository.get("s0").rows == ((0,),)  # evicted, still readable from the table
+
+
+def test_a_replacement_rolled_back_inside_an_approval_leaves_the_cached_rows_intact(database):
+    flow = Flow(database.sessions)
+    session = flow.start()
+    original_rows = database.sessions.get(session.id).rows
+    replacement = dataclasses.replace(session, rows=(("other", "rows"),))
+
+    with pytest.raises(RuntimeError):
+        with database.approval() as transaction:
+            transaction.sessions.add(replacement)
+            raise RuntimeError("approval failed after the session was replaced")
+
+    assert database.sessions.get(session.id).rows == original_rows
+
+
+def test_rows_read_inside_a_rolled_back_transaction_are_not_cached(database):
+    flow = Flow(database.sessions)
+    session = flow.start()
+    replacement = dataclasses.replace(session, rows=(("other", "rows"),))
+
+    with pytest.raises(RuntimeError):
+        with database.approval() as transaction:
+            transaction.sessions.add(replacement)
+            assert transaction.sessions.get(session.id).rows == (("other", "rows"),)
+            raise RuntimeError("rolled back")
+
+    assert database.sessions.get(session.id).rows == session.rows

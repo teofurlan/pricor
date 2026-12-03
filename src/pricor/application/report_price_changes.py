@@ -21,7 +21,7 @@ from pricor.application.export_import import ExportedFile, slug, with_delimiter
 from pricor.application.import_first_time import ImportFirstTime
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists
-from pricor.domain.profile import RowClass
+from pricor.domain.profile import RowClass, section_categories
 from pricor.ports.exporter import DEFAULT_DELIMITER
 from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.price_history import ImportSummary, PriceHistory
@@ -164,4 +164,7 @@ def _session_result(session: ImportSession) -> ImportResult:
         for index in profile.indexes_of(RowClass.DATA)
         if (index + 1) not in session.ignored_rows
     ]
-    return execute_numbered_rows(session.plan, headers, data, session.fx_snapshot)
+    categories = section_categories(session.rows, profile)
+    return execute_numbered_rows(
+        session.plan, headers, data, session.fx_snapshot, categories=categories
+    )
