@@ -48,10 +48,12 @@ Run with: uv run uvicorn pricor.entrypoints.wiring:app_from_env --factory
 """
 
 import logging
+import math
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp
 
@@ -457,9 +459,22 @@ def public_url_from_env(env: Mapping[str, str]) -> str | None:
         return None
     if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in raw):
         raise ValueError("PRICOR_PUBLIC_URL must not contain whitespace or control characters")
-    if not raw.startswith(("http://", "https://")):
+    parsed = urlsplit(raw)
+    if parsed.scheme not in ("http", "https"):
         raise ValueError("PRICOR_PUBLIC_URL must start with http:// or https://")
-    return raw.rstrip("/")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("PRICOR_PUBLIC_URL must not include credentials")
+    if not parsed.hostname:
+        raise ValueError("PRICOR_PUBLIC_URL must include a host name")
+    if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise ValueError("PRICOR_PUBLIC_URL must be an origin without path, query, or fragment")
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("PRICOR_PUBLIC_URL has an invalid port") from error
+    host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+    netloc = f"{host}:{port}" if port is not None else host
+    return f"{parsed.scheme}://{netloc}"
 
 
 def _smtp_tls_from_env(env: Mapping[str, str]) -> SmtpTlsMode:
@@ -495,7 +510,9 @@ def password_reset_mailer_from_env(
         try:
             timeout = float(timeout_raw)
         except ValueError as error:
-            raise ValueError("PRICOR_SMTP_TIMEOUT must be a positive number of seconds") from error
+            raise ValueError("PRICOR_SMTP_TIMEOUT must be a finite positive number of seconds") from error
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("PRICOR_SMTP_TIMEOUT must be a finite positive number of seconds")
     else:
         timeout = 10.0
     username = env.get("PRICOR_SMTP_USER", "").strip() or None
@@ -529,8 +546,11 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
     google_verifier = GoogleOidcVerifier(google_client_id) if google_client_id else None
     mailer = password_reset_mailer_from_env(env)
     public_url = public_url_from_env(env)
-    if isinstance(mailer, SmtpPasswordResetMailer) and public_url is None:
-        raise ValueError("PRICOR_PUBLIC_URL is required when PRICOR_SMTP_HOST is set")
+    if isinstance(mailer, SmtpPasswordResetMailer):
+        if public_url is None:
+            raise ValueError("PRICOR_PUBLIC_URL is required when PRICOR_SMTP_HOST is set")
+        if not public_url.startswith("https://"):
+            raise ValueError("PRICOR_PUBLIC_URL must use https:// when PRICOR_SMTP_HOST is set")
     public = ApiDependencies(
         ImportFirstTime(FileSpreadsheetReader(), InMemoryImportSessionRepository(), []),
         web_dist=DEFAULT_WEB_DIST,

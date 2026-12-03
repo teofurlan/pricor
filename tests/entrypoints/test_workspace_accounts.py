@@ -7,9 +7,12 @@ from pathlib import Path
 import pytest
 
 from pricor.entrypoints.workspace_accounts import (
+    AccountBackupError,
     AccountEmailExistsError,
+    PasswordConfirmationRequiredError,
     WorkspaceAccountStore,
     WorkspaceAlreadyLinkedError,
+    WorkspaceMovedError,
     hash_password,
     is_valid_email,
     verify_password,
@@ -112,24 +115,29 @@ def test_reset_tokens_are_hashed_single_use_and_expire(tmp_path: Path):
     assert len(rows[0][0]) == 64
     assert rows[0][1] is None
 
-    # Issuing a newer token invalidates the older one
+    # Issuing a newer token keeps the earlier delivered link usable until a reset completes,
+    # and revoking a failed second token still leaves the first link intact
     second_token = store.create_password_reset_token("ada@example.com", ttl_seconds=600)
     assert second_token is not None and second_token != first_token
-    assert store.consume_password_reset_token(first_token, "clave-nueva-1") is None
+    store.revoke_password_reset_token(second_token)
+    assert store.peek_password_reset_token(second_token) is None
+    assert store.peek_password_reset_token(first_token) is not None
 
     # Expiring token cannot be consumed
     clock.advance(seconds=601)
-    assert store.consume_password_reset_token(second_token, "clave-nueva-2") is None
+    assert store.consume_password_reset_token(first_token, "clave-nueva-2") is None
 
-    # Valid token updates password once and cannot be reused
+    # Valid token updates password once and invalidates all outstanding tokens for the account
     third_token = store.create_password_reset_token("ada@example.com", ttl_seconds=600)
-    assert third_token is not None
+    fourth_token = store.create_password_reset_token("ada@example.com", ttl_seconds=600)
+    assert third_token is not None and fourth_token is not None
     clock.advance(seconds=300)
     updated = store.consume_password_reset_token(third_token, "clave-nueva-3")
     assert updated is not None and updated.email == "ada@example.com"
     assert store.authenticate_password("ada@example.com", "clave-inicial") is None
     assert store.authenticate_password("ada@example.com", "clave-nueva-3") == updated
     assert store.consume_password_reset_token(third_token, "clave-nueva-4") is None
+    assert store.consume_password_reset_token(fourth_token, "clave-nueva-4") is None
 
 
 def test_google_same_email_blocks_unlinked_password_signup_and_syncs_workspace_move(tmp_path: Path):
@@ -159,3 +167,39 @@ def test_google_same_email_blocks_unlinked_password_signup_and_syncs_workspace_m
         store.create_password_account("bob@example.com", "clave-de-bob", "tok-newer")
     with pytest.raises(WorkspaceAlreadyLinkedError):
         store.link("sub-bob", "bob@example.com", "tok-newer", allow_reassign=False)
+
+    # Atomic check blocks unconfirmed Google link when password account already exists for same email
+    store.create_password_account("carla@example.com", "clave-carla", "tok-carla")
+    with pytest.raises(PasswordConfirmationRequiredError):
+        store.link(
+            "sub-carla",
+            "carla@example.com",
+            "tok-carla",
+            allow_reassign=False,
+            allow_unconfirmed_password_email=False,
+        )
+
+    # complete_password_reset verifies workspace_key and preserves state when durable backup fails
+    reset_tok = store.create_password_reset_token("carla@example.com")
+    assert reset_tok is not None
+    new_hash = hash_password("clave-carla-nueva")
+    with pytest.raises(WorkspaceMovedError) as moved:
+        store.complete_password_reset(
+            reset_tok, new_hash, expected_old_token="tok-stale", new_token="tok-rot-1"
+        )
+    assert moved.value.current_token == "tok-carla"
+
+    backup.fail = True
+    with pytest.raises(AccountBackupError):
+        store.complete_password_reset(
+            reset_tok, new_hash, expected_old_token="tok-carla", new_token="tok-rot-1"
+        )
+    # Token and old password remain untouched when durable backup fails
+    assert store.peek_password_reset_token(reset_tok) is not None
+    assert store.authenticate_password("carla@example.com", "clave-carla") is not None
+    backup.fail = False
+    done = store.complete_password_reset(
+        reset_tok, new_hash, expected_old_token="tok-carla", new_token="tok-rot-1"
+    )
+    assert done is not None and done.token == "tok-rot-1"
+    assert store.authenticate_password("carla@example.com", "clave-carla-nueva") == done

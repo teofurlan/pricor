@@ -30,14 +30,17 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from pricor.adapters.password_reset_mailer import LogPasswordResetMailer
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.entrypoints.workspace_accounts import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
+    AccountBackupError,
     AccountEmailExistsError,
+    PasswordConfirmationRequiredError,
     WorkspaceAccountStore,
     WorkspaceAlreadyLinkedError,
+    WorkspaceMovedError,
+    hash_password,
     is_valid_email,
     normalize_email,
 )
@@ -46,6 +49,18 @@ from pricor.ports.password_reset_mailer import PasswordResetDeliveryError, Passw
 from pricor.ports.workspace_backup import WorkspaceBackup
 
 logger = logging.getLogger(__name__)
+
+
+class WorkspaceRestoreError(Exception):
+    """Raised when restoring a workspace from backup fails during a strict operation."""
+
+
+class WorkspaceBackupError(Exception):
+    """Raised when saving a rotated workspace durably to backup fails."""
+
+
+class _ResetTokenInvalidError(Exception):
+    """Internal signal to roll back a prepared workspace clone when a reset token became invalid."""
 
 COOKIE_NAME = "pricor_workspace"
 COOKIE_MAX_AGE = 365 * 24 * 60 * 60
@@ -102,12 +117,20 @@ class WorkspaceRegistry:
         self._backup = backup
         self._max_open = max_open
         self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
         self._open: OrderedDict[str, _Entry] = OrderedDict()
         self._restoring: dict[str, threading.Lock] = {}
+        self._freezing: set[str] = set()
+        self._revoked_local: set[str] = set()
         self._is_revoked: Callable[[str], bool] | None = None
 
     def set_revocation_check(self, is_revoked: Callable[[str], bool]) -> None:
         self._is_revoked = is_revoked
+
+    def _is_key_revoked(self, key: str) -> bool:
+        return key in self._revoked_local or (
+            self._is_revoked is not None and self._is_revoked(key)
+        )
 
     def _path(self, key: str) -> Path:
         return self._directory / f"{key}.sqlite"
@@ -123,52 +146,110 @@ class WorkspaceRegistry:
             self.release(lease)
         return token
 
-    def clone(self, old_token: str) -> str | None:
-        """Copy an existing workspace into a brand-new bearer token and back it up."""
-        old_lease = self.acquire(old_token)
-        if old_lease is None:
-            return None
+    @contextmanager
+    def freeze_and_clone(self, old_token: str) -> Iterator[str]:
+        """Freeze `old_token`, drain active leases, clone & durably save a fresh token, and
+        revoke/evict `old_token` only if the `with` block succeeds.
+
+        On any exception before commit, unfreezes `old_token` cleanly and deletes the unused clone.
+        Raises `WorkspaceRestoreError` if backup restore fails (never substituting an empty DB)
+        or `WorkspaceBackupError` if durable backup of the new workspace fails.
+        """
+        if not is_valid_token(old_token):
+            raise WorkspaceRestoreError("invalid workspace token")
+        old_key = workspace_key(old_token)
+        old_path = self._path(old_key)
+
+        with self._cond:
+            while old_key in self._freezing:
+                self._cond.wait()
+            if self._is_key_revoked(old_key):
+                raise WorkspaceRestoreError("workspace is already revoked")
+            self._freezing.add(old_key)
+            while old_key in self._open and self._open[old_key].users > 0:
+                self._cond.wait()
+            in_flight_restore = self._restoring.get(old_key)
+
+        # Wait for any concurrent `_restore` on `old_key` without holding `_cond` (deadlock-free).
+        if in_flight_restore is not None:
+            with in_flight_restore:
+                pass
+
         new_token = secrets.token_urlsafe(32)
         new_key = workspace_key(new_token)
         new_path = self._path(new_key)
+
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
-            with self._lock:
-                entry = self._open.get(old_lease.key)
-            saving = entry.saving if entry is not None else threading.Lock()
-            with saving:
-                source = sqlite3.connect(self._path(old_lease.key))
+            has_old = old_path.is_file() or self._restore(old_key, old_path, strict=True)
+            if has_old:
+                source = sqlite3.connect(old_path)
                 target = sqlite3.connect(new_path)
                 try:
                     source.backup(target)
                 finally:
                     target.close()
                     source.close()
-            new_lease = self._acquire(new_token, create=False)
-            assert new_lease is not None
-            try:
-                self.backup_quietly(new_lease)
-            finally:
-                self.release(new_lease)
-            return new_token
-        finally:
-            self.release(old_lease)
+                try:
+                    with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+                        copy = Path(scratch) / "copy.sqlite"
+                        src = sqlite3.connect(new_path)
+                        dst = sqlite3.connect(copy)
+                        try:
+                            src.backup(dst)
+                        finally:
+                            dst.close()
+                            src.close()
+                        self._backup.save(new_key, copy)
+                except Exception as error:
+                    new_path.unlink(missing_ok=True)
+                    raise WorkspaceBackupError("failed to persist cloned workspace") from error
+            else:
+                # Confirmed absent locally and in reachable backup: initialize a fresh empty workspace.
+                lease = self._acquire(new_token, create=True)
+                assert lease is not None
+                try:
+                    self.save(lease)
+                except Exception as error:
+                    self.release(lease)
+                    self._discard_workspace(new_key, new_path)
+                    raise WorkspaceBackupError("failed to persist fresh workspace") from error
+                self.release(lease)
 
-    def evict_and_delete(self, old_token: str) -> None:
-        """Close an idle revoked workspace and remove its local SQLite file."""
-        if not is_valid_token(old_token):
-            return
-        old_key = workspace_key(old_token)
+            yield new_token
+        except BaseException:
+            self._discard_workspace(new_key, new_path)
+            with self._cond:
+                self._freezing.discard(old_key)
+                self._cond.notify_all()
+            raise
+        else:
+            to_close: OpenWorkspace | None = None
+            with self._cond:
+                self._revoked_local.add(old_key)
+                entry = self._open.pop(old_key, None)
+                if entry is not None:
+                    to_close = entry.workspace
+                self._freezing.discard(old_key)
+                self._cond.notify_all()
+            if to_close is not None:
+                to_close.close()
+            try:
+                old_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def _discard_workspace(self, key: str, path: Path) -> None:
         to_close: OpenWorkspace | None = None
-        with self._lock:
-            entry = self._open.get(old_key)
+        with self._cond:
+            entry = self._open.get(key)
             if entry is not None and entry.users == 0:
-                del self._open[old_key]
+                del self._open[key]
                 to_close = entry.workspace
         if to_close is not None:
             to_close.close()
         try:
-            self._path(old_key).unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
         except OSError:
             pass
 
@@ -218,67 +299,92 @@ class WorkspaceRegistry:
         if not is_valid_token(token):
             return None
         assert token is not None
-        if self._is_revoked is not None and self._is_revoked(workspace_key(token)):
-            return None
         return self._acquire(token, create=False)
 
     def _acquire(self, token: str, *, create: bool) -> Lease | None:
         key = workspace_key(token)
-        with self._lock:
-            entry = self._open.get(key)
-            if entry is not None:
-                self._open.move_to_end(key)
-                entry.users += 1
-                self._evict_idle()
-                return Lease(key, entry.workspace)
-            path = self._path(key)
-            self._directory.mkdir(parents=True, exist_ok=True)
-            if create or path.is_file():
-                entry = _Entry(self._open_workspace(path))
-                self._open[key] = entry
-                self._open.move_to_end(key)
-                entry.users += 1
-                self._evict_idle()
-                return Lease(key, entry.workspace)
-            restore_lock = self._restoring.setdefault(key, threading.Lock())
-
-        with restore_lock:
-            with self._lock:
+        path = self._path(key)
+        while True:
+            with self._cond:
+                while not create and key in self._freezing:
+                    self._cond.wait()
+                if not create and self._is_key_revoked(key):
+                    return None
                 entry = self._open.get(key)
                 if entry is not None:
                     self._open.move_to_end(key)
                     entry.users += 1
                     self._evict_idle()
                     return Lease(key, entry.workspace)
-            restored = path.is_file() or self._restore(key, path)
-            with self._lock:
-                self._restoring.pop(key, None)
-                if not restored:
-                    return None
-                entry = self._open.get(key)
-                if entry is None:
+                self._directory.mkdir(parents=True, exist_ok=True)
+                if create or path.is_file():
                     entry = _Entry(self._open_workspace(path))
                     self._open[key] = entry
-                self._open.move_to_end(key)
-                entry.users += 1
-                self._evict_idle()
-                return Lease(key, entry.workspace)
+                    self._open.move_to_end(key)
+                    entry.users += 1
+                    self._evict_idle()
+                    return Lease(key, entry.workspace)
+                restore_lock = self._restoring.setdefault(key, threading.Lock())
 
-    def _restore(self, key: str, path: Path) -> bool:
+            # Never call `_cond.wait()` while holding `restore_lock` (prevents rotation deadlock).
+            retry_after_freeze = False
+            with restore_lock:
+                with self._cond:
+                    if key in self._freezing:
+                        retry_after_freeze = True
+                    elif self._is_key_revoked(key):
+                        self._restoring.pop(key, None)
+                        return None
+                    else:
+                        entry = self._open.get(key)
+                        if entry is not None:
+                            self._open.move_to_end(key)
+                            entry.users += 1
+                            self._evict_idle()
+                            return Lease(key, entry.workspace)
+                if not retry_after_freeze:
+                    restored = path.is_file() or self._restore(key, path)
+                    with self._cond:
+                        self._restoring.pop(key, None)
+                        if self._is_key_revoked(key):
+                            path.unlink(missing_ok=True)
+                            return None
+                        if key in self._freezing:
+                            retry_after_freeze = True
+                        elif not restored:
+                            return None
+                        else:
+                            entry = self._open.get(key)
+                            if entry is None:
+                                entry = _Entry(self._open_workspace(path))
+                                self._open[key] = entry
+                            self._open.move_to_end(key)
+                            entry.users += 1
+                            self._evict_idle()
+                            return Lease(key, entry.workspace)
+            if not retry_after_freeze:
+                return None
+
+    def _restore(self, key: str, path: Path, *, strict: bool = False) -> bool:
         try:
             restored = self._backup.restore(key, path)
         except Exception as error:
             logger.warning("workspace restore failed (%s)", type(error).__name__)
-            restored = False
+            path.unlink(missing_ok=True)
+            if strict:
+                raise WorkspaceRestoreError("workspace backup could not be reached") from error
+            return False
         if not restored:
             path.unlink(missing_ok=True)
         return restored and path.is_file()
 
     def release(self, lease: Lease) -> None:
-        with self._lock:
+        with self._cond:
             entry = self._open.get(lease.key)
             if entry is not None:
                 entry.users -= 1
+                if entry.users == 0:
+                    self._cond.notify_all()
             self._evict_idle()
 
     def _evict_idle(self) -> None:
@@ -418,7 +524,39 @@ def _dispatch_password_reset(
     try:
         mailer.send_password_reset(email, reset_url)
     except PasswordResetDeliveryError:
+        accounts.revoke_password_reset_token(raw_token)
         logger.warning("password reset email delivery failed")
+
+
+def _confirm_reset_and_rotate(
+    registry: WorkspaceRegistry,
+    accounts: WorkspaceAccountStore,
+    raw_token: str,
+    new_password_hash: str,
+) -> tuple[str, str | None]:
+    """Atomically clone, rotate, update password, and durably revoke the old workspace."""
+    peeked = accounts.peek_password_reset_token(raw_token)
+    if peeked is None:
+        return ("invalid", None)
+    current_token = peeked.token
+    for _ in range(3):
+        try:
+            with registry.freeze_and_clone(current_token) as new_token:
+                completed = accounts.complete_password_reset(
+                    raw_token,
+                    new_password_hash,
+                    expected_old_token=current_token,
+                    new_token=new_token,
+                )
+                if completed is None:
+                    raise _ResetTokenInvalidError()
+                return ("ok", current_token)
+        except WorkspaceMovedError as moved:
+            current_token = moved.current_token
+            continue
+        except _ResetTokenInvalidError:
+            return ("invalid", None)
+    raise WorkspaceRestoreError("account workspace kept moving during reset")
 
 
 def _is_json(request: Request) -> bool:
@@ -504,6 +642,10 @@ async def _resolve_workspace_signin(
         assert current_token is not None
         try:
             await run_in_threadpool(on_link, current_token)
+        except PasswordConfirmationRequiredError as err:
+            return _no_store(
+                JSONResponse({"status": "password_required", "account": {"email": err.email}})
+            )
         except WorkspaceAlreadyLinkedError:
             return _no_store(
                 _error_response(
@@ -739,11 +881,13 @@ def install_workspace_routes(
             return _no_store(_error_response(422, "invalid_input", "valid email is required"))
         normalized = normalize_email(email_raw)
         origin = _reset_origin(request, public_url)
-        active_mailer: PasswordResetMailer = mailer or LogPasswordResetMailer()
-        # Dispatch in the background so unknown emails and slow/failed SMTP share the same response & timing.
-        background_tasks.add_task(
-            _dispatch_password_reset, accounts, normalized, origin, active_mailer
-        )
+        if mailer is None:
+            logger.warning("password reset mailer is not configured; skipping delivery")
+        else:
+            # Dispatch in the background so unknown emails and slow/failed SMTP share the same response & timing.
+            background_tasks.add_task(
+                _dispatch_password_reset, accounts, normalized, origin, mailer
+            )
         return _no_store(JSONResponse({"status": "sent"}))
 
     @app.post("/workspace/password-reset/confirm")
@@ -763,27 +907,28 @@ def install_workspace_routes(
         if pwd_error is not None:
             return _no_store(_error_response(422, "invalid_input", pwd_error))
 
-        updated = await run_in_threadpool(
-            accounts.consume_password_reset_token, token_raw.strip(), str(body["password"])
-        )
-        if updated is None:
+        new_hash = await run_in_threadpool(hash_password, str(body["password"]))
+        try:
+            outcome, old_token = await run_in_threadpool(
+                _confirm_reset_and_rotate, registry, accounts, token_raw.strip(), new_hash
+            )
+        except (WorkspaceRestoreError, WorkspaceBackupError, AccountBackupError):
+            return _no_store(
+                _error_response(
+                    503,
+                    "reset_unavailable",
+                    "could not complete password reset right now; please try again",
+                )
+            )
+        if outcome != "ok":
             return _no_store(
                 _error_response(
                     400, "invalid_reset_token", "reset link is invalid or has expired"
                 )
             )
-        # Rotate and permanently revoke the old workspace bearer token so pre-existing cookies lose access.
-        old_token = updated.token
-        new_token = await run_in_threadpool(registry.clone, old_token)
-        if new_token is None:
-            new_token = await run_in_threadpool(registry.create)
-        await run_in_threadpool(
-            accounts.rotate_account_workspace, updated.email, old_token, new_token
-        )
-        await run_in_threadpool(registry.evict_and_delete, old_token)
 
         response: Response = JSONResponse({"status": "reset"})
-        if request.cookies.get(COOKIE_NAME) == old_token:
+        if old_token is not None and request.cookies.get(COOKIE_NAME) == old_token:
             response = _clear_cookie(response, request)
         return _no_store(response)
 
@@ -879,7 +1024,11 @@ def install_workspace_routes(
             account_email=identity.email,
             resolution=resolution,
             on_link=lambda token: accounts.link(
-                identity.sub, identity.email, token, allow_reassign=False
+                identity.sub,
+                identity.email,
+                token,
+                allow_reassign=False,
+                allow_unconfirmed_password_email=False,
             ),
         )
 

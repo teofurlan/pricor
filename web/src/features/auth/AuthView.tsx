@@ -15,6 +15,8 @@ export type AuthViewState =
   | "link-google-password"
   | "conflict";
 
+export type AuthField = "email" | "password" | "confirmPassword";
+
 export interface AuthViewProps {
   view: AuthViewState;
   email: string;
@@ -26,6 +28,7 @@ export interface AuthViewProps {
   gisButtonRef: RefObject<HTMLDivElement | null>;
   busy: boolean;
   error: string | null;
+  invalidFields: readonly AuthField[];
   notice: string | null;
   resetTokenInvalid: boolean;
   onEmailChange(value: string): void;
@@ -124,6 +127,12 @@ export function AuthView(props: AuthViewProps) {
   }
 
   const isAuthForm = props.view === "sign-in" || props.view === "sign-up";
+  const hasError = Boolean(props.error);
+  const isInvalid = (field: AuthField) => hasError && props.invalidFields.includes(field);
+  const describedBy = (field: AuthField, hintId?: string) => {
+    const ids = [hintId, isInvalid(field) ? "auth-error" : undefined].filter(Boolean);
+    return ids.length > 0 ? ids.join(" ") : undefined;
+  };
 
   return (
     <div className="auth-page">
@@ -240,7 +249,7 @@ export function AuthView(props: AuthViewProps) {
                 )}
 
                 {props.error && (
-                  <div role="alert" className="auth-banner auth-banner--error">
+                  <div id="auth-error" role="alert" className="auth-banner auth-banner--error">
                     <AlertIcon />
                     <span>{props.error}</span>
                   </div>
@@ -248,7 +257,11 @@ export function AuthView(props: AuthViewProps) {
 
                 {props.googleEnabled && (
                   <div className="auth-google">
-                    <div ref={props.gisButtonRef} className="auth-gis-slot" />
+                    <div
+                      ref={props.gisButtonRef}
+                      className={props.busy ? "auth-gis-slot auth-gis-slot--busy" : "auth-gis-slot"}
+                      aria-disabled={props.busy || undefined}
+                    />
                     {!props.gisRendered && (
                       <button
                         type="button"
@@ -286,6 +299,8 @@ export function AuthView(props: AuthViewProps) {
                       autoComplete="email"
                       inputMode="email"
                       placeholder={t("auth.field.emailPlaceholder")}
+                      aria-invalid={isInvalid("email") || undefined}
+                      aria-describedby={describedBy("email")}
                       value={props.email}
                       disabled={props.busy}
                       onChange={(event) => props.onEmailChange(event.target.value)}
@@ -316,7 +331,11 @@ export function AuthView(props: AuthViewProps) {
                         type={showPassword ? "text" : "password"}
                         className="auth-input"
                         autoComplete={props.view === "sign-in" ? "current-password" : "new-password"}
-                        aria-describedby={props.view === "sign-up" ? "auth-password-hint" : undefined}
+                        aria-invalid={isInvalid("password") || undefined}
+                        aria-describedby={describedBy(
+                          "password",
+                          props.view === "sign-up" ? "auth-password-hint" : undefined,
+                        )}
                         value={props.password}
                         disabled={props.busy}
                         onChange={(event) => props.onPasswordChange(event.target.value)}
@@ -364,7 +383,7 @@ export function AuthView(props: AuthViewProps) {
                   <p className="auth-lead">{t("auth.reset.lead")}</p>
                 </div>
                 {props.error && (
-                  <div role="alert" className="auth-banner auth-banner--error">
+                  <div id="auth-error" role="alert" className="auth-banner auth-banner--error">
                     <AlertIcon />
                     <span>{props.error}</span>
                   </div>
@@ -386,6 +405,8 @@ export function AuthView(props: AuthViewProps) {
                       autoComplete="email"
                       inputMode="email"
                       placeholder={t("auth.field.emailPlaceholder")}
+                      aria-invalid={isInvalid("email") || undefined}
+                      aria-describedby={describedBy("email")}
                       value={props.email}
                       disabled={props.busy}
                       onChange={(event) => props.onEmailChange(event.target.value)}
@@ -441,7 +462,7 @@ export function AuthView(props: AuthViewProps) {
                   <p className="auth-lead">{t("auth.resetConfirm.lead")}</p>
                 </div>
                 {props.error && (
-                  <div role="alert" className="auth-banner auth-banner--error">
+                  <div id="auth-error" role="alert" className="auth-banner auth-banner--error">
                     <AlertIcon />
                     <span>{props.error}</span>
                   </div>
@@ -462,7 +483,8 @@ export function AuthView(props: AuthViewProps) {
                         type={showPassword ? "text" : "password"}
                         className="auth-input"
                         autoComplete="new-password"
-                        aria-describedby="auth-reset-password-hint"
+                        aria-invalid={isInvalid("password") || undefined}
+                        aria-describedby={describedBy("password", "auth-reset-password-hint")}
                         value={props.password}
                         disabled={props.busy}
                         onChange={(event) => props.onPasswordChange(event.target.value)}
@@ -497,6 +519,8 @@ export function AuthView(props: AuthViewProps) {
                         type={showConfirm ? "text" : "password"}
                         className="auth-input"
                         autoComplete="new-password"
+                        aria-invalid={isInvalid("confirmPassword") || undefined}
+                        aria-describedby={describedBy("confirmPassword")}
                         value={props.confirmPassword}
                         disabled={props.busy}
                         onChange={(event) => props.onConfirmPasswordChange(event.target.value)}
@@ -572,7 +596,7 @@ export function AuthView(props: AuthViewProps) {
                   </p>
                 </div>
                 {props.error && (
-                  <div role="alert" className="auth-banner auth-banner--error">
+                  <div id="auth-error" role="alert" className="auth-banner auth-banner--error">
                     <AlertIcon />
                     <span>{props.error}</span>
                   </div>
@@ -593,6 +617,8 @@ export function AuthView(props: AuthViewProps) {
                         type={showPassword ? "text" : "password"}
                         className="auth-input"
                         autoComplete="current-password"
+                        aria-invalid={isInvalid("password") || undefined}
+                        aria-describedby={describedBy("password")}
                         value={props.password}
                         disabled={props.busy}
                         onChange={(event) => props.onPasswordChange(event.target.value)}

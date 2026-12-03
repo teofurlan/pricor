@@ -188,6 +188,11 @@
   min-height: 0;
 }
 
+.auth-gis-slot--busy {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
 .auth-divider {
   display: flex;
   align-items: center;

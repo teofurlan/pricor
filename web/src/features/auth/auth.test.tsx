@@ -287,5 +287,109 @@ describe("AuthContainer (/ingresar)", () => {
     await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Escribí un correo electrónico válido.");
+    const emailInput = screen.getByLabelText("Correo electrónico");
+    expect(emailInput).toHaveAttribute("aria-invalid", "true");
+    expect(emailInput).toHaveAttribute("aria-describedby", "auth-error");
+  });
+
+  it("associates validation errors with aria-invalid and aria-describedby while keeping hints", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    mountAuth(api, { initialResetToken: "tok-123" });
+
+    expect(await screen.findByRole("heading", { name: "Elegí una contraseña nueva" })).toBeInTheDocument();
+    const newPwd = screen.getByLabelText("Nueva contraseña");
+    const confirmPwd = screen.getByLabelText("Repetí la contraseña");
+
+    await userEvent.type(newPwd, "short");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar nueva contraseña" }));
+    expect(newPwd).toHaveAttribute("aria-invalid", "true");
+    expect(newPwd).toHaveAttribute("aria-describedby", "auth-reset-password-hint auth-error");
+
+    await userEvent.clear(newPwd);
+    await userEvent.type(newPwd, "clave-larga-123");
+    await userEvent.type(confirmPwd, "clave-diferente");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar nueva contraseña" }));
+    expect(confirmPwd).toHaveAttribute("aria-invalid", "true");
+    expect(confirmPwd).toHaveAttribute("aria-describedby", "auth-error");
+  });
+
+  it("prevents a GIS callback from running while a password sign-in request is still pending", async () => {
+    let gisCallback: ((response: { credential?: string }) => void) | null = null;
+    (window as Window & { google?: unknown }).google = {
+      accounts: {
+        id: {
+          initialize: ({ callback }: { callback: (response: { credential?: string }) => void }) => {
+            gisCallback = callback;
+          },
+          prompt: vi.fn(),
+          renderButton: vi.fn(),
+        },
+      },
+    };
+    let resolveSignIn: ((value: unknown) => void) | null = null;
+    const signIn = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSignIn = resolve;
+        }),
+    );
+    const googleSignIn = vi.fn().mockResolvedValue({
+      status: "linked",
+      link: "https://pricor.test/app#w=tok",
+      account: { email: "ada@example.com" },
+    });
+    const api = makeApi(HOSTED_WITH_GOOGLE, { signIn, googleSignIn });
+    const { onNavigate } = mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "mi-clave-segura");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+
+    expect(signIn).toHaveBeenCalledTimes(1);
+    // GIS fires while password sign-in is still in flight -> must be ignored
+    gisCallback!({ credential: "cred-during-pending" });
+    expect(googleSignIn).not.toHaveBeenCalled();
+
+    resolveSignIn!({
+      status: "switched",
+      link: "https://pricor.test/app#w=tok",
+      account: { email: "ada@example.com" },
+    });
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/app"));
+    delete (window as Window & { google?: unknown }).google;
+  });
+
+  it("removes a failed GIS script, surfaces the error on retry, and keeps password sign-in working", async () => {
+    const api = makeApi(HOSTED_WITH_GOOGLE);
+    const { onNavigate } = mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    const firstScript = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    expect(firstScript).not.toBeNull();
+    firstScript!.dispatchEvent(new Event("error"));
+    await waitFor(() =>
+      expect(document.querySelector('script[src="https://accounts.google.com/gsi/client"]')).toBeNull(),
+    );
+
+    // Clicking Continue with Google re-inserts a fresh script and surfaces an error if retry fails
+    await userEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
+    const retryScript = await waitFor(() => {
+      const el = document.querySelector<HTMLScriptElement>(
+        'script[src="https://accounts.google.com/gsi/client"]',
+      );
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    retryScript.dispatchEvent(new Event("error"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos verificar tu cuenta de Google.");
+
+    // Email/password sign-in remains completely usable
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "mi-clave-segura");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/app"));
   });
 });

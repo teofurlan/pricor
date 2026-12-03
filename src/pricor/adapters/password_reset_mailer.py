@@ -1,6 +1,8 @@
 """SMTP and local-log adapters for password reset emails."""
 
+import ipaddress
 import logging
+import math
 import smtplib
 import ssl
 from collections.abc import Callable
@@ -15,6 +17,18 @@ logger = logging.getLogger(__name__)
 SmtpTlsMode = Literal["starttls", "ssl", "none"]
 _VALID_TLS_MODES = ("starttls", "ssl", "none")
 _FORBIDDEN_ADDR_CHARS = frozenset(',;<>"()\\:[]')
+
+
+def _is_loopback_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized.startswith("[") and normalized.endswith("]"):
+        normalized = normalized[1:-1]
+    if normalized == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(normalized).is_loopback
+    except ValueError:
+        return False
 
 
 def _has_control_chars(value: str) -> bool:
@@ -52,8 +66,13 @@ class SmtpConfig:
             raise ValueError("PRICOR_SMTP_PORT must be between 1 and 65535")
         if self.tls not in _VALID_TLS_MODES:
             raise ValueError(f"PRICOR_SMTP_TLS must be one of: {', '.join(_VALID_TLS_MODES)}")
-        if self.timeout <= 0:
-            raise ValueError("PRICOR_SMTP_TIMEOUT must be a positive number of seconds")
+        if self.tls == "none":
+            if not _is_loopback_host(host):
+                raise ValueError("PRICOR_SMTP_TLS='none' is only allowed for loopback SMTP hosts")
+            if self.username or self.password:
+                raise ValueError("SMTP authentication requires TLS ('starttls' or 'ssl')")
+        if not math.isfinite(self.timeout) or self.timeout <= 0:
+            raise ValueError("PRICOR_SMTP_TIMEOUT must be a finite positive number of seconds")
         object.__setattr__(self, "host", host)
         object.__setattr__(self, "from_address", from_addr)
 

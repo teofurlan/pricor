@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, createApiClient, type ApiClient, type WorkspaceApiClient } from "../../api/client";
 import type { GoogleResolution } from "../../api/types";
 import { useI18n } from "../../i18n";
-import { AuthView, type AuthViewState } from "./AuthView";
+import { AuthView, type AuthField, type AuthViewState } from "./AuthView";
 
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,7 +84,9 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeEmail, setActiveEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidFields, setInvalidFields] = useState<readonly AuthField[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [resetTokenInvalid, setResetTokenInvalid] = useState(false);
   const [pendingGoogleLink, setPendingGoogleLink] = useState<{ credential: string; email: string } | null>(null);
@@ -92,7 +94,32 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
 
   const gisButtonRef = useRef<HTMLDivElement>(null);
   const [gisRendered, setGisRendered] = useState(false);
+  const [gisLoadFailed, setGisLoadFailed] = useState(false);
+  const [gisReloadNonce, setGisReloadNonce] = useState(0);
+  const promptAfterGisLoadRef = useRef(false);
   const onCredentialRef = useRef<((credential: string) => Promise<void>) | null>(null);
+
+  const acquireBusy = useCallback((): boolean => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    return true;
+  }, []);
+
+  const releaseBusy = useCallback(() => {
+    busyRef.current = false;
+    setBusy(false);
+  }, []);
+
+  const clearErrorState = useCallback(() => {
+    setError(null);
+    setInvalidFields([]);
+  }, []);
+
+  const failField = useCallback((message: string, fields: readonly AuthField[]) => {
+    setError(message);
+    setInvalidFields(fields);
+  }, []);
 
   const mapApiError = useCallback(
     (err: unknown, fallbackKey: "auth.error.generic" | "auth.error.googleFailed" = "auth.error.generic") => {
@@ -151,9 +178,8 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
 
   const handleGoogleCredential = useCallback(
     async (credential: string, resolution: GoogleResolution = "auto", confirmPwd?: string) => {
-      if (!api.googleSignIn) return;
-      setBusy(true);
-      setError(null);
+      if (!api.googleSignIn || !acquireBusy()) return;
+      clearErrorState();
       setNotice(null);
       try {
         const reply = await api.googleSignIn(credential, resolution, confirmPwd);
@@ -174,23 +200,31 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         }
         navigate("/app");
       } catch (err) {
-        setError(mapApiError(err, "auth.error.googleFailed"));
+        const fields: readonly AuthField[] =
+          confirmPwd !== undefined && err instanceof ApiError && err.code === "invalid_credentials"
+            ? ["password"]
+            : [];
+        failField(mapApiError(err, "auth.error.googleFailed"), fields);
       } finally {
-        setBusy(false);
+        releaseBusy();
       }
     },
-    [api, mapApiError, navigate],
+    [api, acquireBusy, clearErrorState, failField, mapApiError, navigate, releaseBusy],
   );
 
-  onCredentialRef.current = (credential) => handleGoogleCredential(credential, "auto");
+  onCredentialRef.current = (credential) => {
+    if (busyRef.current) return Promise.resolve();
+    return handleGoogleCredential(credential, "auto");
+  };
 
   const initGis = useCallback((clientId: string): boolean => {
     const gsi = (window as GoogleWindow).google?.accounts?.id;
     if (!gsi) return false;
+    setGisLoadFailed(false);
     gsi.initialize({
       client_id: clientId,
       callback: (response) => {
-        if (response.credential && onCredentialRef.current) {
+        if (!busyRef.current && response.credential && onCredentialRef.current) {
           void onCredentialRef.current(response.credential);
         }
       },
@@ -211,52 +245,92 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       setGisRendered(false);
       return;
     }
-    if (initGis(googleClientId)) return;
+    if (initGis(googleClientId)) {
+      if (promptAfterGisLoadRef.current) {
+        promptAfterGisLoadRef.current = false;
+        (window as GoogleWindow).google?.accounts?.id?.prompt();
+      }
+      return;
+    }
 
     let active = true;
     const onLoad = () => {
-      if (active) initGis(googleClientId);
+      if (!active) return;
+      if (initGis(googleClientId) && promptAfterGisLoadRef.current) {
+        promptAfterGisLoadRef.current = false;
+        (window as GoogleWindow).google?.accounts?.id?.prompt();
+      }
+    };
+    const onError = (event: Event) => {
+      if (!active) return;
+      const target = event.currentTarget as HTMLScriptElement | null;
+      if (target && target.parentNode) target.remove();
+      setGisRendered(false);
+      setGisLoadFailed(true);
+      if (promptAfterGisLoadRef.current) {
+        promptAfterGisLoadRef.current = false;
+        failField(t("auth.error.googleFailed"), []);
+      }
     };
 
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SCRIPT_SRC}"]`);
-    if (existing) {
+    if (existing && existing.dataset.failed !== "true") {
       existing.addEventListener("load", onLoad);
+      existing.addEventListener("error", onError);
       return () => {
         active = false;
         existing.removeEventListener("load", onLoad);
+        existing.removeEventListener("error", onError);
       };
     }
+    if (existing) existing.remove();
 
     const script = document.createElement("script");
     script.src = GSI_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
     script.addEventListener("load", onLoad);
-    script.addEventListener("error", () => undefined);
+    script.addEventListener("error", onError);
     document.head.appendChild(script);
     return () => {
       active = false;
       script.removeEventListener("load", onLoad);
+      script.removeEventListener("error", onError);
     };
-  }, [view, googleClientId, initGis]);
+  }, [view, googleClientId, gisReloadNonce, initGis, failField, t]);
 
   function startGoogleSignIn() {
+    if (busyRef.current) return;
     const win = window as GoogleWindow;
     if (typeof win.__pricorGooglePrompt === "function") {
       win.__pricorGooglePrompt((cred) => {
-        if (onCredentialRef.current) void onCredentialRef.current(cred);
+        if (!busyRef.current && onCredentialRef.current) void onCredentialRef.current(cred);
       });
       return;
     }
     if (googleClientId && initGis(googleClientId)) {
       win.google?.accounts?.id?.prompt();
+      return;
+    }
+    // GIS failed to load or is not yet ready: remove any failed script element and retry loading.
+    const stale = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SCRIPT_SRC}"]`);
+    if (gisLoadFailed && stale) stale.remove();
+    promptAfterGisLoadRef.current = true;
+    if (gisLoadFailed) {
+      clearErrorState();
+      setGisLoadFailed(false);
+      setGisReloadNonce((n) => n + 1);
+    } else if (!stale) {
+      setGisReloadNonce((n) => n + 1);
+    } else {
+      failField(t("auth.error.googleFailed"), []);
     }
   }
 
   function validateEmail(raw: string): boolean {
     const trimmed = raw.trim();
     if (!EMAIL_PATTERN.test(trimmed)) {
-      setError(t("auth.error.invalidEmail"));
+      failField(t("auth.error.invalidEmail"), ["email"]);
       return false;
     }
     return true;
@@ -264,26 +338,26 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
 
   function validateNewPassword(pwd: string): boolean {
     if (pwd.length < 8) {
-      setError(t("auth.error.passwordShort"));
+      failField(t("auth.error.passwordShort"), ["password"]);
       return false;
     }
     if (pwd.length > 128) {
-      setError(t("auth.error.passwordLong"));
+      failField(t("auth.error.passwordLong"), ["password"]);
       return false;
     }
     return true;
   }
 
   async function submitSignIn() {
-    if (!api.signIn) return;
-    setError(null);
+    if (!api.signIn || busyRef.current) return;
+    clearErrorState();
     setNotice(null);
     if (!validateEmail(email)) return;
     if (!password) {
-      setError(t("auth.error.passwordRequired"));
+      failField(t("auth.error.passwordRequired"), ["password"]);
       return;
     }
-    setBusy(true);
+    if (!acquireBusy()) return;
     try {
       const reply = await api.signIn(email.trim(), password, "auto");
       if (reply.status === "conflict") {
@@ -294,57 +368,69 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       }
       navigate("/app");
     } catch (err) {
-      setError(mapApiError(err));
+      const fields: readonly AuthField[] =
+        err instanceof ApiError && err.code === "invalid_credentials"
+          ? ["email", "password"]
+          : err instanceof ApiError && err.code === "invalid_input"
+            ? ["email"]
+            : [];
+      failField(mapApiError(err), fields);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   async function submitSignUp() {
-    if (!api.signUp) return;
-    setError(null);
+    if (!api.signUp || busyRef.current) return;
+    clearErrorState();
     setNotice(null);
     if (!validateEmail(email)) return;
     if (!validateNewPassword(password)) return;
-    setBusy(true);
+    if (!acquireBusy()) return;
     try {
       await api.signUp(email.trim(), password);
       navigate("/app");
     } catch (err) {
-      setError(mapApiError(err));
+      const fields: readonly AuthField[] =
+        err instanceof ApiError && (err.code === "email_in_use" || err.code === "invalid_input")
+          ? ["email"]
+          : [];
+      failField(mapApiError(err), fields);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   async function submitResetRequest() {
-    if (!api.requestPasswordReset) return;
-    setError(null);
+    if (!api.requestPasswordReset || busyRef.current) return;
+    clearErrorState();
     setNotice(null);
     if (!validateEmail(email)) return;
     const normalized = email.trim().toLowerCase();
-    setBusy(true);
+    if (!acquireBusy()) return;
     try {
       await api.requestPasswordReset(normalized);
       setActiveEmail(normalized);
       setView("reset-sent");
     } catch (err) {
-      setError(mapApiError(err));
+      const fields: readonly AuthField[] =
+        err instanceof ApiError && err.code === "invalid_input" ? ["email"] : [];
+      failField(mapApiError(err), fields);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   async function submitResetConfirm() {
-    if (!api.confirmPasswordReset || !resetToken) return;
-    setError(null);
+    if (!api.confirmPasswordReset || !resetToken || busyRef.current) return;
+    clearErrorState();
     setResetTokenInvalid(false);
     if (!validateNewPassword(password)) return;
     if (password !== confirmPassword) {
-      setError(t("auth.error.passwordMismatch"));
+      failField(t("auth.error.passwordMismatch"), ["confirmPassword"]);
       return;
     }
-    setBusy(true);
+    if (!acquireBusy()) return;
     try {
       await api.confirmPasswordReset(resetToken, password);
       setResetToken(null);
@@ -355,45 +441,43 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       if (err instanceof ApiError && err.code === "invalid_reset_token") {
         setResetTokenInvalid(true);
       }
-      setError(mapApiError(err));
+      failField(mapApiError(err), []);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   async function submitGoogleLinkPassword() {
-    if (!pendingGoogleLink) return;
-    setError(null);
+    if (!pendingGoogleLink || busyRef.current) return;
+    clearErrorState();
     if (!password) {
-      setError(t("auth.error.passwordRequired"));
+      failField(t("auth.error.passwordRequired"), ["password"]);
       return;
     }
     await handleGoogleCredential(pendingGoogleLink.credential, "auto", password);
   }
 
   async function resolveConflict(resolution: "use_account" | "link_current") {
-    if (!pendingConflict) return;
+    if (!pendingConflict || busyRef.current) return;
     if (pendingConflict.kind === "google") {
       await handleGoogleCredential(pendingConflict.credential, resolution, pendingConflict.password);
       return;
     }
-    if (!api.signIn) return;
-    setBusy(true);
-    setError(null);
+    if (!api.signIn || !acquireBusy()) return;
+    clearErrorState();
     try {
       await api.signIn(pendingConflict.email, pendingConflict.password, resolution);
       navigate("/app");
     } catch (err) {
-      setError(mapApiError(err));
+      failField(mapApiError(err), []);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   async function handleSignOut() {
-    if (!api.signOut) return;
-    setBusy(true);
-    setError(null);
+    if (!api.signOut || !acquireBusy()) return;
+    clearErrorState();
     try {
       await api.signOut();
       setActiveEmail("");
@@ -401,14 +485,14 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       setNotice(t("auth.signedOut.notice"));
       setView("sign-in");
     } catch (err) {
-      setError(mapApiError(err));
+      failField(mapApiError(err), []);
     } finally {
-      setBusy(false);
+      releaseBusy();
     }
   }
 
   function backToSignIn() {
-    setError(null);
+    clearErrorState();
     setNotice(null);
     setResetToken(null);
     setResetTokenInvalid(false);
@@ -431,22 +515,23 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       gisButtonRef={gisButtonRef}
       busy={busy}
       error={error}
+      invalidFields={invalidFields}
       notice={notice}
       resetTokenInvalid={resetTokenInvalid}
       onEmailChange={(value) => {
         setEmail(value);
-        if (error) setError(null);
+        if (error) clearErrorState();
       }}
       onPasswordChange={(value) => {
         setPassword(value);
-        if (error) setError(null);
+        if (error) clearErrorState();
       }}
       onConfirmPasswordChange={(value) => {
         setConfirmPassword(value);
-        if (error) setError(null);
+        if (error) clearErrorState();
       }}
       onSelectMode={(mode) => {
-        setError(null);
+        clearErrorState();
         setNotice(null);
         setPassword("");
         setView(mode);
@@ -455,7 +540,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       onSubmitSignUp={() => void submitSignUp()}
       onStartGoogle={startGoogleSignIn}
       onOpenResetRequest={() => {
-        setError(null);
+        clearErrorState();
         setNotice(null);
         setResetToken(null);
         setResetTokenInvalid(false);

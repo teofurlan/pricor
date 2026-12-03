@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from pricor.adapters.password_reset_mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
+from pricor.entrypoints.rate_limit import RateLimitMiddleware
 from pricor.entrypoints.wiring import (
     app_for_env,
     password_reset_mailer_from_env,
@@ -84,7 +85,7 @@ def make_auth_host(
         registry,
         accounts=accounts,
         google_verifier=verifier,
-        mailer=mailer,
+        mailer=mailer if mailer is not None else LogPasswordResetMailer(),
         public_url=public_url,
     )
     return app, registry, accounts, backup
@@ -476,15 +477,34 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
     with pytest.raises(ValueError):
         password_reset_mailer_from_env({"PRICOR_SMTP_HOST": "smtp.example.com"})
     assert public_url_from_env({"PRICOR_PUBLIC_URL": "https://pricor.app/"}) == "https://pricor.app"
+    assert public_url_from_env({"PRICOR_PUBLIC_URL": "http://localhost:8000/"}) == "http://localhost:8000"
+    for bad_url in (
+        "ftp://pricor.app",
+        "https://",
+        "https://user:pass@pricor.app",
+        "https://pricor.app/path",
+        "https://pricor.app?x=1",
+        "https://pricor.app#frag",
+        "https://pricor.app:99999",
+    ):
+        with pytest.raises(ValueError):
+            public_url_from_env({"PRICOR_PUBLIC_URL": bad_url})
+
     with pytest.raises(ValueError):
-        public_url_from_env({"PRICOR_PUBLIC_URL": "ftp://pricor.app"})
+        password_reset_mailer_from_env(
+            {
+                "PRICOR_SMTP_HOST": "smtp.example.com",
+                "PRICOR_SMTP_FROM": "no-reply@pricor.app",
+                "PRICOR_SMTP_TIMEOUT": "nan",
+            }
+        )
 
     # Email/password auth works even without PRICOR_GOOGLE_CLIENT_ID
     app = workspace_app_from_env({"PRICOR_MODEL_PROVIDER": "ollama"}, tmp_path / "ws1")
     c = client_for(app)
     assert c.post("/workspace/sign-up", json={"email": "a@b.com", "password": "password-123"}).status_code == 201
 
-    # app_for_env applies RateLimitMiddleware heavy bucket to auth endpoints
+    # app_for_env applies RateLimitMiddleware heavy bucket to auth endpoints (deterministic clock)
     limited = app_for_env(
         {
             "PRICOR_MODEL_PROVIDER": "ollama",
@@ -493,6 +513,8 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
             "PRICOR_RATE_LIMIT_HEAVY_RPM": "2",
         }
     )
+    assert isinstance(limited, RateLimitMiddleware)
+    limited._clock = lambda: 1000.0
     lc = client_for(limited)
     headers = {"x-forwarded-for": "203.0.113.55"}
     assert lc.post("/workspace/sign-in", json={"email": "x@y.com", "password": "nope"}, headers=headers).status_code == 401
@@ -501,7 +523,7 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
     assert third.status_code == 429
     assert third.json()["error"]["code"] == "rate_limited"
 
-    # SMTP mode requires PRICOR_PUBLIC_URL so emailed reset links never trust Host headers
+    # SMTP mode requires HTTPS PRICOR_PUBLIC_URL so emailed reset links never trust Host or HTTP
     with pytest.raises(ValueError, match="PRICOR_PUBLIC_URL"):
         workspace_app_from_env(
             {
@@ -510,6 +532,16 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
                 "PRICOR_SMTP_FROM": "no-reply@pricor.app",
             },
             tmp_path / "ws3",
+        )
+    with pytest.raises(ValueError, match="https://"):
+        workspace_app_from_env(
+            {
+                "PRICOR_MODEL_PROVIDER": "ollama",
+                "PRICOR_SMTP_HOST": "smtp.example.com",
+                "PRICOR_SMTP_FROM": "no-reply@pricor.app",
+                "PRICOR_PUBLIC_URL": "http://pricor.app",
+            },
+            tmp_path / "ws4",
         )
 
 
@@ -622,3 +654,107 @@ def test_google_link_current_moves_co_linked_password_account_too(tmp_path: Path
     assert moved.json()["status"] == "linked"
     assert accounts.get_by_sub("sub-ada").token == second_token
     assert accounts.get_password_by_email("ada@example.com").token == second_token
+
+
+def test_failed_resend_keeps_earlier_reset_link_valid_and_backup_failure_preserves_token(
+    tmp_path: Path,
+):
+    backup = RecordingBackup()
+    mailer = RecordingMailer()
+    ws_dir = tmp_path / "ws"
+    registry = WorkspaceRegistry(ws_dir, opener(), backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup)
+    app = create_workspace_app(
+        public_dependencies(),
+        registry,
+        accounts=accounts,
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    client = client_for(app)
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    imp = upload(client).json()["id"]
+
+    # First reset email succeeds; second resend fails on SMTP -> first link MUST still work
+    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    first_token = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+    mailer.fail = True
+    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+
+    # If remote backup is down during confirm, return 503 WITHOUT consuming the token or losing data
+    backup.fail = True
+    failed_confirm = client.post(
+        "/workspace/password-reset/confirm",
+        json={"token": first_token, "password": "new-password-123"},
+    )
+    assert failed_confirm.status_code == 503
+    assert failed_confirm.json()["error"]["code"] == "reset_unavailable"
+    assert client.get(f"/imports/{imp}").status_code == 200
+
+    # Once backup recovers, the exact same first_token succeeds and preserves the import
+    backup.fail = False
+    ok_confirm = client.post(
+        "/workspace/password-reset/confirm",
+        json={"token": first_token, "password": "new-password-123"},
+    )
+    assert ok_confirm.status_code == 200
+    fresh = client_for(app)
+    assert (
+        fresh.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}).status_code
+        == 200
+    )
+    assert fresh.get(f"/imports/{imp}").status_code == 200
+
+
+def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_workspace(tmp_path: Path):
+    class FlakyRestoreBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_restore = False
+
+        def restore(self, key: str, target: Path) -> bool:
+            if self.fail_restore and key != "_accounts":
+                raise OSError("GCS temporarily unavailable")
+            return super().restore(key, target)
+
+    backup = FlakyRestoreBackup()
+    mailer = RecordingMailer()
+    app1 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "boot1", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "boot1", backup),
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    c1 = client_for(app1)
+    assert c1.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    imp = upload(c1).json()["id"]
+    assert c1.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+
+    # Fresh disk where workspace restore throws: must return 503 and NOT replace with an empty workspace
+    app2 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "boot2", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "boot2", backup),
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    backup.fail_restore = True
+    c2 = client_for(app2)
+    fail_res = c2.post(
+        "/workspace/password-reset/confirm",
+        json={"token": reset_tok, "password": "new-password-123"},
+    )
+    assert fail_res.status_code == 503
+    assert fail_res.json()["error"]["code"] == "reset_unavailable"
+
+    # Once restore recovers, retrying the SAME reset token rotates and keeps the real import intact
+    backup.fail_restore = False
+    ok_res = c2.post(
+        "/workspace/password-reset/confirm",
+        json={"token": reset_tok, "password": "new-password-123"},
+    )
+    assert ok_res.status_code == 200
+    assert c2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}).status_code == 200
+    assert c2.get(f"/imports/{imp}").status_code == 200

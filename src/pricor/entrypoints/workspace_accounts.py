@@ -45,6 +45,26 @@ class WorkspaceAlreadyLinkedError(Exception):
     """Raised when attempting to attach a workspace already owned by a different account."""
 
 
+class PasswordConfirmationRequiredError(Exception):
+    """Raised when linking an unlinked Google subject to an email with a password account."""
+
+    def __init__(self, email: str) -> None:
+        super().__init__("password confirmation required before linking Google")
+        self.email = email
+
+
+class WorkspaceMovedError(Exception):
+    """Raised when an account moved to a different workspace before rotation completed."""
+
+    def __init__(self, current_token: str) -> None:
+        super().__init__("account workspace changed concurrently")
+        self.current_token = current_token
+
+
+class AccountBackupError(Exception):
+    """Raised when durable persistence of a security-critical account change fails."""
+
+
 @dataclass(frozen=True)
 class LinkedAccount:
     """A Google account linked to a private workspace."""
@@ -161,6 +181,14 @@ def _reset_token_hash(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+def _sqlite_copy(source_path: Path, target_path: Path) -> None:
+    with (
+        contextlib.closing(sqlite3.connect(source_path)) as source,
+        contextlib.closing(sqlite3.connect(target_path)) as target,
+    ):
+        source.backup(target)
+
+
 class WorkspaceAccountStore:
     """Stores Google and email/password account links in `_accounts.sqlite` via `WorkspaceBackup`."""
 
@@ -256,11 +284,7 @@ class WorkspaceAccountStore:
         try:
             with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
                 copy = Path(scratch) / "copy.sqlite"
-                with (
-                    contextlib.closing(sqlite3.connect(self._path)) as source,
-                    contextlib.closing(sqlite3.connect(copy)) as target,
-                ):
-                    source.backup(target)
+                _sqlite_copy(self._path, copy)
                 self._backup.save(ACCOUNT_BACKUP_KEY, copy)
         except Exception as error:
             logger.warning(
@@ -378,21 +402,35 @@ class WorkspaceAccountStore:
         return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
 
     def link(
-        self, sub: str, email: str, token: str, *, allow_reassign: bool = True
+        self,
+        sub: str,
+        email: str,
+        token: str,
+        *,
+        allow_reassign: bool = True,
+        allow_unconfirmed_password_email: bool = True,
     ) -> LinkedAccount:
         normalized = normalize_email(email)
         key = _workspace_key(token)
-        now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
+            now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
-                self._assert_workspace_available(
-                    conn, key, normalized, allow_google_reassign=allow_reassign
-                )
                 prev = conn.execute(
                     "SELECT workspace_key FROM workspace_accounts WHERE google_sub = ?",
                     (sub,),
                 ).fetchone()
+                if prev is None and not allow_unconfirmed_password_email:
+                    pwd_exists = conn.execute(
+                        "SELECT 1 FROM password_accounts WHERE email = ?",
+                        (normalized,),
+                    ).fetchone()
+                    if pwd_exists is not None:
+                        raise PasswordConfirmationRequiredError(normalized)
+
+                self._assert_workspace_available(
+                    conn, key, normalized, allow_google_reassign=allow_reassign
+                )
                 old_key = str(prev[0]) if prev is not None else None
 
                 conn.execute(
@@ -428,9 +466,9 @@ class WorkspaceAccountStore:
         """Link a verified Google subject to the workspace of a confirmed password account."""
         normalized = normalize_email(email)
         key = _workspace_key(token)
-        now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
+            now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
                 conn.execute(
@@ -479,9 +517,9 @@ class WorkspaceAccountStore:
             raise ValueError("invalid email address")
         password_hash = hash_password(password)
         key = _workspace_key(token)
-        now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
+            now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 existing_pwd = conn.execute(
                     "SELECT 1 FROM password_accounts WHERE email = ?",
@@ -527,9 +565,9 @@ class WorkspaceAccountStore:
         """Move a password account (and any same-email Google link on its old workspace) to `token`."""
         normalized = normalize_email(email)
         new_key = _workspace_key(token)
-        now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
+            now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 row = conn.execute(
                     "SELECT workspace_key FROM password_accounts WHERE email = ?",
@@ -560,59 +598,23 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return PasswordAccount(email=normalized, token=token, workspace_key=new_key)
 
-    def rotate_account_workspace(
-        self, email: str, old_token: str, new_token: str
-    ) -> PasswordAccount | None:
-        """Move an account to a fresh workspace token and permanently revoke the previous key."""
-        normalized = normalize_email(email)
-        old_key = _workspace_key(old_token)
-        new_key = _workspace_key(new_token)
-        now = self._clock().isoformat()
-        with self._lock:
-            self._ensure_ready()
-            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
-                row = conn.execute(
-                    "SELECT workspace_key FROM password_accounts WHERE email = ?",
-                    (normalized,),
-                ).fetchone()
-                if row is None:
-                    return None
-                conn.execute(
-                    """
-                    UPDATE password_accounts
-                    SET token = ?, workspace_key = ?, updated_at = ?
-                    WHERE email = ?
-                    """,
-                    (new_token, new_key, now, normalized),
-                )
-                conn.execute(
-                    """
-                    UPDATE workspace_accounts
-                    SET token = ?, workspace_key = ?, updated_at = ?
-                    WHERE workspace_key = ? AND LOWER(email) = ?
-                    """,
-                    (new_token, new_key, now, old_key, normalized),
-                )
-                conn.execute(
-                    "INSERT OR IGNORE INTO revoked_workspaces (workspace_key, revoked_at) VALUES (?, ?)",
-                    (old_key, now),
-                )
-                self._revoked_keys.add(old_key)
-            self._backup_quietly()
-        return PasswordAccount(email=normalized, token=new_token, workspace_key=new_key)
-
     def create_password_reset_token(
         self, email: str, *, ttl_seconds: int = RESET_TOKEN_TTL_SECONDS
     ) -> str | None:
-        """Create a single-use short-lived reset token for an existing password account, stored hashed."""
+        """Create a single-use short-lived reset token for an existing password account, stored hashed.
+
+        Previously delivered unused links remain valid until a reset actually completes (or this
+        token is explicitly revoked on failed delivery), so a failed resend never breaks a working
+        link already in the user's inbox.
+        """
         normalized = normalize_email(email)
-        now = self._clock()
-        expires = now + timedelta(seconds=ttl_seconds)
-        cutoff = (now - timedelta(seconds=_RESET_TOKEN_RETENTION_SECONDS)).isoformat()
         raw_token = secrets.token_urlsafe(32)
         token_hash = _reset_token_hash(raw_token)
         with self._lock:
             self._ensure_ready()
+            now = self._clock()
+            expires = now + timedelta(seconds=ttl_seconds)
+            cutoff = (now - timedelta(seconds=_RESET_TOKEN_RETENTION_SECONDS)).isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 exists = conn.execute(
                     "SELECT 1 FROM password_accounts WHERE email = ?",
@@ -625,10 +627,6 @@ class WorkspaceAccountStore:
                     (now.isoformat(), cutoff),
                 )
                 conn.execute(
-                    "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
-                    (now.isoformat(), normalized),
-                )
-                conn.execute(
                     """
                     INSERT INTO password_reset_tokens (token_hash, email, expires_at, used_at, created_at)
                     VALUES (?, ?, ?, NULL, ?)
@@ -638,15 +636,138 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return raw_token
 
+    def revoke_password_reset_token(self, raw_token: str) -> None:
+        """Invalidate a single undelivered reset token without touching any earlier active link."""
+        if not isinstance(raw_token, str) or not raw_token.strip():
+            return
+        token_hash = _reset_token_hash(raw_token.strip())
+        with self._lock:
+            self._ensure_ready()
+            now_iso = self._clock().isoformat()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                cursor = conn.execute(
+                    "UPDATE password_reset_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL",
+                    (now_iso, token_hash),
+                )
+                changed = cursor.rowcount > 0
+            if changed:
+                self._backup_quietly()
+
+    def peek_password_reset_token(self, raw_token: str) -> PasswordAccount | None:
+        """Verify an unused, unexpired reset token without consuming it and return the account."""
+        if not isinstance(raw_token, str) or not raw_token.strip():
+            return None
+        token_hash = _reset_token_hash(raw_token.strip())
+        with self._lock:
+            self._ensure_ready()
+            now = self._clock()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn:
+                row = conn.execute(
+                    "SELECT email, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
+                    (token_hash,),
+                ).fetchone()
+                if row is None or row[2] is not None or datetime.fromisoformat(str(row[1])) <= now:
+                    return None
+                email = str(row[0])
+                acct = conn.execute(
+                    "SELECT token, workspace_key FROM password_accounts WHERE email = ?",
+                    (email,),
+                ).fetchone()
+        if acct is None:
+            return None
+        return PasswordAccount(email=email, token=str(acct[0]), workspace_key=str(acct[1]))
+
+    def complete_password_reset(
+        self,
+        raw_token: str,
+        new_password_hash: str,
+        *,
+        expected_old_token: str,
+        new_token: str,
+    ) -> PasswordAccount | None:
+        """Atomically consume the reset token, update password, rotate workspace, revoke old key,
+        and durably persist `_accounts` to `WorkspaceBackup` BEFORE committing locally.
+
+        Raises `WorkspaceMovedError` if the account moved concurrently, or `AccountBackupError`
+        if durable backup fails (leaving the local DB and reset token untouched for retry).
+        """
+        if not isinstance(raw_token, str) or not raw_token.strip():
+            return None
+        token_hash = _reset_token_hash(raw_token.strip())
+        expected_old_key = _workspace_key(expected_old_token)
+        new_key = _workspace_key(new_token)
+        with self._lock:
+            self._ensure_ready()
+            now = self._clock()
+            now_iso = now.isoformat()
+            with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+                candidate = Path(scratch) / "candidate.sqlite"
+                _sqlite_copy(self._path, candidate)
+                with contextlib.closing(sqlite3.connect(candidate)) as conn, conn:
+                    row = conn.execute(
+                        "SELECT email, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
+                        (token_hash,),
+                    ).fetchone()
+                    if row is None or row[2] is not None or datetime.fromisoformat(str(row[1])) <= now:
+                        return None
+                    email = str(row[0])
+                    acct = conn.execute(
+                        "SELECT token, workspace_key FROM password_accounts WHERE email = ?",
+                        (email,),
+                    ).fetchone()
+                    if acct is None:
+                        return None
+                    current_token, current_key = str(acct[0]), str(acct[1])
+                    if current_key != expected_old_key:
+                        raise WorkspaceMovedError(current_token)
+
+                    conn.execute(
+                        """
+                        UPDATE password_accounts
+                        SET password_hash = ?, token = ?, workspace_key = ?, updated_at = ?
+                        WHERE email = ?
+                        """,
+                        (new_password_hash, new_token, new_key, now_iso, email),
+                    )
+                    conn.execute(
+                        """
+                        UPDATE workspace_accounts
+                        SET token = ?, workspace_key = ?, updated_at = ?
+                        WHERE workspace_key = ? AND LOWER(email) = ?
+                        """,
+                        (new_token, new_key, now_iso, current_key, email),
+                    )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO revoked_workspaces (workspace_key, revoked_at) VALUES (?, ?)",
+                        (current_key, now_iso),
+                    )
+                    conn.execute(
+                        "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
+                        (now_iso, email),
+                    )
+                try:
+                    self._backup.save(ACCOUNT_BACKUP_KEY, candidate)
+                except Exception as error:
+                    logger.warning(
+                        "durable account backup failed during password reset (%s)",
+                        type(error).__name__,
+                    )
+                    raise AccountBackupError(
+                        "could not persist password reset revocation durably"
+                    ) from error
+                _sqlite_copy(candidate, self._path)
+                self._revoked_keys.add(current_key)
+        return PasswordAccount(email=email, token=new_token, workspace_key=new_key)
+
     def consume_password_reset_token(self, raw_token: str, new_password: str) -> PasswordAccount | None:
-        """Atomically verify, consume, and apply a password reset token."""
+        """Atomically verify, consume, and apply a password reset token (without workspace rotation)."""
         if not isinstance(raw_token, str) or not raw_token.strip():
             return None
         new_hash = hash_password(new_password)
         token_hash = _reset_token_hash(raw_token.strip())
-        now = self._clock()
         with self._lock:
             self._ensure_ready()
+            now = self._clock()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 row = conn.execute(
                     "SELECT email, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
@@ -655,9 +776,7 @@ class WorkspaceAccountStore:
                 if row is None:
                     return None
                 email, expires_raw, used_at = str(row[0]), str(row[1]), row[2]
-                if used_at is not None:
-                    return None
-                if datetime.fromisoformat(expires_raw) <= now:
+                if used_at is not None or datetime.fromisoformat(expires_raw) <= now:
                     return None
                 acct = conn.execute(
                     "SELECT token, workspace_key FROM password_accounts WHERE email = ?",

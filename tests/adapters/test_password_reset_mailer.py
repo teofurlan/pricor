@@ -74,6 +74,23 @@ def test_smtp_config_hides_password_in_repr_and_validates_fields():
         SmtpConfig(host="smtp.example.com", from_address="a@b.com", port=70000)
     with pytest.raises(ValueError):
         SmtpConfig(host="smtp.example.com", from_address="a@b.com", tls="bogus")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        SmtpConfig(host="smtp.example.com", from_address="a@b.com", timeout=float("nan"))
+    with pytest.raises(ValueError):
+        SmtpConfig(host="smtp.example.com", from_address="a@b.com", timeout=float("inf"))
+    with pytest.raises(ValueError):
+        SmtpConfig(host="smtp.example.com", from_address="a@b.com", tls="none")
+    with pytest.raises(ValueError):
+        SmtpConfig(
+            host="127.0.0.1",
+            from_address="a@b.com",
+            username="u",
+            password="p",
+            tls="none",
+        )
+    # Unauthenticated loopback dev relay is allowed with tls="none"
+    local_cfg = SmtpConfig(host="127.0.0.1", from_address="a@b.com", tls="none")
+    assert local_cfg.tls == "none"
 
 
 def test_smtp_mailer_starttls_sends_reset_email_and_authenticates():
@@ -133,7 +150,7 @@ def test_smtp_mailer_rejects_header_injection_and_never_logs_secret_on_error(cap
         from_address="no-reply@pricor.app",
         username="u",
         password="TOP-SECRET-PASSWORD",
-        tls="none",
+        tls="starttls",
     )
     mailer = SmtpPasswordResetMailer(cfg, smtp_factory=failing_factory)
 

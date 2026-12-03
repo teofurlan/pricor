@@ -95,9 +95,9 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_SMTP_FROM` | unset (required when `PRICOR_SMTP_HOST` is set; `From` address on password reset emails) |
 | `PRICOR_SMTP_USER` | unset (optional SMTP login username) |
 | `PRICOR_SMTP_PASSWORD` | unset (optional SMTP login password) |
-| `PRICOR_SMTP_TLS` | `starttls` (`starttls`, `ssl` or `none`) |
-| `PRICOR_SMTP_TIMEOUT` | `10` (seconds per SMTP connection) |
-| `PRICOR_PUBLIC_URL` | unset (canonical public origin such as `https://pricor.app` used in password reset links; required when `PRICOR_SMTP_HOST` is set, defaults to the request host locally) |
+| `PRICOR_SMTP_TLS` | `starttls` (`starttls`, `ssl` or `none`; `none` is restricted to unauthenticated loopback relays) |
+| `PRICOR_SMTP_TIMEOUT` | `10` (finite positive seconds per SMTP connection) |
+| `PRICOR_PUBLIC_URL` | unset (canonical public origin such as `https://pricor.app` used in password reset links; required and must be `https://` when `PRICOR_SMTP_HOST` is set, defaults to the request host locally) |
 | `PRICOR_RATE_LIMIT_RPM` | `120` in hosted mode, `0` (off) locally (per-IP requests per minute for general API and public endpoints; `0` disables) |
 | `PRICOR_RATE_LIMIT_HEAVY_RPM` | `30` (capped at `PRICOR_RATE_LIMIT_RPM`; per-IP requests per minute for imports, AI questions, templates, warm-up, workspace creation and auth endpoints) |
 | `PRICOR_TRUSTED_PROXIES` | `1` in hosted mode, `0` locally (trusted reverse-proxy hops used from the right of `X-Forwarded-For`; `0` uses the direct peer IP) |
