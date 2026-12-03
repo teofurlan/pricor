@@ -2,14 +2,34 @@
 import Icon from "./Icon.astro";
 import { t } from "./text";
 
-const steps = [
-  { title: t("landing.steps.read.title"), body: t("landing.steps.read.body") },
-  { title: t("landing.steps.ask.title"), body: t("landing.steps.ask.body") },
-  { title: t("landing.steps.math.title"), body: t("landing.steps.math.body") },
-];
 ---
 
 <section class="hero" aria-labelledby="hero-title">
+  <div class="hero__ember" aria-hidden="true">
+    <svg class="hero__ember-glow" viewBox="0 0 200 1000" preserveAspectRatio="none" focusable="false">
+      <defs>
+        <linearGradient id="ember-glow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffb46b" stop-opacity="0" />
+          <stop offset="0.18" stop-color="#ff8a3d" />
+          <stop offset="0.55" stop-color="#f0532a" />
+          <stop offset="1" stop-color="#c2311d" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M 100 0 C 172 120, 28 270, 100 410 S 172 690, 100 820 S 44 950, 100 1000" fill="none" stroke="url(#ember-glow)" stroke-width="120" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0.35" />
+      <path d="M 100 0 C 172 120, 28 270, 100 410 S 172 690, 100 820 S 44 950, 100 1000" fill="none" stroke="url(#ember-glow)" stroke-width="46" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0.7" />
+    </svg>
+    <svg class="hero__ember-core" viewBox="0 0 200 1000" preserveAspectRatio="none" focusable="false">
+      <defs>
+        <linearGradient id="ember-core" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffc58a" stop-opacity="0" />
+          <stop offset="0.2" stop-color="#ff9a4d" />
+          <stop offset="0.6" stop-color="#f05a2c" />
+          <stop offset="1" stop-color="#d23b1f" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M 100 0 C 172 120, 28 270, 100 410 S 172 690, 100 820 S 44 950, 100 1000" pathLength="1" fill="none" stroke="url(#ember-core)" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+    </svg>
+  </div>
   <h1 id="hero-title" class="hero__title">{t("landing.hero.title")}</h1>
   <p class="hero__lead">{t("landing.hero.lead")}</p>
 
@@ -24,18 +44,23 @@ const steps = [
       <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
     </a>
     <div class="composer__foot">
-      <a class="composer__sample" href="/app">{t("landing.composer.sample")}</a>
+      <a class="cta cta--secondary cta--small" href="/app">{t("landing.composer.sample")}</a>
       <span class="composer__note">{t("landing.composer.noAccount")}</span>
     </div>
   </div>
 
-  <ol class="steps" aria-label={t("landing.steps.label")}>
-    {steps.map((step, index) => (
-      <li class="steps__item">
-        <span class="steps__n">{index + 1}</span>
-        <h3 class="steps__title">{step.title}</h3>
-        <p class="steps__body">{step.body}</p>
-      </li>
-    ))}
-  </ol>
+  <figure class="frame hero__shot">
+    <picture>
+      <source media="(max-width: 720px)" srcset="/landing/app-question-detail.webp" width="1600" height="640" />
+      <img
+        class="shot"
+        src="/landing/app-questions.webp"
+        width="1800"
+        height="1385"
+        alt={t("landing.hero.shotAlt")}
+        decoding="async"
+        fetchpriority="high"
+      />
+    </picture>
+  </figure>
 </section>

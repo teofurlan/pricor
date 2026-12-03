@@ -1,5 +1,5 @@
 import { appAssetUrls } from "./preload";
-import { scrollProgress, stepFor } from "./mapping";
+import { pointOnWire, scrollProgress, stepFor, wirePath } from "./mapping";
 
 describe("appAssetUrls", () => {
   it("collects every built asset the app page references, once", () => {
@@ -37,5 +37,25 @@ describe("stepFor", () => {
     expect(stepFor(0.5, 5)).toBe(3);
     expect(stepFor(0.99, 5)).toBe(5);
     expect(stepFor(1, 5)).toBe(5);
+  });
+});
+
+describe("wirePath", () => {
+  it("leaves the supplier column straight down and enters the store column straight down", () => {
+    expect(wirePath({ x: 10, y: 0 }, { x: 90, y: 200 })).toBe("M 10 0 C 10 100, 90 100, 90 200");
+  });
+});
+
+describe("pointOnWire", () => {
+  const a = { x: 10, y: 0 };
+  const b = { x: 90, y: 200 };
+
+  it("starts and ends at the two columns", () => {
+    expect(pointOnWire(a, b, 0)).toEqual(a);
+    expect(pointOnWire(a, b, 1)).toEqual(b);
+  });
+
+  it("crosses the middle halfway down", () => {
+    expect(pointOnWire(a, b, 0.5)).toEqual({ x: 50, y: 100 });
   });
 });

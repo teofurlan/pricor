@@ -1,6 +1,7 @@
 /**
- * The mapping example follows the scroll in steps: each step connects one more supplier
- * column to the store's column, and the last one prints the resulting cost. Scrolling back
+ * The mapping example follows the scroll in steps: a curved wire grows from one more supplier
+ * column down to the store's column it feeds, and the last step prints the resulting cost.
+ * Wires are drawn from the real position of each column, so they follow any layout. Scrolling back
  * undoes the steps; CSS transitions start from the current value, so a step can reverse
  * mid-way. Without JavaScript, on small or short screens and with reduced motion, the
  * finished mapping is shown as a static figure.
@@ -20,7 +21,66 @@ export function stepFor(progress: number, steps: number): number {
   return Math.min(steps, Math.floor(progress * (steps + 1)));
 }
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A vertical S-curve from `a` (bottom of a supplier column) to `b` (top of a store column). */
+export function wirePath(a: Point, b: Point): string {
+  const middle = (a.y + b.y) / 2;
+  return `M ${a.x} ${a.y} C ${a.x} ${middle}, ${b.x} ${middle}, ${b.x} ${b.y}`;
+}
+
+/** The point at `t` (0 to 1) along the curve drawn by `wirePath`. */
+export function pointOnWire(a: Point, b: Point, t: number): Point {
+  const middle = (a.y + b.y) / 2;
+  const u = 1 - t;
+  const ease = 3 * u * t * t + t * t * t; // weight of the end point for both coordinates
+  return {
+    x: a.x + (b.x - a.x) * ease,
+    y: u * u * u * a.y + 3 * u * u * t * middle + 3 * u * t * t * middle + t * t * t * b.y,
+  };
+}
+
+function layoutTree(tree: HTMLElement): void {
+  const box = tree.getBoundingClientRect();
+  const svg = tree.querySelector<SVGSVGElement>(".tree__wires");
+  if (!svg || box.width === 0) return;
+  svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  const anchor = (selector: string, edge: "top" | "bottom"): Point | null => {
+    const node = tree.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+    if (!node) return null;
+    return { x: node.left - box.left + node.width / 2, y: (edge === "top" ? node.top : node.bottom) - box.top };
+  };
+  const ends = new Map<string, [Point, Point]>();
+  for (const wire of tree.querySelectorAll<SVGPathElement>(".tree__wire")) {
+    const a = anchor(`[data-node="from-${wire.dataset.from}"]`, "bottom");
+    const b = anchor(`[data-node="to-${wire.dataset.to}"]`, "top");
+    if (!a || !b) continue;
+    ends.set(wire.dataset.from ?? "", [a, b]);
+    wire.setAttribute("d", wirePath(a, b));
+    wire.style.setProperty("--length", String(Math.ceil(wire.getTotalLength?.() ?? 0)));
+  }
+  for (const ask of tree.querySelectorAll<HTMLElement>(".tree__ask")) {
+    const pair = ends.get(ask.dataset.onWire ?? "");
+    if (!pair) continue;
+    const point = pointOnWire(pair[0], pair[1], Number(ask.dataset.t ?? 0.5));
+    const half = ask.offsetWidth / 2;
+    ask.style.left = `${Math.min(Math.max(point.x, half), box.width - half)}px`;
+    ask.style.top = `${point.y}px`;
+  }
+  tree.classList.add("is-laid");
+}
+
 export function initMapping(section: HTMLElement): void {
+  const tree = section.querySelector<HTMLElement>("[data-tree]");
+  if (tree) {
+    layoutTree(tree);
+    new ResizeObserver(() => layoutTree(tree)).observe(tree);
+    void document.fonts?.ready.then(() => layoutTree(tree));
+  }
+
   const parts = [...section.querySelectorAll<HTMLElement>("[data-at]")];
   const steps = Math.max(0, ...parts.map((part) => Number(part.dataset.at)));
   const live = window.matchMedia(LIVE_QUERY);
