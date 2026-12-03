@@ -76,7 +76,6 @@ export function initTexture(layer: HTMLElement): void {
 
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!fine.matches || still.matches) return;
 
   const lens = { x: 0, y: 0 };
   let client = { x: 0, y: 0 };
@@ -106,16 +105,39 @@ export function initTexture(layer: HTMLElement): void {
     if (!frame) frame = requestAnimationFrame(render);
   };
 
-  window.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-      client = { x: event.clientX, y: event.clientY };
-      layer.classList.add("is-aware");
-      schedule();
-    },
-    { passive: true },
-  );
-  window.addEventListener("scroll", () => placed && schedule(), { passive: true });
-  document.documentElement.addEventListener("pointerleave", () => layer.classList.remove("is-aware"));
+  const onMove = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    client = { x: event.clientX, y: event.clientY };
+    layer.classList.add("is-aware");
+    schedule();
+  };
+  const onScroll = () => {
+    if (placed) schedule();
+  };
+  const onLeave = () => layer.classList.remove("is-aware");
+
+  // The lens answers the pointer only while there is a fine pointer and motion is welcome. Either
+  // preference can change with the page open; the still figures stay in every case.
+  let listening = false;
+  const follow = () => {
+    const allowed = fine.matches && !still.matches;
+    if (allowed === listening) return;
+    listening = allowed;
+    if (allowed) {
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onLeave);
+      return;
+    }
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("scroll", onScroll);
+    document.documentElement.removeEventListener("pointerleave", onLeave);
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    placed = false;
+    layer.classList.remove("is-aware");
+  };
+  fine.addEventListener("change", follow);
+  still.addEventListener("change", follow);
+  follow();
 }

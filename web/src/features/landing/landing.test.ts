@@ -1,6 +1,6 @@
 import { appAssetUrls, preloadApp } from "./preload";
 import { pointOnWire, scrollProgress, stepFor, wirePath } from "./mapping";
-import { CELL, columnOrigin, samplePrices, snapToCell } from "./texture";
+import { CELL, columnOrigin, initTexture, samplePrices, snapToCell } from "./texture";
 
 describe("appAssetUrls", () => {
   it("collects every built asset the app page references, once", () => {
@@ -90,5 +90,54 @@ describe("texture", () => {
     const prices = samplePrices(40);
     expect(prices).toEqual(samplePrices(40));
     for (const price of prices) expect(price).toMatch(/^\d{1,3}(\.\d{3})*,\d{2}$/);
+  });
+});
+
+describe("initTexture", () => {
+  // A media query whose answer the test can change, notifying its listeners as a browser does.
+  function fakeQuery(matches: boolean) {
+    const listeners = new Set<() => void>();
+    return {
+      matches,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      set(value: boolean) {
+        this.matches = value;
+        for (const listener of listeners) listener();
+      },
+    };
+  }
+
+  function movePointer() {
+    const event = new MouseEvent("pointermove", { clientX: 40, clientY: 40 });
+    Object.defineProperty(event, "pointerType", { value: "mouse" });
+    window.dispatchEvent(event);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops answering the pointer when reduced motion is turned on, and answers again when it is off", () => {
+    const fine = fakeQuery(true);
+    const still = fakeQuery(false);
+    vi.stubGlobal("matchMedia", (query: string) => (query.includes("reduced-motion") ? still : fine));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const layer = document.createElement("div");
+
+    initTexture(layer);
+    movePointer();
+    expect(layer.classList.contains("is-aware")).toBe(true);
+
+    still.set(true);
+    expect(layer.classList.contains("is-aware")).toBe(false);
+    movePointer();
+    expect(layer.classList.contains("is-aware")).toBe(false);
+
+    still.set(false);
+    movePointer();
+    expect(layer.classList.contains("is-aware")).toBe(true);
+    still.set(true);
   });
 });
