@@ -649,4 +649,5 @@ export const es: Record<TextKey, string> = {
   "landing.close.body": "Sin instalar nada y sin crear una cuenta. Si querés guardar tu trabajo para la próxima, iniciá sesión.",
   "landing.close.signInPrompt": "¿Ya tenés cuenta?",
   "landing.footer.scope": "Pricor prepara el archivo para tu sistema de gestión; no lo reemplaza.",
+  "landing.footer.madeBy": "Hecho por",
 };

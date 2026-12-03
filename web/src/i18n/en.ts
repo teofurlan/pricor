@@ -646,6 +646,7 @@ export const en = {
   "landing.close.body": "Nothing to install and no account needed. To keep your work for next time, sign in.",
   "landing.close.signInPrompt": "Already have an account?",
   "landing.footer.scope": "Pricor prepares the file for your store-management system; it does not replace it.",
+  "landing.footer.madeBy": "Made by",
 } satisfies Record<string, string>;
 
 export type TextKey = keyof typeof en;
