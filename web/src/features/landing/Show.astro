@@ -3,10 +3,17 @@ import { t } from "./text";
 
 // Real captures of the app running the shipped sample list (a fictional distributor);
 // see SCREENSHOTS.md for how they were made.
+// Each step is cropped to the one decision it describes, so the app's text reads at about its real size.
 const steps = [
-  { title: t("landing.steps.read.title"), body: t("landing.steps.read.body"), src: "/landing/app-columns.webp", width: 1800, height: 1385, alt: t("landing.show.columnsAlt") },
-  { title: t("landing.steps.ask.title"), body: t("landing.steps.ask.body"), src: "/landing/app-question-detail.webp", width: 1600, height: 640, alt: t("landing.show.questionAlt") },
-  { title: t("landing.steps.sign.title"), body: t("landing.steps.sign.body"), src: "/landing/app-sign.webp", width: 1800, height: 1385, alt: t("landing.show.signAlt") },
+  { title: t("landing.steps.read.title"), body: t("landing.steps.read.body"), alt: t("landing.show.columnsAlt"),
+    wide: { src: "/landing/app-step-columns.webp", width: 1640, height: 620 },
+    narrow: { src: "/landing/app-step-columns-narrow.webp", width: 700, height: 620 } },
+  { title: t("landing.steps.ask.title"), body: t("landing.steps.ask.body"), alt: t("landing.show.questionAlt"),
+    wide: { src: "/landing/app-question-detail.webp", width: 1600, height: 640 },
+    narrow: { src: "/landing/app-step-question-narrow.webp", width: 528, height: 470 } },
+  { title: t("landing.steps.sign.title"), body: t("landing.steps.sign.body"), alt: t("landing.show.signAlt"),
+    wide: { src: "/landing/app-step-sign.webp", width: 1640, height: 910 },
+    narrow: { src: "/landing/app-step-sign-narrow.webp", width: 830, height: 370 } },
 ];
 ---
 
@@ -19,12 +26,14 @@ const steps = [
     {steps.map((step, index) => (
       <li class="show__step">
         <div class="show__copy">
-          <span class="show__n">{index + 1}</span>
-          <h3 class="show__title">{step.title}</h3>
+          <h3 class="show__title"><span class="show__n">{index + 1}</span>{step.title}</h3>
           <p class="show__body">{step.body}</p>
         </div>
         <figure class="frame show__media">
-          <img class="shot" src={step.src} width={step.width} height={step.height} alt={step.alt} loading="lazy" decoding="async" />
+          <picture>
+            <source media="(max-width: 720px)" srcset={step.narrow.src} width={step.narrow.width} height={step.narrow.height} />
+            <img class="shot" src={step.wide.src} width={step.wide.width} height={step.wide.height} alt={step.alt} loading="lazy" decoding="async" />
+          </picture>
         </figure>
       </li>
     ))}

@@ -67,15 +67,15 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .section-title { font-size: clamp(1.875rem, 3.6vw, 2.75rem); line-height: 1.08; letter-spacing: -0.018em; font-weight: 700; }
 .section-body { margin-top: 16px; max-width: 58ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
 
-/* How it works: three steps, each with its real screen, alternating sides. */
+/* How it works: three steps, each a line of copy over its real screen, cropped to one decision and
+   shown wide enough that the app's own text reads at about its real size. */
 .show__head { max-width: 720px; }
 .show__steps { margin: clamp(40px, 6vw, 64px) 0 0; padding: 0; list-style: none; display: grid; gap: clamp(56px, 8vw, 96px); }
-.show__step { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
-.show__step:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
-.show__step:nth-child(even) .show__copy { order: 2; }
-.show__n { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--figures); font-weight: 600; font-size: 1rem; }
-.show__title { margin-top: 16px; font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
-.show__body { margin-top: 10px; max-width: 38ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
+.show__step { display: grid; gap: clamp(20px, 3vw, 28px); }
+.show__copy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 10px clamp(28px, 5vw, 64px); align-items: baseline; }
+.show__n { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-right: 14px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--figures); font-weight: 600; font-size: 1rem; letter-spacing: 0; vertical-align: 0.12em; }
+.show__title { font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
+.show__body { max-width: 52ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
 
 
 /* The weekly pain: three suppliers, three ways to write the same list. */
@@ -190,8 +190,7 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
 .footer a:not(.footer__brand) { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 860px) {
-  .show__step, .show__step:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
-  .show__step:nth-child(even) .show__copy { order: 0; }
+  .show__copy { grid-template-columns: minmax(0, 1fr); }
   .pain { grid-template-columns: minmax(0, 1fr); }
   .duel { grid-template-columns: minmax(0, 1fr); }
   .duel__caption { text-align: left; }
