@@ -183,6 +183,12 @@ export function initComposer(root: HTMLElement, overrides: Partial<ComposerDeps>
     if (supplier.value.trim()) clearSupplierError();
   });
   note.addEventListener("input", updateCounter);
+  // Enter sends, like a chat box; Shift+Enter keeps the line break. An IME composition is left alone.
+  note.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     void send();

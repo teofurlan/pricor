@@ -157,6 +157,30 @@ describe("composer", () => {
     expect(navigate).toHaveBeenCalledWith("/app?handoff");
   });
 
+  it("sends on Enter in the note and keeps Shift+Enter for a line break", async () => {
+    const { q, pick, save, navigate } = setup();
+    pick(file("Acme_lista.xlsx"));
+    fireEvent.input(q("note"), { target: { value: "Con IVA" } });
+    const shifted = fireEvent.keyDown(q("note"), { key: "Enter", shiftKey: true });
+    await settled();
+    expect(shifted).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    const plain = fireEvent.keyDown(q("note"), { key: "Enter" });
+    await settled();
+    expect(plain).toBe(false);
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ supplierName: "Acme", note: "Con IVA" }));
+    expect(navigate).toHaveBeenCalledWith("/app?handoff");
+  });
+
+  it("does not send on Enter while the supplier is empty", async () => {
+    const { q, pick, save } = setup();
+    pick(file("Acme_lista.xlsx"));
+    fireEvent.input(q("supplier"), { target: { value: "  " } });
+    fireEvent.keyDown(q("note"), { key: "Enter" });
+    await settled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("omits a blank note and sends the sample id for the sample", async () => {
     const { q, submit, save, navigate } = setup();
     fireEvent.click(q("sample"));
