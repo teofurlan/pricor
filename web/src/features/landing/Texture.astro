@@ -1,0 +1,16 @@
+---
+// Columns of prices under the page (see texture.ts). Decorative only.
+---
+
+<div class="texture" aria-hidden="true">
+  <div class="texture__base"></div>
+  <div class="texture__lens"></div>
+  <div class="texture__mark"></div>
+</div>
+
+<script>
+  import { initTexture } from "./texture";
+
+  const layer = document.querySelector<HTMLElement>(".texture");
+  if (layer) initTexture(layer);
+</script>

@@ -620,6 +620,7 @@ export const en = {
   "landing.mapping.answerNoVat": "No, it already excludes VAT",
   "landing.mapping.yourAnswer": "You:",
   "landing.mapping.result": "Unit cost",
+  "landing.mapping.hint": "Keep scrolling: each step connects one column.",
   "landing.does.title": "What Pricor does and what it does not.",
   "landing.does.yes": "Does",
   "landing.does.no": "Does not",

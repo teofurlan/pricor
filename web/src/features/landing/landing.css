@@ -1,6 +1,9 @@
 /* Landing page (/): Sereno tokens from tokens.css; one blue action, white cards, quiet hairlines. */
 
 .landing { --gutter: clamp(16px, 4vw, 40px); --measure: 1120px; --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+/* Muted text crosses the ember ribbon; one step darker keeps it at 4.5:1 on the ribbon's peak (#f7bea3). */
+.landing { --muted: #4d4d52; }
+.landing p { text-wrap: pretty; }
 .landing main { overflow-x: clip; }
 
 .icon { flex: none; display: block; }
@@ -64,15 +67,15 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .section-title { font-size: clamp(1.875rem, 3.6vw, 2.75rem); line-height: 1.08; letter-spacing: -0.018em; font-weight: 700; }
 .section-body { margin-top: 16px; max-width: 58ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
 
-/* How it works: three steps, each with its real screen, alternating sides. */
+/* How it works: three steps, each a line of copy over its real screen, cropped to one decision and
+   shown wide enough that the app's own text reads at about its real size. */
 .show__head { max-width: 720px; }
 .show__steps { margin: clamp(40px, 6vw, 64px) 0 0; padding: 0; list-style: none; display: grid; gap: clamp(56px, 8vw, 96px); }
-.show__step { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
-.show__step:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
-.show__step:nth-child(even) .show__copy { order: 2; }
-.show__n { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--figures); font-weight: 600; font-size: 1rem; }
-.show__title { margin-top: 16px; font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
-.show__body { margin-top: 10px; max-width: 38ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
+.show__step { display: grid; gap: clamp(20px, 3vw, 28px); }
+.show__copy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 10px clamp(28px, 5vw, 64px); align-items: baseline; }
+.show__n { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-right: 14px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--figures); font-weight: 600; font-size: 1rem; letter-spacing: 0; vertical-align: 0.12em; }
+.show__title { font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
+.show__body { max-width: 52ch; color: var(--muted); font-size: 1.125rem; line-height: 1.55; }
 
 
 /* The weekly pain: three suppliers, three ways to write the same list. */
@@ -89,7 +92,16 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 /* Mapping: one row of a sample list, connected step by step as the visitor scrolls. */
 .mapping { position: relative; }
 .mapping__stage { max-width: var(--measure); margin: 0 auto; padding: clamp(48px, 6vw, 88px) var(--gutter); }
-.mapping.is-live { height: 260vh; }
+/* 220vh: about a fifth of a screen of scrolling per step, short enough that a wheel in notches keeps it moving. */
+.mapping.is-live { height: 220vh; }
+/* Progress: one segment per step and a hint, shown only while the stage is pinned and unfinished. */
+.mapping__progress { display: none; align-items: center; gap: 14px; margin-top: 18px; color: var(--muted); font-size: 0.9375rem; }
+.mapping.is-live .mapping__progress { display: flex; }
+.mapping__steps { display: flex; gap: 4px; }
+.mapping__seg { width: 22px; height: 4px; border-radius: 2px; background: var(--rule); transition: background-color 360ms var(--ease-out); }
+.mapping__seg.is-on { background: var(--accent); }
+.mapping__hint { transition: opacity 360ms var(--ease-out); }
+.mapping.is-done .mapping__hint { opacity: 0; }
 .mapping.is-live .mapping__stage { position: sticky; top: 0; min-height: 100vh; display: grid; align-content: center; padding-top: 76px; padding-bottom: 28px; }
 .mapping__head { max-width: 720px; }
 
@@ -100,9 +112,9 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .tree__sources { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); gap: clamp(16px, 2.4vw, 28px); }
 .tree__list { position: relative; z-index: 1; }
 .tree__caption.tree__caption--a { color: var(--accent); }
-.tree__caption.tree__caption--b { color: #b3400f; }
+.tree__caption.tree__caption--b { color: var(--ink); }
 .tree__caption--a::before, .tree__caption--b::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 0; }
-.tree__wire--b { stroke: #e2591f; }
+.tree__wire--b { stroke: #6e6e77; }
 .tree__caption { margin-bottom: 10px; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 .tree__table { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05); }
 .tree__head { padding: 10px 14px; background: var(--surface-subtle); font-family: var(--figures); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.01em; overflow-wrap: anywhere; }
@@ -116,7 +128,7 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 .tree__question { font-weight: 600; }
 .tree__supplier { display: none; font-size: 0.8125rem; font-weight: 600; }
 .tree__supplier--a { color: var(--accent); }
-.tree__supplier--b { color: #b3400f; }
+.tree__supplier--b { color: var(--ink); }
 .tree__answer { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-weight: 600; }
 .tree__who { color: var(--ink); }
 .map__result { display: grid; gap: 10px; margin-top: 24px; padding: 18px 24px; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow-card); transition: opacity 360ms var(--ease-out), transform 460ms var(--ease-out); }
@@ -128,7 +140,8 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 
 .mapping.is-live .tree__wire:not(.is-on) { stroke-dashoffset: var(--length, 0); transition-duration: 420ms; }
 .mapping.is-live .tree__ask:not(.is-on) { opacity: 0; transform: translate(-50%, calc(-50% + 10px)) scale(0.96); transition-delay: 0ms; }
-.mapping.is-live .tree__value[data-at]:not(.is-on) { color: transparent; transition-delay: 0ms; }
+/* A value not reached yet is a faint bar, so the cell reads as "to be filled", not as missing. */
+.mapping.is-live .tree__value[data-at]:not(.is-on) { color: transparent; background-image: linear-gradient(var(--surface-subtle), var(--surface-subtle)); background-size: min(64px, 60%) 10px; background-position: 14px center; background-repeat: no-repeat; transition-delay: 0ms; }
 .mapping.is-live .map__result[data-at]:not(.is-on) { opacity: 0; transform: translateY(12px); }
 
 /* Does and does not. */
@@ -187,8 +200,7 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
 .footer a:not(.footer__brand) { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 860px) {
-  .show__step, .show__step:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
-  .show__step:nth-child(even) .show__copy { order: 0; }
+  .show__copy { grid-template-columns: minmax(0, 1fr); }
   .pain { grid-template-columns: minmax(0, 1fr); }
   .duel { grid-template-columns: minmax(0, 1fr); }
   .duel__caption { text-align: left; }
@@ -220,3 +232,17 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
 
 /* Azeret Mono keeps the comma in a full cell; large figures close it up a little. */
 .duel__figure, .map__result-total, .tape__line--total dd { letter-spacing: -0.045em; }
+
+/* Figures ground (texture.ts): faint columns of prices under the page, legible only in a small lens
+   around the pointer, with the cell under it lit. The tile is painted in solid ink and faded with
+   opacity. The hero's title and lead sit in a clearing, so no figure ever reads behind them. */
+.texture { --cell-w: 128px; --cell-h: 32px; --lens: 440px; position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse 600px 250px at 50% 270px, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 600px 250px at 50% 270px, transparent 35%, #000 100%); }
+.texture__base, .texture__lens { background-image: var(--tile, none); background-size: calc(var(--cell-w) * 10) calc(var(--cell-h) * 30); }
+.texture__base { position: absolute; inset: 0; opacity: 0.04; background-position: var(--origin-x, 0) 0; }
+.texture__lens { position: absolute; top: 0; left: 0; width: var(--lens); height: var(--lens); margin: calc(var(--lens) / -2) 0 0 calc(var(--lens) / -2); opacity: 0; transform: translate3d(var(--lens-x, 0), var(--lens-y, 0), 0); background-position: calc(var(--origin-x, 0px) - var(--lens-x, 0px) + var(--lens) / 2) calc(var(--lens) / 2 - var(--lens-y, 0px)); -webkit-mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.45) 50%, transparent); mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.45) 50%, transparent); transition: opacity 480ms var(--ease-out); }
+.texture__mark { position: absolute; top: 0; left: 0; width: var(--cell-w); height: var(--cell-h); opacity: 0; border-radius: 4px; background: rgb(255 138 61 / 0.09); transform: translate3d(var(--cell-x, 0), var(--cell-y, 0), 0); transition: opacity 480ms var(--ease-out), transform 110ms ease-out; }
+.texture.is-aware .texture__lens { opacity: 0.22; }
+.texture.is-aware .texture__mark { opacity: 1; }
+/* The pinned mapping is the page's moment of motion; the ground holds still under it. */
+.landing.is-pinned .texture__lens, .landing.is-pinned .texture__mark { opacity: 0; }
+@media (max-width: 720px) { .texture__base { opacity: 0.03; } }

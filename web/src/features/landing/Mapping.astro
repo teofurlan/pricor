@@ -57,6 +57,10 @@ const asks = [
     <div class="mapping__head">
       <h2 id="mapping-title" class="section-title">{t("landing.mapping.title")}</h2>
       <p class="section-body">{t("landing.mapping.lead")}</p>
+      <div class="mapping__progress" aria-hidden="true">
+        <span class="mapping__steps">{[1, 2, 3, 4, 5].map((at) => <span class="mapping__seg" data-at={at} />)}</span>
+        <span class="mapping__hint">{t("landing.mapping.hint")}</span>
+      </div>
     </div>
 
     <div class="tree" data-tree>
