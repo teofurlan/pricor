@@ -93,3 +93,28 @@ def test_a_version_one_database_upgrades_in_place_and_keeps_its_records(tmp_path
         assert database.history.fx_of("i1") is None
     finally:
         database.close()
+
+
+def test_after_commit_runs_at_once_outside_a_transaction(tmp_path):
+    database = SqliteDatabase(tmp_path / "pricor.db")
+    ran = []
+    database.after_commit(lambda: ran.append("now"))
+    assert ran == ["now"]
+    database.close()
+
+
+def test_after_commit_waits_for_the_outermost_commit_and_is_dropped_on_rollback(tmp_path):
+    database = SqliteDatabase(tmp_path / "pricor.db")
+    ran = []
+    with database.transaction():
+        with database.transaction():
+            database.after_commit(lambda: ran.append("committed"))
+        assert ran == []
+    assert ran == ["committed"]
+
+    with pytest.raises(RuntimeError):
+        with database.transaction():
+            database.after_commit(lambda: ran.append("rolled back"))
+            raise RuntimeError("boom")
+    assert ran == ["committed"]
+    database.close()

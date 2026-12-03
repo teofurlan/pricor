@@ -16,14 +16,16 @@ one re-entrant lock.
 import json
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict
+from collections import OrderedDict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
-from pricor.adapters.session_codec import decode, encode
+from pricor.adapters.session_codec import decode, decode_rows, encode, encode_rows
 from pricor.domain.contract import ContractRecord
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
@@ -158,6 +160,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             "alter table price_records add column category text",
         ],
     ),
+    (
+        7,
+        [
+            """create table session_rows (
+                session_id text primary key references sessions(id) on delete cascade,
+                data text not null
+            )""",
+        ],
+    ),
+    (
+        8,
+        [
+            """create table session_approved_results (
+                session_id text primary key references sessions(id) on delete cascade,
+                data text not null
+            )""",
+        ],
+    ),
 )
 
 
@@ -173,6 +193,7 @@ class SqliteDatabase:
     def __init__(self, path: str | Path, migrations: Sequence[Migration] = MIGRATIONS):
         self._lock = threading.RLock()
         self._depth = 0
+        self._after_commit: list[Callable[[], None]] = []
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         # Autocommit mode: transactions are explicit (`transaction()`).
@@ -207,9 +228,26 @@ class SqliteDatabase:
                 self._connection.execute("commit")
             except BaseException:
                 self._connection.execute("rollback")
+                self._after_commit.clear()
                 raise
             finally:
                 self._depth = 0
+            # Still under the lock, so these run in commit order.
+            actions, self._after_commit = self._after_commit, []
+            for action in actions:
+                action()
+
+    def after_commit(self, action: Callable[[], None]) -> None:
+        """Run `action` once the outermost transaction commits, or now if none is open.
+
+        A rolled-back transaction drops its actions. In-memory caches use this so
+        they never publish data that did not reach the database.
+        """
+        with self._lock:
+            if self._depth:
+                self._after_commit.append(action)
+            else:
+                action()
 
     @contextmanager
     def approval(self) -> Iterator["SqliteDatabase"]:
@@ -316,34 +354,162 @@ class SqliteOutputFormatStore:
 # -- sessions -----------------------------------------------------------------------
 
 
+_ROWS_CACHE_SIZE = 4
+
+
+class _Lru:
+    """A tiny thread-safe LRU of values that never change once stored."""
+
+    def __init__(self, size: int):
+        self._size = size
+        self._items: OrderedDict[str, Any] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def put(self, key: str, value: Any) -> None:
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self._size:
+                self._items.popitem(last=False)
+
+    def get(self, key: str) -> Any | None:
+        with self._lock:
+            value = self._items.get(key)
+            if value is not None:
+                self._items.move_to_end(key)
+            return value
+
+    def discard(self, key: str) -> None:
+        with self._lock:
+            self._items.pop(key, None)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
 class SqliteImportSessionRepository:
+    """Sessions as a blob without the bulky, write-once parts, which live in their own tables.
+
+    - `rows` never change after a session is created: `session_rows`, written by `add`
+      (or by the first `save` of a legacy session whose blob still carried them).
+    - `approved_result` goes from None to a value once, at approval, and never changes:
+      `session_approved_results`, written by the first `save` or `add` that sees it.
+    - `result` is a recomputable cache and is not stored: a loaded session has
+      `result=None`.
+
+    Small LRUs keep the decoded rows and approved results of the latest sessions.
+    Both are immutable (tuples, frozen dataclasses), so they are shared as they are.
+    Only a non-None approved result is cached, and it never changes, so the cache
+    stays correct even if another repository instance wrote it.
+    """
+
     def __init__(self, database: SqliteDatabase):
         self._db = database
+        self._rows_cache = _Lru(_ROWS_CACHE_SIZE)
+        self._approved_cache = _Lru(_ROWS_CACHE_SIZE)
+
+    @staticmethod
+    def _blob(session: ImportSession) -> str:
+        return encode(replace(session, rows=(), result=None, approved_result=None))
+
+    @staticmethod
+    def _store_approved_once(connection: sqlite3.Connection, session: ImportSession) -> None:
+        if session.approved_result is None:
+            return
+        exists = connection.execute(
+            "select 1 from session_approved_results where session_id = ?", (session.id,)
+        ).fetchone()
+        if exists is None:  # immutable once set: never rewritten
+            connection.execute(
+                "insert or ignore into session_approved_results (session_id, data) values (?, ?)",
+                (session.id, encode(session.approved_result)),
+            )
 
     def add(self, session: ImportSession) -> None:
         with self._db.transaction() as connection:
             connection.execute(
                 "insert or replace into sessions (id, data, updated_at) values (?, ?, ?)",
-                (session.id, encode(session), _now()),
+                (session.id, self._blob(session), _now()),
+            )
+            connection.execute(
+                "insert or replace into session_rows (session_id, data) values (?, ?)",
+                (session.id, encode_rows(session.rows)),
+            )
+            # a replaced session starts over: drop any approved result of the old one
+            connection.execute(
+                "delete from session_approved_results where session_id = ?", (session.id,)
+            )
+            self._store_approved_once(connection, session)
+            # Forget the old values now, so a read later in this same transaction goes to
+            # the database; publish the new ones only if this write commits.
+            self._rows_cache.discard(session.id)
+            self._approved_cache.discard(session.id)
+            self._db.after_commit(
+                lambda: self._publish(session.id, session.rows, session.approved_result, replace=True)
             )
 
+    def _publish(self, session_id: str, rows: Any, approved: Any, *, replace: bool = False) -> None:
+        self._rows_cache.put(session_id, rows)
+        if replace:
+            self._approved_cache.discard(session_id)
+        if approved is not None:
+            self._approved_cache.put(session_id, approved)
+
     def get(self, session_id: str) -> ImportSession:
+        # Reading and publishing to the caches happen under the database lock, so a
+        # concurrent `add` that replaces this session cannot slip in between and have
+        # its rows overwritten in the cache by this older read.
         with self._db.transaction() as connection:
             row = connection.execute(
                 "select data from sessions where id = ?", (session_id,)
             ).fetchone()
-        if row is None:
-            raise SessionNotFoundError(f"no import session {session_id!r}")
-        return decode(row[0])
+            if row is None:
+                raise SessionNotFoundError(f"no import session {session_id!r}")
+            rows = self._rows_cache.get(session_id)
+            stored_rows = None
+            if rows is None:
+                stored_rows = connection.execute(
+                    "select data from session_rows where session_id = ?", (session_id,)
+                ).fetchone()
+            approved = self._approved_cache.get(session_id)
+            stored_approved = None
+            if approved is None:
+                stored_approved = connection.execute(
+                    "select data from session_approved_results where session_id = ?",
+                    (session_id,),
+                ).fetchone()
+            session = decode(row[0])
+            if rows is None and stored_rows is not None:
+                rows = decode_rows(stored_rows[0])
+            if rows is not None:
+                session.rows = rows
+            # else: a legacy blob, which decoded with its own rows
+            if approved is None and stored_approved is not None:
+                approved = decode(stored_approved[0])
+            if approved is not None:
+                session.approved_result = approved
+            # else: a legacy blob, which decoded with its own approved result (or none)
+            loaded_rows, loaded_approved = session.rows, session.approved_result
+            self._db.after_commit(lambda: self._publish(session_id, loaded_rows, loaded_approved))
+        return session
 
     def save(self, session: ImportSession) -> None:
         with self._db.transaction() as connection:
             updated = connection.execute(
                 "update sessions set data = ?, updated_at = ? where id = ?",
-                (encode(session), _now(), session.id),
+                (self._blob(session), _now(), session.id),
             )
             if updated.rowcount == 0:
                 raise SessionNotFoundError(f"no import session {session.id!r}")
+            has_rows = connection.execute(
+                "select 1 from session_rows where session_id = ?", (session.id,)
+            ).fetchone()
+            if has_rows is None:  # a legacy session: its rows leave the blob now
+                connection.execute(
+                    "insert or ignore into session_rows (session_id, data) values (?, ?)",
+                    (session.id, encode_rows(session.rows)),
+                )
+            self._store_approved_once(connection, session)
 
 
 # -- plans --------------------------------------------------------------------------

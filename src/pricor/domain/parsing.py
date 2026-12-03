@@ -4,6 +4,7 @@ Every parser either returns an exact `Decimal` / string or raises `CellError`
 with a human-readable reason. Nothing here uses float or evaluates input.
 """
 
+import functools
 import re
 from decimal import Decimal
 
@@ -136,8 +137,13 @@ def parse_units(text: str) -> Decimal:
     return units
 
 
+@functools.lru_cache(maxsize=65536)
 def normalize_text(text: str) -> str:
-    """Trim, collapse inner whitespace, unify non-breaking spaces, drop zero-width chars."""
+    """Trim, collapse inner whitespace, unify non-breaking spaces, drop zero-width chars.
+
+    Pure and called for every cell, often with repeated text (one list repeats about
+    87% of its cells), so results are memoized; the bound keeps memory flat.
+    """
     return " ".join(text.translate(_ZERO_WIDTH).split())
 
 

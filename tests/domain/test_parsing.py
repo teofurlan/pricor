@@ -124,6 +124,14 @@ def test_normalize_text(text, expected):
     assert normalize_text(text) == expected
 
 
+def test_normalize_text_reuses_the_result_for_a_repeated_cell():
+    normalize_text.cache_clear()
+    first = normalize_text("  CAJA x 100  ")
+    second = normalize_text("  CAJA x 100  ")
+    assert first == second == "CAJA x 100"
+    assert normalize_text.cache_info().hits == 1
+
+
 @pytest.mark.parametrize(
     "text",
     ["10% x  10 UN", " 5% x 12 u.", "15% por 6 unidades", "10%X10un", "7,5 % x 3"],
