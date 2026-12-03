@@ -223,3 +223,17 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
 
 /* Azeret Mono keeps the comma in a full cell; large figures close it up a little. */
 .duel__figure, .map__result-total, .tape__line--total dd { letter-spacing: -0.045em; }
+
+/* Figures ground (texture.ts): faint columns of prices under the page, legible only in a small lens
+   around the pointer, with the cell under it lit. The tile is painted in solid ink and faded with
+   opacity. The hero's title and lead sit in a clearing, so no figure ever reads behind them. */
+.texture { --cell-w: 128px; --cell-h: 32px; --lens: 440px; position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse 600px 250px at 50% 270px, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 600px 250px at 50% 270px, transparent 35%, #000 100%); }
+.texture__base, .texture__lens { background-image: var(--tile, none); background-size: calc(var(--cell-w) * 10) calc(var(--cell-h) * 30); }
+.texture__base { position: absolute; inset: 0; opacity: 0.04; background-position: var(--origin-x, 0) 0; }
+.texture__lens { position: absolute; top: 0; left: 0; width: var(--lens); height: var(--lens); margin: calc(var(--lens) / -2) 0 0 calc(var(--lens) / -2); opacity: 0; transform: translate3d(var(--lens-x, 0), var(--lens-y, 0), 0); background-position: calc(var(--origin-x, 0px) - var(--lens-x, 0px) + var(--lens) / 2) calc(var(--lens) / 2 - var(--lens-y, 0px)); -webkit-mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.45) 50%, transparent); mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.45) 50%, transparent); transition: opacity 480ms var(--ease-out); }
+.texture__mark { position: absolute; top: 0; left: 0; width: var(--cell-w); height: var(--cell-h); opacity: 0; border-radius: 4px; background: rgb(255 138 61 / 0.09); transform: translate3d(var(--cell-x, 0), var(--cell-y, 0), 0); transition: opacity 480ms var(--ease-out), transform 110ms ease-out; }
+.texture.is-aware .texture__lens { opacity: 0.22; }
+.texture.is-aware .texture__mark { opacity: 1; }
+/* The pinned mapping is the page's moment of motion; the ground holds still under it. */
+.landing.is-pinned .texture__lens, .landing.is-pinned .texture__mark { opacity: 0; }
+@media (max-width: 720px) { .texture__base { opacity: 0.03; } }

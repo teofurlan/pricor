@@ -1,5 +1,6 @@
 import { appAssetUrls, preloadApp } from "./preload";
 import { pointOnWire, scrollProgress, stepFor, wirePath } from "./mapping";
+import { CELL, columnOrigin, samplePrices, snapToCell } from "./texture";
 
 describe("appAssetUrls", () => {
   it("collects every built asset the app page references, once", () => {
@@ -70,5 +71,24 @@ describe("preloadApp", () => {
     preloadApp();
 
     expect(fetchMock).toHaveBeenCalledWith("/warm-up", { method: "POST", keepalive: true });
+  });
+});
+
+describe("texture", () => {
+  it("snaps a position to the start of the cell that holds it, on both sides of the origin", () => {
+    expect(snapToCell(130, 0, 32)).toBe(128);
+    expect(snapToCell(128, 0, 32)).toBe(128);
+    expect(snapToCell(700, 656, CELL.width)).toBe(656);
+    expect(snapToCell(600, 656, CELL.width)).toBe(528);
+  });
+
+  it("centres a column on the page", () => {
+    expect(columnOrigin(1440)).toBe(720 - CELL.width / 2);
+  });
+
+  it("writes prices the way an Argentine list does, the same every time", () => {
+    const prices = samplePrices(40);
+    expect(prices).toEqual(samplePrices(40));
+    for (const price of prices) expect(price).toMatch(/^\d{1,3}(\.\d{3})*,\d{2}$/);
   });
 });

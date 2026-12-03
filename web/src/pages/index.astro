@@ -5,6 +5,7 @@ import Hero from "../features/landing/Hero.astro";
 import Mapping from "../features/landing/Mapping.astro";
 import Pain from "../features/landing/Pain.astro";
 import Show from "../features/landing/Show.astro";
+import Texture from "../features/landing/Texture.astro";
 import TopBar from "../features/landing/TopBar.astro";
 import WhyNotChat from "../features/landing/WhyNotChat.astro";
 import { t } from "../features/landing/text";
@@ -24,6 +25,7 @@ import "../features/landing/landing.css";
   <link slot="head" rel="prefetch" href="/app" />
   <div class="landing">
     <div class="landing__ember" aria-hidden="true"></div>
+    <Texture />
     <TopBar />
     <main>
       <Hero />
