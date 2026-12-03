@@ -377,7 +377,7 @@ class WorkspaceRegistry:
                 self._evict_idle()
                 return Lease(key, entry.workspace)
             self._directory.mkdir(parents=True, exist_ok=True)
-            if create or path.is_file():
+            if create or (path.is_file() and key not in self._restoring):
                 entry = _Entry(self._open_workspace(path))
                 self._open[key] = entry
                 self._open.move_to_end(key)
@@ -717,6 +717,21 @@ async def _resolve_workspace_signin(
     on_switch: Callable[[str], None] | None = None,
 ) -> Response:
     current_token = request.cookies.get(COOKIE_NAME)
+    if resolution == "use_account" and account_token is not None and account_token != current_token:
+        if on_switch is not None:
+            try:
+                await run_in_threadpool(on_switch, account_token)
+            except StaleCredentialsError:
+                return _no_store(_invalid_credentials())
+        response = JSONResponse(
+            {
+                "status": "switched",
+                "link": _link(request, account_token),
+                "account": {"email": account_email},
+            }
+        )
+        return _no_store(_with_cookie(response, account_token, request))
+
     has_current = await run_in_threadpool(registry.exists_strict, current_token)
     current_owned_by_other = False
     if has_current and current_token is not None:

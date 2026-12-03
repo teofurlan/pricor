@@ -910,6 +910,13 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     )
     assert res3.status_code == 200
     assert backup.deleted == []
+    # While unlink keeps failing on subsequent reconciliation, return 503 (never 500)
+    still_locked = client_for(app).post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "third-password-456"},
+    )
+    assert still_locked.status_code == 503
+    assert still_locked.json()["error"]["code"] == "workspace_unavailable"
     monkeypatch.setattr(Path, "unlink", real_unlink)
     fresh2 = client_for(app)
     assert (
@@ -950,8 +957,11 @@ def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_bu
     try:
         assert frozen.wait(timeout=5.0)
         with ThreadPoolExecutor(max_workers=1) as pool:
-            busy_data = pool.submit(client.get, f"/imports/{imp}").result(timeout=5.0)
-            busy_cur = pool.submit(client.get, "/workspace/current").result(timeout=5.0)
+            try:
+                busy_data = pool.submit(client.get, f"/imports/{imp}").result(timeout=5.0)
+                busy_cur = pool.submit(client.get, "/workspace/current").result(timeout=5.0)
+            finally:
+                release.set()
         assert busy_data.status_code == 503
         assert busy_data.json()["error"]["code"] == "workspace_busy"
         assert busy_data.headers.get("retry-after") == "1"
@@ -1130,6 +1140,17 @@ def test_link_current_returns_503_when_current_workspace_restore_fails(tmp_path:
     )
     assert outage.status_code == 503
     assert outage.json()["error"]["code"] == "workspace_unavailable"
+
+    # Meanwhile, `use_account` switches straight to Ada's workspace without restoring the broken cookie
+    switch_browser = client_for(app2)
+    switch_browser.cookies.set(COOKIE_NAME, anon_token)
+    switched = switch_browser.post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "old-password", "resolution": "use_account"},
+    )
+    assert switched.status_code == 200
+    assert switched.json()["status"] == "switched"
+    assert switch_browser.get(f"/imports/{account_imp}").status_code == 200
 
     # Original account workspace is preserved and `link_current` succeeds once restore recovers
     backup.fail_key = None

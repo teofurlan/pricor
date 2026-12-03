@@ -252,7 +252,20 @@ class WorkspaceAccountStore:
                             "could not install restored account state locally"
                         ) from error
                     return False
-                self._pending_path.unlink(missing_ok=True)
+                try:
+                    self._pending_path.unlink(missing_ok=True)
+                except OSError as error:
+                    logger.warning(
+                        "account store pending marker cleanup failed (%s)",
+                        type(error).__name__,
+                    )
+                    self._restore_failed = True
+                    self._needs_reconcile = True
+                    if strict:
+                        raise AccountStoreUnavailableError(
+                            "could not clear pending account state marker"
+                        ) from error
+                    return False
                 self._needs_reconcile = False
                 self._restore_failed = False
                 return True
@@ -270,7 +283,20 @@ class WorkspaceAccountStore:
                             "could not reconcile pending account state locally"
                         ) from error
                     return False
-                self._pending_path.unlink(missing_ok=True)
+                try:
+                    self._pending_path.unlink(missing_ok=True)
+                except OSError as error:
+                    logger.warning(
+                        "account store pending marker cleanup failed (%s)",
+                        type(error).__name__,
+                    )
+                    self._restore_failed = True
+                    self._needs_reconcile = True
+                    if strict:
+                        raise AccountStoreUnavailableError(
+                            "could not clear pending account state marker"
+                        ) from error
+                    return False
                 self._needs_reconcile = False
                 self._restore_failed = False
                 return True
