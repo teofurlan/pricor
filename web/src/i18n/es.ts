@@ -651,7 +651,7 @@ export const es: Record<TextKey, string> = {
   "landing.close.signInPrompt": "¿Ya tenés cuenta?",
   "landing.footer.scope": "Pricor prepara el archivo para tu sistema de gestión; no lo reemplaza.",
   "landing.footer.madeBy": "Hecho por",
-  "workspace.google.passwordRequired": "Ya existe una cuenta con {email}. Confirmá tu contraseña una vez desde Iniciar sesión para vincularla con Google.",
+  "workspace.google.passwordRequired": "Ya existe una cuenta con {email}. Confirme su contraseña una vez desde Iniciar sesión para vincularla con Google.",
   "auth.meta.title": "Iniciar sesión — Pricor",
   "auth.meta.description": "Iniciá sesión o creá tu cuenta para guardar tus proveedores, notas y formato de salida en cualquier navegador.",
   "auth.nav.backToApp": "Volver a Pricor",

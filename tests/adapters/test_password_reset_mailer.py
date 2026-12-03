@@ -35,8 +35,10 @@ class FakeSmtpConnection:
     def login(self, user: str, password: str):
         self.calls.append(("login", user, password))
 
-    def send_message(self, message):
-        self.calls.append(("send_message", message["From"], message["To"], message["Subject"], message.get_content()))
+    def send_message(self, message, from_addr=None, to_addrs=None):
+        self.calls.append(
+            ("send_message", message["From"], message["To"], to_addrs, message["Subject"], message.get_content())
+        )
         if self.fail_on_send is not None:
             raise self.fail_on_send
 
@@ -90,7 +92,7 @@ def test_smtp_mailer_starttls_sends_reset_email_and_authenticates():
         tls="starttls",
     )
     mailer = SmtpPasswordResetMailer(cfg, smtp_factory=factory)
-    mailer.send_password_reset("ada@example.com", "https://pricor.app/ingresar?reset=abc")
+    mailer.send_password_reset("ada@example.com", "https://pricor.app/ingresar#reset=abc")
 
     assert calls[0] == ("connect", "smtp.example.com", 587, 10.0)
     assert ("starttls", True) in calls
@@ -99,7 +101,8 @@ def test_smtp_mailer_starttls_sends_reset_email_and_authenticates():
     assert len(sent) == 1
     assert sent[0][1] == "Pricor <no-reply@pricor.app>"
     assert sent[0][2] == "ada@example.com"
-    assert "https://pricor.app/ingresar?reset=abc" in sent[0][4]
+    assert sent[0][3] == ["ada@example.com"]
+    assert "https://pricor.app/ingresar#reset=abc" in sent[0][5]
 
 
 def test_smtp_mailer_ssl_mode_uses_ssl_factory_without_starttls():
@@ -136,6 +139,10 @@ def test_smtp_mailer_rejects_header_injection_and_never_logs_secret_on_error(cap
 
     with pytest.raises(PasswordResetDeliveryError):
         mailer.send_password_reset("ada@example.com\r\nBcc: evil@example.com", secret_url)
+    with pytest.raises(PasswordResetDeliveryError):
+        mailer.send_password_reset("root,ada@example.com", secret_url)
+    with pytest.raises(PasswordResetDeliveryError):
+        mailer.send_password_reset("ada@example.com;evil@example.com", secret_url)
 
     with caplog.at_level(logging.DEBUG, logger="pricor.adapters.password_reset_mailer"):
         with pytest.raises(PasswordResetDeliveryError):

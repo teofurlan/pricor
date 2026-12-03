@@ -257,4 +257,35 @@ describe("AuthContainer (/ingresar)", () => {
     mountAuth(localApi);
     expect(await screen.findByRole("heading", { name: "Pricor corre en tu computadora" })).toBeInTheDocument();
   });
+
+  it("reads and scrubs #reset tokens from window.location.hash and surfaces invalid_input cleanly", async () => {
+    window.history.replaceState(null, "", "/ingresar#reset=hash-token-xyz");
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    const { unmount } = render(
+      <I18nProvider initialLanguage="es">
+        <AuthContainer api={api} onNavigate={vi.fn()} />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Elegí una contraseña nueva" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+    await userEvent.type(screen.getByLabelText("Nueva contraseña"), "nueva-clave-segura");
+    await userEvent.type(screen.getByLabelText("Repetí la contraseña"), "nueva-clave-segura");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar nueva contraseña" }));
+    await waitFor(() =>
+      expect(api.confirmPasswordReset).toHaveBeenCalledWith("hash-token-xyz", "nueva-clave-segura"),
+    );
+    unmount();
+
+    const invalidApi = makeApi(HOSTED_NO_GOOGLE, {
+      signUp: vi.fn().mockRejectedValue(new ApiError(422, "invalid_input", "valid email is required")),
+    });
+    mountAuth(invalidApi);
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    await userEvent.click(screen.getByRole("tab", { name: "Crear cuenta" }));
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "a@b..com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escribí un correo electrónico válido.");
+  });
 });

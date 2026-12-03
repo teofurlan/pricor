@@ -14,10 +14,15 @@ logger = logging.getLogger(__name__)
 
 SmtpTlsMode = Literal["starttls", "ssl", "none"]
 _VALID_TLS_MODES = ("starttls", "ssl", "none")
+_FORBIDDEN_ADDR_CHARS = frozenset(',;<>"()\\:[]')
 
 
 def _has_control_chars(value: str) -> bool:
     return any(ch in value for ch in ("\r", "\n", "\x00"))
+
+
+def _has_forbidden_recipient_chars(value: str) -> bool:
+    return _has_control_chars(value) or any(ch in _FORBIDDEN_ADDR_CHARS or ch.isspace() for ch in value)
 
 
 @dataclass(frozen=True)
@@ -75,7 +80,7 @@ class SmtpPasswordResetMailer:
         self._smtp_ssl_factory = smtp_ssl_factory
 
     def send_password_reset(self, email: str, reset_url: str) -> None:
-        if _has_control_chars(email) or _has_control_chars(reset_url):
+        if _has_forbidden_recipient_chars(email) or _has_control_chars(reset_url):
             raise PasswordResetDeliveryError("invalid email header or reset URL")
 
         message = EmailMessage()
@@ -112,7 +117,7 @@ class SmtpPasswordResetMailer:
                     conn.ehlo()
                 if self._config.username:
                     conn.login(self._config.username, self._config.password or "")
-                conn.send_message(message)
+                conn.send_message(message, to_addrs=[email])
         except (smtplib.SMTPException, OSError) as error:
             logger.warning("SMTP password reset delivery failed (%s)", type(error).__name__)
             raise PasswordResetDeliveryError("failed to send password reset email") from error

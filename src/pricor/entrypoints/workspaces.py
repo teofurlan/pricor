@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -37,6 +37,7 @@ from pricor.entrypoints.workspace_accounts import (
     MIN_PASSWORD_LENGTH,
     AccountEmailExistsError,
     WorkspaceAccountStore,
+    WorkspaceAlreadyLinkedError,
     is_valid_email,
     normalize_email,
 )
@@ -103,6 +104,10 @@ class WorkspaceRegistry:
         self._lock = threading.Lock()
         self._open: OrderedDict[str, _Entry] = OrderedDict()
         self._restoring: dict[str, threading.Lock] = {}
+        self._is_revoked: Callable[[str], bool] | None = None
+
+    def set_revocation_check(self, is_revoked: Callable[[str], bool]) -> None:
+        self._is_revoked = is_revoked
 
     def _path(self, key: str) -> Path:
         return self._directory / f"{key}.sqlite"
@@ -117,6 +122,55 @@ class WorkspaceRegistry:
         finally:
             self.release(lease)
         return token
+
+    def clone(self, old_token: str) -> str | None:
+        """Copy an existing workspace into a brand-new bearer token and back it up."""
+        old_lease = self.acquire(old_token)
+        if old_lease is None:
+            return None
+        new_token = secrets.token_urlsafe(32)
+        new_key = workspace_key(new_token)
+        new_path = self._path(new_key)
+        try:
+            self._directory.mkdir(parents=True, exist_ok=True)
+            with self._lock:
+                entry = self._open.get(old_lease.key)
+            saving = entry.saving if entry is not None else threading.Lock()
+            with saving:
+                source = sqlite3.connect(self._path(old_lease.key))
+                target = sqlite3.connect(new_path)
+                try:
+                    source.backup(target)
+                finally:
+                    target.close()
+                    source.close()
+            new_lease = self._acquire(new_token, create=False)
+            assert new_lease is not None
+            try:
+                self.backup_quietly(new_lease)
+            finally:
+                self.release(new_lease)
+            return new_token
+        finally:
+            self.release(old_lease)
+
+    def evict_and_delete(self, old_token: str) -> None:
+        """Close an idle revoked workspace and remove its local SQLite file."""
+        if not is_valid_token(old_token):
+            return
+        old_key = workspace_key(old_token)
+        to_close: OpenWorkspace | None = None
+        with self._lock:
+            entry = self._open.get(old_key)
+            if entry is not None and entry.users == 0:
+                del self._open[old_key]
+                to_close = entry.workspace
+        if to_close is not None:
+            to_close.close()
+        try:
+            self._path(old_key).unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def exists(self, token: str | None) -> bool:
         lease = self.acquire(token)
@@ -162,6 +216,9 @@ class WorkspaceRegistry:
     def acquire(self, token: str | None) -> Lease | None:
         """The open workspace for `token` (restored from the backup if needed), or None."""
         if not is_valid_token(token):
+            return None
+        assert token is not None
+        if self._is_revoked is not None and self._is_revoked(workspace_key(token)):
             return None
         return self._acquire(token, create=False)
 
@@ -267,8 +324,11 @@ class WorkspaceRegistry:
 
 
 def _scheme(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
-    return forwarded or request.url.scheme
+    raw = request.headers.get("x-forwarded-proto", "")
+    forwarded = raw.split(",")[-1].strip().lower() if raw else ""
+    if forwarded in ("http", "https"):
+        return forwarded
+    return request.url.scheme if request.url.scheme in ("http", "https") else "http"
 
 
 def _with_cookie(response: Response, token: str, request: Request) -> Response:
@@ -336,12 +396,29 @@ def _link(request: Request, token: str) -> str:
     return f"{_scheme(request)}://{host}/app#w={token}"
 
 
-def _reset_link(request: Request, raw_token: str, public_url: str | None) -> str:
+def _reset_origin(request: Request, public_url: str | None) -> str:
     if public_url:
-        return f"{public_url.rstrip('/')}/ingresar?reset={raw_token}"
+        return public_url.rstrip("/")
     raw_host = (request.headers.get("host") or "").strip()
     host = raw_host if raw_host and _SAFE_HOST.fullmatch(raw_host) else request.url.netloc
-    return f"{_scheme(request)}://{host}/ingresar?reset={raw_token}"
+    return f"{_scheme(request)}://{host}"
+
+
+def _dispatch_password_reset(
+    accounts: WorkspaceAccountStore,
+    email: str,
+    origin: str,
+    mailer: PasswordResetMailer,
+) -> None:
+    raw_token = accounts.create_password_reset_token(email)
+    if raw_token is None:
+        return
+    # Keep the raw reset token in the URL fragment so it never reaches access logs or Referer headers.
+    reset_url = f"{origin}/ingresar#reset={raw_token}"
+    try:
+        mailer.send_password_reset(email, reset_url)
+    except PasswordResetDeliveryError:
+        logger.warning("password reset email delivery failed")
 
 
 def _is_json(request: Request) -> bool:
@@ -425,7 +502,16 @@ async def _resolve_workspace_signin(
         if not has_current or current_owned_by_other:
             current_token = await run_in_threadpool(registry.create)
         assert current_token is not None
-        await run_in_threadpool(on_link, current_token)
+        try:
+            await run_in_threadpool(on_link, current_token)
+        except WorkspaceAlreadyLinkedError:
+            return _no_store(
+                _error_response(
+                    409,
+                    "workspace_already_linked",
+                    "current workspace already belongs to another account",
+                )
+            )
         response = JSONResponse(
             {
                 "status": "linked",
@@ -472,6 +558,9 @@ def install_workspace_routes(
     mailer: PasswordResetMailer | None = None,
     public_url: str | None = None,
 ) -> None:
+    if accounts is not None:
+        registry.set_revocation_check(accounts.is_workspace_revoked)
+
     @app.get("/workspace")
     def workspace(request: Request) -> Response:
         token = request.cookies.get(COOKIE_NAME)
@@ -555,6 +644,17 @@ def install_workspace_routes(
             created = await run_in_threadpool(
                 accounts.create_password_account, normalized, password, target_token
             )
+        except WorkspaceAlreadyLinkedError:
+            # Another concurrent request claimed that anonymous workspace; allocate a clean one.
+            fresh_token = await run_in_threadpool(registry.create)
+            try:
+                created = await run_in_threadpool(
+                    accounts.create_password_account, normalized, password, fresh_token
+                )
+            except AccountEmailExistsError:
+                return _no_store(
+                    _error_response(409, "email_in_use", "an account with this email already exists")
+                )
         except AccountEmailExistsError:
             return _no_store(
                 _error_response(409, "email_in_use", "an account with this email already exists")
@@ -623,7 +723,9 @@ def install_workspace_routes(
         return _no_store(_clear_cookie(response, request))
 
     @app.post("/workspace/password-reset")
-    async def request_password_reset(request: Request) -> Response:
+    async def request_password_reset(
+        request: Request, background_tasks: BackgroundTasks
+    ) -> Response:
         body, err = await _read_json_object(request)
         if err is not None:
             return err
@@ -636,19 +738,12 @@ def install_workspace_routes(
         if not isinstance(email_raw, str) or not is_valid_email(email_raw):
             return _no_store(_error_response(422, "invalid_input", "valid email is required"))
         normalized = normalize_email(email_raw)
-
-        raw_token = await run_in_threadpool(accounts.create_password_reset_token, normalized)
-        if raw_token is not None:
-            reset_url = _reset_link(request, raw_token, public_url)
-            active_mailer: PasswordResetMailer = mailer or LogPasswordResetMailer()
-            try:
-                await run_in_threadpool(active_mailer.send_password_reset, normalized, reset_url)
-            except PasswordResetDeliveryError:
-                return _no_store(
-                    _error_response(
-                        503, "email_delivery_failed", "could not send password reset email"
-                    )
-                )
+        origin = _reset_origin(request, public_url)
+        active_mailer: PasswordResetMailer = mailer or LogPasswordResetMailer()
+        # Dispatch in the background so unknown emails and slow/failed SMTP share the same response & timing.
+        background_tasks.add_task(
+            _dispatch_password_reset, accounts, normalized, origin, active_mailer
+        )
         return _no_store(JSONResponse({"status": "sent"}))
 
     @app.post("/workspace/password-reset/confirm")
@@ -677,7 +772,20 @@ def install_workspace_routes(
                     400, "invalid_reset_token", "reset link is invalid or has expired"
                 )
             )
-        return _no_store(JSONResponse({"status": "reset"}))
+        # Rotate and permanently revoke the old workspace bearer token so pre-existing cookies lose access.
+        old_token = updated.token
+        new_token = await run_in_threadpool(registry.clone, old_token)
+        if new_token is None:
+            new_token = await run_in_threadpool(registry.create)
+        await run_in_threadpool(
+            accounts.rotate_account_workspace, updated.email, old_token, new_token
+        )
+        await run_in_threadpool(registry.evict_and_delete, old_token)
+
+        response: Response = JSONResponse({"status": "reset"})
+        if request.cookies.get(COOKIE_NAME) == old_token:
+            response = _clear_cookie(response, request)
+        return _no_store(response)
 
     @app.post("/workspace/google")
     async def google_sign_in(request: Request) -> Response:
@@ -770,7 +878,9 @@ def install_workspace_routes(
             account_token=account_token,
             account_email=identity.email,
             resolution=resolution,
-            on_link=lambda token: accounts.link(identity.sub, identity.email, token),
+            on_link=lambda token: accounts.link(
+                identity.sub, identity.email, token, allow_reassign=False
+            ),
         )
 
     @app.delete("/workspace/google")

@@ -9,6 +9,7 @@ import pytest
 from pricor.entrypoints.workspace_accounts import (
     AccountEmailExistsError,
     WorkspaceAccountStore,
+    WorkspaceAlreadyLinkedError,
     hash_password,
     is_valid_email,
     verify_password,
@@ -55,6 +56,10 @@ def test_email_validation():
     assert is_valid_email("a@b..com") is False
     assert is_valid_email("ada@example.com\r\n") is False
     assert is_valid_email("two words@example.com") is False
+    assert is_valid_email("root,a@example.com") is False
+    assert is_valid_email("a@example.com;evil@example.com") is False
+    assert is_valid_email("<ada@example.com>") is False
+    assert is_valid_email("a@bad_domain.com") is False
 
 
 def test_password_account_lifecycle_and_backup_restore(tmp_path: Path):
@@ -144,3 +149,13 @@ def test_google_same_email_blocks_unlinked_password_signup_and_syncs_workspace_m
     moved = store.update_password_workspace("ada@example.com", "tok-new")
     assert moved is not None and moved.token == "tok-new"
     assert store.get_by_sub("sub-ada").token == "tok-new"
+
+    # Symmetrically, moving the Google row moves the linked password account too
+    store.link("sub-ada", "Ada@Example.com", "tok-newer", allow_reassign=False)
+    assert store.get_password_by_email("ada@example.com").token == "tok-newer"
+
+    # Store-level ownership guard prevents attaching another email to a workspace already owned by Ada
+    with pytest.raises(WorkspaceAlreadyLinkedError):
+        store.create_password_account("bob@example.com", "clave-de-bob", "tok-newer")
+    with pytest.raises(WorkspaceAlreadyLinkedError):
+        store.link("sub-bob", "bob@example.com", "tok-newer", allow_reassign=False)

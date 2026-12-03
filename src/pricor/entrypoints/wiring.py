@@ -35,7 +35,8 @@ Environment variables:
     PRICOR_SMTP_PASSWORD   SMTP password (optional)
     PRICOR_SMTP_TLS        starttls | ssl | none (default starttls)
     PRICOR_SMTP_TIMEOUT    seconds per SMTP connection (default 10)
-    PRICOR_PUBLIC_URL      canonical public origin for password reset links (default: request host)
+    PRICOR_PUBLIC_URL      canonical public origin for password reset links (required when
+                           PRICOR_SMTP_HOST is set; default: request host locally)
     PRICOR_RATE_LIMIT_RPM  per-IP requests/min for general API and public endpoints
                            (default 120 in hosted mode, 0 = off locally)
     PRICOR_RATE_LIMIT_HEAVY_RPM per-IP requests/min for model/upload/warm-up/workspace creation
@@ -528,6 +529,8 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
     google_verifier = GoogleOidcVerifier(google_client_id) if google_client_id else None
     mailer = password_reset_mailer_from_env(env)
     public_url = public_url_from_env(env)
+    if isinstance(mailer, SmtpPasswordResetMailer) and public_url is None:
+        raise ValueError("PRICOR_PUBLIC_URL is required when PRICOR_SMTP_HOST is set")
     public = ApiDependencies(
         ImportFirstTime(FileSpreadsheetReader(), InMemoryImportSessionRepository(), []),
         web_dist=DEFAULT_WEB_DIST,

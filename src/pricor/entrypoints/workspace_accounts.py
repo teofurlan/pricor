@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 import sqlite3
 import tempfile
@@ -23,16 +24,25 @@ ACCOUNT_BACKUP_KEY = "_accounts"
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 RESET_TOKEN_TTL_SECONDS = 3600
+_RESET_TOKEN_RETENTION_SECONDS = 24 * 3600
 
+# OWASP-aligned interactive scrypt parameters fitting within 16 MiB RAM per hash.
 _SCRYPT_N = 2**14
 _SCRYPT_R = 8
-_SCRYPT_P = 1
+_SCRYPT_P = 5
 _SCRYPT_DKLEN = 32
 _SCRYPT_MAXMEM = 64 * 1024 * 1024
+
+_FORBIDDEN_EMAIL_CHARS = frozenset(',;<>"()\\:[]')
+_DOMAIN_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 class AccountEmailExistsError(Exception):
     """Raised when registering an email that already belongs to an existing account."""
+
+
+class WorkspaceAlreadyLinkedError(Exception):
+    """Raised when attempting to attach a workspace already owned by a different account."""
 
 
 @dataclass(frozen=True)
@@ -66,7 +76,7 @@ def is_valid_email(raw: str) -> bool:
     email = normalize_email(raw)
     if not email or len(email) > 254:
         return False
-    if any(ch.isspace() for ch in email):
+    if any(ch.isspace() or ch in _FORBIDDEN_EMAIL_CHARS for ch in email):
         return False
     if email.count("@") != 1:
         return False
@@ -74,7 +84,7 @@ def is_valid_email(raw: str) -> bool:
     if not local or len(local) > 64 or not domain or "." not in domain:
         return False
     labels = domain.split(".")
-    return all(label and not label.startswith("-") and not label.endswith("-") for label in labels)
+    return len(labels) >= 2 and all(_DOMAIN_LABEL_RE.fullmatch(label) is not None for label in labels)
 
 
 def hash_password(password: str, *, salt: bytes | None = None) -> str:
@@ -167,6 +177,7 @@ class WorkspaceAccountStore:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._lock = threading.Lock()
         self._initialized = False
+        self._revoked_keys: set[str] = set()
 
     def _restore(self) -> None:
         try:
@@ -211,7 +222,7 @@ class WorkspaceAccountStore:
                 """
             )
             conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_password_accounts_key ON password_accounts(workspace_key)"
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_password_accounts_key_unique ON password_accounts(workspace_key)"
             )
             conn.execute(
                 """
@@ -227,6 +238,18 @@ class WorkspaceAccountStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_password_reset_email ON password_reset_tokens(email)"
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS revoked_workspaces (
+                    workspace_key TEXT PRIMARY KEY,
+                    revoked_at TEXT NOT NULL
+                )
+                """
+            )
+            self._revoked_keys = {
+                str(row[0])
+                for row in conn.execute("SELECT workspace_key FROM revoked_workspaces").fetchall()
+            }
         self._initialized = True
 
     def _backup_quietly(self) -> None:
@@ -244,6 +267,34 @@ class WorkspaceAccountStore:
                 "account store backup failed (%s); the change is kept on this server only",
                 type(error).__name__,
             )
+
+    def _assert_workspace_available(
+        self,
+        conn: sqlite3.Connection,
+        key: str,
+        owner_email: str,
+        *,
+        allow_google_reassign: bool = False,
+    ) -> None:
+        """Ensure no *other* account already owns `key` inside the active SQLite transaction."""
+        pwd_owner = conn.execute(
+            "SELECT email FROM password_accounts WHERE workspace_key = ?",
+            (key,),
+        ).fetchone()
+        if pwd_owner is not None and normalize_email(str(pwd_owner[0])) != owner_email:
+            raise WorkspaceAlreadyLinkedError("workspace already belongs to another account")
+        if not allow_google_reassign:
+            google_owner = conn.execute(
+                "SELECT email FROM workspace_accounts WHERE workspace_key = ?",
+                (key,),
+            ).fetchone()
+            if google_owner is not None and normalize_email(str(google_owner[0])) != owner_email:
+                raise WorkspaceAlreadyLinkedError("workspace already belongs to another account")
+
+    def is_workspace_revoked(self, key: str) -> bool:
+        with self._lock:
+            self._ensure_ready()
+            return key in self._revoked_keys
 
     def get_by_sub(self, sub: str) -> LinkedAccount | None:
         with self._lock:
@@ -326,12 +377,24 @@ class WorkspaceAccountStore:
             return None
         return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
 
-    def link(self, sub: str, email: str, token: str) -> LinkedAccount:
+    def link(
+        self, sub: str, email: str, token: str, *, allow_reassign: bool = True
+    ) -> LinkedAccount:
+        normalized = normalize_email(email)
         key = _workspace_key(token)
         now = self._clock().isoformat()
         with self._lock:
             self._ensure_ready()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                self._assert_workspace_available(
+                    conn, key, normalized, allow_google_reassign=allow_reassign
+                )
+                prev = conn.execute(
+                    "SELECT workspace_key FROM workspace_accounts WHERE google_sub = ?",
+                    (sub,),
+                ).fetchone()
+                old_key = str(prev[0]) if prev is not None else None
+
                 conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
                     (key, sub),
@@ -346,10 +409,20 @@ class WorkspaceAccountStore:
                         workspace_key = excluded.workspace_key,
                         updated_at = excluded.updated_at
                     """,
-                    (sub, email, token, key, now),
+                    (sub, normalized, token, key, now),
                 )
+                # Keep any co-linked password account moving in lockstep with Google.
+                if old_key is not None and old_key != key:
+                    conn.execute(
+                        """
+                        UPDATE password_accounts
+                        SET token = ?, workspace_key = ?, updated_at = ?
+                        WHERE workspace_key = ? AND email = ?
+                        """,
+                        (token, key, now, old_key, normalized),
+                    )
             self._backup_quietly()
-        return LinkedAccount(sub=sub, email=email, token=token, workspace_key=key)
+        return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
     def link_google_to_password_account(self, sub: str, email: str, token: str) -> LinkedAccount:
         """Link a verified Google subject to the workspace of a confirmed password account."""
@@ -359,6 +432,7 @@ class WorkspaceAccountStore:
         with self._lock:
             self._ensure_ready()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
                 conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
                     (key, sub),
@@ -423,6 +497,8 @@ class WorkspaceAccountStore:
                 if existing_google is not None and existing_google[0] != key:
                     raise AccountEmailExistsError("an account with this email already exists")
 
+                self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
+
                 conn.execute(
                     """
                     INSERT INTO password_accounts (email, password_hash, token, workspace_key, created_at, updated_at)
@@ -461,6 +537,9 @@ class WorkspaceAccountStore:
                 ).fetchone()
                 if row is None:
                     return None
+                self._assert_workspace_available(
+                    conn, new_key, normalized, allow_google_reassign=False
+                )
                 old_key = str(row[0])
                 conn.execute(
                     """
@@ -481,6 +560,47 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return PasswordAccount(email=normalized, token=token, workspace_key=new_key)
 
+    def rotate_account_workspace(
+        self, email: str, old_token: str, new_token: str
+    ) -> PasswordAccount | None:
+        """Move an account to a fresh workspace token and permanently revoke the previous key."""
+        normalized = normalize_email(email)
+        old_key = _workspace_key(old_token)
+        new_key = _workspace_key(new_token)
+        now = self._clock().isoformat()
+        with self._lock:
+            self._ensure_ready()
+            with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                row = conn.execute(
+                    "SELECT workspace_key FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if row is None:
+                    return None
+                conn.execute(
+                    """
+                    UPDATE password_accounts
+                    SET token = ?, workspace_key = ?, updated_at = ?
+                    WHERE email = ?
+                    """,
+                    (new_token, new_key, now, normalized),
+                )
+                conn.execute(
+                    """
+                    UPDATE workspace_accounts
+                    SET token = ?, workspace_key = ?, updated_at = ?
+                    WHERE workspace_key = ? AND LOWER(email) = ?
+                    """,
+                    (new_token, new_key, now, old_key, normalized),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO revoked_workspaces (workspace_key, revoked_at) VALUES (?, ?)",
+                    (old_key, now),
+                )
+                self._revoked_keys.add(old_key)
+            self._backup_quietly()
+        return PasswordAccount(email=normalized, token=new_token, workspace_key=new_key)
+
     def create_password_reset_token(
         self, email: str, *, ttl_seconds: int = RESET_TOKEN_TTL_SECONDS
     ) -> str | None:
@@ -488,6 +608,7 @@ class WorkspaceAccountStore:
         normalized = normalize_email(email)
         now = self._clock()
         expires = now + timedelta(seconds=ttl_seconds)
+        cutoff = (now - timedelta(seconds=_RESET_TOKEN_RETENTION_SECONDS)).isoformat()
         raw_token = secrets.token_urlsafe(32)
         token_hash = _reset_token_hash(raw_token)
         with self._lock:
@@ -499,6 +620,10 @@ class WorkspaceAccountStore:
                 ).fetchone()
                 if exists is None:
                     return None
+                conn.execute(
+                    "DELETE FROM password_reset_tokens WHERE (used_at IS NOT NULL OR expires_at <= ?) AND created_at < ?",
+                    (now.isoformat(), cutoff),
+                )
                 conn.execute(
                     "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
                     (now.isoformat(), normalized),

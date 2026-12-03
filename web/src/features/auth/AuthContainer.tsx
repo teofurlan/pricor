@@ -31,20 +31,36 @@ export interface AuthContainerProps {
   onNavigate?(path: string): void;
 }
 
-function readResetTokenFromUrl(): string | null {
+function parseResetTokenFromLocation(): string | null {
   if (typeof window === "undefined") return null;
-  const params = new URLSearchParams(window.location.search);
-  const token = params.get("reset")?.trim() ?? "";
-  if (!token) return null;
-  params.delete("reset");
-  const cleanSearch = params.toString();
-  const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}${window.location.hash}`;
+  const rawHash = window.location.hash.replace(/^#/, "");
+  if (rawHash) {
+    const hashParams = new URLSearchParams(rawHash);
+    const fromHash = hashParams.get("reset")?.trim() ?? "";
+    if (fromHash) return fromHash;
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const fromQuery = searchParams.get("reset")?.trim() ?? "";
+  return fromQuery || null;
+}
+
+function scrubResetTokenFromLocation(): void {
+  if (typeof window === "undefined") return;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const hadQuery = searchParams.has("reset");
+  const hadHash = hashParams.has("reset");
+  if (!hadQuery && !hadHash) return;
+  searchParams.delete("reset");
+  hashParams.delete("reset");
+  const cleanSearch = searchParams.toString();
+  const cleanHash = hashParams.toString();
+  const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}${cleanHash ? `#${cleanHash}` : ""}`;
   try {
     window.history.replaceState(null, "", cleanUrl);
   } catch {
     // ignore history errors in constrained sandboxes
   }
-  return token;
 }
 
 function defaultNavigate(path: string): void {
@@ -58,7 +74,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   const navigate = onNavigate ?? defaultNavigate;
 
   const [resetToken, setResetToken] = useState<string | null>(() =>
-    initialResetToken !== undefined ? initialResetToken : readResetTokenFromUrl(),
+    initialResetToken !== undefined ? initialResetToken : parseResetTokenFromLocation(),
   );
   const initialResetTokenRef = useRef<string | null>(resetToken);
   const [view, setView] = useState<AuthViewState>("loading");
@@ -87,11 +103,18 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         if (err.code === "workspace_already_linked") return t("auth.error.workspaceAlreadyLinked");
         if (err.code === "rate_limited" || err.status === 429) return t("auth.error.rateLimited");
         if (err.code === "email_delivery_failed") return t("auth.error.emailDeliveryFailed");
+        if (err.code === "invalid_input") return t("auth.error.invalidEmail");
       }
       return t(fallbackKey);
     },
     [t],
   );
+
+  useEffect(() => {
+    if (initialResetToken === undefined && initialResetTokenRef.current) {
+      scrubResetTokenFromLocation();
+    }
+  }, [initialResetToken]);
 
   useEffect(() => {
     let active = true;

@@ -608,6 +608,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setResetPrompt(false);
     setError(null);
     setGoogleError(false);
+    setGooglePasswordEmail(null);
     setResolutionNotice(null);
     setResolutionRevision(0);
     resetQueue();
