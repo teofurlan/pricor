@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from pricor.ports.workspace_backup import WorkspaceBackup
+from pricor.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,18 @@ class AccountBackupError(Exception):
     """Raised when durable persistence of a security-critical account change fails."""
 
 
+class AccountLocalInstallError(AccountBackupError):
+    """Raised when remote backup already published an update but local SQLite install failed."""
+
+
+class AccountStoreUnavailableError(Exception):
+    """Raised when account/revocation state cannot be restored or reconciled with backup."""
+
+
+class StaleCredentialsError(Exception):
+    """Raised when a password changed concurrently after authentication but before linking."""
+
+
 @dataclass(frozen=True)
 class LinkedAccount:
     """A Google account linked to a private workspace."""
@@ -82,6 +94,7 @@ class PasswordAccount:
     email: str
     token: str
     workspace_key: str
+    credential_version: str = ""
 
 
 def normalize_email(raw: str) -> str:
@@ -181,6 +194,10 @@ def _reset_token_hash(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+def _credential_version(password_hash: str) -> str:
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()
+
+
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
     with (
         contextlib.closing(sqlite3.connect(source_path)) as source,
@@ -201,27 +218,87 @@ class WorkspaceAccountStore:
     ) -> None:
         self._directory = Path(directory)
         self._path = self._directory / "_accounts.sqlite"
+        self._pending_path = self._directory / "_accounts.pending.sqlite"
         self._backup = backup
         self._clock = clock or (lambda: datetime.now(UTC))
         self._lock = threading.Lock()
         self._initialized = False
+        self._restore_failed = False
+        self._needs_reconcile = False
         self._revoked_keys: set[str] = set()
 
-    def _restore(self) -> None:
-        try:
-            restored = self._backup.restore(ACCOUNT_BACKUP_KEY, self._path)
-        except Exception as error:
-            logger.warning("account store restore failed (%s)", type(error).__name__)
-            restored = False
-        if not restored:
-            self._path.unlink(missing_ok=True)
+    def _restore(self, *, strict: bool = False) -> bool:
+        """Restore `_accounts.sqlite` from backup; distinguishes absent (False) from error."""
+        with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+            staged = Path(scratch) / "restored.sqlite"
+            try:
+                restored = self._backup.restore(ACCOUNT_BACKUP_KEY, staged)
+            except Exception as error:
+                logger.warning("account store restore failed (%s)", type(error).__name__)
+                self._restore_failed = True
+                if strict:
+                    raise AccountStoreUnavailableError(
+                        "could not restore account state from backup"
+                    ) from error
+                return False
+            if restored and staged.is_file():
+                try:
+                    _sqlite_copy(staged, self._path)
+                except Exception as error:
+                    logger.warning("account store local restore install failed (%s)", type(error).__name__)
+                    self._restore_failed = True
+                    if strict:
+                        raise AccountStoreUnavailableError(
+                            "could not install restored account state locally"
+                        ) from error
+                    return False
+                self._pending_path.unlink(missing_ok=True)
+                self._needs_reconcile = False
+                self._restore_failed = False
+                return True
+            if self._pending_path.is_file():
+                try:
+                    _sqlite_copy(self._pending_path, self._path)
+                except Exception as error:
+                    logger.warning(
+                        "account store pending reconciliation install failed (%s)",
+                        type(error).__name__,
+                    )
+                    self._restore_failed = True
+                    if strict:
+                        raise AccountStoreUnavailableError(
+                            "could not reconcile pending account state locally"
+                        ) from error
+                    return False
+                self._pending_path.unlink(missing_ok=True)
+                self._needs_reconcile = False
+                self._restore_failed = False
+                return True
+            if self._needs_reconcile:
+                self._restore_failed = True
+                if strict:
+                    raise AccountStoreUnavailableError("published account backup is missing")
+                return False
+            self._restore_failed = False
+            return False
 
-    def _ensure_ready(self) -> None:
-        if self._initialized and self._path.is_file():
+    def _ensure_ready(self, *, strict: bool = False) -> None:
+        pending_exists = self._pending_path.is_file()
+        if (
+            self._initialized
+            and not self._restore_failed
+            and not self._needs_reconcile
+            and not pending_exists
+            and self._path.is_file()
+        ):
             return
         self._directory.mkdir(parents=True, exist_ok=True)
-        if not self._path.is_file():
-            self._restore()
+        if self._needs_reconcile or self._restore_failed or pending_exists or not self._path.is_file():
+            self._restore(strict=strict)
+            if self._restore_failed or self._needs_reconcile:
+                # Non-strict callers (e.g. read-only Google lookup) see an empty read without
+                # freezing `_initialized = True` so later calls retry restoration.
+                return
         with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
             conn.execute(
                 """
@@ -281,6 +358,8 @@ class WorkspaceAccountStore:
         self._initialized = True
 
     def _backup_quietly(self) -> None:
+        if self._restore_failed or self._needs_reconcile or self._pending_path.is_file():
+            return
         try:
             with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
                 copy = Path(scratch) / "copy.sqlite"
@@ -317,12 +396,14 @@ class WorkspaceAccountStore:
 
     def is_workspace_revoked(self, key: str) -> bool:
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             return key in self._revoked_keys
 
     def get_by_sub(self, sub: str) -> LinkedAccount | None:
         with self._lock:
             self._ensure_ready()
+            if self._restore_failed or self._needs_reconcile or not self._path.is_file():
+                return None
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
                     "SELECT google_sub, email, token, workspace_key FROM workspace_accounts WHERE google_sub = ?",
@@ -335,6 +416,8 @@ class WorkspaceAccountStore:
     def get_by_workspace_key(self, key: str) -> LinkedAccount | None:
         with self._lock:
             self._ensure_ready()
+            if self._restore_failed or self._needs_reconcile or not self._path.is_file():
+                return None
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
                     "SELECT google_sub, email, token, workspace_key FROM workspace_accounts WHERE workspace_key = ?",
@@ -347,7 +430,7 @@ class WorkspaceAccountStore:
     def get_account_email_by_workspace_key(self, key: str) -> str | None:
         """Return the email of whichever account (password or Google) owns `key`, if any."""
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
                     "SELECT email FROM password_accounts WHERE workspace_key = ?",
@@ -366,7 +449,7 @@ class WorkspaceAccountStore:
     def get_google_by_email(self, email: str) -> LinkedAccount | None:
         normalized = normalize_email(email)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
                     "SELECT google_sub, email, token, workspace_key FROM workspace_accounts WHERE LOWER(email) = ?",
@@ -379,27 +462,37 @@ class WorkspaceAccountStore:
     def get_password_by_email(self, email: str) -> PasswordAccount | None:
         normalized = normalize_email(email)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
-                    "SELECT email, token, workspace_key FROM password_accounts WHERE email = ?",
+                    "SELECT email, password_hash, token, workspace_key FROM password_accounts WHERE email = ?",
                     (normalized,),
                 ).fetchone()
         if row is None:
             return None
-        return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
+        return PasswordAccount(
+            email=str(row[0]),
+            token=str(row[2]),
+            workspace_key=str(row[3]),
+            credential_version=_credential_version(str(row[1])),
+        )
 
     def get_password_by_workspace_key(self, key: str) -> PasswordAccount | None:
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
-                    "SELECT email, token, workspace_key FROM password_accounts WHERE workspace_key = ?",
+                    "SELECT email, password_hash, token, workspace_key FROM password_accounts WHERE workspace_key = ?",
                     (key,),
                 ).fetchone()
         if row is None:
             return None
-        return PasswordAccount(email=row[0], token=row[1], workspace_key=row[2])
+        return PasswordAccount(
+            email=str(row[0]),
+            token=str(row[2]),
+            workspace_key=str(row[3]),
+            credential_version=_credential_version(str(row[1])),
+        )
 
     def link(
         self,
@@ -413,7 +506,7 @@ class WorkspaceAccountStore:
         normalized = normalize_email(email)
         key = _workspace_key(token)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 prev = conn.execute(
@@ -462,14 +555,32 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
-    def link_google_to_password_account(self, sub: str, email: str, token: str) -> LinkedAccount:
+    def link_google_to_password_account(
+        self,
+        sub: str,
+        email: str,
+        token: str,
+        *,
+        expected_credential_version: str | None = None,
+    ) -> LinkedAccount:
         """Link a verified Google subject to the workspace of a confirmed password account."""
         normalized = normalize_email(email)
         key = _workspace_key(token)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                pwd_row = conn.execute(
+                    "SELECT password_hash FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if pwd_row is None:
+                    raise StaleCredentialsError("password account no longer exists")
+                if (
+                    expected_credential_version is not None
+                    and _credential_version(str(pwd_row[0])) != expected_credential_version
+                ):
+                    raise StaleCredentialsError("password changed concurrently")
                 self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
                 conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
@@ -500,7 +611,7 @@ class WorkspaceAccountStore:
 
     def unlink_by_workspace_key(self, key: str) -> bool:
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 cursor = conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ?",
@@ -518,7 +629,7 @@ class WorkspaceAccountStore:
         password_hash = hash_password(password)
         key = _workspace_key(token)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 existing_pwd = conn.execute(
@@ -545,12 +656,17 @@ class WorkspaceAccountStore:
                     (normalized, password_hash, token, key, now, now),
                 )
             self._backup_quietly()
-        return PasswordAccount(email=normalized, token=token, workspace_key=key)
+        return PasswordAccount(
+            email=normalized,
+            token=token,
+            workspace_key=key,
+            credential_version=_credential_version(password_hash),
+        )
 
     def authenticate_password(self, email: str, password: str) -> PasswordAccount | None:
         normalized = normalize_email(email)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
                     "SELECT email, password_hash, token, workspace_key FROM password_accounts WHERE email = ?",
@@ -559,26 +675,43 @@ class WorkspaceAccountStore:
         stored_hash = str(row[1]) if row is not None else None
         if not verify_password_constant_time(password, stored_hash) or row is None:
             return None
-        return PasswordAccount(email=str(row[0]), token=str(row[2]), workspace_key=str(row[3]))
+        return PasswordAccount(
+            email=str(row[0]),
+            token=str(row[2]),
+            workspace_key=str(row[3]),
+            credential_version=_credential_version(str(row[1])),
+        )
 
-    def update_password_workspace(self, email: str, token: str) -> PasswordAccount | None:
+    def update_password_workspace(
+        self,
+        email: str,
+        token: str,
+        *,
+        expected_credential_version: str | None = None,
+    ) -> PasswordAccount | None:
         """Move a password account (and any same-email Google link on its old workspace) to `token`."""
         normalized = normalize_email(email)
         new_key = _workspace_key(token)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 row = conn.execute(
-                    "SELECT workspace_key FROM password_accounts WHERE email = ?",
+                    "SELECT password_hash, workspace_key FROM password_accounts WHERE email = ?",
                     (normalized,),
                 ).fetchone()
                 if row is None:
                     return None
+                current_version = _credential_version(str(row[0]))
+                if (
+                    expected_credential_version is not None
+                    and current_version != expected_credential_version
+                ):
+                    raise StaleCredentialsError("password changed concurrently")
                 self._assert_workspace_available(
                     conn, new_key, normalized, allow_google_reassign=False
                 )
-                old_key = str(row[0])
+                old_key = str(row[1])
                 conn.execute(
                     """
                     UPDATE password_accounts
@@ -596,7 +729,12 @@ class WorkspaceAccountStore:
                     (token, new_key, now, old_key, normalized),
                 )
             self._backup_quietly()
-        return PasswordAccount(email=normalized, token=token, workspace_key=new_key)
+        return PasswordAccount(
+            email=normalized,
+            token=token,
+            workspace_key=new_key,
+            credential_version=current_version,
+        )
 
     def create_password_reset_token(
         self, email: str, *, ttl_seconds: int = RESET_TOKEN_TTL_SECONDS
@@ -611,7 +749,7 @@ class WorkspaceAccountStore:
         raw_token = secrets.token_urlsafe(32)
         token_hash = _reset_token_hash(raw_token)
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock()
             expires = now + timedelta(seconds=ttl_seconds)
             cutoff = (now - timedelta(seconds=_RESET_TOKEN_RETENTION_SECONDS)).isoformat()
@@ -642,7 +780,7 @@ class WorkspaceAccountStore:
             return
         token_hash = _reset_token_hash(raw_token.strip())
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now_iso = self._clock().isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 cursor = conn.execute(
@@ -659,7 +797,7 @@ class WorkspaceAccountStore:
             return None
         token_hash = _reset_token_hash(raw_token.strip())
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock()
             with contextlib.closing(sqlite3.connect(self._path)) as conn:
                 row = conn.execute(
@@ -670,12 +808,17 @@ class WorkspaceAccountStore:
                     return None
                 email = str(row[0])
                 acct = conn.execute(
-                    "SELECT token, workspace_key FROM password_accounts WHERE email = ?",
+                    "SELECT password_hash, token, workspace_key FROM password_accounts WHERE email = ?",
                     (email,),
                 ).fetchone()
         if acct is None:
             return None
-        return PasswordAccount(email=email, token=str(acct[0]), workspace_key=str(acct[1]))
+        return PasswordAccount(
+            email=email,
+            token=str(acct[1]),
+            workspace_key=str(acct[2]),
+            credential_version=_credential_version(str(acct[0])),
+        )
 
     def complete_password_reset(
         self,
@@ -688,8 +831,10 @@ class WorkspaceAccountStore:
         """Atomically consume the reset token, update password, rotate workspace, revoke old key,
         and durably persist `_accounts` to `WorkspaceBackup` BEFORE committing locally.
 
-        Raises `WorkspaceMovedError` if the account moved concurrently, or `AccountBackupError`
-        if durable backup fails (leaving the local DB and reset token untouched for retry).
+        Raises `WorkspaceMovedError` if the account moved concurrently, `AccountBackupError`
+        if durable backup fails before publishing (leaving the local DB and reset token untouched
+        for retry), or `AccountLocalInstallError` if remote backup already published the reset
+        but installing locally failed (forcing reconciliation before any further access or backup).
         """
         if not isinstance(raw_token, str) or not raw_token.strip():
             return None
@@ -697,12 +842,21 @@ class WorkspaceAccountStore:
         expected_old_key = _workspace_key(expected_old_token)
         new_key = _workspace_key(new_token)
         with self._lock:
-            self._ensure_ready()
-            now = self._clock()
-            now_iso = now.isoformat()
+            self._ensure_ready(strict=True)
             with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
                 candidate = Path(scratch) / "candidate.sqlite"
-                _sqlite_copy(self._path, candidate)
+                try:
+                    _sqlite_copy(self._path, candidate)
+                except Exception as error:
+                    logger.warning(
+                        "failed to stage candidate account store (%s)",
+                        type(error).__name__,
+                    )
+                    raise AccountBackupError(
+                        "could not prepare account store for password reset"
+                    ) from error
+                now = self._clock()
+                now_iso = now.isoformat()
                 with contextlib.closing(sqlite3.connect(candidate)) as conn, conn:
                     row = conn.execute(
                         "SELECT email, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
@@ -745,19 +899,63 @@ class WorkspaceAccountStore:
                         "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
                         (now_iso, email),
                     )
-                try:
-                    self._backup.save(ACCOUNT_BACKUP_KEY, candidate)
-                except Exception as error:
-                    logger.warning(
-                        "durable account backup failed during password reset (%s)",
-                        type(error).__name__,
-                    )
-                    raise AccountBackupError(
-                        "could not persist password reset revocation durably"
-                    ) from error
-                _sqlite_copy(candidate, self._path)
-                self._revoked_keys.add(current_key)
-        return PasswordAccount(email=email, token=new_token, workspace_key=new_key)
+                if isinstance(self._backup, NoWorkspaceBackup):
+                    try:
+                        _sqlite_copy(candidate, self._path)
+                    except Exception as error:
+                        logger.warning(
+                            "local account store install failed during password reset (%s)",
+                            type(error).__name__,
+                        )
+                        raise AccountBackupError(
+                            "could not install updated account store locally"
+                        ) from error
+                    self._revoked_keys.add(current_key)
+                else:
+                    try:
+                        candidate.replace(self._pending_path)
+                    except OSError as error:
+                        logger.warning(
+                            "failed to write pending account store marker (%s)",
+                            type(error).__name__,
+                        )
+                        raise AccountBackupError(
+                            "could not stage account store for durable backup"
+                        ) from error
+                    try:
+                        self._backup.save(ACCOUNT_BACKUP_KEY, self._pending_path)
+                    except Exception as error:
+                        self._pending_path.unlink(missing_ok=True)
+                        logger.warning(
+                            "durable account backup failed during password reset (%s)",
+                            type(error).__name__,
+                        )
+                        raise AccountBackupError(
+                            "could not persist password reset revocation durably"
+                        ) from error
+                    try:
+                        _sqlite_copy(self._pending_path, self._path)
+                    except Exception as error:
+                        # Remote backup already published the reset & revocation; keep the staged
+                        # pending file and force reconciliation before any read, write, or backup.
+                        self._initialized = False
+                        self._needs_reconcile = True
+                        self._revoked_keys.add(current_key)
+                        logger.warning(
+                            "local account store install failed after durable backup (%s)",
+                            type(error).__name__,
+                        )
+                        raise AccountLocalInstallError(
+                            "could not install updated account store locally"
+                        ) from error
+                    self._pending_path.unlink(missing_ok=True)
+                    self._revoked_keys.add(current_key)
+        return PasswordAccount(
+            email=email,
+            token=new_token,
+            workspace_key=new_key,
+            credential_version=_credential_version(new_password_hash),
+        )
 
     def consume_password_reset_token(self, raw_token: str, new_password: str) -> PasswordAccount | None:
         """Atomically verify, consume, and apply a password reset token (without workspace rotation)."""
@@ -766,7 +964,7 @@ class WorkspaceAccountStore:
         new_hash = hash_password(new_password)
         token_hash = _reset_token_hash(raw_token.strip())
         with self._lock:
-            self._ensure_ready()
+            self._ensure_ready(strict=True)
             now = self._clock()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
                 row = conn.execute(
@@ -794,4 +992,9 @@ class WorkspaceAccountStore:
                     (now_iso, email),
                 )
             self._backup_quietly()
-        return PasswordAccount(email=email, token=str(acct[0]), workspace_key=str(acct[1]))
+        return PasswordAccount(
+            email=email,
+            token=str(acct[0]),
+            workspace_key=str(acct[1]),
+            credential_version=_credential_version(new_hash),
+        )

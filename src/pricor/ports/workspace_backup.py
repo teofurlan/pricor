@@ -22,3 +22,6 @@ class NoWorkspaceBackup:
 
     def restore(self, key: str, target: Path) -> bool:
         return False
+
+    def delete(self, key: str) -> None:
+        return None

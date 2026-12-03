@@ -115,3 +115,23 @@ def test_wiring_returns_gcs_backup_when_bucket_configured():
 def test_wiring_returns_no_backup_when_bucket_not_configured():
     assert isinstance(workspace_backup_from_env({}), NoWorkspaceBackup)
     assert isinstance(workspace_backup_from_env({"PRICOR_WORKSPACES_BUCKET": ""}), NoWorkspaceBackup)
+
+
+def test_delete_removes_existing_blob_and_skips_missing():
+    fake_client = MagicMock()
+    fake_bucket = MagicMock()
+    existing_blob = MagicMock()
+    existing_blob.exists.return_value = True
+    missing_blob = MagicMock()
+    missing_blob.exists.return_value = False
+    fake_client.bucket.return_value = fake_bucket
+    fake_bucket.blob.side_effect = lambda name: (
+        existing_blob if name == "workspaces/present.sqlite" else missing_blob
+    )
+
+    backup = GcsWorkspaceBackup("my-bucket", client=fake_client)
+    backup.delete("present")
+    backup.delete("absent")
+
+    existing_blob.delete.assert_called_once_with()
+    missing_blob.delete.assert_not_called()

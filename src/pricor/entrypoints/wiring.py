@@ -47,9 +47,11 @@ Environment variables:
 Run with: uv run uvicorn pricor.entrypoints.wiring:app_from_env --factory
 """
 
+import ipaddress
 import logging
 import math
 import os
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -453,6 +455,24 @@ def google_client_id_from_env(env: Mapping[str, str]) -> str | None:
     return value or None
 
 
+_PUBLIC_HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _is_valid_public_hostname(hostname: str) -> bool:
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        pass
+    lowered = hostname.lower()
+    if not lowered or len(lowered) > 253 or lowered.endswith("."):
+        return False
+    labels = lowered.split(".")
+    if labels[-1].isdigit():
+        return False
+    return all(_PUBLIC_HOST_LABEL.fullmatch(label) is not None for label in labels)
+
+
 def public_url_from_env(env: Mapping[str, str]) -> str | None:
     raw = env.get("PRICOR_PUBLIC_URL", "").strip()
     if not raw:
@@ -464,8 +484,8 @@ def public_url_from_env(env: Mapping[str, str]) -> str | None:
         raise ValueError("PRICOR_PUBLIC_URL must start with http:// or https://")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("PRICOR_PUBLIC_URL must not include credentials")
-    if not parsed.hostname:
-        raise ValueError("PRICOR_PUBLIC_URL must include a host name")
+    if not parsed.hostname or not _is_valid_public_hostname(parsed.hostname):
+        raise ValueError("PRICOR_PUBLIC_URL must include a valid host name")
     if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
         raise ValueError("PRICOR_PUBLIC_URL must be an origin without path, query, or fragment")
     try:

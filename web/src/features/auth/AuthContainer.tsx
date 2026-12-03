@@ -78,6 +78,8 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   );
   const initialResetTokenRef = useRef<string | null>(resetToken);
   const [view, setView] = useState<AuthViewState>("loading");
+  const viewRef = useRef<AuthViewState>(view);
+  viewRef.current = view;
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -97,7 +99,15 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   const [gisLoadFailed, setGisLoadFailed] = useState(false);
   const [gisReloadNonce, setGisReloadNonce] = useState(0);
   const promptAfterGisLoadRef = useRef(false);
+  const gisAttemptRef = useRef(0);
   const onCredentialRef = useRef<((credential: string) => Promise<void>) | null>(null);
+
+  const invalidateGoogleAttempt = useCallback((clearPendingPrompt = false) => {
+    gisAttemptRef.current += 1;
+    if (clearPendingPrompt) {
+      promptAfterGisLoadRef.current = false;
+    }
+  }, []);
 
   const acquireBusy = useCallback((): boolean => {
     if (busyRef.current) return false;
@@ -221,10 +231,18 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     const gsi = (window as GoogleWindow).google?.accounts?.id;
     if (!gsi) return false;
     setGisLoadFailed(false);
+    const attempt = ++gisAttemptRef.current;
     gsi.initialize({
       client_id: clientId,
       callback: (response) => {
-        if (!busyRef.current && response.credential && onCredentialRef.current) {
+        const onAuthForm = viewRef.current === "sign-in" || viewRef.current === "sign-up";
+        if (
+          attempt === gisAttemptRef.current &&
+          onAuthForm &&
+          !busyRef.current &&
+          response.credential &&
+          onCredentialRef.current
+        ) {
           void onCredentialRef.current(response.credential);
         }
       },
@@ -242,6 +260,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   useEffect(() => {
     const showGoogle = (view === "sign-in" || view === "sign-up") && Boolean(googleClientId);
     if (!showGoogle || !googleClientId) {
+      invalidateGoogleAttempt(true);
       setGisRendered(false);
       return;
     }
@@ -250,11 +269,15 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         promptAfterGisLoadRef.current = false;
         (window as GoogleWindow).google?.accounts?.id?.prompt();
       }
-      return;
+      return () => {
+        invalidateGoogleAttempt();
+      };
     }
 
     let active = true;
-    const onLoad = () => {
+    const onLoad = (event: Event) => {
+      const target = event.currentTarget as HTMLScriptElement | null;
+      if (target) target.dataset.loaded = "true";
       if (!active) return;
       if (initGis(googleClientId) && promptAfterGisLoadRef.current) {
         promptAfterGisLoadRef.current = false;
@@ -262,9 +285,12 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       }
     };
     const onError = (event: Event) => {
-      if (!active) return;
       const target = event.currentTarget as HTMLScriptElement | null;
-      if (target && target.parentNode) target.remove();
+      if (target) {
+        target.dataset.failed = "true";
+        if (target.parentNode) target.remove();
+      }
+      if (!active) return;
       setGisRendered(false);
       setGisLoadFailed(true);
       if (promptAfterGisLoadRef.current) {
@@ -274,11 +300,12 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     };
 
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SCRIPT_SRC}"]`);
-    if (existing && existing.dataset.failed !== "true") {
+    if (existing && existing.dataset.failed !== "true" && existing.dataset.loaded !== "true") {
       existing.addEventListener("load", onLoad);
       existing.addEventListener("error", onError);
       return () => {
         active = false;
+        invalidateGoogleAttempt();
         existing.removeEventListener("load", onLoad);
         existing.removeEventListener("error", onError);
       };
@@ -294,17 +321,30 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     document.head.appendChild(script);
     return () => {
       active = false;
+      invalidateGoogleAttempt();
       script.removeEventListener("load", onLoad);
       script.removeEventListener("error", onError);
+      if (script.dataset.loaded !== "true") {
+        script.remove();
+      }
     };
-  }, [view, googleClientId, gisReloadNonce, initGis, failField, t]);
+  }, [view, googleClientId, gisReloadNonce, initGis, invalidateGoogleAttempt, failField, t]);
 
   function startGoogleSignIn() {
     if (busyRef.current) return;
     const win = window as GoogleWindow;
     if (typeof win.__pricorGooglePrompt === "function") {
+      const attempt = ++gisAttemptRef.current;
       win.__pricorGooglePrompt((cred) => {
-        if (!busyRef.current && onCredentialRef.current) void onCredentialRef.current(cred);
+        const onAuthForm = viewRef.current === "sign-in" || viewRef.current === "sign-up";
+        if (
+          attempt === gisAttemptRef.current &&
+          onAuthForm &&
+          !busyRef.current &&
+          onCredentialRef.current
+        ) {
+          void onCredentialRef.current(cred);
+        }
       });
       return;
     }
@@ -540,6 +580,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       onSubmitSignUp={() => void submitSignUp()}
       onStartGoogle={startGoogleSignIn}
       onOpenResetRequest={() => {
+        invalidateGoogleAttempt(true);
         clearErrorState();
         setNotice(null);
         setResetToken(null);

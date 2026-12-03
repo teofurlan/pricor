@@ -19,10 +19,22 @@ _VALID_TLS_MODES = ("starttls", "ssl", "none")
 _FORBIDDEN_ADDR_CHARS = frozenset(',;<>"()\\:[]')
 
 
+def _normalize_smtp_host(raw: str) -> str:
+    host = raw.strip()
+    if host.startswith("[") and host.endswith("]"):
+        inner = host[1:-1]
+        try:
+            ip = ipaddress.ip_address(inner)
+        except ValueError as error:
+            raise ValueError("PRICOR_SMTP_HOST must be a valid host name") from error
+        if not isinstance(ip, ipaddress.IPv6Address):
+            raise ValueError("PRICOR_SMTP_HOST must be a valid host name")
+        return inner
+    return host
+
+
 def _is_loopback_host(host: str) -> bool:
     normalized = host.strip().lower()
-    if normalized.startswith("[") and normalized.endswith("]"):
-        normalized = normalized[1:-1]
     if normalized == "localhost":
         return True
     try:
@@ -54,7 +66,7 @@ class SmtpConfig:
     def __post_init__(self) -> None:
         if _has_control_chars(self.host):
             raise ValueError("PRICOR_SMTP_HOST must be a valid host name")
-        host = self.host.strip()
+        host = _normalize_smtp_host(self.host)
         if not host or any(ch.isspace() for ch in host):
             raise ValueError("PRICOR_SMTP_HOST must be a valid host name")
         if _has_control_chars(self.from_address):

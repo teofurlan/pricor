@@ -9,7 +9,10 @@ import pytest
 from pricor.entrypoints.workspace_accounts import (
     AccountBackupError,
     AccountEmailExistsError,
+    AccountLocalInstallError,
+    AccountStoreUnavailableError,
     PasswordConfirmationRequiredError,
+    StaleCredentialsError,
     WorkspaceAccountStore,
     WorkspaceAlreadyLinkedError,
     WorkspaceMovedError,
@@ -203,3 +206,116 @@ def test_google_same_email_blocks_unlinked_password_signup_and_syncs_workspace_m
     )
     assert done is not None and done.token == "tok-rot-1"
     assert store.authenticate_password("carla@example.com", "clave-carla-nueva") == done
+
+
+def test_revocation_check_fails_closed_on_restore_error_and_recovers(tmp_path: Path):
+    class FlakyAccountBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_restore = False
+
+        def restore(self, key: str, target: Path) -> bool:
+            if self.fail_restore:
+                raise OSError("backup temporarily unreachable")
+            return super().restore(key, target)
+
+    clock = MutableClock()
+    backup = FlakyAccountBackup()
+    store1 = WorkspaceAccountStore(tmp_path / "boot1", backup, clock=clock)
+    acct = store1.create_password_account("ada@example.com", "old-password", "tok-old")
+    reset_tok = store1.create_password_reset_token("ada@example.com")
+    assert reset_tok is not None
+    store1.complete_password_reset(
+        reset_tok,
+        hash_password("new-password"),
+        expected_old_token="tok-old",
+        new_token="tok-new",
+    )
+
+    # Fresh disk where `_accounts` restore fails: must fail closed and NOT initialize empty DB
+    backup.fail_restore = True
+    store2 = WorkspaceAccountStore(tmp_path / "boot2", backup, clock=clock)
+    with pytest.raises(AccountStoreUnavailableError):
+        store2.is_workspace_revoked(acct.workspace_key)
+    assert not (tmp_path / "boot2" / "_accounts.sqlite").exists()
+
+    # Once backup recovers, the next check retries restoration and enforces the revoked key
+    backup.fail_restore = False
+    assert store2.is_workspace_revoked(acct.workspace_key) is True
+
+
+def test_local_install_failure_after_durable_backup_reconciles_before_next_access(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import pricor.entrypoints.workspace_accounts as wa
+
+    clock = MutableClock()
+    backup = RecordingBackup()
+    store = WorkspaceAccountStore(tmp_path / "ws", backup, clock=clock)
+    acct = store.create_password_account("ada@example.com", "old-password", "tok-old")
+    reset_tok = store.create_password_reset_token("ada@example.com")
+    assert reset_tok is not None
+
+    real_copy = wa._sqlite_copy
+    fail_install = {"active": True}
+
+    def flaky_copy(src: Path, dst: Path) -> None:
+        if fail_install["active"] and dst == store._path:
+            raise sqlite3.OperationalError("disk temporarily locked")
+        real_copy(src, dst)
+
+    monkeypatch.setattr(wa, "_sqlite_copy", flaky_copy)
+
+    with pytest.raises(AccountLocalInstallError):
+        store.complete_password_reset(
+            reset_tok,
+            hash_password("new-password"),
+            expected_old_token="tok-old",
+            new_token="tok-new",
+        )
+
+    # While local install is still broken, strict access fails closed instead of using stale local state
+    with pytest.raises(AccountStoreUnavailableError):
+        store.authenticate_password("ada@example.com", "old-password")
+
+    # Once local disk recovers, the store reconciles from the published remote backup automatically
+    fail_install["active"] = False
+    assert store.is_workspace_revoked(acct.workspace_key) is True
+    assert store.authenticate_password("ada@example.com", "old-password") is None
+    authed = store.authenticate_password("ada@example.com", "new-password")
+    assert authed is not None and authed.token == "tok-new"
+    assert store.peek_password_reset_token(reset_tok) is None
+
+
+def test_stale_credential_version_rejects_workspace_update_and_google_link(tmp_path: Path):
+    clock = MutableClock()
+    backup = RecordingBackup()
+    store = WorkspaceAccountStore(tmp_path / "ws", backup, clock=clock)
+    initial = store.create_password_account("ada@example.com", "old-password", "tok-1")
+    stale_version = initial.credential_version
+    assert stale_version
+
+    reset_tok = store.create_password_reset_token("ada@example.com")
+    assert reset_tok is not None
+    rotated = store.complete_password_reset(
+        reset_tok,
+        hash_password("new-password"),
+        expected_old_token="tok-1",
+        new_token="tok-2",
+    )
+    assert rotated is not None
+    assert rotated.credential_version != stale_version
+
+    with pytest.raises(StaleCredentialsError):
+        store.update_password_workspace(
+            "ada@example.com", "tok-attacker", expected_credential_version=stale_version
+        )
+    with pytest.raises(StaleCredentialsError):
+        store.link_google_to_password_account(
+            "sub-ada", "ada@example.com", "tok-attacker", expected_credential_version=stale_version
+        )
+    # Current credential_version still works
+    linked = store.link_google_to_password_account(
+        "sub-ada", "ada@example.com", "tok-2", expected_credential_version=rotated.credential_version
+    )
+    assert linked.token == "tok-2"

@@ -392,4 +392,94 @@ describe("AuthContainer (/ingresar)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/app"));
   });
+
+  it("ignores late Google callbacks after navigating away to password reset", async () => {
+    let gisCallback: ((response: { credential?: string }) => void) | null = null;
+    (window as Window & { google?: unknown }).google = {
+      accounts: {
+        id: {
+          initialize: ({ callback }: { callback: (response: { credential?: string }) => void }) => {
+            gisCallback = callback;
+          },
+          prompt: vi.fn(),
+          renderButton: vi.fn(),
+        },
+      },
+    };
+    try {
+      const googleSignIn = vi.fn().mockResolvedValue({
+        status: "linked",
+        link: "https://pricor.test/app#w=tok",
+        account: { email: "ada@example.com" },
+      });
+      const api = makeApi(HOSTED_WITH_GOOGLE, { googleSignIn });
+      const { onNavigate } = mountAuth(api);
+
+      await screen.findByRole("heading", { name: "Iniciá sesión" });
+      expect(gisCallback).not.toBeNull();
+      const staleCallback = gisCallback!;
+
+      await userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+      expect(await screen.findByRole("heading", { name: "Restablecé tu contraseña" })).toBeInTheDocument();
+
+      // Late callback from the previous sign-in view must be ignored
+      staleCallback({ credential: "late-cred-1" });
+      expect(googleSignIn).not.toHaveBeenCalled();
+      expect(onNavigate).not.toHaveBeenCalled();
+
+      // Even after returning to sign-in, the old attempt's callback stays invalid while the new one works
+      await userEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
+      await screen.findByRole("heading", { name: "Iniciá sesión" });
+      staleCallback({ credential: "late-cred-2" });
+      expect(googleSignIn).not.toHaveBeenCalled();
+
+      gisCallback!({ credential: "fresh-cred" });
+      await waitFor(() => expect(googleSignIn).toHaveBeenCalledWith("fresh-cred", "auto", undefined));
+    } finally {
+      delete (window as Window & { google?: unknown }).google;
+    }
+  });
+
+  it("cleans up an in-flight GIS script when leaving sign-in so returning reloads cleanly", async () => {
+    const api = makeApi(HOSTED_WITH_GOOGLE);
+    mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    const firstScript = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    expect(firstScript).not.toBeNull();
+
+    // Leave sign-in before the script finishes loading -> pending script is removed
+    await userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+    expect(await screen.findByRole("heading", { name: "Restablecé tu contraseña" })).toBeInTheDocument();
+    expect(document.querySelector('script[src="https://accounts.google.com/gsi/client"]')).toBeNull();
+
+    // Returning to sign-in creates a fresh script and succeeds when it loads
+    await userEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    const secondScript = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    expect(secondScript).not.toBeNull();
+    expect(secondScript).not.toBe(firstScript);
+
+    const renderButton = vi.fn();
+    (window as Window & { google?: unknown }).google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(),
+          prompt: vi.fn(),
+          renderButton,
+        },
+      },
+    };
+    try {
+      secondScript!.dispatchEvent(new Event("load"));
+      await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(1));
+      expect(secondScript!.dataset.loaded).toBe("true");
+    } finally {
+      delete (window as Window & { google?: unknown }).google;
+    }
+  });
 });

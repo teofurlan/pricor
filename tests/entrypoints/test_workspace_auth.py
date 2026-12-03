@@ -478,6 +478,7 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
         password_reset_mailer_from_env({"PRICOR_SMTP_HOST": "smtp.example.com"})
     assert public_url_from_env({"PRICOR_PUBLIC_URL": "https://pricor.app/"}) == "https://pricor.app"
     assert public_url_from_env({"PRICOR_PUBLIC_URL": "http://localhost:8000/"}) == "http://localhost:8000"
+    assert public_url_from_env({"PRICOR_PUBLIC_URL": "https://[::1]:8443/"}) == "https://[::1]:8443"
     for bad_url in (
         "ftp://pricor.app",
         "https://",
@@ -486,6 +487,8 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
         "https://pricor.app?x=1",
         "https://pricor.app#frag",
         "https://pricor.app:99999",
+        "https://%zz.example.com",
+        "https://bad_host.example.com",
     ):
         with pytest.raises(ValueError):
             public_url_from_env({"PRICOR_PUBLIC_URL": bad_url})
@@ -659,11 +662,12 @@ def test_google_link_current_moves_co_linked_password_account_too(tmp_path: Path
 def test_failed_resend_keeps_earlier_reset_link_valid_and_backup_failure_preserves_token(
     tmp_path: Path,
 ):
+    clock = MutableClock()
     backup = RecordingBackup()
     mailer = RecordingMailer()
     ws_dir = tmp_path / "ws"
     registry = WorkspaceRegistry(ws_dir, opener(), backup)
-    accounts = WorkspaceAccountStore(ws_dir, backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
     app = create_workspace_app(
         public_dependencies(),
         registry,
@@ -717,12 +721,13 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
                 raise OSError("GCS temporarily unavailable")
             return super().restore(key, target)
 
+    clock = MutableClock()
     backup = FlakyRestoreBackup()
     mailer = RecordingMailer()
     app1 = create_workspace_app(
         public_dependencies(),
         WorkspaceRegistry(tmp_path / "boot1", opener(), backup),
-        accounts=WorkspaceAccountStore(tmp_path / "boot1", backup),
+        accounts=WorkspaceAccountStore(tmp_path / "boot1", backup, clock=clock),
         mailer=mailer,
         public_url="https://pricor.app",
     )
@@ -736,7 +741,7 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
     app2 = create_workspace_app(
         public_dependencies(),
         WorkspaceRegistry(tmp_path / "boot2", opener(), backup),
-        accounts=WorkspaceAccountStore(tmp_path / "boot2", backup),
+        accounts=WorkspaceAccountStore(tmp_path / "boot2", backup, clock=clock),
         mailer=mailer,
         public_url="https://pricor.app",
     )
@@ -758,3 +763,269 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
     assert ok_res.status_code == 200
     assert c2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}).status_code == 200
     assert c2.get(f"/imports/{imp}").status_code == 200
+
+
+def test_concurrent_reset_confirm_returns_200_and_400_never_503(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import threading
+
+    clock = MutableClock()
+    backup = RecordingBackup()
+    mailer = RecordingMailer()
+    ws_dir = tmp_path / "ws"
+    registry = WorkspaceRegistry(ws_dir, opener(), backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
+    app = create_workspace_app(
+        public_dependencies(),
+        registry,
+        accounts=accounts,
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    owner = client_for(app)
+    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert owner.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+
+    # Synchronize both concurrent confirmations right after `peek_password_reset_token`
+    barrier = threading.Barrier(2, timeout=5.0)
+    real_peek = accounts.peek_password_reset_token
+    peek_calls = 0
+    peek_lock = threading.Lock()
+
+    def synced_peek(raw_token: str):
+        nonlocal peek_calls
+        result = real_peek(raw_token)
+        with peek_lock:
+            peek_calls += 1
+            wait_here = peek_calls <= 2
+        if wait_here:
+            barrier.wait()
+        return result
+
+    monkeypatch.setattr(accounts, "peek_password_reset_token", synced_peek)
+
+    def submit(pwd: str):
+        c = client_for(app)
+        return c.post("/workspace/password-reset/confirm", json={"token": reset_tok, "password": pwd})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        r1, r2 = [f.result() for f in (pool.submit(submit, "new-password-aaa"), pool.submit(submit, "new-password-bbb"))]
+
+    assert {r1.status_code, r2.status_code} == {200, 400}
+    failed = r1 if r1.status_code == 400 else r2
+    assert failed.json()["error"]["code"] == "invalid_reset_token"
+
+
+def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import sqlite3
+    import pricor.entrypoints.workspace_accounts as wa
+
+    class FailAccountsSaveBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_accounts = False
+
+        def save(self, key: str, source: Path) -> None:
+            if self.fail_accounts and key == "_accounts":
+                raise OSError("accounts upload failed")
+            super().save(key, source)
+
+    clock = MutableClock()
+    backup = FailAccountsSaveBackup()
+    mailer = RecordingMailer()
+    ws_dir = tmp_path / "ws"
+    registry = WorkspaceRegistry(ws_dir, opener(), backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
+    app = create_workspace_app(
+        public_dependencies(),
+        registry,
+        accounts=accounts,
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    client = client_for(app)
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    upload(client)
+    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+
+    saved_before = set(backup.saved.keys())
+    # Case 1: clone backup succeeds, then `_accounts` backup fails -> remote clone MUST be deleted
+    backup.fail_accounts = True
+    res = client.post(
+        "/workspace/password-reset/confirm",
+        json={"token": reset_tok, "password": "new-password-123"},
+    )
+    assert res.status_code == 503
+    assert set(backup.saved.keys()) == saved_before
+    assert len(backup.deleted) == 1
+
+    # Case 2: `_accounts` backup SUCCEEDS, then local SQLite install fails -> remote clone MUST stay!
+    backup.fail_accounts = False
+    backup.deleted.clear()
+    real_copy = wa._sqlite_copy
+
+    def fail_local_install(src: Path, dst: Path) -> None:
+        if dst == accounts._path:
+            raise sqlite3.OperationalError("local disk write failed")
+        real_copy(src, dst)
+
+    monkeypatch.setattr(wa, "_sqlite_copy", fail_local_install)
+    res2 = client.post(
+        "/workspace/password-reset/confirm",
+        json={"token": reset_tok, "password": "new-password-123"},
+    )
+    assert res2.status_code == 503
+    assert backup.deleted == []
+    # Reconciling after local disk recovers keeps the published new workspace accessible
+    monkeypatch.setattr(wa, "_sqlite_copy", real_copy)
+    fresh = client_for(app)
+    assert (
+        fresh.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}).status_code
+        == 200
+    )
+
+
+def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_busy(tmp_path: Path):
+    import threading
+
+    clock = MutableClock()
+    backup = RecordingBackup()
+    ws_dir = tmp_path / "ws"
+    registry = WorkspaceRegistry(ws_dir, opener(), backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
+    app = create_workspace_app(public_dependencies(), registry, accounts=accounts)
+    client = client_for(app)
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    imp = upload(client).json()["id"]
+    token = client.cookies.get(COOKIE_NAME)
+    assert token is not None
+
+    frozen = threading.Event()
+    release = threading.Event()
+
+    def hold_freeze() -> None:
+        try:
+            with registry.freeze_and_clone(token):
+                frozen.set()
+                release.wait(timeout=5.0)
+                raise RuntimeError("abort test rotation")
+        except RuntimeError:
+            pass
+
+    worker = threading.Thread(target=hold_freeze)
+    worker.start()
+    try:
+        assert frozen.wait(timeout=3.0)
+        busy_data = client.get(f"/imports/{imp}")
+        assert busy_data.status_code == 503
+        assert busy_data.json()["error"]["code"] == "workspace_busy"
+        assert busy_data.headers.get("retry-after") == "1"
+
+        busy_cur = client.get("/workspace/current")
+        assert busy_cur.status_code == 503
+        assert busy_cur.json()["error"]["code"] == "workspace_busy"
+    finally:
+        release.set()
+        worker.join(timeout=5.0)
+
+
+def test_signin_returns_503_on_workspace_restore_outage_instead_of_overwriting_link(tmp_path: Path):
+    class OutageWorkspaceBackup(RecordingBackup):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_workspace_restore = False
+
+        def restore(self, key: str, target: Path) -> bool:
+            if self.fail_workspace_restore and key != "_accounts":
+                raise OSError("GCS read outage")
+            return super().restore(key, target)
+
+    clock = MutableClock()
+    backup = OutageWorkspaceBackup()
+    app1 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "b1", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "b1", backup, clock=clock),
+    )
+    c1 = client_for(app1)
+    assert c1.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    imp = upload(c1).json()["id"]
+
+    # Restart on fresh disk during a workspace-restore outage
+    backup.fail_workspace_restore = True
+    app2 = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(tmp_path / "b2", opener(), backup),
+        accounts=WorkspaceAccountStore(tmp_path / "b2", backup, clock=clock),
+    )
+    c2 = client_for(app2)
+    outage = c2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "old-password"})
+    assert outage.status_code == 503
+    assert outage.json()["error"]["code"] == "workspace_unavailable"
+
+    # Once GCS recovers, sign-in still points to the original workspace with Ada's import
+    backup.fail_workspace_restore = False
+    ok = c2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "old-password"})
+    assert ok.status_code == 200
+    assert c2.get(f"/imports/{imp}").status_code == 200
+
+
+def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    clock = MutableClock()
+    backup = RecordingBackup()
+    mailer = RecordingMailer()
+    ws_dir = tmp_path / "ws"
+    registry = WorkspaceRegistry(ws_dir, opener(), backup)
+    accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
+    app = create_workspace_app(
+        public_dependencies(),
+        registry,
+        accounts=accounts,
+        google_verifier=FakeGoogleVerifier({"cred-ada": ("sub-ada", "ada@example.com")}),
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    owner = client_for(app)
+    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    imp = upload(owner).json()["id"]
+    assert owner.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+
+    # Simulate a password sign-in that authenticated right before a concurrent reset rotated the password
+    real_auth = accounts.authenticate_password
+    triggered = {"done": False}
+
+    def auth_then_reset(email: str, password: str):
+        acct = real_auth(email, password)
+        if acct is not None and not triggered["done"]:
+            triggered["done"] = True
+            r = client_for(app).post(
+                "/workspace/password-reset/confirm",
+                json={"token": reset_tok, "password": "brand-new-password"},
+            )
+            assert r.status_code == 200
+        return acct
+
+    monkeypatch.setattr(accounts, "authenticate_password", auth_then_reset)
+
+    attacker = client_for(app)
+    new_workspace(attacker)
+    stale_signin = attacker.post(
+        "/workspace/sign-in",
+        json={"email": "ada@example.com", "password": "old-password"},
+    )
+    assert stale_signin.status_code == 401
+    assert stale_signin.json()["error"]["code"] == "invalid_credentials"
+
+    # Real owner signing in with the new password still has the original import untouched
+    monkeypatch.setattr(accounts, "authenticate_password", real_auth)
+    owner2 = client_for(app)
+    assert owner2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "brand-new-password"}).status_code == 200
+    assert owner2.get(f"/imports/{imp}").status_code == 200

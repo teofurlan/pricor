@@ -36,7 +36,10 @@ from pricor.entrypoints.workspace_accounts import (
     MIN_PASSWORD_LENGTH,
     AccountBackupError,
     AccountEmailExistsError,
+    AccountLocalInstallError,
+    AccountStoreUnavailableError,
     PasswordConfirmationRequiredError,
+    StaleCredentialsError,
     WorkspaceAccountStore,
     WorkspaceAlreadyLinkedError,
     WorkspaceMovedError,
@@ -57,6 +60,14 @@ class WorkspaceRestoreError(Exception):
 
 class WorkspaceBackupError(Exception):
     """Raised when saving a rotated workspace durably to backup fails."""
+
+
+class WorkspaceBusyError(Exception):
+    """Raised when a workspace is temporarily frozen during rotation and callers must retry."""
+
+
+class _WorkspaceRevokedError(Exception):
+    """Internal signal that a workspace key was already revoked before rotation started."""
 
 
 class _ResetTokenInvalidError(Exception):
@@ -164,7 +175,7 @@ class WorkspaceRegistry:
             while old_key in self._freezing:
                 self._cond.wait()
             if self._is_key_revoked(old_key):
-                raise WorkspaceRestoreError("workspace is already revoked")
+                raise _WorkspaceRevokedError("workspace is already revoked")
             self._freezing.add(old_key)
             while old_key in self._open and self._open[old_key].users > 0:
                 self._cond.wait()
@@ -178,6 +189,7 @@ class WorkspaceRegistry:
         new_token = secrets.token_urlsafe(32)
         new_key = workspace_key(new_token)
         new_path = self._path(new_key)
+        backup_saved = False
 
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
@@ -201,6 +213,7 @@ class WorkspaceRegistry:
                             dst.close()
                             src.close()
                         self._backup.save(new_key, copy)
+                        backup_saved = True
                 except Exception as error:
                     new_path.unlink(missing_ok=True)
                     raise WorkspaceBackupError("failed to persist cloned workspace") from error
@@ -210,6 +223,7 @@ class WorkspaceRegistry:
                 assert lease is not None
                 try:
                     self.save(lease)
+                    backup_saved = True
                 except Exception as error:
                     self.release(lease)
                     self._discard_workspace(new_key, new_path)
@@ -217,29 +231,39 @@ class WorkspaceRegistry:
                 self.release(lease)
 
             yield new_token
+        except AccountLocalInstallError:
+            # Remote `_accounts` already references `new_key` and revoked `old_key`; preserve
+            # the remote clone and finish revoking `old_key` locally.
+            self._evict_revoked_old(old_key, old_path)
+            raise
         except BaseException:
-            self._discard_workspace(new_key, new_path)
+            self._discard_workspace(new_key, new_path, delete_backup=backup_saved)
             with self._cond:
                 self._freezing.discard(old_key)
                 self._cond.notify_all()
             raise
         else:
-            to_close: OpenWorkspace | None = None
-            with self._cond:
-                self._revoked_local.add(old_key)
-                entry = self._open.pop(old_key, None)
-                if entry is not None:
-                    to_close = entry.workspace
-                self._freezing.discard(old_key)
-                self._cond.notify_all()
-            if to_close is not None:
-                to_close.close()
-            try:
-                old_path.unlink(missing_ok=True)
-            except OSError:
-                pass
+            self._evict_revoked_old(old_key, old_path)
 
-    def _discard_workspace(self, key: str, path: Path) -> None:
+    def _evict_revoked_old(self, old_key: str, old_path: Path) -> None:
+        to_close: OpenWorkspace | None = None
+        with self._cond:
+            self._revoked_local.add(old_key)
+            entry = self._open.pop(old_key, None)
+            if entry is not None:
+                to_close = entry.workspace
+            self._freezing.discard(old_key)
+            self._cond.notify_all()
+        if to_close is not None:
+            to_close.close()
+        try:
+            old_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _discard_workspace(
+        self, key: str, path: Path, *, delete_backup: bool = False
+    ) -> None:
         to_close: OpenWorkspace | None = None
         with self._cond:
             entry = self._open.get(key)
@@ -252,9 +276,30 @@ class WorkspaceRegistry:
             path.unlink(missing_ok=True)
         except OSError:
             pass
+        if delete_backup:
+            delete_fn = getattr(self._backup, "delete", None)
+            if callable(delete_fn):
+                try:
+                    delete_fn(key)
+                except Exception as error:
+                    logger.warning(
+                        "failed to delete discarded workspace backup (%s)",
+                        type(error).__name__,
+                    )
 
     def exists(self, token: str | None) -> bool:
         lease = self.acquire(token)
+        if lease is None:
+            return False
+        self.release(lease)
+        return True
+
+    def exists_strict(self, token: str | None) -> bool:
+        """Like `exists`, but raises `WorkspaceRestoreError` when backup restore fails."""
+        if not is_valid_token(token):
+            return False
+        assert token is not None
+        lease = self._acquire(token, create=False, strict_restore=True)
         if lease is None:
             return False
         self.release(lease)
@@ -301,14 +346,39 @@ class WorkspaceRegistry:
         assert token is not None
         return self._acquire(token, create=False)
 
-    def _acquire(self, token: str, *, create: bool) -> Lease | None:
+    def _acquire(
+        self, token: str, *, create: bool, strict_restore: bool = False
+    ) -> Lease | None:
         key = workspace_key(token)
         path = self._path(key)
-        while True:
+        with self._cond:
+            if not create and key in self._freezing:
+                raise WorkspaceBusyError("workspace is rotating; retry shortly")
+            if not create and self._is_key_revoked(key):
+                return None
+            entry = self._open.get(key)
+            if entry is not None:
+                self._open.move_to_end(key)
+                entry.users += 1
+                self._evict_idle()
+                return Lease(key, entry.workspace)
+            self._directory.mkdir(parents=True, exist_ok=True)
+            if create or path.is_file():
+                entry = _Entry(self._open_workspace(path))
+                self._open[key] = entry
+                self._open.move_to_end(key)
+                entry.users += 1
+                self._evict_idle()
+                return Lease(key, entry.workspace)
+            restore_lock = self._restoring.setdefault(key, threading.Lock())
+
+        with restore_lock:
             with self._cond:
-                while not create and key in self._freezing:
-                    self._cond.wait()
-                if not create and self._is_key_revoked(key):
+                if key in self._freezing:
+                    self._restoring.pop(key, None)
+                    raise WorkspaceBusyError("workspace is rotating; retry shortly")
+                if self._is_key_revoked(key):
+                    self._restoring.pop(key, None)
                     return None
                 entry = self._open.get(key)
                 if entry is not None:
@@ -316,54 +386,29 @@ class WorkspaceRegistry:
                     entry.users += 1
                     self._evict_idle()
                     return Lease(key, entry.workspace)
-                self._directory.mkdir(parents=True, exist_ok=True)
-                if create or path.is_file():
+            try:
+                restored = path.is_file() or self._restore(key, path, strict=strict_restore)
+            except BaseException:
+                with self._cond:
+                    self._restoring.pop(key, None)
+                raise
+            with self._cond:
+                self._restoring.pop(key, None)
+                if self._is_key_revoked(key):
+                    path.unlink(missing_ok=True)
+                    return None
+                if key in self._freezing:
+                    raise WorkspaceBusyError("workspace is rotating; retry shortly")
+                if not restored:
+                    return None
+                entry = self._open.get(key)
+                if entry is None:
                     entry = _Entry(self._open_workspace(path))
                     self._open[key] = entry
-                    self._open.move_to_end(key)
-                    entry.users += 1
-                    self._evict_idle()
-                    return Lease(key, entry.workspace)
-                restore_lock = self._restoring.setdefault(key, threading.Lock())
-
-            # Never call `_cond.wait()` while holding `restore_lock` (prevents rotation deadlock).
-            retry_after_freeze = False
-            with restore_lock:
-                with self._cond:
-                    if key in self._freezing:
-                        retry_after_freeze = True
-                    elif self._is_key_revoked(key):
-                        self._restoring.pop(key, None)
-                        return None
-                    else:
-                        entry = self._open.get(key)
-                        if entry is not None:
-                            self._open.move_to_end(key)
-                            entry.users += 1
-                            self._evict_idle()
-                            return Lease(key, entry.workspace)
-                if not retry_after_freeze:
-                    restored = path.is_file() or self._restore(key, path)
-                    with self._cond:
-                        self._restoring.pop(key, None)
-                        if self._is_key_revoked(key):
-                            path.unlink(missing_ok=True)
-                            return None
-                        if key in self._freezing:
-                            retry_after_freeze = True
-                        elif not restored:
-                            return None
-                        else:
-                            entry = self._open.get(key)
-                            if entry is None:
-                                entry = _Entry(self._open_workspace(path))
-                                self._open[key] = entry
-                            self._open.move_to_end(key)
-                            entry.users += 1
-                            self._evict_idle()
-                            return Lease(key, entry.workspace)
-            if not retry_after_freeze:
-                return None
+                self._open.move_to_end(key)
+                entry.users += 1
+                self._evict_idle()
+                return Lease(key, entry.workspace)
 
     def _restore(self, key: str, path: Path, *, strict: bool = False) -> bool:
         try:
@@ -516,7 +561,11 @@ def _dispatch_password_reset(
     origin: str,
     mailer: PasswordResetMailer,
 ) -> None:
-    raw_token = accounts.create_password_reset_token(email)
+    try:
+        raw_token = accounts.create_password_reset_token(email)
+    except AccountStoreUnavailableError:
+        logger.warning("account store unavailable during password reset request")
+        return
     if raw_token is None:
         return
     # Keep the raw reset token in the URL fragment so it never reaches access logs or Referer headers.
@@ -524,7 +573,10 @@ def _dispatch_password_reset(
     try:
         mailer.send_password_reset(email, reset_url)
     except PasswordResetDeliveryError:
-        accounts.revoke_password_reset_token(raw_token)
+        try:
+            accounts.revoke_password_reset_token(raw_token)
+        except AccountStoreUnavailableError:
+            logger.warning("account store unavailable while revoking undelivered reset token")
         logger.warning("password reset email delivery failed")
 
 
@@ -554,6 +606,14 @@ def _confirm_reset_and_rotate(
         except WorkspaceMovedError as moved:
             current_token = moved.current_token
             continue
+        except _WorkspaceRevokedError:
+            refreshed = accounts.peek_password_reset_token(raw_token)
+            if refreshed is None:
+                return ("invalid", None)
+            if refreshed.token != current_token:
+                current_token = refreshed.token
+                continue
+            raise WorkspaceRestoreError("account workspace was revoked before reset completed")
         except _ResetTokenInvalidError:
             return ("invalid", None)
     raise WorkspaceRestoreError("account workspace kept moving during reset")
@@ -570,6 +630,26 @@ def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
 
 def _invalid_credentials() -> JSONResponse:
     return _error_response(401, "invalid_credentials", "invalid email or password")
+
+
+def _workspace_busy() -> JSONResponse:
+    response = _error_response(
+        503,
+        "workspace_busy",
+        "workspace is temporarily busy; please retry",
+    )
+    response.headers["Retry-After"] = "1"
+    return _no_store(response)
+
+
+def _workspace_unavailable() -> JSONResponse:
+    return _no_store(
+        _error_response(
+            503,
+            "workspace_unavailable",
+            "workspace storage is temporarily unavailable; please retry",
+        )
+    )
 
 
 async def _read_json_object(request: Request) -> tuple[dict[str, Any] | None, JSONResponse | None]:
@@ -642,6 +722,8 @@ async def _resolve_workspace_signin(
         assert current_token is not None
         try:
             await run_in_threadpool(on_link, current_token)
+        except StaleCredentialsError:
+            return _no_store(_invalid_credentials())
         except PasswordConfirmationRequiredError as err:
             return _no_store(
                 JSONResponse({"status": "password_required", "account": {"email": err.email}})
@@ -670,7 +752,10 @@ async def _resolve_workspace_signin(
         or await run_in_threadpool(registry.is_empty, current_token)
     ):
         if on_switch is not None:
-            await run_in_threadpool(on_switch, account_token)
+            try:
+                await run_in_threadpool(on_switch, account_token)
+            except StaleCredentialsError:
+                return _no_store(_invalid_credentials())
         response = JSONResponse(
             {
                 "status": "switched",
@@ -702,6 +787,22 @@ def install_workspace_routes(
 ) -> None:
     if accounts is not None:
         registry.set_revocation_check(accounts.is_workspace_revoked)
+
+    @app.exception_handler(WorkspaceBusyError)
+    async def _handle_workspace_busy(request: Request, exc: WorkspaceBusyError) -> Response:
+        return _workspace_busy()
+
+    @app.exception_handler(AccountStoreUnavailableError)
+    async def _handle_account_store_unavailable(
+        request: Request, exc: AccountStoreUnavailableError
+    ) -> Response:
+        return _workspace_unavailable()
+
+    @app.exception_handler(WorkspaceRestoreError)
+    async def _handle_workspace_restore_error(
+        request: Request, exc: WorkspaceRestoreError
+    ) -> Response:
+        return _workspace_unavailable()
 
     @app.get("/workspace")
     def workspace(request: Request) -> Response:
@@ -845,7 +946,9 @@ def install_workspace_routes(
             return _no_store(_invalid_credentials())
 
         account_token = (
-            account.token if await run_in_threadpool(registry.exists, account.token) else None
+            account.token
+            if await run_in_threadpool(registry.exists_strict, account.token)
+            else None
         )
         return await _resolve_workspace_signin(
             request,
@@ -854,7 +957,11 @@ def install_workspace_routes(
             account_token=account_token,
             account_email=account.email,
             resolution=resolution,
-            on_link=lambda token: accounts.update_password_workspace(account.email, token),
+            on_link=lambda token: accounts.update_password_workspace(
+                account.email,
+                token,
+                expected_credential_version=account.credential_version,
+            ),
         )
 
     @app.post("/workspace/sign-out")
@@ -912,7 +1019,13 @@ def install_workspace_routes(
             outcome, old_token = await run_in_threadpool(
                 _confirm_reset_and_rotate, registry, accounts, token_raw.strip(), new_hash
             )
-        except (WorkspaceRestoreError, WorkspaceBackupError, AccountBackupError):
+        except (
+            WorkspaceRestoreError,
+            WorkspaceBackupError,
+            AccountBackupError,
+            AccountStoreUnavailableError,
+            WorkspaceBusyError,
+        ):
             return _no_store(
                 _error_response(
                     503,
@@ -993,7 +1106,7 @@ def install_workspace_routes(
                     return _no_store(_invalid_credentials())
                 pwd_token = (
                     verified.token
-                    if await run_in_threadpool(registry.exists, verified.token)
+                    if await run_in_threadpool(registry.exists_strict, verified.token)
                     else None
                 )
                 return await _resolve_workspace_signin(
@@ -1004,14 +1117,22 @@ def install_workspace_routes(
                     account_email=verified.email,
                     resolution=resolution,
                     on_link=lambda token: accounts.link_google_to_password_account(
-                        identity.sub, verified.email, token
+                        identity.sub,
+                        verified.email,
+                        token,
+                        expected_credential_version=verified.credential_version,
                     ),
                     on_switch=lambda token: accounts.link_google_to_password_account(
-                        identity.sub, verified.email, token
+                        identity.sub,
+                        verified.email,
+                        token,
+                        expected_credential_version=verified.credential_version,
                     ),
                 )
 
-        if existing is not None and await run_in_threadpool(registry.exists, existing.token):
+        if existing is not None and await run_in_threadpool(
+            registry.exists_strict, existing.token
+        ):
             account_token: str | None = existing.token
         else:
             account_token = None
@@ -1066,7 +1187,14 @@ class WorkspaceDispatcher:
             await self.public(scope, receive, send)
             return
         token = Request(scope).cookies.get(COOKIE_NAME)
-        lease = await run_in_threadpool(self.registry.acquire, token)
+        try:
+            lease = await run_in_threadpool(self.registry.acquire, token)
+        except WorkspaceBusyError:
+            await _workspace_busy()(scope, receive, send)
+            return
+        except AccountStoreUnavailableError:
+            await _workspace_unavailable()(scope, receive, send)
+            return
         if lease is None:
             await _workspace_required()(scope, receive, send)
             return

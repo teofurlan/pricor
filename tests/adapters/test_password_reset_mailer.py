@@ -88,9 +88,19 @@ def test_smtp_config_hides_password_in_repr_and_validates_fields():
             password="p",
             tls="none",
         )
-    # Unauthenticated loopback dev relay is allowed with tls="none"
+    # Unauthenticated loopback dev relay is allowed with tls="none" (including bracketed IPv6)
     local_cfg = SmtpConfig(host="127.0.0.1", from_address="a@b.com", tls="none")
     assert local_cfg.tls == "none"
+    ipv6_cfg = SmtpConfig(host="[::1]", port=1025, from_address="a@b.com", tls="none")
+    assert ipv6_cfg.host == "::1"
+    ipv6_calls: list[tuple] = []
+    SmtpPasswordResetMailer(
+        ipv6_cfg,
+        smtp_factory=lambda host, port, timeout: (
+            ipv6_calls.append(("connect", host, port, timeout)) or FakeSmtpConnection(ipv6_calls)
+        ),
+    ).send_password_reset("ada@example.com", "https://pricor.app/ingresar#reset=v6")
+    assert ipv6_calls[0] == ("connect", "::1", 1025, 10.0)
 
 
 def test_smtp_mailer_starttls_sends_reset_email_and_authenticates():

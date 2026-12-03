@@ -36,6 +36,7 @@ class RecordingBackup:
         self.saved: dict[str, bytes] = {}
         self.saves: list[str] = []
         self.restores: list[str] = []
+        self.deleted: list[str] = []
         self.fail = fail
 
     def save(self, key: str, source: Path) -> None:
@@ -50,6 +51,10 @@ class RecordingBackup:
             return False
         target.write_bytes(self.saved[key])
         return True
+
+    def delete(self, key: str) -> None:
+        self.deleted.append(key)
+        self.saved.pop(key, None)
 
 
 def opener(opened: list[Path] | None = None):
