@@ -1,0 +1,30 @@
+---
+import { t } from "./text";
+
+// Synthetic headers, written the way supplier lists usually name their columns.
+const lists = [
+  { name: "A", columns: ["COD", "DETALLE", "P.LISTA C/IVA", "U. X BULTO"], catchAt: 2, catchKey: "landing.pain.catch.vat" as const },
+  { name: "B", columns: ["Código", "Descripción", "Precio", "Bulto"], catchAt: 3, catchKey: "landing.pain.catch.box" as const },
+  { name: "C", columns: ["ART.", "DESCRIPCION", "USD", "DTO %"], catchAt: 2, catchKey: "landing.pain.catch.usd" as const },
+];
+---
+
+<section class="pain band" aria-labelledby="pain-title">
+  <div class="pain__copy">
+    <h2 id="pain-title" class="section-title">{t("landing.pain.title")}</h2>
+    <p class="section-body">{t("landing.pain.body")}</p>
+  </div>
+  <div class="pain__lists">
+    {lists.map((list) => (
+      <figure class="sheet">
+        <figcaption class="sheet__name">{t("landing.pain.supplier", { name: list.name })}</figcaption>
+        <div class="sheet__row">
+          {list.columns.map((column, index) => (
+            <span class:list={["sheet__cell", { "sheet__cell--catch": index === list.catchAt }]}>{column}</span>
+          ))}
+        </div>
+        <p class="sheet__catch">{t(list.catchKey)}</p>
+      </figure>
+    ))}
+  </div>
+</section>

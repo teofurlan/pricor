@@ -1,0 +1,25 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+
+const does = [t("landing.does.yes.read"), t("landing.does.yes.map"), t("landing.does.yes.math"), t("landing.does.yes.file")];
+const doesNot = [t("landing.does.no.replace"), t("landing.does.no.invent"), t("landing.does.no.silent")];
+---
+
+<section class="does band" aria-labelledby="does-title">
+  <h2 id="does-title" class="section-title">{t("landing.does.title")}</h2>
+  <div class="does__columns">
+    <div class="does__column">
+      <h3 class="does__head">{t("landing.does.yes")}</h3>
+      <ul class="does__list">
+        {does.map((item) => <li class="does__item"><span class="does__mark does__mark--yes"><Icon name="check" size={18} /></span>{item}</li>)}
+      </ul>
+    </div>
+    <div class="does__column">
+      <h3 class="does__head">{t("landing.does.no")}</h3>
+      <ul class="does__list">
+        {doesNot.map((item) => <li class="does__item"><span class="does__mark"><Icon name="minus" size={18} /></span>{item}</li>)}
+      </ul>
+    </div>
+  </div>
+</section>

@@ -148,7 +148,7 @@ def make_app(
         ("POST", "/sheets", "heavy"),
         ("POST", "/memories", "heavy"),
         ("PATCH", "/memories/m1", "heavy"),
-        ("POST", "/warm-up", "heavy"),
+        ("POST", "/warm-up", "general"),
         ("GET", "/workspace", "heavy"),
         ("POST", "/workspace/claim", "heavy"),
         ("POST", "/workspace/google", "heavy"),
@@ -267,14 +267,13 @@ def test_general_bucket_limits_events_and_returns_standard_429_envelope():
     assert client.post("/events", headers=headers).status_code == 204
 
 
-def test_heavy_bucket_limits_imports_and_warm_up_separately_from_general():
+def test_heavy_bucket_limits_imports_separately_from_general():
     client, _ = make_app(general_rpm=5, heavy_rpm=2)
     headers = {"x-forwarded-for": "203.0.113.20"}
 
     assert client.post("/imports", headers=headers).status_code == 201
-    assert client.post("/warm-up", headers=headers).status_code == 200
+    assert client.post("/imports", headers=headers).status_code == 201
     assert client.post("/imports", headers=headers).status_code == 429
-    assert client.post("/warm-up", headers=headers).status_code == 429
     assert client.post("/imports/", headers=headers).status_code == 429
 
     # General bucket is still available for the same IP.
@@ -356,3 +355,12 @@ def test_lifespan_scope_passes_through_without_rate_limiting():
     with client:
         assert client.get("/health").status_code == 200
 
+
+
+def test_warm_up_visits_never_spend_the_heavy_allowance_imports_need():
+    client, _ = make_app(general_rpm=10, heavy_rpm=1)
+    headers = {"x-forwarded-for": "203.0.113.21"}
+
+    for _ in range(5):
+        assert client.post("/warm-up", headers=headers).status_code == 200
+    assert client.post("/imports", headers=headers).status_code == 201

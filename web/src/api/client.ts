@@ -27,6 +27,7 @@ import type {
   GoogleWorkspaceReply,
   WorkspaceInfo,
 } from "./types";
+import { requestWarmUp } from "./warmUp";
 
 /** A failed API call, normalized from the server's `{"error": {code, message}}` envelope. */
 export class ApiError extends Error {
@@ -293,13 +294,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       return { blob: await response.blob(), fileName: named?.[1] ?? `pricor-combined-${kind}.${format}` };
     },
     recordEvent: (event, group) => call<void>("/events", json("POST", { event, group })),
-    warmUp: async () => {
-      try {
-        await fetchImpl(`${baseUrl}/warm-up`, { method: "POST" });
-      } catch {
-        // The page works the same without it.
-      }
-    },
+    warmUp: () => requestWarmUp(fetchImpl, baseUrl),
     listSamples: () => call<SampleListing[]>("/samples"),
     listSuppliers: async () => {
       const data = await call<{ suppliers: string[] }>("/suppliers");

@@ -1,0 +1,122 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+
+// Two synthetic supplier lists, written differently, that end in one store format.
+// A: 12.100,00 per box of 10 with VAT -> 12.100,00 ÷ 1,21 ÷ 10 = 1.000,00.
+// B: 59,85 per unit without VAT -> 59,85.
+// `at` is the scroll step that draws a wire or shows a value.
+const lists = [
+  {
+    id: "a",
+    caption: t("landing.pain.supplier", { name: "A" }),
+    cells: [
+      { id: "code", column: "COD_PROV", value: "A-1203" },
+      { id: "desc", column: "DESCRIPCION", value: "Tornillo 6x40 zinc", text: true },
+      { id: "price", column: "PRECIO C/IVA", value: "12.100,00" },
+      { id: "box", column: "X CAJA", value: "10" },
+    ],
+  },
+  {
+    id: "b",
+    caption: t("landing.pain.supplier", { name: "B" }),
+    cells: [
+      { id: "code", column: "ART.", value: "TA-08" },
+      { id: "desc", column: "DETALLE", value: "Tarugo nylon 8 mm", text: true },
+      { id: "price", column: "P.UNIT S/IVA", value: "59,85" },
+    ],
+  },
+];
+const columns = [
+  { id: "code", label: t("landing.mapping.code"), at: 1 },
+  { id: "desc", label: t("landing.mapping.description"), at: 2, text: true },
+  { id: "cost", label: t("landing.mapping.cost"), at: 5 },
+] as const;
+const rows: Record<(typeof columns)[number]["id"], string>[] = [
+  { code: "A-1203", desc: "Tornillo 6x40 zinc", cost: "1.000,00" },
+  { code: "TA-08", desc: "Tarugo nylon 8 mm", cost: "59,85" },
+];
+const wires = [
+  { from: "a-code", to: "code", at: 1 },
+  { from: "b-code", to: "code", at: 1 },
+  { from: "a-desc", to: "desc", at: 2 },
+  { from: "b-desc", to: "desc", at: 2 },
+  { from: "a-price", to: "cost", at: 3 },
+  { from: "b-price", to: "cost", at: 3 },
+  { from: "a-box", to: "cost", at: 4 },
+];
+const asks = [
+  { wire: "a-price", at: 3, t: 0.24, ask: t("landing.mapping.askVat"), answer: t("landing.mapping.answerVat") },
+  { wire: "b-price", at: 3, t: 0.3, ask: t("landing.mapping.askVat"), answer: t("landing.mapping.answerNoVat") },
+  { wire: "a-box", at: 4, t: 0.58, ask: t("landing.mapping.askBox"), answer: t("landing.mapping.answerBox") },
+];
+---
+
+<section class="mapping" data-mapping aria-labelledby="mapping-title">
+  <div class="mapping__stage">
+    <div class="mapping__head">
+      <h2 id="mapping-title" class="section-title">{t("landing.mapping.title")}</h2>
+      <p class="section-body">{t("landing.mapping.lead")}</p>
+    </div>
+
+    <div class="tree" data-tree>
+      <svg class="tree__wires" aria-hidden="true" focusable="false">
+        {wires.map((wire) => <path class:list={["tree__wire", `tree__wire--${wire.from.slice(0, 1)}`]} data-at={wire.at} data-from={wire.from} data-to={wire.to} />)}
+      </svg>
+
+      <div class="tree__sources">
+        {lists.map((list) => (
+          <div class="tree__list">
+            <p class:list={["tree__caption", `tree__caption--${list.id}`]}>{list.caption}</p>
+            <div class="tree__table" style={`--cols: ${list.cells.length}`}>
+              {list.cells.map((cell) => <span class="tree__head">{cell.column}</span>)}
+              {list.cells.map((cell) => (
+                <span class:list={["tree__value", { "tree__value--text": cell.text }]} data-node={`from-${list.id}-${cell.id}`}>{cell.value}</span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div class="tree__gap">
+        {asks.map((item) => (
+          <p class="tree__ask" data-at={item.at} data-on-wire={item.wire} data-t={item.t}>
+            <span class:list={["tree__supplier", `tree__supplier--${item.wire.slice(0, 1)}`]}>{t("landing.pain.supplier", { name: item.wire.slice(0, 1).toUpperCase() })}</span>
+            <span class="tree__question">{item.ask}</span>
+            <span class="tree__answer"><Icon name="check" size={16} /><span class="tree__who">{t("landing.mapping.yourAnswer")}</span> {item.answer}</span>
+          </p>
+        ))}
+      </div>
+
+      <div class="tree__list tree__list--to">
+        <p class="tree__caption">{t("landing.mapping.to")}</p>
+        <div class="tree__table" style={`--cols: ${columns.length}`}>
+          {columns.map((column) => <span class="tree__head" data-node={`to-${column.id}`}>{column.label}</span>)}
+          {rows.map((row) =>
+            columns.map((column) => (
+              <span class:list={["tree__value", { "tree__value--text": "text" in column }]} data-at={column.at}>{row[column.id]}</span>
+            )),
+          )}
+        </div>
+      </div>
+    </div>
+
+    <div class="map__result" data-at="5">
+      <p class="map__result-line">
+        <span class="map__result-item">A-1203 · Tornillo 6x40 zinc</span>
+        <span class="map__result-math">12.100,00 ÷ 1,21 ÷ 10 =</span>
+        <span class="map__result-total">1.000,00</span>
+      </p>
+      <p class="map__result-line">
+        <span class="map__result-item">TA-08 · Tarugo nylon 8 mm</span>
+        <span class="map__result-math">59,85 =</span>
+        <span class="map__result-total">59,85</span>
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initMapping } from "./mapping";
+  for (const section of document.querySelectorAll<HTMLElement>("[data-mapping]")) initMapping(section);
+</script>

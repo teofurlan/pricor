@@ -1,0 +1,41 @@
+---
+import Icon from "./Icon.astro";
+import { t } from "./text";
+
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="hero__title">{t("landing.hero.title")}</h1>
+  <p class="hero__lead">{t("landing.hero.lead")}</p>
+
+  <div class="composer" role="group" aria-labelledby="composer-heading">
+    <h2 id="composer-heading" class="sr-only">{t("landing.composer.heading")}</h2>
+    <a class="composer__choose" href="/app">
+      <span class="composer__file"><Icon name="file" size={32} /></span>
+      <span class="composer__text">
+        <span class="composer__label">{t("landing.composer.choose")}</span>
+        <span class="composer__formats">{t("landing.composer.formats")}</span>
+      </span>
+      <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
+    </a>
+    <div class="composer__foot">
+      <a class="cta cta--secondary cta--small" href="/app">{t("landing.composer.sample")}</a>
+      <span class="composer__note">{t("landing.composer.noAccount")}</span>
+    </div>
+  </div>
+
+  <figure class="frame hero__shot">
+    <picture>
+      <source media="(max-width: 720px)" srcset="/landing/app-question-detail.webp" width="1600" height="640" />
+      <img
+        class="shot"
+        src="/landing/app-questions.webp"
+        width="1800"
+        height="1385"
+        alt={t("landing.hero.shotAlt")}
+        decoding="async"
+        fetchpriority="high"
+      />
+    </picture>
+  </figure>
+</section>

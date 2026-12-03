@@ -119,11 +119,13 @@ question ids return 404, invalid bodies 422, and unavailable or invalid model
 replies 503 with code model_unavailable in the same error envelope.
 """
 
+import asyncio
 import logging
 import re
 import shutil
 import tempfile
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
@@ -855,6 +857,17 @@ class _WarmUp:
             return "loading"
         return "ready" if self._ok else "unavailable"
 
+    async def wait_async(self, timeout: float, poll: float = 0.25) -> str:
+        """Like `wait`, but awaits on the event loop, so a waiting request holds no worker thread."""
+        self.start()
+        deadline = time.monotonic() + timeout
+        while not self._done.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return "loading"
+            await asyncio.sleep(min(poll, remaining))
+        return "ready" if self._ok else "unavailable"
+
 
 def create_app(
     dependencies: ApiDependencies, extra_routes: Callable[[FastAPI], None] | None = None
@@ -1139,12 +1152,13 @@ def create_app(
         return Response(status_code=204)
 
     @app.post("/warm-up")
-    def warm_up_models() -> dict[str, str]:
-        # Sync handler: runs in the threadpool, so waiting here never blocks the event loop. The
-        # open request is what keeps Cloud Run's CPU allocated while the model loads.
+    async def warm_up_models() -> dict[str, str]:
+        # Async handler: the wait sleeps on the event loop instead of holding a threadpool worker,
+        # so concurrent visits during a cold start do not starve other requests. The open request
+        # is what keeps Cloud Run's CPU allocated while the model loads.
         if warm_up is None:
             return {"models": "unavailable"}
-        return {"models": warm_up.wait(dependencies.warm_up_timeout)}
+        return {"models": await warm_up.wait_async(dependencies.warm_up_timeout)}
 
     @app.get("/config")
     def get_config() -> dict[str, Any]:
