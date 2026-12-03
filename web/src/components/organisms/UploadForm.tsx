@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } fr
 import type { CreateImportInput, Language, SampleListing } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
+import { supplierFromFileName } from "../../lib/supplierName";
 import { describeError } from "../../i18n/serverText";
 import { Button } from "../atoms/Button";
 import { FileMark } from "../atoms/FileMark";
@@ -16,12 +17,6 @@ export interface QueueDraft {
   sheet: string;
   language?: Language;
   forceFirstImport?: boolean;
-}
-
-/** The supplier a file name suggests: the text before the first `_`, `-` or `.`. */
-export function supplierFromFileName(name: string): string {
-  const stem = name.split(/[_.-]/, 1)[0].trim();
-  return stem || name.replace(/\.[^.]*$/, "").trim();
 }
 
 interface Chosen extends QueueDraft {
