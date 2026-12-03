@@ -623,6 +623,7 @@ export const es: Record<TextKey, string> = {
   "landing.mapping.answerNoVat": "No, ya viene sin IVA",
   "landing.mapping.yourAnswer": "Vos:",
   "landing.mapping.result": "Costo unitario",
+  "landing.mapping.hint": "Seguí bajando: cada paso conecta una columna.",
   "landing.does.title": "Qué hace Pricor y qué no.",
   "landing.does.yes": "Hace",
   "landing.does.no": "No hace",

@@ -92,7 +92,16 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 /* Mapping: one row of a sample list, connected step by step as the visitor scrolls. */
 .mapping { position: relative; }
 .mapping__stage { max-width: var(--measure); margin: 0 auto; padding: clamp(48px, 6vw, 88px) var(--gutter); }
-.mapping.is-live { height: 260vh; }
+/* 220vh: about a fifth of a screen of scrolling per step, short enough that a wheel in notches keeps it moving. */
+.mapping.is-live { height: 220vh; }
+/* Progress: one segment per step and a hint, shown only while the stage is pinned and unfinished. */
+.mapping__progress { display: none; align-items: center; gap: 14px; margin-top: 18px; color: var(--muted); font-size: 0.9375rem; }
+.mapping.is-live .mapping__progress { display: flex; }
+.mapping__steps { display: flex; gap: 4px; }
+.mapping__seg { width: 22px; height: 4px; border-radius: 2px; background: var(--rule); transition: background-color 360ms var(--ease-out); }
+.mapping__seg.is-on { background: var(--accent); }
+.mapping__hint { transition: opacity 360ms var(--ease-out); }
+.mapping.is-done .mapping__hint { opacity: 0; }
 .mapping.is-live .mapping__stage { position: sticky; top: 0; min-height: 100vh; display: grid; align-content: center; padding-top: 76px; padding-bottom: 28px; }
 .mapping__head { max-width: 720px; }
 
@@ -131,7 +140,8 @@ a.cta--secondary:hover { background: var(--surface-subtle); border-color: #6e6e7
 
 .mapping.is-live .tree__wire:not(.is-on) { stroke-dashoffset: var(--length, 0); transition-duration: 420ms; }
 .mapping.is-live .tree__ask:not(.is-on) { opacity: 0; transform: translate(-50%, calc(-50% + 10px)) scale(0.96); transition-delay: 0ms; }
-.mapping.is-live .tree__value[data-at]:not(.is-on) { color: transparent; transition-delay: 0ms; }
+/* A value not reached yet is a faint bar, so the cell reads as "to be filled", not as missing. */
+.mapping.is-live .tree__value[data-at]:not(.is-on) { color: transparent; background-image: linear-gradient(var(--surface-subtle), var(--surface-subtle)); background-size: min(64px, 60%) 10px; background-position: 14px center; background-repeat: no-repeat; transition-delay: 0ms; }
 .mapping.is-live .map__result[data-at]:not(.is-on) { opacity: 0; transform: translateY(12px); }
 
 /* Does and does not. */

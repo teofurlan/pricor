@@ -98,6 +98,7 @@ export function initMapping(section: HTMLElement): void {
     if (step === shown) return;
     shown = step;
     for (const part of parts) part.classList.toggle("is-on", Number(part.dataset.at) <= step);
+    section.classList.toggle("is-done", step === steps);
   }
 
   function onScroll(): void {
