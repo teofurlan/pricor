@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 from pricor.adapters.session_codec import decode, encode
@@ -62,3 +63,27 @@ def test_a_column_is_left_out_only_when_every_item_holds_the_default():
     assert "cites_note" not in json.loads(encode(plain))["f"]
     assert [item.cites_note for item in decode(encode(plain))] == [False, False]
     assert [item.cites_note for item in decode(encode(mixed))] == [False, True]
+
+
+def test_a_sequence_whose_items_all_hold_their_defaults_keeps_its_length():
+    from pricor.ports.import_session import ImportSession
+
+    blank = (Suggestion("yes", 0.8), Suggestion("yes", 0.8))
+    assert decode(encode(blank)) == blank
+
+    @dataclasses.dataclass(frozen=True)
+    class Band:  # every field has a default, like an empty style band
+        color: str | None = None
+        bold: bool = False
+
+    Band.__module__ = ImportSession.__module__  # only pricor classes are decoded
+    Band.__qualname__ = "Band"
+    import pricor.ports.import_session as module
+
+    module.Band = Band
+    try:
+        for value in ((Band(), Band()), [Band(), Band(), Band()], (Band(), Band(color="red"))):
+            restored = decode(encode(value))
+            assert restored == value and type(restored) is type(value)
+    finally:
+        del module.Band

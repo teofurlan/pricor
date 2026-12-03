@@ -74,16 +74,20 @@ def _to_node(value: Any) -> Any:
         if fields and all(type(item) is cls for item in value):
             # Columnar: each field becomes one list node, so a field of enums or ints
             # collapses further and no per-item tag or field name is repeated.
-            return {
-                "$t": "dcs",
-                "k": "tuple" if isinstance(value, tuple) else "list",
-                "c": _qualified_name(cls),
-                "f": {
-                    field.name: _to_node([getattr(item, field.name) for item in value])
-                    for field in fields
-                    if not all(_is_default(field, getattr(item, field.name)) for item in value)
-                },
+            columns = {
+                field.name: _to_node([getattr(item, field.name) for item in value])
+                for field in fields
+                if not all(_is_default(field, getattr(item, field.name)) for item in value)
             }
+            # With every column at its default the item count would be lost, so such a
+            # sequence falls through to the generic encoding below, one node per item.
+            if columns:
+                return {
+                    "$t": "dcs",
+                    "k": "tuple" if isinstance(value, tuple) else "list",
+                    "c": _qualified_name(cls),
+                    "f": columns,
+                }
     if isinstance(value, tuple | list) and value and isinstance(value[0], Enum):
         cls = type(value[0])
         if all(type(item) is cls for item in value):  # exact class: subclasses go generic
