@@ -1,6 +1,9 @@
 /* Landing page (/): Sereno tokens from tokens.css; one blue action, white cards, quiet hairlines. */
 
 .landing { --gutter: clamp(16px, 4vw, 40px); --measure: 1120px; --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+/* Muted text crosses the ember ribbon; one step darker keeps it at 4.5:1 on the ribbon's peak (#f7bea3). */
+.landing { --muted: #4d4d52; }
+.landing p { text-wrap: pretty; }
 .landing main { overflow-x: clip; }
 
 .icon { flex: none; display: block; }
