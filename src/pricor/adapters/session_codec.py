@@ -34,6 +34,19 @@ def _is_dataclass_instance(value: Any) -> bool:
     return dataclasses.is_dataclass(value) and not isinstance(value, type)
 
 
+def _is_default(field: dataclasses.Field[Any], value: Any) -> bool:
+    """True when a field holds its plain default, so it can be left out of the document.
+
+    Decoding fills a missing field from its default, so leaving it out is lossless. It also
+    keeps a session that does not use a newly added field readable by the previous release,
+    whose decoder rejects field names it does not know (a rollback with the same database).
+    """
+    default = field.default
+    if default is dataclasses.MISSING:
+        return False
+    return type(value) is type(default) and value == default
+
+
 def _to_node(value: Any) -> Any:
     if isinstance(value, Enum):  # before the primitives: StrEnum members are also str
         return {"$t": "enum", "c": _qualified_name(type(value)), "v": _to_node(value.value)}
@@ -52,20 +65,24 @@ def _to_node(value: Any) -> Any:
             "f": {
                 field.name: _to_node(getattr(value, field.name))
                 for field in dataclasses.fields(value)
-                if field.init
+                if field.init and not _is_default(field, getattr(value, field.name))
             },
         }
     if isinstance(value, tuple | list) and value and _is_dataclass_instance(value[0]):
         cls = type(value[0])
-        names = [field.name for field in dataclasses.fields(cls) if field.init]
-        if names and all(type(item) is cls for item in value):
+        fields = [field for field in dataclasses.fields(cls) if field.init]
+        if fields and all(type(item) is cls for item in value):
             # Columnar: each field becomes one list node, so a field of enums or ints
             # collapses further and no per-item tag or field name is repeated.
             return {
                 "$t": "dcs",
                 "k": "tuple" if isinstance(value, tuple) else "list",
                 "c": _qualified_name(cls),
-                "f": {name: _to_node([getattr(item, name) for item in value]) for name in names},
+                "f": {
+                    field.name: _to_node([getattr(item, field.name) for item in value])
+                    for field in fields
+                    if not all(_is_default(field, getattr(item, field.name)) for item in value)
+                },
             }
     if isinstance(value, tuple | list) and value and isinstance(value[0], Enum):
         cls = type(value[0])

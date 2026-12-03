@@ -45,7 +45,20 @@ def test_session_stored_before_notes_existed_loads_with_no_note():
 
 def test_suggestion_cites_note_round_trips_and_defaults_to_false():
     assert decode(encode(Suggestion("yes", 0.8, cites_note=True))).cites_note is True
-    document = json.loads(encode(Suggestion("yes", 0.8)))
-    document["f"].pop("cites_note")
+    assert decode(encode(Suggestion("yes", 0.8))).cites_note is False
 
-    assert decode(json.dumps(document)).cites_note is False
+
+def test_fields_at_their_default_are_left_out_so_the_previous_release_can_read_them():
+    # The previous release rejects field names it does not know; a rollback keeps the database.
+    assert "note" not in json.loads(encode(_session()))["f"]
+    assert "cites_note" not in json.loads(encode(Suggestion("yes", 0.8)))["f"]
+    assert json.loads(encode(_session(note="x")))["f"]["note"] == "x"
+
+
+def test_a_column_is_left_out_only_when_every_item_holds_the_default():
+    plain = (Suggestion("yes", 0.8), Suggestion("no", 0.4))
+    mixed = (Suggestion("yes", 0.8), Suggestion("no", 0.4, cites_note=True))
+
+    assert "cites_note" not in json.loads(encode(plain))["f"]
+    assert [item.cites_note for item in decode(encode(plain))] == [False, False]
+    assert [item.cites_note for item in decode(encode(mixed))] == [False, True]

@@ -65,7 +65,7 @@ def test_a_proposed_format_is_not_frozen(formats, tmp_path):
 def test_a_session_approved_before_formats_were_frozen_still_loads():
     document = json.loads(encode(Flow().approved()))
     for name in ("approved_output_format", "output_format_frozen"):
-        document["f"].pop(name)
+        document["f"].pop(name, None)  # fields at their default are not written at all
     restored = decode(json.dumps(document))
     assert (restored.approved_output_format, restored.output_format_frozen) == (None, False)
 
