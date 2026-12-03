@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Logo } from "../../components/atoms/Logo";
 import { useI18n } from "../../i18n";
 
 export type AuthViewState =
@@ -129,7 +130,7 @@ export function AuthView(props: AuthViewProps) {
       <header className="auth-topbar">
         <div className="auth-topbar__inner">
           <a className="auth-topbar__brand" href="/" aria-label={t("landing.nav.home")}>
-            {t("app.name")}
+            <Logo />
           </a>
           <a className="auth-topbar__back" href="/app">
             <ArrowLeftIcon />
