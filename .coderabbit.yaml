@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: es-AR
+inheritance: true
+
+reviews:
+  profile: chill
+  path_filters:
+    - "!docs/architecture/pricor-hexagonal.html"
+  path_instructions:
+    - path: "src/pricor/domain/**"
+      instructions: |
+        Domain layer: deterministic price math, plans, parsing, FX and price report.
+        Flag any I/O (files, network, database, clock, randomness) and any import
+        outside the Python standard library or `pricor.domain`.
+    - path: "src/pricor/**"
+      instructions: |
+        Hexagonal architecture; dependencies point inward:
+        application -> domain, ports; ports -> domain; adapters -> domain, ports.
+        Only `entrypoints/wiring.py` picks concrete adapters. Flag imports that
+        break these rules. `tests/test_layering.py` only checks absolute imports
+        in top-level modules of domain, ports, application and adapters; it
+        misses relative imports, modules in subfolders and `entrypoints`, so
+        review those cases by hand.
+        New feature code uses feature-specific module names so it can move into
+        vertical slices (importing, export, price_report, memory, shared) later.
+    - path: "web/src/**"
+      instructions: |
+        Feature-based React app. Inside a feature, containers own state and data
+        fetching; presentational components receive props and never fetch.
+        Features are imported only through their public `index.ts`.
+        `shared/` never imports from `features/` or `app/`; only `shared/api/`
+        talks to the backend. A component used by two or more features belongs
+        in `shared/ui/`.
+    - path: "tests/**"
+      instructions: |
+        Prefer behavior-focused tests over implementation details. Flag tests
+        that depend on network access, wall-clock time or test ordering.
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - "**/AGENTS.md"
+      - "CONTRIBUTING.md"
