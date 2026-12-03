@@ -1,0 +1,260 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiError, type ApiClient, type WorkspaceApiClient } from "../../api/client";
+import type { ServerConfig } from "../../api/types";
+import { I18nProvider } from "../../i18n";
+import { AuthContainer } from "./AuthContainer";
+
+type AuthApi = Pick<ApiClient, "config"> & WorkspaceApiClient;
+
+const HOSTED_WITH_GOOGLE: ServerConfig = {
+  model_provider: "gemini",
+  demo: true,
+  workspaces: true,
+  google_client_id: "google-client.apps.googleusercontent.com",
+};
+
+const HOSTED_NO_GOOGLE: ServerConfig = {
+  model_provider: "gemini",
+  demo: true,
+  workspaces: true,
+};
+
+const LOCAL_CONFIG: ServerConfig = {
+  model_provider: "ollama",
+  demo: false,
+  workspaces: false,
+};
+
+function makeApi(config: ServerConfig = HOSTED_WITH_GOOGLE, overrides: Partial<AuthApi> = {}): AuthApi {
+  return {
+    config: vi.fn().mockResolvedValue(config),
+    workspace: vi.fn().mockResolvedValue({ link: "https://pricor.test/app#w=tok" }),
+    currentWorkspace: vi.fn().mockResolvedValue(null),
+    claimWorkspace: vi.fn().mockResolvedValue({ link: "https://pricor.test/app#w=tok" }),
+    googleSignIn: vi.fn().mockResolvedValue({
+      status: "linked",
+      link: "https://pricor.test/app#w=tok",
+      account: { email: "ada@example.com" },
+    }),
+    signUp: vi.fn().mockResolvedValue({
+      status: "linked",
+      link: "https://pricor.test/app#w=tok",
+      account: { email: "ada@example.com" },
+    }),
+    signIn: vi.fn().mockResolvedValue({
+      status: "switched",
+      link: "https://pricor.test/app#w=tok",
+      account: { email: "ada@example.com" },
+    }),
+    signOut: vi.fn().mockResolvedValue({ status: "signed_out" }),
+    requestPasswordReset: vi.fn().mockResolvedValue({ status: "sent" }),
+    confirmPasswordReset: vi.fn().mockResolvedValue({ status: "reset" }),
+    ...overrides,
+  };
+}
+
+function mountAuth(
+  api: AuthApi,
+  options: { initialResetToken?: string | null; onNavigate?: (path: string) => void } = {},
+) {
+  const onNavigate = options.onNavigate ?? vi.fn();
+  render(
+    <I18nProvider initialLanguage="es">
+      <AuthContainer
+        api={api}
+        initialResetToken={options.initialResetToken ?? null}
+        onNavigate={onNavigate}
+      />
+    </I18nProvider>,
+  );
+  return { onNavigate };
+}
+
+function installGooglePrompt(credential: string) {
+  (window as Window & { __pricorGooglePrompt?: (cb: (c: string) => void) => void }).__pricorGooglePrompt =
+    (cb) => cb(credential);
+}
+
+describe("AuthContainer (/ingresar)", () => {
+  afterEach(() => {
+    delete (window as Window & { __pricorGooglePrompt?: unknown }).__pricorGooglePrompt;
+  });
+
+  it("shows Google and email/password together when google_client_id is configured, and signs in", async () => {
+    const api = makeApi(HOSTED_WITH_GOOGLE);
+    const { onNavigate } = mountAuth(api);
+
+    expect(await screen.findByRole("heading", { name: "Iniciá sesión" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "mi-clave-segura");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+
+    await waitFor(() => expect(api.signIn).toHaveBeenCalledWith("ada@example.com", "mi-clave-segura", "auto"));
+    expect(onNavigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("switches to sign-up, validates password length, and creates an account", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    const { onNavigate } = mountAuth(api);
+
+    expect(await screen.findByRole("heading", { name: "Iniciá sesión" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continuar con Google" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Crear cuenta" }));
+    expect(screen.getByRole("heading", { name: "Creá tu cuenta" })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "nueva@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "corta");
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("al menos 8 caracteres");
+    expect(api.signUp).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("Contraseña"));
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    await waitFor(() => expect(api.signUp).toHaveBeenCalledWith("nueva@example.com", "clave-larga-123"));
+    expect(onNavigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("shows a generic error on invalid_credentials without distinguishing email vs password", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE, {
+      signIn: vi.fn().mockRejectedValue(new ApiError(401, "invalid_credentials", "invalid email or password")),
+    });
+    mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-erronea");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El correo o la contraseña no coinciden. Revisalos o restablecé tu contraseña.",
+    );
+  });
+
+  it("handles workspace conflict resolution on password sign-in", async () => {
+    const signIn = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: "conflict",
+        link: "https://pricor.test/app#w=local",
+        account: { email: "ada@example.com" },
+      })
+      .mockResolvedValueOnce({
+        status: "switched",
+        link: "https://pricor.test/app#w=account",
+        account: { email: "ada@example.com" },
+      });
+    const api = makeApi(HOSTED_NO_GOOGLE, { signIn });
+    const { onNavigate } = mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-segura");
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+
+    expect(await screen.findByRole("heading", { name: "Tenés trabajo guardado en los dos lados" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Usar el espacio de ada@example.com" }));
+
+    await waitFor(() =>
+      expect(signIn).toHaveBeenNthCalledWith(2, "ada@example.com", "clave-segura", "use_account"),
+    );
+    expect(onNavigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("prompts for password once when same-email Google sign-in returns password_required", async () => {
+    installGooglePrompt("cred-ada");
+    const googleSignIn = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: "password_required",
+        account: { email: "ada@example.com" },
+      })
+      .mockResolvedValueOnce({
+        status: "switched",
+        link: "https://pricor.test/app#w=account",
+        account: { email: "ada@example.com" },
+      });
+    const api = makeApi(HOSTED_WITH_GOOGLE, { googleSignIn });
+    const { onNavigate } = mountAuth(api);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    expect(await screen.findByRole("heading", { name: "Confirmá tu contraseña una vez" })).toBeInTheDocument();
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText("Contraseña"), "mi-clave-real");
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar y vincular Google" }));
+
+    await waitFor(() =>
+      expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-ada", "auto", "mi-clave-real"),
+    );
+    expect(onNavigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("runs password reset request and reset confirmation end to end", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    mountAuth(api);
+
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    await userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+    expect(screen.getByRole("heading", { name: "Restablecé tu contraseña" })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
+
+    await waitFor(() => expect(api.requestPasswordReset).toHaveBeenCalledWith("ada@example.com"));
+    expect(await screen.findByRole("heading", { name: "Revisá tu correo" })).toBeInTheDocument();
+  });
+
+  it("confirms a password reset token and stays on the success state without reverting", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    mountAuth(api, { initialResetToken: "reset-token-abc" });
+
+    expect(await screen.findByRole("heading", { name: "Elegí una contraseña nueva" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Nueva contraseña"), "nueva-clave-123");
+    await userEvent.type(screen.getByLabelText("Repetí la contraseña"), "otra-distinta");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar nueva contraseña" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Las contraseñas no coinciden.");
+    expect(api.confirmPasswordReset).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("Repetí la contraseña"));
+    await userEvent.type(screen.getByLabelText("Repetí la contraseña"), "nueva-clave-123");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar nueva contraseña" }));
+
+    await waitFor(() =>
+      expect(api.confirmPasswordReset).toHaveBeenCalledWith("reset-token-abc", "nueva-clave-123"),
+    );
+    expect(await screen.findByRole("heading", { name: "Contraseña actualizada" })).toBeInTheDocument();
+  });
+
+  it("shows signed-in view with sign-out when an account is active, and local view in single-DB mode", async () => {
+    const signedInApi = makeApi(HOSTED_NO_GOOGLE, {
+      currentWorkspace: vi.fn().mockResolvedValue({
+        link: "https://pricor.test/app#w=tok",
+        account: { email: "ada@example.com" },
+      }),
+    });
+    const { unmount } = render(
+      <I18nProvider initialLanguage="es">
+        <AuthContainer api={signedInApi} initialResetToken={null} onNavigate={vi.fn()} />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Sesión iniciada" })).toBeInTheDocument();
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+
+    await waitFor(() => expect(signedInApi.signOut).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("heading", { name: "Iniciá sesión" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Cerraste sesión en este navegador.");
+    unmount();
+
+    const localApi = makeApi(LOCAL_CONFIG);
+    mountAuth(localApi);
+    expect(await screen.findByRole("heading", { name: "Pricor corre en tu computadora" })).toBeInTheDocument();
+  });
+});

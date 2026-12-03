@@ -111,6 +111,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   useEffect(() => { pendingLinkToken = null; }, []);
   const [switchPrompt, setSwitchPrompt] = useState(false);
   const [googleConflict, setGoogleConflict] = useState<{ credential: string; email: string } | null>(null);
+  const [googlePasswordEmail, setGooglePasswordEmail] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState(false);
   const [resetPrompt, setResetPrompt] = useState(false);
   const stageTitleRef = useRef<HTMLHeadingElement>(null);
@@ -625,14 +626,20 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setBusy(true);
     setError(null);
     setGoogleError(false);
+    setGooglePasswordEmail(null);
     try {
       const reply = await workspaceApi.googleSignIn(credential, resolution);
+      if (reply.status === "password_required") {
+        setGoogleConflict(null);
+        setGooglePasswordEmail(reply.account?.email ?? "");
+        return;
+      }
       if (reply.status === "conflict") {
         setGoogleConflict({ credential, email: reply.account?.email ?? "" });
         return;
       }
       setGoogleConflict(null);
-      setWorkspaceLink(reply.link);
+      if (reply.link) setWorkspaceLink(reply.link);
       setWorkspaceAccount(reply.account ?? null);
       if (reply.status === "switched") {
         performResetToUpload();
@@ -886,6 +893,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           {session && <NoticeList notices={session.notices} compact={step !== "columns"} />}
           <ErrorBanner error={error ?? preview.error} />
           {googleError && <div role="alert" className="error">{t("workspace.google.error")}</div>}
+          {googlePasswordEmail !== null && (
+            <div role="alert" className="error">
+              {t("workspace.google.passwordRequired", { email: googlePasswordEmail })}{" "}
+              <a href="/ingresar">{t("landing.nav.signIn")}</a>
+            </div>
+          )}
           {queue && !queueDone && session && !session.approved && (
             <div className="actions"><Button variant="quiet" disabled={busy} onClick={skipCurrent}>{t("queue.skip")}</Button></div>
           )}

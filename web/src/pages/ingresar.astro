@@ -1,0 +1,11 @@
+---
+import { AuthIsland } from "../features/auth";
+import { t } from "../features/landing/text";
+import Page from "../layouts/Page.astro";
+import "../tokens.css";
+import "../features/auth/auth.css";
+---
+
+<Page title={t("auth.meta.title")} description={t("auth.meta.description")}>
+  <AuthIsland client:only="react" />
+</Page>

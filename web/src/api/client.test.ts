@@ -165,4 +165,32 @@ describe("api client", () => {
     expect(suppliers).toEqual(["Distribuidora Norte", "Ferretería Sur"]);
     expect(fetchMock).toHaveBeenCalledWith("/suppliers", undefined);
   });
+
+  it("calls email/password auth and reset endpoints with JSON bodies", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ status: "linked", link: "https://pricor.test/app#w=a", account: { email: "ada@example.com" } }, 201))
+      .mockResolvedValueOnce(jsonResponse({ status: "switched", link: "https://pricor.test/app#w=a", account: { email: "ada@example.com" } }))
+      .mockResolvedValueOnce(jsonResponse({ status: "signed_out" }))
+      .mockResolvedValueOnce(jsonResponse({ status: "sent" }))
+      .mockResolvedValueOnce(jsonResponse({ status: "reset" }))
+      .mockResolvedValueOnce(jsonResponse({ status: "switched", link: "https://pricor.test/app#w=a", account: { email: "ada@example.com" } }));
+    const api = createApiClient(fetchMock);
+
+    await api.signUp!("ada@example.com", "secret-123");
+    await api.signIn!("ada@example.com", "secret-123", "use_account");
+    await api.signOut!();
+    await api.requestPasswordReset!("ada@example.com");
+    await api.confirmPasswordReset!("tok-reset", "new-secret-123");
+    await api.googleSignIn!("cred-1", "auto", "secret-123");
+
+    expect(fetchMock.mock.calls).toEqual([
+      ["/workspace/sign-up", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com", password: "secret-123" }) }],
+      ["/workspace/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com", password: "secret-123", resolution: "use_account" }) }],
+      ["/workspace/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }],
+      ["/workspace/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com" }) }],
+      ["/workspace/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "tok-reset", password: "new-secret-123" }) }],
+      ["/workspace/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "cred-1", resolution: "auto", password: "secret-123" }) }],
+    ]);
+  });
 });

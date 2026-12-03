@@ -34,8 +34,16 @@ export interface WorkspaceInfo {
   account?: WorkspaceAccount | null;
 }
 
-export interface GoogleWorkspaceReply extends WorkspaceInfo {
+export interface GoogleWorkspaceReply {
+  status: "linked" | "switched" | "conflict" | "password_required";
+  link?: string;
+  account?: WorkspaceAccount | null;
+}
+
+export interface AuthWorkspaceReply {
   status: "linked" | "switched" | "conflict";
+  link: string;
+  account: WorkspaceAccount;
 }
 
 export type SessionStatus =
