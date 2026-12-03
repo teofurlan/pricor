@@ -37,7 +37,7 @@ def _stored_rows(database, session_id):
 
 
 def _field(node, name):
-    return node["f"][name]
+    return node["f"].get(name)  # a field at its default is left out of the blob
 
 
 def test_the_blob_carries_neither_rows_nor_result(database):

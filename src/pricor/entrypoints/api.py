@@ -154,7 +154,11 @@ from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.ask_about_question import AskAboutQuestion
 from pricor.application.export_import import ExportedFile, ExportImport
 from pricor.application.import_first_time import ImportFirstTime
-from pricor.application.manage_memory import InvalidMemoryTextError, ManageMemory
+from pricor.application.manage_memory import (
+    MAX_MEMORY_TEXT_LENGTH,
+    InvalidMemoryTextError,
+    ManageMemory,
+)
 from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.application.questions import Question, option_groups
 from pricor.application.recent_activity import Activity, RecentActivity
@@ -369,6 +373,7 @@ def _question(question: Question) -> dict[str, Any]:
             "confidence": suggestion.confidence,
             "calibrated": suggestion.calibrated,
             "memory_ids": suggestion.memory_ids,
+            "cites_note": suggestion.cites_note,
             "evidence": [
                 {"column_index": item.column_index, "sample": item.sample}
                 for item in suggestion.evidence
@@ -465,6 +470,7 @@ def session_state(session: ImportSession) -> dict[str, Any]:
         "id": session.id,
         "status": session.status.value,
         "supplier_name": session.supplier_name,
+        "note": session.note,
         "file_name": session.file_name,
         "sheet_name": session.sheet_name,
         "header": {
@@ -998,15 +1004,21 @@ def create_app(
         sheet: str | None = Form(None),
         language: str = Form("en"),
         force_first_import: bool = Form(False),
+        note: str | None = Form(None),
     ) -> dict[str, Any]:
         if language not in ("en", "es"):
             raise InvalidInputError("language must be 'en' or 'es'")
+        clean_note = (note or "").strip() or None
+        if clean_note is not None and len(clean_note) > MAX_MEMORY_TEXT_LENGTH:
+            raise InvalidInputError(
+                f"note must be at most {MAX_MEMORY_TEXT_LENGTH:,} characters"
+            )
         parent = None if dependencies.upload_dir is None else str(dependencies.upload_dir)
         directory = Path(tempfile.mkdtemp(prefix="pricor-upload-", dir=parent))
         try:
             path = _store_upload(file, directory, dependencies.max_upload_bytes)
             session = use_case.start(
-                path, supplier_name, sheet or None, language, force_first_import
+                path, supplier_name, sheet or None, language, force_first_import, note=clean_note
             )
         finally:
             shutil.rmtree(directory, ignore_errors=True)

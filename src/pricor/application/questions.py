@@ -299,15 +299,20 @@ def decorate(questions: Sequence[Question], proposal: PlanProposal | None) -> tu
         if suggestion is None and hypothesis is not None:
             token = value_token(question.id, hypothesis.value)
             if token is not None and accepted_value(question, token) is not None:
+                saved = len(proposal.memory_ids)
                 memory_ids = [
                     proposal.memory_ids[reference - 1]
                     for reference in hypothesis.memory_refs
+                    if reference <= saved
                 ]
+                # The note is numbered right after the saved memories.
+                cites_note = proposal.has_note and (saved + 1) in hypothesis.memory_refs
                 suggestion = Suggestion(
                     token,
                     hypothesis.confidence,
                     hypothesis.evidence,
                     memory_ids=memory_ids,
+                    cites_note=cites_note,
                 )
         decorated.append(
             replace(question, suggestion=suggestion, model_phrasing=phrasings.get(question.id))

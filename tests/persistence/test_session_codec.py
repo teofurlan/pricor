@@ -118,7 +118,7 @@ def test_a_reuse_session_round_trips_with_its_change_list():
 def test_a_session_stored_before_reuse_existed_still_loads():
     document = json.loads(encode(Flow().start()))
     for name in ("mode", "based_on_plan_version", "changes"):
-        document["f"].pop(name)
+        document["f"].pop(name, None)  # fields at their default are not written at all
 
     restored = decode(json.dumps(document))
 

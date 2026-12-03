@@ -57,7 +57,7 @@ class FakeAdvisor:
         self.error = error
         self.calls = 0
 
-    def propose(self, sheet, classifications, memory_context=None, language="en"):
+    def propose(self, sheet, classifications, memory_context=None, language="en", user_note=None):
         self.calls += 1
         if self.error:
             raise self.error

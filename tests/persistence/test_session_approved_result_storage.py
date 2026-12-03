@@ -41,7 +41,7 @@ def _stored(database, session_id):
 
 def _blob_field(database, session_id, name):
     blob = json.loads(_scalar(database, "select data from sessions where id = ?", session_id))
-    return blob["f"][name]
+    return blob["f"].get(name)  # a field at its default is left out of the blob
 
 
 def test_approval_writes_one_row_and_the_blob_drops_the_result(database):

@@ -138,18 +138,28 @@ class ImportFirstTime:
         sheet: str | None = None,
         language: str = "en",
         force_first_import: bool = False,
+        *,
+        note: str | None = None,
     ) -> ImportSession:
         """Open a session for a file.
+
+        `note` is optional free text for this import only. It reaches the model as
+        untrusted context and never sets an answer by itself.
 
         `force_first_import` has no effect here: a first import is all this use case does.
         It exists so callers can use `ReuseSupplierPlan` in its place.
         """
-        session = self._new_session(file_path, supplier_name, sheet, language)
+        session = self._new_session(file_path, supplier_name, sheet, language, note)
         self._begin(session)
         return session
 
     def _new_session(
-        self, file_path: str | Path, supplier_name: str, sheet: str | None, language: str
+        self,
+        file_path: str | Path,
+        supplier_name: str,
+        sheet: str | None,
+        language: str,
+        note: str | None = None,
     ) -> ImportSession:
         if not supplier_name.strip():
             raise InvalidInputError("the supplier name is required")
@@ -180,6 +190,7 @@ class ImportFirstTime:
             header_candidates=_header_candidates(data.rows, profile),
             notices=list(source_notices),
             source_notices=source_notices,
+            note=(note or "").strip() or None,
         )
 
     def _begin(self, session: ImportSession) -> None:
@@ -658,15 +669,19 @@ class ImportFirstTime:
                     )
                 )
         started = time.perf_counter()
+        extra = {} if session.note is None else {"user_note": session.note}
         try:
             proposal = self._advisor.propose(
                 session.profile,
                 classifications,
                 memory_context=[item.text for item in memories] or None,
                 language=session.language,
+                **extra,
             )
             session.proposal = replace(
-                proposal, memory_ids=tuple(item.id for item in memories)
+                proposal,
+                memory_ids=tuple(item.id for item in memories),
+                has_note=session.note is not None,
             )
         except ModelError as error:
             if isinstance(error, ModelUnavailableError | ModelTimeoutError):

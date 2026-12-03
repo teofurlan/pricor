@@ -34,6 +34,7 @@ class Suggestion:
     suggested_by: str = "model"
     calibrated: bool = False
     memory_ids: list[str] = field(default_factory=list)
+    cites_note: bool = False  # the model relied on the user's note for this import
 
 
 @dataclass(frozen=True)
