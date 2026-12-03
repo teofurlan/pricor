@@ -221,6 +221,7 @@ class PlanProposal:
     questions: tuple[PlanQuestion, ...]
     latency_seconds: float | None = None
     memory_ids: tuple[str, ...] = ()
+    has_note: bool = False  # the user's note for this import was shown after the memories
 
 
 class PlanAdvisor(Protocol):
@@ -230,10 +231,14 @@ class PlanAdvisor(Protocol):
         classifications: list[ColumnClassification],
         memory_context: list[str] | None = None,
         language: str = "en",
+        user_note: str | None = None,
     ) -> PlanProposal:
         """Propose parameter hypotheses and questions; `language` is for user-facing text.
 
         `memory_context` contains untrusted notes retrieved from earlier imports.
+        `user_note` is the untrusted free text the user typed for this import only; it is
+        shown after the memories and numbered after them, so a `memory_refs` entry of
+        `len(memory_context) + 1` cites it.
         Raises a `ModelError` subclass when the model cannot be trusted.
         """
         ...

@@ -132,6 +132,7 @@ class ImportSession:
     result: ImportResult | None = None
     notices: list[Notice] = field(default_factory=list)
     source_notices: tuple[Notice, ...] = ()
+    note: str | None = None  # the user's free text for this import; untrusted model context
     proposal: PlanProposal | None = None
     proposal_key: tuple | None = None
     model_unreachable: bool = False

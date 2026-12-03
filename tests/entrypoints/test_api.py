@@ -472,3 +472,35 @@ def test_row_context_and_resolve_rows_endpoints():
     )
     assert locked.status_code == 409
 
+
+def test_note_is_trimmed_and_returned_in_the_session():
+    client = make_client()
+
+    created = upload(client, note="  Prices include VAT  ")
+
+    assert created.status_code == 201
+    assert created.json()["note"] == "Prices include VAT"
+    assert client.get(f"/imports/{created.json()['id']}").json()["note"] == "Prices include VAT"
+
+
+@pytest.mark.parametrize("form", [{}, {"note": ""}, {"note": "  \n "}])
+def test_missing_or_blank_note_is_null(form):
+    assert upload(make_client(), **form).json()["note"] is None
+
+
+def test_note_of_exactly_the_limit_is_accepted_and_longer_is_rejected():
+    client = make_client()
+
+    assert upload(client, note="n" * 1_000).status_code == 201
+    assert upload(client, note="n" * 1_001).status_code == 422
+
+
+def test_note_citation_is_exposed_next_to_memory_ids():
+    hypothesis = ParameterHypothesis(ParameterId.PRICE_INCLUDES_VAT, True, 0.8, memory_refs=(1,))
+    client = make_client(FakeAdvisor(PlanProposal((hypothesis,), ())))
+
+    state = upload(client, note="Prices include VAT").json()
+
+    vat = next(q for q in state["questions"] if q["id"] == "price_includes_vat")
+    assert vat["suggestion"]["cites_note"] is True
+    assert vat["suggestion"]["memory_ids"] == []
