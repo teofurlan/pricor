@@ -128,10 +128,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.ask_about_question import AskAboutQuestion
-from pricor.application.export_import import ExportImport
 from pricor.entrypoints.http import export, imports, memory, output_format, price_report, system
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
@@ -155,17 +152,13 @@ def create_app(
     reader = dependencies.reader or getattr(use_case, "_reader", None)
     plans = dependencies.plans or getattr(use_case, "_plans", None)
     question_help = AskAboutQuestion(use_case.get, dependencies.question_helper)
-    exports = dependencies.exports or ExportImport(
-        use_case.get, [CsvExporter(), XlsxExporter()],
-        output_format=dependencies.output_format.store if dependencies.output_format else None,
-    )
     _install_error_handlers(app)
     # The order of these calls is the order routes are registered in; keep it.
     app.include_router(output_format.build_router(dependencies))
     app.include_router(imports.build_sheets_router(dependencies, reader))
     app.include_router(memory.build_router(dependencies, plans))
     app.include_router(imports.build_router(dependencies, question_help))
-    app.include_router(export.build_router(exports))
+    app.include_router(export.build_router(dependencies.exports))
     app.include_router(price_report.build_router(dependencies))
     app.include_router(system.build_router(dependencies, warm_up))
 

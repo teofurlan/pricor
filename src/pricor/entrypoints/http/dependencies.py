@@ -21,7 +21,7 @@ class ApiDependencies:
     use_case: ImportFirstTime
     max_upload_bytes: int = MAX_UPLOAD_BYTES
     upload_dir: Path | None = None  # parent for temporary uploads; the system default if None
-    exports: ExportImport | None = None  # CSV and XLSX exporters over the use case if None
+    exports: ExportImport | None = None  # downloads; unavailable if None (wiring fills the default)
     web_dist: Path | None = None  # built web app to serve at `/`; API only if None
     reports: ReportPriceChanges | None = None  # price-change reports; unavailable if None
     memory: ManageMemory | None = None  # semantic memory; unavailable if None
