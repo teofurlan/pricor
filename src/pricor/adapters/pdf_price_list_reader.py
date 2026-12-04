@@ -11,6 +11,7 @@ model outputs are untrusted data.
 from __future__ import annotations
 
 import io
+import logging
 import math
 import statistics
 from collections import Counter
@@ -44,6 +45,8 @@ VISION_DPI = 150
 _MAX_FILE_BYTES = 20 * 1024 * 1024
 _MAX_ROWS = 200_000
 _PDF_SIGNATURE = b"%PDF-"
+logger = logging.getLogger(__name__)
+
 _TEXT_GATE_PAGES = 3
 
 PDF_VISION_SCHEMA: dict[str, Any] = {
@@ -373,7 +376,12 @@ class PdfPriceListReader:
 
         Scanned PDFs carry no text, so there is no signal and they keep going to vision.
         """
-        lines = self._first_pages_text(path)
+        try:
+            lines = self._first_pages_text(path)
+        except Exception:
+            # The probe is advisory: when it fails, go on to vision as before.
+            logger.warning("PDF text probe failed for %s; continuing to vision", path.name, exc_info=True)
+            return
         if not has_meaningful_text(lines):
             return
         assessment = assess_price_list_text(lines)

@@ -74,6 +74,26 @@ def test_a_numeric_code_column_next_to_an_unlabelled_amount_column_is_a_price_li
     assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
 
 
+def test_a_preamble_row_does_not_exclude_the_price_column():
+    rows = [
+        ("Proveedor", "Nombre"),
+        ("Codigo", "", "Descripcion"),
+        ("1001", D("120.50"), "Tornillo"),
+        ("1002", D("80"), "Tuerca"),
+    ]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
+def test_a_label_column_holding_decimals_is_still_price_evidence():
+    rows = [
+        ("Codigo", "Descripcion"),
+        ("A1", D("120.50")),
+        ("A2", D("80.25")),
+        ("A3", D("10.10")),
+    ]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
 def test_no_rows_is_not_a_price_list():
     assessment = assess_price_list([(None, None), ()])
     assert assessment.verdict == Verdict.NOT_PRICE_LIST

@@ -116,6 +116,13 @@ def _is_numeric(value: Any) -> bool:
     return shape.kind in (CellKind.INTEGER, CellKind.DECIMAL, CellKind.PERCENT) or bool(shape.markers)
 
 
+def _has_amount_shape(value: Any) -> bool:
+    if isinstance(value, bool) or is_blank(value):
+        return False
+    shape = classify_cell(value)
+    return shape.kind == CellKind.DECIMAL or bool(shape.markers)
+
+
 def _is_code_like(value: Any) -> bool:
     if is_blank(value):
         return False
@@ -136,20 +143,38 @@ def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
     positioned = [cells for cells in positioned if cells]
 
     price_header = code_header = False
-    price_columns: set[int] = set()
-    label_columns: set[int] = set()
+    best_hits = 0
+    header_price_columns: set[int] = set()
+    header_label_columns: set[int] = set()
     for cells in positioned[:_HEADER_SCAN_ROWS]:
+        row_price: set[int] = set()
+        row_label: set[int] = set()
         for index, cell in cells:
             if isinstance(cell, str):
                 price, code, description = _header_hits(cell)
                 price_header = price_header or price
                 code_header = code_header or code or description
                 if price:
-                    price_columns.add(index)
+                    row_price.add(index)
                 elif code or description:
-                    label_columns.add(index)
-    # Columns headed as a code or description (and never as a price) are not price evidence.
-    excluded = label_columns - price_columns
+                    row_label.add(index)
+        hits = len(row_price) + len(row_label)
+        # One table header row decides the columns; the first row wins a tie, so a preamble
+        # row with fewer hits never excludes the price column.
+        if hits > best_hits:
+            best_hits = hits
+            header_price_columns, header_label_columns = row_price, row_label
+    # Columns headed as a code or description (and never as a price) are not price evidence,
+    # unless they carry decimals or currency-marked amounts: codes are not decimals.
+    excluded = {
+        column
+        for column in header_label_columns - header_price_columns
+        if not any(
+            index == column and _has_amount_shape(cell)
+            for cells in positioned
+            for index, cell in cells
+        )
+    }
 
     filled = [[cell for _, cell in cells] for cells in positioned]
     table_rows = [cells for cells in positioned if len(cells) >= 2]

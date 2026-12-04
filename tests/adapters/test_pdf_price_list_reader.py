@@ -446,3 +446,21 @@ def test_the_text_gate_accepts_the_borderless_price_list_fixture(tmp_path):
     sheet = PdfPriceListReader(vision_client=vision).read_sheet(path)
 
     assert sheet.extraction == "pdf_vision"
+
+
+def test_a_failing_text_probe_still_reaches_vision(tmp_path, monkeypatch):
+    path = write_pdf(tmp_path, [CV_LINES])
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["001", "10,00"]]}]
+    )
+    reader = PdfPriceListReader(vision_client=vision)
+
+    def broken(_path):
+        raise RuntimeError("probe failed")
+
+    monkeypatch.setattr(reader, "_first_pages_text", broken)
+
+    sheet = reader.read_sheet(path)
+
+    assert sheet.extraction == "pdf_vision"
+    assert len(vision.calls) == 1
