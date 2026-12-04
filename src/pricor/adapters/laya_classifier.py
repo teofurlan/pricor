@@ -107,8 +107,8 @@ class LayaColumnClassifier:
         self._agent_ready()
 
     def _agent_ready(self) -> LayaAgent:
-        if self._agent is not None:
-            return self._agent
+        # Always take the lock: a caller that arrives during the load waits for it, and one that
+        # arrives after finds the agent already set. The lock is uncontended once loaded.
         with self._loading:
             if self._agent is None:
                 started = self._clock()
