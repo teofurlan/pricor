@@ -9,7 +9,7 @@ RUN npm run build
 # Stage 2: Python environment
 FROM python:3.13-slim
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /uvx /bin/
 
 WORKDIR /app
 
@@ -18,14 +18,26 @@ ENV PYTHONUNBUFFERED=1 \
     PRICOR_MODEL_PROVIDER=gemini \
     PRICOR_GEMINI_MODEL=gemini-3.1-flash-lite
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src/ ./src/
 COPY --from=web-builder /app/src/pricor/web_dist ./src/pricor/web_dist
 
-# Laya runs on the CPU: install the CPU build of torch first so the laya package does not pull
-# the CUDA wheels from PyPI. Only the files inference reads are copied (see .gcloudignore).
-RUN uv pip install --system --no-cache --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1" \
-    && uv pip install --system --no-cache "." "laya==0.4.6"
+# Install exactly what uv.lock pins, so the image runs the versions CI tested: resolving at build
+# time let a new upstream release break production (#80). The lock resolves torch to its CUDA
+# build, but Laya runs on the CPU here, so torch and the CUDA-only packages it pulls on Linux are
+# dropped from the export and the CPU wheel of the same version (pinned in pyproject.toml) is
+# installed instead. --no-deps keeps every step from resolving anything new, and uv pip check
+# fails the build if a dependency is missing. Only the model files inference reads are copied
+# (see .gcloudignore).
+RUN uv export --frozen --no-dev --no-emit-project --no-hashes --extra laya \
+        --no-emit-package torch -o /tmp/requirements.txt \
+    && grep -vE '^(triton|nvidia-|cuda-)' /tmp/requirements.txt > /tmp/requirements-cpu.txt \
+    && uv pip install --system --no-cache --no-deps -r /tmp/requirements-cpu.txt \
+    && uv pip install --system --no-cache --no-deps \
+        --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1" \
+    && uv pip install --system --no-cache --no-deps . \
+    && uv pip check --system \
+    && rm /tmp/requirements.txt /tmp/requirements-cpu.txt
 COPY models/laya-pricor/ ./models/laya-pricor/
 
 ENV PRICOR_LAYA_DEVICE=cpu \
