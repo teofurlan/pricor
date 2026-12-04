@@ -380,6 +380,8 @@ export const en = {
   "approve.rejectedXlsx": "Rejected rows (XLSX)",
   "error.no_accepted_rows": "No row passed the checks, so there is nothing to approve. Go back and review the columns and answers.",
   "error.workspace_required": "Your private space is not open in this browser. Reload the page: a new private space will be created.",
+  "error.notAPriceList.continue": "It is a price list, continue anyway",
+  "error.notAPriceList.file": "File: {file}",
   "error.network_error": "The Pricor server cannot be reached. Check that it is running and try again.",
   "step.position": "Step {n} of 3",
   "stage.file": "Choose file",

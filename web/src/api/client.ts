@@ -10,6 +10,7 @@ import type {
   AskTurn,
   AuthWorkspaceReply,
   CreateImportInput,
+  NotAPriceListDetails,
   ExportFormat,
   PreviewFilter,
   PreviewPage,
@@ -34,12 +35,15 @@ import { requestWarmUp } from "./warmUp";
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Extra facts some errors carry (today only `not_a_price_list`); absent for the rest. */
+  readonly details?: NotAPriceListDetails;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: NotAPriceListDetails) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    if (details) this.details = details;
   }
 }
 
@@ -163,7 +167,7 @@ export interface WarmUpApiClient {
 type Fetch = typeof fetch;
 
 async function fail(response: Response): Promise<never> {
-  let envelope: { error?: { code?: string; message?: string } } | null = null;
+  let envelope: { error?: { code?: string; message?: string; details?: unknown } } | null = null;
   try {
     envelope = await response.json();
   } catch {
@@ -171,7 +175,8 @@ async function fail(response: Response): Promise<never> {
   }
   const error = envelope?.error;
   if (error?.code && error.message) {
-    throw new ApiError(response.status, error.code, error.message);
+    const details = error.details && typeof error.details === "object" && !Array.isArray(error.details) ? (error.details as NotAPriceListDetails) : undefined;
+    throw new ApiError(response.status, error.code, error.message, details);
   }
   throw new ApiError(response.status, "unexpected_response", `The server answered ${response.status}.`);
 }
@@ -208,7 +213,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const data = await call<{ sheets: string[] }>("/sheets", { method: "POST", body: form });
       return data.sheets;
     },
-    createImport({ file, supplierName, sheet, language, forceFirstImport, note }) {
+    createImport({ file, supplierName, sheet, language, forceFirstImport, note, continueAnyway }) {
       const form = new FormData();
       form.set("file", file);
       form.set("supplier_name", supplierName);
@@ -216,6 +221,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       form.set("language", language);
       if (forceFirstImport) form.set("force_first_import", "true");
       if (note?.trim()) form.set("note", note.trim());
+      if (continueAnyway) form.set("continue_anyway", "true");
       return call("/imports", { method: "POST", body: form });
     },
     getImport: (id) => call(base(id)),

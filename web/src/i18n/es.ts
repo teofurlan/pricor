@@ -383,6 +383,8 @@ export const es: Record<TextKey, string> = {
   "approve.rejectedXlsx": "Filas rechazadas (XLSX)",
   "error.no_accepted_rows": "Ninguna fila pasó los controles, así que no hay nada para aprobar. Vuelva atrás y revise las columnas y las respuestas.",
   "error.workspace_required": "Su espacio privado no está abierto en este navegador. Recargue la página: se creará un espacio privado nuevo.",
+  "error.notAPriceList.continue": "Es una lista de precios, seguir igual",
+  "error.notAPriceList.file": "Archivo: {file}",
   "error.network_error": "No se puede contactar al servidor de Pricor. Verifique que esté en ejecución e intente de nuevo.",
   "step.position": "Paso {n} de 3",
   "stage.file": "Elegir archivo",

@@ -428,6 +428,12 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .notice__tech summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-weight: 560; }
 .notice__detail { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; margin-top: 6px; }
 .error, .counts__alert { font-weight: 600; background: var(--red-bg); border-color: var(--red-border); color: var(--red); }
+.not-a-price-list { display: grid; gap: 8px; }
+.not-a-price-list:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.not-a-price-list p { margin: 0; max-width: 65ch; }
+.not-a-price-list__detected, .not-a-price-list__file { font-weight: 400; }
+.not-a-price-list__file { font-size: 0.875rem; overflow-wrap: anywhere; }
+.not-a-price-list__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
 .issues { margin: 0; padding: 14px 16px 14px 32px; background: var(--amber-bg); border-color: var(--amber-border); color: var(--ink); }
 .reuse { display: grid; gap: 8px; background: var(--green-bg); border-color: var(--green-border); }
 .reuse__title { font-size: 1rem; font-weight: 650; color: var(--green); }

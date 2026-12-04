@@ -25,6 +25,7 @@ import { HomeContainer } from "./HomeContainer";
 import { Sidebar, type ShellView } from "../components/organisms/Sidebar";
 import { Stepper, type StepId, type StepItem } from "../components/organisms/Stepper";
 import { WorkspacePanel } from "../components/organisms/WorkspacePanel";
+import { NotAPriceListNotice } from "../components/molecules/NotAPriceListNotice";
 import { UploadForm } from "../components/organisms/UploadForm";
 import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
@@ -438,9 +439,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setStep(needsHeader ? "header" : firstStep(created));
   };
 
+  // The last single-file attempt, kept so "it is a price list, continue anyway" can resend exactly the same options.
+  const lastInputRef = useRef<CreateImportInput | null>(null);
   const upload = (input: CreateImportInput) => {
     if (creatingImportRef.current) return Promise.resolve(false);
     creatingImportRef.current = true;
+    lastInputRef.current = input;
     setFailedHandoff(null);
     return run(async () => {
       resetAnswerQueue();
@@ -486,7 +490,9 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         resetAnswerQueue();
         setStarting(true);
         try {
-          open(await api.createImport({ file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) }));
+          const input: CreateImportInput = { file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) };
+          lastInputRef.current = input;
+          open(await api.createImport(input));
         } finally {
           setStarting(false);
         }
@@ -1020,7 +1026,16 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             </div>
           )}
           {session && <NoticeList notices={session.notices} compact={step !== "columns"} />}
-          <ErrorBanner error={error ?? preview.error} />
+          {error?.code === "not_a_price_list" && lastInputRef.current ? (
+            <NotAPriceListNotice
+              error={error}
+              fileName={lastInputRef.current.file.name}
+              busy={busy}
+              onContinueAnyway={() => void upload({ ...lastInputRef.current!, continueAnyway: true })}
+            />
+          ) : (
+            <ErrorBanner error={error ?? preview.error} />
+          )}
           {failedHandoff && step === "upload" && !handoffReading && (
             <div className="actions">
               <Button

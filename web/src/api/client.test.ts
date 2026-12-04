@@ -115,6 +115,29 @@ describe("api client", () => {
     expect(api.rejectedUrl("s1", "csv")).toBe("/imports/s1/rejected?format=csv");
   });
 
+  it("sends continue_anyway only when asked", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ id: "s1" }, 201));
+    const api = createApiClient(fetchMock);
+    const file = new File(["a"], "a.csv");
+    await api.createImport({ file, supplierName: "Acme", language: "en" });
+    await api.createImport({ file, supplierName: "Acme", language: "en", continueAnyway: true });
+    expect((fetchMock.mock.calls[0][1].body as FormData).has("continue_anyway")).toBe(false);
+    expect((fetchMock.mock.calls[1][1].body as FormData).get("continue_anyway")).toBe("true");
+  });
+
+  it("keeps the details of a not_a_price_list error and leaves them out of other errors", async () => {
+    const envelope = { error: { code: "not_a_price_list", message: "the file does not look like a price list", details: { verdict: "unsure", reasons: ["no_prices", "few_rows"] } } };
+    const api = createApiClient(vi.fn().mockResolvedValue(jsonResponse(envelope, 422)));
+    const failure = await api.createImport({ file: new File(["a"], "a.csv"), supplierName: "Acme", language: "en" }).catch((error) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure.code).toBe("not_a_price_list");
+    expect(failure.details).toEqual({ verdict: "unsure", reasons: ["no_prices", "few_rows"] });
+
+    const plain = createApiClient(vi.fn().mockResolvedValue(jsonResponse({ error: { code: "unreadable_file", message: "x" } }, 422)));
+    const other = await plain.createImport({ file: new File(["a"], "a.csv"), supplierName: "Acme", language: "en" }).catch((error) => error);
+    expect(other.details).toBeUndefined();
+  });
+
   it("turns the error envelope into an ApiError", async () => {
     const body = { error: { code: "no_accepted_rows", message: "nothing to approve" } };
     const api = createApiClient(vi.fn().mockResolvedValue(jsonResponse(body, 409)));
