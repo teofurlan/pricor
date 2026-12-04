@@ -94,4 +94,4 @@ def test_a_text_only_pdf_without_a_vision_model_reports_the_missing_model():
     response = upload(make_client(), content=pdf, filename="cv.pdf")
 
     assert response.status_code == 422
-    assert response.json()["error"]["code"] == "not_a_price_list"
+    assert response.json()["error"]["code"] == "unreadable_file"
