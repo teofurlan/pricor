@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from pricor.application.errors import InvalidInputError
-from pricor.domain.cells import display, is_blank
+from pricor.domain.cells import classify_cell, display, is_blank
 from pricor.ports.model_errors import ModelError
 from pricor.ports.output_format import (
     OutputColumn,
@@ -35,9 +35,20 @@ from pricor.ports.template_style import (
 
 _STYLE_SUFFIXES = frozenset({".xlsx", ".xlsm"})
 
+BARCODE_SOURCE = "field:barcode"
 MAX_COLUMNS = 200
 MAX_NAME_LENGTH = 100
 NEEDS_MARKUP = "the selling price needs a markup: set it before using that source"
+
+
+def _checked(column: TemplateColumn, proposal: OutputProposal) -> OutputProposal:
+    """A model's barcode proposal stands only when every sample looks like an EAN/GTIN."""
+    if proposal.source != BARCODE_SOURCE:
+        return proposal
+    samples = [sample for sample in column.samples if not is_blank(sample)]
+    if all(classify_cell(sample).barcode_like for sample in samples):
+        return proposal
+    return OutputProposal("empty", proposal.proposed_by, 0.0)
 
 
 class ManageOutputFormat:
@@ -90,10 +101,7 @@ class ManageOutputFormat:
             )
             for index, cell in enumerate(header)
         )
-        try:
-            proposals = self._proposer.propose(columns) if self._proposer else self._fallback.propose(columns)
-        except ModelError:
-            proposals = self._fallback.propose(columns)
+        proposals = self._propose(columns)
         # The selling price is opt-in: whatever a proposer says, only the user maps to it.
         proposals = tuple(
             OutputProposal("empty", p.proposed_by, 0.0) if p.source == SELLING_PRICE_SOURCE else p
@@ -113,6 +121,20 @@ class ManageOutputFormat:
         )
         self.store.save(result)
         return result
+
+    def _propose(self, columns: tuple[TemplateColumn, ...]) -> tuple[OutputProposal, ...]:
+        """Heuristic alias matches win; the model only fills the columns they leave empty."""
+        heuristic = self._fallback.propose(columns)
+        if self._proposer is None:
+            return heuristic
+        try:
+            model = self._proposer.propose(columns)
+        except ModelError:
+            return heuristic
+        return tuple(
+            known if known.source != "empty" else _checked(column, guess)
+            for column, known, guess in zip(columns, heuristic, model, strict=True)
+        )
 
     def _capture_style(self, path: Path, sheet: str | None, header_index: int, width: int) -> TemplateStyle | None:
         """The template's look for XLSX/XLSM files; any failure just means no captured style."""
