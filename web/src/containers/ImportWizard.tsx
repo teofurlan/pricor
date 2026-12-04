@@ -527,7 +527,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     const pending = deferredHandoffRef.current;
     deferredHandoffRef.current = null;
     if (creatingImportRef.current || sessionRef.current !== null) {
-      setFailedHandoff(pending);
+      void saveHandoff(pending).catch(() => undefined);
       return;
     }
     void startHandoffRef.current(pending);
