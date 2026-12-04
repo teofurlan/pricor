@@ -34,8 +34,8 @@ FORBIDDEN_LAYERS = {
 
 def locate(parts: tuple[str, ...]) -> tuple[str | None, str | None]:
     """Return (slice, layer) for a module path relative to the package root."""
-    if not parts or parts[0].startswith("_"):
-        return None, None  # the package root itself, e.g. `pricor.__version__`
+    if not parts:
+        return None, None  # the package root itself
     first = parts[0]
     if first in TOP_LEVEL_LAYERS or first in SLICE_LAYERS:
         return None, first
@@ -46,6 +46,11 @@ def locate(parts: tuple[str, ...]) -> tuple[str | None, str | None]:
 def module_parts(path: Path, root: Path) -> tuple[str, ...]:
     parts = path.relative_to(root).with_suffix("").parts
     return parts[:-1] if parts[-1] == "__init__" else parts
+
+
+def is_module(root: Path, parts: tuple[str, ...]) -> bool:
+    target = root.joinpath(*parts)
+    return target.is_dir() or target.with_suffix(".py").is_file()
 
 
 def imported_modules(path: Path, root: Path) -> set[tuple[str, ...]]:
@@ -64,10 +69,11 @@ def imported_modules(path: Path, root: Path) -> set[tuple[str, ...]]:
             module = (*base, *(node.module.split(".") if node.module else ()))
             found.add(module)
             # `from pricor.importing import adapters` imports a subpackage, so a
-            # name counts on its own when it lands in a different layer or slice.
+            # name counts on its own when it is a module on disk. Any other name
+            # is a symbol of `module`, e.g. `from pricor import __version__`.
             for alias in node.names:
                 candidate = (*module, alias.name)
-                if locate(candidate[1:]) != locate(module[1:]):
+                if is_module(root, candidate[1:]):
                     found.add(candidate)
     return {parts[1:] for parts in found if parts and parts[0] == PACKAGE}
 
@@ -124,6 +130,12 @@ def write_module(root: Path, relative: str, source: str) -> None:
         ("ports/port.py", "import pricor.application.use_case\n", "ports must not depend on application"),
         ("adapters/store.py", "from pricor.entrypoints import wiring\n", "adapters must not depend on entrypoints"),
         ("domain/price.py", "from pricor.importing.ports.reader import Reader\n", "domain depends only on domain"),
+        ("domain/price.py", "import pricor._helpers\n", "domain depends only on domain"),
+        (
+            "export/adapters/writer.py",
+            "from pricor._internal.adapters import client\n",
+            "a slice must not use another slice's adapters",
+        ),
         (
             "importing/application/use_case.py",
             "from pricor.importing.adapters.reader import Reader\n",
@@ -144,6 +156,7 @@ def write_module(root: Path, relative: str, source: str) -> None:
     ],
 )
 def test_layering_check_reports_violations_in_any_subpackage(tmp_path, relative, source, reason):
+    write_module(tmp_path, "importing/adapters/__init__.py", "")
     write_module(tmp_path, relative, source)
 
     offenders = layering_violations(tmp_path)
