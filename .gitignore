@@ -25,3 +25,6 @@ src/pricor/web_dist/
 
 # Benchmark raw output
 bench-results/
+
+# Local secrets
+.env
