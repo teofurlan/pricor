@@ -244,6 +244,48 @@ describe("ImportWizard hand-off", () => {
     expect(await screen.findByText("Ferreteria Ejemplo")).toBeInTheDocument();
   });
 
+  it("defers and resumes a hand-off when Google sign-in is in flight", async () => {
+    let resolveTake!: (value: Handoff | null) => void;
+    taken.takeImpl = () => new Promise<Handoff | null>((resolve) => { resolveTake = resolve; });
+
+    let resolveGoogle!: (value: { status: "linked"; link: string; account: { email: string } }) => void;
+    const googleSignIn = vi.fn(
+      () => new Promise<{ status: "linked"; link: string; account: { email: string } }>((resolve) => { resolveGoogle = resolve; }),
+    );
+    const file = new File(["a,b"], "deferred.csv");
+    const client = api({
+      config: vi.fn().mockResolvedValue({ model_provider: "gemini", demo: true, workspaces: true, google_client_id: "cid" }),
+      workspace: vi.fn().mockResolvedValue({ link: "https://pricor.test/app#w=tok" }),
+      googleSignIn,
+    } as Partial<ApiClient & SampleApiClient>);
+    (window as Window & { __pricorGooglePrompt?: (cb: (cred: string) => void) => void }).__pricorGooglePrompt = (cb) => cb("cred-1");
+    try {
+      render(client, { handoff: true });
+
+      // Start Google sign-in while takeHandoff is still reading IndexedDB
+      const googleButton = await screen.findByRole("button", { name: /Continue with Google/i });
+      await userEvent.click(googleButton);
+      await waitFor(() => expect(googleSignIn).toHaveBeenCalledTimes(1));
+
+      // Hand-off arrives while busyCount > 0 -> must wait instead of dropping or running concurrently
+      resolveTake({ file, supplierName: "Acme", note: "Sin IVA", createdAt: Date.now() });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(client.createImport).not.toHaveBeenCalled();
+
+      // Once Google sign-in finishes, the deferred hand-off starts automatically with its note
+      resolveGoogle({ status: "linked", link: "https://pricor.test/app#w=tok", account: { email: "ada@example.com" } });
+      await waitFor(() => expect(client.createImport).toHaveBeenCalledTimes(1));
+      expect(client.createImport).toHaveBeenCalledWith({
+        file,
+        supplierName: "Acme",
+        note: "Sin IVA",
+        language: "en",
+      });
+    } finally {
+      delete (window as Window & { __pricorGooglePrompt?: (cb: (cred: string) => void) => void }).__pricorGooglePrompt;
+    }
+  });
+
   it("asks for the hand-off once per mount, so a re-render never replays it", async () => {
     taken.queue = [{ file: new File(["a"], "lista.csv"), supplierName: "Acme", createdAt: Date.now() }];
     const client = api();
