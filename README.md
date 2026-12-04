@@ -129,7 +129,7 @@ uv run pricor serve --no-browser         # http://127.0.0.1:8000, interactive do
 uv run uvicorn pricor.entrypoints.wiring:app_from_env --factory --port 8000
 ```
 
-The import flow and every endpoint are documented in the docstring of [src/pricor/entrypoints/api.py](src/pricor/entrypoints/api.py) and at `/docs`. Uploads accept `.csv`, `.xlsx`, `.xlsm` and `.xls` up to 20 MB. Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
+The import flow and every endpoint are documented in the docstring of [src/pricor/entrypoints/http/app.py](src/pricor/entrypoints/http/app.py) and at `/docs`. Uploads accept `.csv`, `.xlsx`, `.xlsm` and `.xls` up to 20 MB. Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 
 - `POST /sheets` (multipart `file`): inspects a workbook and returns `{"sheets": [...]}` with its sheet names (CSV files return a single sheet named after the file stem). Shares the size limit, allowed extensions and error envelope with `POST /imports`.
 - `POST /imports` (multipart `file`, `supplier_name`, optional `sheet`, `language`, `force_first_import` and `note`): `note` is optional free text for this import only, trimmed (blank means none) and at most 1,000 characters (422 otherwise). It reaches the model as untrusted context after the saved memories, never sets an answer by itself, and comes back as `note` (string or `null`) in the session. When the model cites it, the question's `suggestion` has `"cites_note": true` (`memory_ids` keeps only saved-memory ids).

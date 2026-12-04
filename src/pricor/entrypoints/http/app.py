@@ -1,0 +1,169 @@
+"""HTTP API for the first-import flow (FastAPI).
+
+All bodies are JSON except the upload, which is multipart. Session state is
+always returned in the same shape (`id`, `status`, `header`, `columns`,
+`role_issues`, `questions`, `answers`, `notices`, `approved`, `mode`,
+`based_on_plan_version`, `changes`); follow `status`:
+
+    header_choice_required      -> PUT  /imports/{id}/header
+    role_confirmation_required  -> PUT  /imports/{id}/roles
+    questions_pending           -> POST /imports/{id}/answers (one per question)
+    fx_rate_required            -> PUT  /imports/{id}/fx (type a rate) or POST /imports/{id}/fx/refresh
+    ready_for_preview           -> GET  /imports/{id}/preview, POST /imports/{id}/approve
+    approved                    -> frozen
+
+Endpoints:
+
+    POST /output-format           multipart: file (.csv/.xlsx/.xlsm/.xls/.pdf; a PDF yields the
+                                  headers of its first table), [sheet] -> 201 proposed format
+    GET  /output-format           saved proposed or confirmed format (404 when absent)
+    PUT  /output-format/mapping   {"sources": ["field:supplier_code", "empty", "constant:..."]}
+                                  -> confirmed format (422 for wrong count or invalid source)
+    PUT  /output-format/pricing   {"markup_percent": "30" | null, "round_up_to": 1|10|50|100|null}
+                                  store-wide selling-price setting; null markup clears it
+                                  (422 for an invalid value, 404 without a saved format)
+    (every output-format body also carries "file_style", "template_style_available" -- usable now --
+     and "template_has_style" -- a style was captured, whatever the state)
+    PUT  /output-format/style     {"file_style": "standard" | "template"} -> full output-format body
+                                  (404 without a format, 422 when "template" has no captured XLSX
+                                  template style or no confirmed template column)
+    PUT  /output-format           {"columns": [{"name": "SKU", "source": "field:supplier_code",
+                                  "template_index": 0 | null, "kind": "code" | null}]} -> confirmed
+                                  format with exactly these columns, in this order (422 for a blank,
+                                  long or repeated name, an invalid source, an unknown template
+                                  column, an unknown kind or a non-numeric number/price constant).
+                                  kind is text|description|code|number|price; absent/null takes the
+                                  kind the source suggests. Every format body also carries
+                                  "fit": {"matched", "total", "unmatched": [names], "mismatch"}
+    DELETE /output-format         remove the store-wide format -> 204
+    POST /sheets                  multipart: file -> {"sheets": ["..."]}
+    GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
+    POST /imports                 multipart: file, supplier_name, [sheet], [language],
+                                  [force_first_import], [note], [continue_anyway]  -> 201 state
+                                  A file that opens but does not look like a price list is a 422
+                                  `not_a_price_list` whose error also carries
+                                  `details: {"verdict": "unsure"|"not_price_list", "reasons": [...]}`;
+                                  send `continue_anyway=true` to import it regardless
+    GET  /imports/{id}            current state
+    GET  /imports/{id}/sample     ?limit=5 (1..20) -> {"header": [...], "rows": [[...], ...]}
+    PUT  /imports/{id}/header     {"row_index": 3 | null}   (null = the sheet has no header)
+    PUT  /imports/{id}/roles      {"roles": {"2": "cost_price"}}   (column index -> role)
+    POST /imports/{id}/answers    {"question_id": "currency", "option": "ARS"}
+    POST /imports/{id}/questions/{question_id}/ask
+                                  {"message": "...", "history": [{"role": "user|model", "text": "..."}]}
+                                  -> {"reply": "...", "suggested_option": "yes" | null}
+    PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
+    POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
+    GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
+    POST /imports/{id}/approve    freezes the plan and the result
+    GET  /imports/{id}/export     ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the products file
+    GET  /imports/{id}/rejected   ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the rejected-rows report
+    POST /imports/combined-export {"session_ids": ["<id>", ...], "format": "csv"|"xlsx",
+                                  "kind": "products"|"rejected", "delimiter": "comma"|"semicolon"}  -> one file, 1 to 50 approved
+                                  imports in the given order, a `supplier` column first (409 when
+                                  the files were approved with different output formats)
+    POST /events                  {"event": "visit"|"import_started"|"approved"|"downloaded",
+                                  "group": "<id>"|null} -> 204; logs one `pricor_event` line, no
+                                  workspace needed (422 invalid_input for an unknown event)
+    GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import
+    GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx&delimiter=comma|semicolon  -> the same, as a file
+
+Currency conversion: when the prices include a foreign currency the `fx_conversion` question
+asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as
+`oficial:venta`, or `manual`). The plan stores only that choice; each run snapshots its own
+rate, reported as `fx` (`null` when the plan does not convert): `snapshot` is `null` until a
+rate is available (`error` says why the live source failed), and `snapshot.stale` flags a
+cached quote used offline. Converted values appear next to the originals, never in place of
+them. The price report keeps comparing in each record's own currency.
+
+A supplier with an approved plan is reused automatically: `mode` is `"reuse"`,
+`based_on_plan_version` names the plan, and `changes` lists what differs in the new file
+(`moved`, `retyped`, `new`, `missing` columns, `sheet_changed`, `header_row_changed`).
+Columns the plan settled have `decided_by: "saved_plan"`. Send `force_first_import=true` to
+start from scratch instead; `mode` is then `"first_import"`.
+
+The price-change report compares an approved import with the supplier's previous approved
+one by `supplier_code`, in each record's own currency. `threshold` is a ratio (`0.30` is
+30%, the default). It is a 409 `no_previous_import` for a supplier's first import and a 409
+`invalid_operation` before approval; a bad threshold is a 422. Costs are exact decimal
+strings and `*_pct` fields are percentages rounded to two decimals for display.
+
+Both downloads are attachments (`Content-Disposition`) and exist only for approved
+sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the
+rejected rows as a second sheet. Column order and text/number rules are in
+`pricor.ports.exporter` and the exporter modules.
+
+`GET /samples` lists the synthetic sample price lists shipped with the package (`id`,
+`file_name`, `supplier_name`, `week`, and `title`/`description` keyed by language `en`/`es`);
+`GET /samples/{id}` downloads one as XLSX, or 404 `sample_not_found`.
+
+Errors share one body, `{"error": {"code": "...", "message": "..."}}`, with
+404 (unknown session), 409 (operation not allowed in this state), 413 (file too
+large), 415 (unsupported file type) and 422 (invalid input or unreadable file).
+Nothing a model says is ever executed: questions are deterministic and a model
+hypothesis is only a suggestion.
+
+Output templates read the first non-empty row as names (blank names become Column N)
+and up to five following rows as samples. POST replaces the saved format and leaves
+it proposed, never active until PUT confirms every column. GET, POST and PUT return
+{name, state, fields, columns: [{index, name, samples, proposal: {source,
+proposed_by, confidence}, source}]}; source is null until confirmation. Sources
+are field:<name> from fields (the complete product field list, including conversion
+and source_row), empty, or constant:<1–200 characters>. Model proposals are validated
+and fall back to header heuristics on failure; confidence is uncalibrated. Confirmed
+formats affect only product downloads, never the rejected report. Deleting the format
+or uploading an unconfirmed replacement restores the standard products format.
+
+Question help is read-only, including for answered questions: only POST /answers
+confirms an option. The message is trimmed to 1–500 characters; optional history
+contains at most 6 earlier turns of that same question, each at most 1,200
+characters. Replies are non-empty and at most 1,200 characters; suggested_option
+must be one of that question's option tokens or null. Unknown sessions or unasked
+question ids return 404, invalid bodies 422, and unavailable or invalid model
+replies 503 with code model_unavailable in the same error envelope.
+"""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from pricor.application.ask_about_question import AskAboutQuestion
+from pricor.entrypoints.http import export, imports, memory, output_format, price_report, system
+from pricor.entrypoints.http.system import _WarmUp
+from pricor.entrypoints.http.dependencies import ApiDependencies
+from pricor.entrypoints.http.errors import _install_error_handlers
+from pricor.entrypoints.web_app import install_web_app
+
+
+def create_app(
+    dependencies: ApiDependencies, extra_routes: Callable[[FastAPI], None] | None = None
+) -> FastAPI:
+    warm_up = _WarmUp(dependencies.warm_up) if dependencies.warm_up is not None else None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if warm_up is not None:
+            warm_up.start()
+        yield
+
+    app = FastAPI(title="Pricor", version="0.1.0", lifespan=lifespan)
+    use_case = dependencies.use_case
+    reader = dependencies.reader or getattr(use_case, "_reader", None)
+    plans = dependencies.plans or getattr(use_case, "_plans", None)
+    question_help = AskAboutQuestion(use_case.get, dependencies.question_helper)
+    _install_error_handlers(app)
+    # The order of these calls is the order routes are registered in; keep it.
+    app.include_router(output_format.build_router(dependencies))
+    app.include_router(imports.build_sheets_router(dependencies, reader))
+    app.include_router(memory.build_router(dependencies, plans))
+    app.include_router(imports.build_router(dependencies, question_help))
+    app.include_router(export.build_router(dependencies.exports))
+    app.include_router(price_report.build_router(dependencies))
+    app.include_router(system.build_router(dependencies, warm_up))
+
+    if extra_routes is not None:
+        extra_routes(app)
+    if dependencies.web_dist is not None:
+        install_web_app(app, dependencies.web_dist)
+    return app

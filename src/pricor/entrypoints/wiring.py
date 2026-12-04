@@ -53,7 +53,7 @@ import math
 import os
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -100,7 +100,9 @@ from pricor.adapters.ollama_client import (
 )
 from pricor.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
 from pricor.adapters.ollama_embedder import OllamaEmbedder
+from pricor.adapters.csv_exporter import CsvExporter
 from pricor.adapters.report_csv_exporter import ReportCsvExporter
+from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
@@ -113,6 +115,7 @@ from pricor.application.cascade import (
     Member,
     Stage,
 )
+from pricor.application.export_import import ExportImport
 from pricor.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.manage_output_format import ManageOutputFormat
@@ -120,7 +123,8 @@ from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
-from pricor.entrypoints.api import ApiDependencies, create_app
+from pricor.entrypoints.http.app import create_app
+from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.calibration_file import DEFAULT_CALIBRATION_PATH, load_calibration
 from pricor.entrypoints.rate_limit import (
     DEFAULT_GENERAL_RPM,
@@ -368,6 +372,18 @@ def shared_services_from_env(env: Mapping[str, str]) -> SharedServices:
     )
 
 
+def with_default_exports(dependencies: ApiDependencies) -> ApiDependencies:
+    """The dependencies with CSV and XLSX downloads over the use case, unless exports were given."""
+    if dependencies.exports is not None:
+        return dependencies
+    output_format = dependencies.output_format
+    exports = ExportImport(
+        dependencies.use_case.get, [CsvExporter(), XlsxExporter()],
+        output_format=output_format.store if output_format else None,
+    )
+    return replace(dependencies, exports=exports)
+
+
 def database_dependencies(
     database: SqliteDatabase,
     shared: SharedServices,
@@ -396,7 +412,7 @@ def database_dependencies(
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
     )
-    return ApiDependencies(
+    return with_default_exports(ApiDependencies(
         use_case,
         web_dist=web_dist,
         reports=reports,
@@ -413,7 +429,7 @@ def database_dependencies(
         demo=shared.demo,
         warm_up=warm_up,
         plans=database.plans,
-    )
+    ))
 
 
 def dependencies_from_env(env: Mapping[str, str]) -> ApiDependencies:
@@ -571,14 +587,14 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
             raise ValueError("PRICOR_PUBLIC_URL is required when PRICOR_SMTP_HOST is set")
         if not public_url.startswith("https://"):
             raise ValueError("PRICOR_PUBLIC_URL must use https:// when PRICOR_SMTP_HOST is set")
-    public = ApiDependencies(
+    public = with_default_exports(ApiDependencies(
         ImportFirstTime(FileSpreadsheetReader(), InMemoryImportSessionRepository(), []),
         web_dist=DEFAULT_WEB_DIST,
         model_provider=shared.provider,
         demo=shared.demo,
         warm_up=shared.warm_up,
         google_client_id=google_client_id,
-    )
+    ))
     return create_workspace_app(
         public,
         registry,

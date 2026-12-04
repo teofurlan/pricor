@@ -1,0 +1,115 @@
+"""Request bodies of the HTTP API."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints
+
+from pricor.domain.roles import ColumnRole
+from pricor.ports.question_helper import MAX_HISTORY_TURNS, MAX_MESSAGE_LENGTH, MAX_REPLY_LENGTH
+
+
+class OutputMappingBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sources: list[Annotated[str, StringConstraints(strict=True)]]
+
+
+class OutputPricingBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    markup_percent: StrictStr | StrictInt | None = None
+    round_up_to: StrictInt | None = None
+
+
+class OutputStyleBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_style: StrictStr
+
+
+class OutputColumnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strict=True)]
+    source: Annotated[str, StringConstraints(strict=True)]
+    template_index: int | None = None
+    kind: Annotated[str, StringConstraints(strict=True)] | None = None
+
+
+class OutputColumnsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    columns: list[OutputColumnBody]
+
+
+class CombinedExportBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_ids: list[Annotated[str, StringConstraints(strict=True)]]
+    format: Annotated[str, StringConstraints(strict=True)]
+    kind: Annotated[str, StringConstraints(strict=True)] = "products"
+    delimiter: Annotated[str, StringConstraints(strict=True)] = "comma"
+
+
+class HeaderBody(BaseModel):
+    row_index: int | None
+
+
+class RolesBody(BaseModel):
+    roles: dict[int, ColumnRole]
+
+
+class AnswerBody(BaseModel):
+    question_id: str
+    option: str
+
+
+class QuestionTurnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "model"]
+    text: Annotated[str, StringConstraints(strict=True, max_length=MAX_REPLY_LENGTH)]
+
+
+class AskQuestionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: Annotated[
+        str,
+        StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH),
+    ]
+    history: list[QuestionTurnBody] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+
+
+class RateBody(BaseModel):
+    rate: str
+
+
+class ResolveRowsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["ignore_row", "ignore_by_reason", "edit_cell", "edit_by_reason", "restore_ignored"]
+    row_number: int | None = None
+    reason: str | None = None
+    column_index: int | None = None
+    value: str | None = None
+
+
+class MemoryNoteBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    supplier_name: str | None = None
+
+
+class AcceptedSuggestionMemoryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    question_id: str
+
+
+class EditMemoryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
