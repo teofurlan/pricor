@@ -80,7 +80,7 @@ def test_continue_anyway_false_still_checks_the_file():
     assert upload(make_client(), continue_anyway="false").status_code == 422
 
 
-def test_a_text_only_pdf_is_rejected_without_a_vision_model():
+def test_a_text_only_pdf_without_a_vision_model_reports_the_missing_model():
     pdf = pdf_bytes(
         [
             [

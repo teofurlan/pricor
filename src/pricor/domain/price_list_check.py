@@ -166,15 +166,10 @@ def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
             header_price_columns, header_label_columns = row_price, row_label
     # Columns headed as a code or description (and never as a price) are not price evidence,
     # unless they carry decimals or currency-marked amounts: codes are not decimals.
-    excluded = {
-        column
-        for column in header_label_columns - header_price_columns
-        if not any(
-            index == column and _has_amount_shape(cell)
-            for cells in positioned
-            for index, cell in cells
-        )
+    amount_columns = {
+        index for cells in positioned for index, cell in cells if _has_amount_shape(cell)
     }
+    excluded = header_label_columns - header_price_columns - amount_columns
 
     filled = [[cell for _, cell in cells] for cells in positioned]
     table_rows = [cells for cells in positioned if len(cells) >= 2]

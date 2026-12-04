@@ -464,3 +464,10 @@ def test_a_failing_text_probe_still_reaches_vision(tmp_path, monkeypatch):
 
     assert sheet.extraction == "pdf_vision"
     assert len(vision.calls) == 1
+
+
+def test_a_text_only_pdf_without_a_vision_client_reports_the_missing_model(tmp_path):
+    path = write_pdf(tmp_path, [CV_LINES])
+
+    with pytest.raises(SpreadsheetError, match="no vision model"):
+        PdfPriceListReader().read_sheet(path)

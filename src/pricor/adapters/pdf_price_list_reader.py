@@ -366,6 +366,9 @@ class PdfPriceListReader:
         if digital_rows is not None:
             return Sheet(path.stem, digital_rows, extraction="pdf_table")
 
+        # The text gate only matters when vision could run; otherwise "continue anyway" would
+        # reach the same error the vision prerequisites raise at once.
+        self._require_vision(total_pages)
         if not skip_price_list_check:
             self._reject_text_that_is_not_a_price_list(path)
         vision_rows = self._extract_with_vision(path, total_pages)
@@ -378,9 +381,12 @@ class PdfPriceListReader:
         """
         try:
             lines = self._first_pages_text(path)
-        except Exception:
-            # The probe is advisory: when it fails, go on to vision as before.
-            logger.warning("PDF text probe failed for %s; continuing to vision", path.name, exc_info=True)
+        except Exception as error:
+            # The probe is advisory: when it fails, go on to vision as before. The log carries
+            # no file name or traceback, only the exception type.
+            logger.warning(
+                "PDF text probe failed (%s); continuing to vision", type(error.__cause__ or error).__name__
+            )
             return
         if not has_meaningful_text(lines):
             return
@@ -559,7 +565,7 @@ class PdfPriceListReader:
             return None
         return tuple(merged)
 
-    def _extract_with_vision(self, path: Path, total_pages: int) -> tuple[Row, ...]:
+    def _require_vision(self, total_pages: int) -> None:
         if self._vision_client is None:
             raise SpreadsheetError(
                 "the PDF has no readable table and no vision model is configured"
@@ -568,6 +574,8 @@ class PdfPriceListReader:
             raise SpreadsheetError(
                 f"scanned PDF has {total_pages} pages; the limit for visual extraction is {self.max_vision_pages}"
             )
+
+    def _extract_with_vision(self, path: Path, total_pages: int) -> tuple[Row, ...]:
         try:
             images = self._render_pages(path, total_pages, self.vision_dpi)
         except Exception as error:
