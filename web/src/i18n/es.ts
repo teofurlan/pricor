@@ -739,4 +739,11 @@ export const es: Record<TextKey, string> = {
   "auth.error.emailDeliveryFailed": "No pudimos enviar el correo en este momento. Probá de nuevo en unos minutos.",
   "auth.error.googleFailed": "No pudimos verificar tu cuenta de Google. Intentá de nuevo.",
   "auth.error.generic": "No pudimos completar la operación. Revisá tu conexión e intentá de nuevo.",
+
+  "nudge.signIn": "Iniciar sesión",
+  "nudge.anonymousLine": "Tu trabajo vive en este navegador",
+  "nudge.export.label": "Crear una cuenta",
+  "nudge.export.prefix": "Guardá a este proveedor para la próxima:",
+  "nudge.export.cta": "creá tu cuenta",
+  "nudge.dismiss": "Descartar aviso",
 };

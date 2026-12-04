@@ -14,6 +14,8 @@ export interface SidebarProps {
   notesCount?: number;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  /** In hosted workspace mode, anonymous storage messaging lives in the app header instead. */
+  hosted?: boolean;
 }
 
 function IconHome() {
@@ -71,6 +73,7 @@ export function Sidebar({
   notesCount = 0,
   collapsed = false,
   onToggleCollapse,
+  hosted = false,
 }: SidebarProps) {
   const { t } = useI18n();
   const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
@@ -158,7 +161,7 @@ export function Sidebar({
           </li>
         )}
       </ul>
-      <p className="sidebar__private">{t("nav.private")}</p>
+      {!hosted && <p className="sidebar__private">{t("nav.private")}</p>}
     </nav>
   );
 }
