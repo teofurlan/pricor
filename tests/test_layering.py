@@ -1,3 +1,18 @@
+"""Enforce the backend dependency rules described in CONTRIBUTING.md.
+
+The backend is hexagonal and sliced by feature. A module's position is read
+from its path under ``src/pricor``:
+
+- ``domain/...`` and ``entrypoints/...`` are single top-level layers.
+- ``application/``, ``ports/`` and ``adapters/`` exist either flat at the top
+  (the layout before the slice migration) or inside a slice, for example
+  ``importing/adapters/...``. ``shared`` is the slice for ports and adapters
+  used by several features.
+
+Every ``*.py`` file is checked recursively, and relative imports are resolved,
+so a subpackage cannot hide a violation.
+"""
+
 import ast
 from pathlib import Path
 
@@ -5,32 +20,154 @@ import pytest
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "pricor"
 
+PACKAGE = "pricor"
+TOP_LEVEL_LAYERS = {"domain", "entrypoints"}
+SLICE_LAYERS = {"application", "ports", "adapters"}
+SHARED = "shared"
 
-def imported_modules(path: Path) -> set[str]:
-    modules: set[str] = set()
+FORBIDDEN_LAYERS = {
+    "ports": {"application", "adapters", "entrypoints"},
+    "application": {"adapters", "entrypoints"},
+    "adapters": {"application", "entrypoints"},
+}
+
+
+def locate(parts: tuple[str, ...]) -> tuple[str | None, str | None]:
+    """Return (slice, layer) for a module path relative to the package root."""
+    if not parts or parts[0].startswith("_"):
+        return None, None  # the package root itself, e.g. `pricor.__version__`
+    first = parts[0]
+    if first in TOP_LEVEL_LAYERS or first in SLICE_LAYERS:
+        return None, first
+    layer = parts[1] if len(parts) > 1 and parts[1] in SLICE_LAYERS else None
+    return first, layer
+
+
+def module_parts(path: Path, root: Path) -> tuple[str, ...]:
+    parts = path.relative_to(root).with_suffix("").parts
+    return parts[:-1] if parts[-1] == "__init__" else parts
+
+
+def imported_modules(path: Path, root: Path) -> set[tuple[str, ...]]:
+    """Every ``pricor`` module the file imports, as parts below the package root."""
+    own = module_parts(path, root)
+    package = own if path.name == "__init__.py" else own[:-1]
+    found: set[tuple[str, ...]] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
-            modules.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            modules.add(node.module)
-    return modules
+            found.update(tuple(alias.name.split(".")) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = (PACKAGE, *package[: len(package) - (node.level - 1)])
+            else:
+                base = ()
+            module = (*base, *(node.module.split(".") if node.module else ()))
+            found.add(module)
+            # `from pricor.importing import adapters` imports a subpackage, so a
+            # name counts on its own when it lands in a different layer or slice.
+            for alias in node.names:
+                candidate = (*module, alias.name)
+                if locate(candidate[1:]) != locate(module[1:]):
+                    found.add(candidate)
+    return {parts[1:] for parts in found if parts and parts[0] == PACKAGE}
+
+
+def broken_rule(source: tuple[str | None, str | None], target: tuple[str | None, str | None]) -> str | None:
+    source_slice, source_layer = source
+    target_slice, target_layer = target
+    if source_layer == "entrypoints":
+        return None
+    if source_layer == "domain":
+        package_root = (None, None)
+        if target_layer == "domain" or target == package_root:
+            return None
+        return "domain depends only on domain"
+    if target_layer in FORBIDDEN_LAYERS.get(source_layer, set()):
+        return f"{source_layer} must not depend on {target_layer}"
+    if source_slice == SHARED and target_slice not in (None, SHARED):
+        return "shared must not depend on a feature slice"
+    if (
+        source_slice is not None
+        and target_layer == "adapters"
+        and target_slice not in (None, SHARED, source_slice)
+    ):
+        return "a slice must not use another slice's adapters"
+    return None
+
+
+def layering_violations(root: Path) -> list[str]:
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        source = locate(module_parts(path, root))
+        for target in sorted(imported_modules(path, root)):
+            reason = broken_rule(source, locate(target))
+            if reason:
+                name = ".".join((PACKAGE, *target))
+                offenders.append(f"{path.relative_to(root).as_posix()} imports {name} ({reason})")
+    return offenders
+
+
+def test_backend_respects_layering():
+    assert layering_violations(SRC) == []
+
+
+def write_module(root: Path, relative: str, source: str) -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    ("layer", "forbidden"),
+    ("relative", "source", "reason"),
     [
-        ("domain", ("pricor.application", "pricor.ports", "pricor.adapters", "pricor.entrypoints")),
-        ("ports", ("pricor.application", "pricor.adapters", "pricor.entrypoints")),
-        ("application", ("pricor.adapters", "pricor.entrypoints")),
-        ("adapters", ("pricor.application", "pricor.entrypoints")),
+        ("application/use_case.py", "from pricor.adapters.reader import Reader\n", "application must not depend on adapters"),
+        ("ports/port.py", "import pricor.application.use_case\n", "ports must not depend on application"),
+        ("adapters/store.py", "from pricor.entrypoints import wiring\n", "adapters must not depend on entrypoints"),
+        ("domain/price.py", "from pricor.importing.ports.reader import Reader\n", "domain depends only on domain"),
+        (
+            "importing/application/use_case.py",
+            "from pricor.importing.adapters.reader import Reader\n",
+            "application must not depend on adapters",
+        ),
+        ("importing/application/use_case.py", "from ..adapters import reader\n", "application must not depend on adapters"),
+        ("importing/application/use_case.py", "from pricor.importing import adapters\n", "application must not depend on adapters"),
+        (
+            "export/adapters/deep/writer.py",
+            "from pricor.importing.adapters.reader import Reader\n",
+            "a slice must not use another slice's adapters",
+        ),
+        (
+            "shared/adapters/client.py",
+            "from pricor.memory.ports.store import Store\n",
+            "shared must not depend on a feature slice",
+        ),
     ],
 )
-def test_layers_depend_only_inward(layer, forbidden):
-    offenders = [
-        f"{path.relative_to(SRC)} imports {module}"
-        for path in sorted((SRC / layer).glob("*.py"))
-        for module in sorted(imported_modules(path))
-        if module.startswith(forbidden)
-    ]
+def test_layering_check_reports_violations_in_any_subpackage(tmp_path, relative, source, reason):
+    write_module(tmp_path, relative, source)
 
-    assert offenders == []
+    offenders = layering_violations(tmp_path)
+
+    assert len(offenders) == 1
+    assert offenders[0].startswith(f"{relative} imports ")
+    assert offenders[0].endswith(f"({reason})")
+
+
+def test_layering_check_allows_inward_and_shared_dependencies(tmp_path):
+    write_module(
+        tmp_path,
+        "importing/application/use_case.py",
+        "from pricor.domain.plan import Plan\n"
+        "from pricor.importing.ports.reader import Reader\n"
+        "from pricor.shared.ports.chat import ChatClient\n"
+        "from ..ports import reader\n",
+    )
+    write_module(
+        tmp_path,
+        "importing/adapters/reader.py",
+        "from pricor.shared.adapters.chat import GeminiClient\nfrom .helpers import parse\n",
+    )
+    write_module(tmp_path, "domain/plan.py", "from .roles import Role\nfrom pricor import __version__\nimport json\n")
+    write_module(tmp_path, "entrypoints/wiring.py", "from pricor.importing.adapters.reader import Reader\n")
+
+    assert layering_violations(tmp_path) == []
