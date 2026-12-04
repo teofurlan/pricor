@@ -445,12 +445,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     if (creatingImportRef.current) return Promise.resolve(false);
     creatingImportRef.current = true;
     lastInputRef.current = input;
-    setFailedHandoff(null);
+    // A failed hand-off keeps its retry action until an upload succeeds, so "continue anyway"
+    // failing on the network does not force the user to pick the file again.
     return run(async () => {
       resetAnswerQueue();
       setStarting(true);
       try {
         open(await api.createImport(input));
+        setFailedHandoff(null);
       } finally {
         setStarting(false);
         creatingImportRef.current = false;

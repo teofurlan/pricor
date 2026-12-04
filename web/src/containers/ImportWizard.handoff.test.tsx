@@ -301,3 +301,21 @@ describe("ImportWizard hand-off", () => {
     expect(client.createImport).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ImportWizard hand-off with a non-price-list file", () => {
+  it("keeps the retry action when continuing anyway fails", async () => {
+    const file = new File(["a,b"], "lista.csv");
+    taken.queue = [{ file, supplierName: "Acme", createdAt: Date.now() }];
+    const createImport = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(422, "not_a_price_list", "not a price list", { verdict: "not_price_list", reasons: ["no_prices"] }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(api({ createImport: createImport as ApiClient["createImport"] }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "It is a price list, continue anyway" }));
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
+    expect(createImport.mock.calls[1][0]).toMatchObject({ file, continueAnyway: true });
+
+    expect(await screen.findByRole("button", { name: "Try again with the same list" })).toBeInTheDocument();
+  });
+});
