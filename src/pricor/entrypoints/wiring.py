@@ -120,7 +120,8 @@ from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
-from pricor.entrypoints.api import ApiDependencies, create_app
+from pricor.entrypoints.http.app import create_app
+from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.calibration_file import DEFAULT_CALIBRATION_PATH, load_calibration
 from pricor.entrypoints.rate_limit import (
     DEFAULT_GENERAL_RPM,

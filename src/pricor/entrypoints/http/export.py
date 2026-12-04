@@ -1,0 +1,26 @@
+"""Downloads of an approved import: `/imports/{id}/export`, `/imports/combined-export`, `/imports/{id}/rejected`."""
+
+from fastapi import APIRouter
+from fastapi.responses import Response
+
+from pricor.application.export_import import ExportImport
+from pricor.entrypoints.http.presenters import _download
+from pricor.entrypoints.http.schemas import CombinedExportBody
+
+
+def build_router(exports: ExportImport) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/imports/{session_id}/export")
+    def export_products(session_id: str, format: str = "csv", delimiter: str = "comma") -> Response:
+        return _download(exports.products(session_id, format, delimiter))
+
+    @router.post("/imports/combined-export")
+    def export_combined(body: CombinedExportBody) -> Response:
+        return _download(exports.combined(body.session_ids, body.format, body.kind, body.delimiter))
+
+    @router.get("/imports/{session_id}/rejected")
+    def export_rejected(session_id: str, format: str = "csv", delimiter: str = "comma") -> Response:
+        return _download(exports.rejected(session_id, format, delimiter))
+
+    return router
