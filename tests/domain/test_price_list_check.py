@@ -86,8 +86,13 @@ def test_grades_without_a_price_header_or_codes_are_unsure():
 
 
 def test_a_price_header_without_any_price_is_unsure():
-    rows = [("Codigo", "Precio"), ("A1", "consultar"), ("A2", "consultar")]
+    rows = [("Persona", "Precio"), ("Ana", "consultar"), ("Luis", "consultar")]
     assert assess_price_list(rows).verdict == Verdict.UNSURE
+
+
+def test_price_and_code_headers_with_prices_as_words_are_still_a_price_list():
+    rows = [("Codigo", "Precio"), ("A1", "consultar"), ("A2", "consultar")]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
 
 
 def test_few_rows_is_reported():
@@ -143,3 +148,8 @@ def test_meaningful_text_distinguishes_digital_from_scanned_pages():
 def test_every_bundled_sample_is_a_price_list(sample):
     rows = FileSpreadsheetReader().read_sheet(sample.path).rows
     assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
+def test_a_short_pdf_text_where_most_lines_end_in_a_price_is_a_price_list():
+    lines = ["SKU 001  Tornillo  100,00", "SKU 002  Tuerca    200,00", "SKU 003  Arandela  300,00"]
+    assert assess_price_list_text(lines).verdict == Verdict.PRICE_LIST

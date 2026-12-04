@@ -38,6 +38,19 @@ class SheetNotFoundError(SpreadsheetError):
     """The requested sheet does not exist in the workbook."""
 
 
+class NotAPriceListError(SpreadsheetError):
+    """The file opens fine but does not look like a price list.
+
+    `verdict` is `unsure` or `not_price_list`; `reasons` are stable codes (`no_prices`,
+    `no_codes`, `few_rows`, `mostly_text`) that callers can turn into a message.
+    """
+
+    def __init__(self, verdict: str, reasons: tuple[str, ...] = ()):
+        super().__init__("the file does not look like a price list")
+        self.verdict = verdict
+        self.reasons = tuple(reasons)
+
+
 @dataclass(frozen=True)
 class Sheet:
     name: str
@@ -50,6 +63,12 @@ class SpreadsheetReader(Protocol):
         """Names of the sheets in the file (CSV files have a single one)."""
         ...
 
-    def read_sheet(self, path: Path, sheet: str | None = None) -> Sheet:
-        """Read one sheet; by default the first sheet that has any content."""
+    def read_sheet(
+        self, path: Path, sheet: str | None = None, *, skip_price_list_check: bool = False
+    ) -> Sheet:
+        """Read one sheet; by default the first sheet that has any content.
+
+        `skip_price_list_check` lets a PDF without a table go to the visual reader even when
+        its text does not look like a price list (the user chose to continue).
+        """
         ...

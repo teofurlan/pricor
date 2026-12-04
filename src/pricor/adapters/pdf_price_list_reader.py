@@ -24,9 +24,11 @@ import pypdfium2
 from pricor.adapters.gemma_prompts import defang
 from pricor.adapters.model_output import expect_list, expect_object, fail
 from pricor.ports.chat_client import VisionChatClient
+from pricor.domain.price_list_check import Verdict, assess_price_list_text, has_meaningful_text
 from pricor.ports.model_errors import ModelError
 from pricor.ports.spreadsheet import (
     FileTooLargeError,
+    NotAPriceListError,
     Row,
     Sheet,
     SheetNotFoundError,
@@ -42,6 +44,7 @@ VISION_DPI = 150
 _MAX_FILE_BYTES = 20 * 1024 * 1024
 _MAX_ROWS = 200_000
 _PDF_SIGNATURE = b"%PDF-"
+_TEXT_GATE_PAGES = 3
 
 PDF_VISION_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -349,7 +352,9 @@ class PdfPriceListReader:
         self._validate_pdf(path)
         return [path.stem]
 
-    def read_sheet(self, path: Path, sheet: str | None = None) -> Sheet:
+    def read_sheet(
+        self, path: Path, sheet: str | None = None, *, skip_price_list_check: bool = False
+    ) -> Sheet:
         if sheet is not None and sheet != path.stem:
             raise SheetNotFoundError(f"sheet {sheet!r} not found; available: {[path.stem]}")
         self._validate_pdf(path)
@@ -358,8 +363,32 @@ class PdfPriceListReader:
         if digital_rows is not None:
             return Sheet(path.stem, digital_rows, extraction="pdf_table")
 
+        if not skip_price_list_check:
+            self._reject_text_that_is_not_a_price_list(path)
         vision_rows = self._extract_with_vision(path, total_pages)
         return Sheet(path.stem, vision_rows, extraction="pdf_vision")
+
+    def _reject_text_that_is_not_a_price_list(self, path: Path) -> None:
+        """Stop before the vision call when the PDF has digital text that is not a price list.
+
+        Scanned PDFs carry no text, so there is no signal and they keep going to vision.
+        """
+        lines = self._first_pages_text(path)
+        if not has_meaningful_text(lines):
+            return
+        assessment = assess_price_list_text(lines)
+        if assessment.verdict != Verdict.PRICE_LIST:
+            raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
+
+    def _first_pages_text(self, path: Path) -> list[str]:
+        try:
+            with pdfplumber.open(path) as pdf:
+                lines: list[str] = []
+                for page in pdf.pages[:_TEXT_GATE_PAGES]:
+                    lines.extend((page.extract_text() or "").splitlines())
+                return lines
+        except Exception as error:
+            raise SpreadsheetError(f"cannot read the PDF {path.name}") from error
 
     def _validate_pdf(self, path: Path) -> None:
         try:

@@ -39,7 +39,7 @@ _HEADER_MAX_CHARS = 40
 _HEADER_MAX_TOKENS = 10
 
 _MIN_TABLE_ROWS = 3
-_MIN_PRICED_ROWS = 3
+_MIN_PRICED_ROWS = 2
 _MIN_PRICED_SHARE = 0.5
 _MIN_CODE_SHARE = 0.3
 _MOSTLY_TEXT_NUMERIC_SHARE = 0.1
@@ -48,6 +48,9 @@ _MOSTLY_TEXT_MIN_CELLS = 10
 _MIN_TEXT_CHARS = 30
 _MIN_TEXT_PRICED_LINES = 5
 _MIN_TEXT_PRICED_SHARE = 0.3
+_DENSE_TEXT_PRICED_SHARE = 0.6
+_MIN_PRICED_LINES_WITH_HEADER = 3
+_MIN_DENSE_PRICED_LINES = 3
 
 _PRICE_WORDS = frozenset(
     {
@@ -163,6 +166,9 @@ def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
 
     if price_header and priced_rows >= 1:
         return PriceListAssessment(Verdict.PRICE_LIST)
+    if price_header and code_header and table_count >= _MIN_TABLE_ROWS:
+        # Prices written as words ("consultar") under a price and a code header still form a list.
+        return PriceListAssessment(Verdict.PRICE_LIST)
     if (
         priced_rows >= _MIN_PRICED_ROWS
         and priced_share >= _MIN_PRICED_SHARE
@@ -208,9 +214,11 @@ def assess_price_list_text(lines: Sequence[str]) -> PriceListAssessment:
     elif share < _MOSTLY_TEXT_NUMERIC_SHARE:
         reasons.append(MOSTLY_TEXT)
 
-    if price_header and priced_lines >= _MIN_PRICED_ROWS:
+    if price_header and priced_lines >= _MIN_PRICED_LINES_WITH_HEADER:
         return PriceListAssessment(Verdict.PRICE_LIST)
     if priced_lines >= _MIN_TEXT_PRICED_LINES and share >= _MIN_TEXT_PRICED_SHARE:
+        return PriceListAssessment(Verdict.PRICE_LIST)
+    if priced_lines >= _MIN_DENSE_PRICED_LINES and share >= _DENSE_TEXT_PRICED_SHARE:
         return PriceListAssessment(Verdict.PRICE_LIST)
     if priced_lines == 0 and not price_header:
         return PriceListAssessment(Verdict.NOT_PRICE_LIST, tuple(reasons))

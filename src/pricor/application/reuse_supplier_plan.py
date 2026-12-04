@@ -94,8 +94,11 @@ class ReuseSupplierPlan(ImportFirstTime):
         force_first_import: bool = False,
         *,
         note: str | None = None,
+        skip_price_list_check: bool = False,
     ) -> ImportSession:
-        session = self._new_session(file_path, supplier_name, sheet, language, note)
+        session = self._new_session(
+            file_path, supplier_name, sheet, language, note, skip_price_list_check
+        )
         stored = None if force_first_import else self._plans.latest_for(session.supplier_name)
         if stored is not None:
             session.mode = REUSE
