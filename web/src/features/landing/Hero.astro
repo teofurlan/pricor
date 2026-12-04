@@ -8,20 +8,107 @@ import { t } from "./text";
   <h1 id="hero-title" class="hero__title">{t("landing.hero.title")}</h1>
   <p class="hero__lead">{t("landing.hero.lead")}</p>
 
-  <div class="composer" role="group" aria-labelledby="composer-heading">
+  <div
+    class="composer"
+    role="group"
+    aria-labelledby="composer-heading"
+    data-composer
+    data-state="idle"
+    data-msg-type={t("landing.composer.errorType")}
+    data-msg-size={t("landing.composer.errorSize")}
+    data-msg-supplier={t("landing.composer.errorSupplier")}
+    data-msg-sample-tag={t("landing.composer.sampleTag")}
+    data-msg-busy={t("landing.composer.busy")}
+  >
     <h2 id="composer-heading" class="sr-only">{t("landing.composer.heading")}</h2>
-    <a class="composer__choose" href="/app">
-      <span class="composer__file"><Icon name="file" size={32} /></span>
-      <span class="composer__text">
-        <span class="composer__label">{t("landing.composer.choose")}</span>
-        <span class="composer__formats">{t("landing.composer.formats")}</span>
-      </span>
-      <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
-    </a>
-    <div class="composer__foot">
-      <a class="cta cta--secondary cta--small" href="/app">{t("landing.composer.sample")}</a>
-      <span class="composer__note">{t("landing.composer.noAccount")}</span>
+    <input
+      id="composer-file"
+      class="composer__input sr-only"
+      type="file"
+      accept=".csv,.xlsx,.xlsm,.xls,.pdf"
+      data-composer-input
+    />
+
+    <div class="composer__stage composer__stage--idle" data-composer-idle>
+      <div class="composer__clip">
+        <label class="composer__choose" for="composer-file">
+          <span class="composer__file"><Icon name="file" size={32} /></span>
+          <span class="composer__text">
+            <span class="composer__label">{t("landing.composer.choose")}</span>
+            <span class="composer__formats">{t("landing.composer.formats")}</span>
+          </span>
+          <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
+        </label>
+        <div class="composer__foot">
+          <button
+            type="button"
+            class="cta cta--secondary cta--small"
+            data-composer-sample
+            data-sample-id="distribuidora-ejemplo-semana-1"
+            data-sample-supplier="Distribuidora Ejemplo"
+            data-sample-title={t("landing.composer.sampleTitle")}
+          >
+            {t("landing.composer.sample")}
+          </button>
+          <span class="composer__note">{t("landing.composer.noAccount")}</span>
+        </div>
+      </div>
     </div>
+
+    <div class="composer__stage composer__stage--detail" data-composer-detail inert>
+      <div class="composer__clip">
+        <form class="composer__form" novalidate data-composer-form>
+          <div class="composer__picked">
+            <span class="composer__file"><Icon name="file" size={28} /></span>
+            <span class="composer__text">
+              <span class="composer__label" data-composer-name></span>
+              <span class="composer__formats" data-composer-meta></span>
+            </span>
+            <span class="composer__picked-actions">
+              <button type="button" class="cta cta--secondary cta--small" data-composer-change>{t("landing.composer.change")}</button>
+              <button type="button" class="cta cta--secondary cta--small" data-composer-remove>{t("landing.composer.remove")}</button>
+            </span>
+          </div>
+
+          <div class="composer__field">
+            <label class="composer__field-label" for="composer-supplier">{t("landing.composer.supplierLabel")}</label>
+            <input
+              id="composer-supplier"
+              class="composer__control"
+              type="text"
+              required
+              autocomplete="off"
+              aria-describedby="composer-supplier-error"
+              data-composer-supplier
+            />
+            <p id="composer-supplier-error" class="composer__error" role="status" data-composer-supplier-error></p>
+          </div>
+
+          <div class="composer__field">
+            <label class="composer__field-label" for="composer-note">{t("landing.composer.noteLabel")}</label>
+            <p id="composer-note-hint" class="composer__hint">{t("landing.composer.noteHint")}</p>
+            <textarea
+              id="composer-note"
+              class="composer__control composer__control--note"
+              rows="3"
+              maxlength="1000"
+              aria-describedby="composer-note-hint"
+              data-composer-note></textarea>
+            <span class="composer__counter" aria-hidden="true" data-composer-counter></span>
+          </div>
+
+          <div class="composer__actions">
+            <button type="submit" class="cta" data-composer-submit>
+              <span data-composer-submit-label>{t("landing.composer.start")}</span><Icon name="arrow" size={18} />
+            </button>
+            <a class="cta cta--secondary" href="/app">{t("landing.composer.openFull")}</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <p class="composer__status" role="status" aria-live="polite" data-composer-status></p>
+    <noscript><p class="composer__status"><a href="/app">{t("landing.composer.openFull")}</a></p></noscript>
   </div>
 
   <figure class="frame hero__shot">
@@ -39,3 +126,8 @@ import { t } from "./text";
     </picture>
   </figure>
 </section>
+
+<script>
+  import { initComposers } from "./composer";
+  initComposers();
+</script>
