@@ -113,6 +113,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   useEffect(() => { pendingLinkToken = null; }, []);
   const [switchPrompt, setSwitchPrompt] = useState(false);
   const [googleConflict, setGoogleConflict] = useState<{ credential: string; email: string } | null>(null);
+  const googleConflictRef = useRef(googleConflict);
+  googleConflictRef.current = googleConflict;
   const [googleError, setGoogleError] = useState(false);
   const [resetPrompt, setResetPrompt] = useState(false);
   const stageTitleRef = useRef<HTMLHeadingElement>(null);
@@ -451,6 +453,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   // A file or sample chosen on the landing page: taken once when entered via `/app?handoff`, then imported.
   const [handoffReading, setHandoffReading] = useState<{ fileName: string; supplierName: string } | null>(null);
   const [failedHandoff, setFailedHandoff] = useState<Handoff | null>(null);
+  const deferredHandoffRef = useRef<Handoff | null>(null);
   const handoffTried = useRef(false);
   const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
   startHandoffRef.current = async (handoff) => {
@@ -497,13 +500,29 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       clearHandoffParam();
       if (!handoff) return;
       // Never start a second import over one the user already submitted or is reviewing.
-      if (!mountedRef.current || creatingImportRef.current || sessionRef.current !== null || busyCountRef.current > 0) {
+      if (!mountedRef.current || creatingImportRef.current || sessionRef.current !== null) {
         void saveHandoff(handoff).catch(() => undefined);
+        return;
+      }
+      // Another non-import operation (such as Google sign-in) is in flight: resume once it settles.
+      if (busyCountRef.current > 0 || googleConflictRef.current !== null) {
+        deferredHandoffRef.current = handoff;
         return;
       }
       return startHandoffRef.current(handoff);
     });
   }, [expectsHandoff, dataReady]);
+
+  useEffect(() => {
+    if (busy || googleConflict !== null || !deferredHandoffRef.current) return;
+    const pending = deferredHandoffRef.current;
+    deferredHandoffRef.current = null;
+    if (creatingImportRef.current || sessionRef.current !== null) {
+      setFailedHandoff(pending);
+      return;
+    }
+    void startHandoffRef.current(pending);
+  }, [busy, googleConflict]);
 
   // Several files: each one stays its own import; the queue only lives here in the client.
   const [csvDelimiter] = useCsvDelimiter();
