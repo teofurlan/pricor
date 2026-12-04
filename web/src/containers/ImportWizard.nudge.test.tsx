@@ -192,6 +192,54 @@ describe("gentle sign-in nudges (#52)", () => {
     expect(screen.queryByRole("complementary", { name: "Crear una cuenta" })).not.toBeInTheDocument();
   }, 30000);
 
+  it("does not consume the nudge if the user leaves the queue summary before a combined download finishes", async () => {
+    let resolveDownload!: (value: { blob: Blob; fileName: string }) => void;
+    const pendingDownload = new Promise<{ blob: Blob; fileName: string }>((resolve) => {
+      resolveDownload = resolve;
+    });
+    const api = fakeApi(HOSTED_CONFIG, {
+      createImport: vi
+        .fn()
+        .mockResolvedValueOnce(ready("s1"))
+        .mockResolvedValueOnce(ready("s2"))
+        .mockResolvedValueOnce(ready("s3")),
+      approve: vi
+        .fn()
+        .mockResolvedValueOnce(approvedOf("s1"))
+        .mockResolvedValueOnce(approvedOf("s2"))
+        .mockResolvedValueOnce(approvedOf("s3")),
+      downloadCombined: vi.fn().mockReturnValueOnce(pendingDownload),
+    });
+    mount(api, "es");
+    await screen.findByText("Tu trabajo vive en este navegador");
+
+    await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")]);
+    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revisar el siguiente archivo (2 de 2)" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ver el resumen" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Descargar archivo unificado" }));
+    await waitFor(() => expect(api.downloadCombined).toHaveBeenCalledTimes(1));
+
+    // User resets to Upload before the combined download finishes.
+    await userEvent.click(screen.getByRole("button", { name: "Cargar lista" }));
+    await screen.findByLabelText("Archivo de la lista de precios");
+
+    resolveDownload({ blob: new Blob(["x"]), fileName: "unificado.xlsx" });
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+
+    expect(localStorage.getItem(EXPORT_NUDGE_DISMISSED_KEY)).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Crear una cuenta" })).not.toBeInTheDocument();
+
+    // The next real export can still show the one-time nudge.
+    await approveSingleFile();
+    await userEvent.click(screen.getByRole("link", { name: "Productos (XLSX)" }));
+    expect(await screen.findByRole("complementary", { name: "Crear una cuenta" })).toHaveTextContent(
+      "Guardá a este proveedor para la próxima: creá tu cuenta",
+    );
+  }, 30000);
+
   it("shows no nudges at all to signed-in users", async () => {
     const api = fakeApi(HOSTED_CONFIG, {
       workspace: vi.fn().mockResolvedValue({

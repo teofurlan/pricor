@@ -171,10 +171,18 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }, [workspaceOn, workspaceApi, linkToken, continueWithWorkspace, claimThenContinue]);
   const dataReady = loaded && (!workspaceOn || workspaceSettled);
   const anonymousHosted = workspaceOn && dataReady && workspaceLink !== null && workspaceAccount === null;
+  const anonymousHostedRef = useRef(anonymousHosted);
+  anonymousHostedRef.current = anonymousHosted;
   const [exportNudgeVisible, setExportNudgeVisible] = useState(false);
   const exportNudgeConsumedRef = useRef(false);
-  const triggerExportNudge = () => {
-    if (!anonymousHosted || exportNudgeConsumedRef.current || isExportSignInNudgeDismissed()) return;
+  const exportNudgeScopeRef = useRef(0);
+  const hideExportNudge = () => {
+    exportNudgeScopeRef.current += 1;
+    setExportNudgeVisible(false);
+  };
+  const triggerExportNudge = (expectedScope?: number) => {
+    if (expectedScope !== undefined && exportNudgeScopeRef.current !== expectedScope) return;
+    if (!anonymousHostedRef.current || exportNudgeConsumedRef.current || isExportSignInNudgeDismissed()) return;
     exportNudgeConsumedRef.current = true;
     dismissExportSignInNudge();
     setExportNudgeVisible(true);
@@ -440,7 +448,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   /** Take a freshly created import as the one under review. */
   const open = (created: SessionState) => {
-    setExportNudgeVisible(false);
+    hideExportNudge();
     setAskedQuestions([]);
     setColumnsOpened(false);
     setAnswerSaved(false);
@@ -593,7 +601,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         setSession(null);
         setHeaderNeeded(false);
         setSample(null);
-        setExportNudgeVisible(false);
+        hideExportNudge();
         setQueueDone(true);
       } finally {
         creatingImportRef.current = false;
@@ -614,13 +622,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const downloadCombined = (format: "csv" | "xlsx", kind: ExportFile) =>
     run(async () => {
       if (!combinedApi || !queue) return;
+      const nudgeScope = exportNudgeScopeRef.current;
       const ids = queue.filter((item) => item.status === "approved" && item.sessionId).map((item) => item.sessionId as string);
       const { blob, fileName } = await (format === "csv" && csvDelimiter === "semicolon"
         ? combinedApi.downloadCombined(ids, format, kind, csvDelimiter)
         : combinedApi.downloadCombined(ids, format, kind));
       if (kind === "products") {
         track("downloaded");
-        triggerExportNudge();
+        triggerExportNudge(nudgeScope);
       }
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -750,7 +759,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }
 
   function performResetToUpload() {
-    setExportNudgeVisible(false);
+    hideExportNudge();
     setResetPrompt(false);
     setError(null);
     setFailedHandoff(null);
@@ -817,7 +826,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
   function navigate(target: ShellView) {
     if (target === "home" && api.activity) {
-      setExportNudgeVisible(false);
+      hideExportNudge();
       setError(null);
       setFailedHandoff(null);
       setResetPrompt(false);
