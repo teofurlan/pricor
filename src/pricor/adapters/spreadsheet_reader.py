@@ -155,10 +155,14 @@ class FileSpreadsheetReader:
         finally:
             book.release_resources()
 
-    def read_sheet(self, path: Path, sheet: str | None = None) -> Sheet:
+    def read_sheet(
+        self, path: Path, sheet: str | None = None, *, skip_price_list_check: bool = False
+    ) -> Sheet:
         kind = self._check(path)
         if kind == "pdf":
-            result = self._pdf_reader.read_sheet(path, sheet)
+            result = self._pdf_reader.read_sheet(
+                path, sheet, skip_price_list_check=skip_price_list_check
+            )
             if len(result.rows) > self.max_rows:
                 raise TooManyRowsError(f"the sheet has more than {self.max_rows} rows")
             return result

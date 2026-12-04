@@ -482,3 +482,47 @@ def test_approve_refuses_a_session_without_accepted_rows():
         use_case.approve(session.id)
 
     assert use_case.get(session.id).status is SessionStatus.READY_FOR_PREVIEW
+
+
+NOT_A_LIST = [
+    ("Persona", "Empresa", "Rol"),
+    ("Ana Perez", "Acme", "Developer"),
+    ("Luis Gomez", "Globex", "Designer"),
+    ("Marta Diaz", "Initech", "Manager"),
+]
+
+
+def test_a_sheet_without_prices_is_rejected_before_profiling(monkeypatch):
+    from pricor.application import import_first_time as module
+    from pricor.ports.spreadsheet import NotAPriceListError
+
+    def exploding_profile(rows):
+        raise AssertionError("profile_sheet must not run")
+
+    monkeypatch.setattr(module, "profile_sheet", exploding_profile)
+    use_case, repository = make(rows=NOT_A_LIST)
+
+    with pytest.raises(NotAPriceListError) as raised:
+        start(use_case)
+
+    assert raised.value.verdict == "not_price_list"
+    assert "no_prices" in raised.value.reasons
+
+
+def test_the_override_lets_a_non_price_list_continue_and_reaches_the_reader():
+    reader = FakeReader(NOT_A_LIST)
+    use_case, _ = make(reader=reader)
+
+    session = start(use_case, skip_price_list_check=True)
+
+    assert session.rows == tuple(tuple(row) for row in NOT_A_LIST)
+    assert reader.skip_flags == [True]
+
+
+def test_the_check_runs_with_the_override_off_by_default():
+    reader = FakeReader(ROWS)
+    use_case, _ = make(reader=reader)
+
+    start(use_case)
+
+    assert reader.skip_flags == [False]

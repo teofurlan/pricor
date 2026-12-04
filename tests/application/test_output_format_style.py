@@ -65,7 +65,7 @@ def test_csv_template_has_no_captured_style(db, tmp_path):
 
 def test_pdf_template_has_no_captured_style(db, tmp_path):
     class FakePdf:
-        def read_sheet(self, path, sheet=None):
+        def read_sheet(self, path, sheet=None, **_):
             return Sheet("pdf", (("SKU", "Price"), ("001", "12")))
 
     path = tmp_path / "t.pdf"

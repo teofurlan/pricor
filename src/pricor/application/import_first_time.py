@@ -38,6 +38,7 @@ from pricor.domain.fx import MANUAL, FxSnapshot, manual_snapshot
 from pricor.domain.fx import FxInvalidRateError
 from pricor.domain.plan import PlanValidationError
 from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_plan
+from pricor.domain.price_list_check import Verdict, assess_price_list
 from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet, section_categories
 from pricor.domain.roles import ColumnRole
 from pricor.ports.column_classifier import ColumnClassification
@@ -59,7 +60,7 @@ from pricor.ports.output_format import OutputFormatStore
 from pricor.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
 from pricor.ports.price_history import ImportedRecord
 from pricor.ports.question_model import Suggestion
-from pricor.ports.spreadsheet import SpreadsheetReader
+from pricor.ports.spreadsheet import NotAPriceListError, SpreadsheetReader
 
 __all__ = ["UNCALIBRATED_THRESHOLD", "ClassifierStage", "ImportFirstTime"]
 
@@ -140,16 +141,22 @@ class ImportFirstTime:
         force_first_import: bool = False,
         *,
         note: str | None = None,
+        skip_price_list_check: bool = False,
     ) -> ImportSession:
         """Open a session for a file.
 
         `note` is optional free text for this import only. It reaches the model as
         untrusted context and never sets an answer by itself.
 
+        `skip_price_list_check` lets the user continue with a file that does not look like a
+        price list (`NotAPriceListError` otherwise).
+
         `force_first_import` has no effect here: a first import is all this use case does.
         It exists so callers can use `ReuseSupplierPlan` in its place.
         """
-        session = self._new_session(file_path, supplier_name, sheet, language, note)
+        session = self._new_session(
+            file_path, supplier_name, sheet, language, note, skip_price_list_check
+        )
         self._begin(session)
         return session
 
@@ -160,11 +167,20 @@ class ImportFirstTime:
         sheet: str | None,
         language: str,
         note: str | None = None,
+        skip_price_list_check: bool = False,
     ) -> ImportSession:
         if not supplier_name.strip():
             raise InvalidInputError("the supplier name is required")
         path = Path(file_path)
-        data = self._reader.read_sheet(path, sheet)
+        data = self._reader.read_sheet(
+            path, sheet, skip_price_list_check=skip_price_list_check
+        )
+        # Vision output is already paid for and model-structured, so only table and spreadsheet
+        # rows are checked; the PDF text gate before vision stays in the reader.
+        if not skip_price_list_check and data.extraction != "pdf_vision":
+            assessment = assess_price_list(data.rows)
+            if assessment.verdict != Verdict.PRICE_LIST:
+                raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
         profile = profile_sheet(data.rows)
         source_notices = (
             (

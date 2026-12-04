@@ -5,6 +5,7 @@ from pricor.ports.chat_client import ChatReply
 from pricor.ports.model_errors import ModelTimeoutError, ModelUnavailableError
 from pricor.ports.spreadsheet import (
     FileTooLargeError,
+    NotAPriceListError,
     SheetNotFoundError,
     SpreadsheetError,
     TooManyRowsError,
@@ -387,3 +388,86 @@ def test_borderless_two_column_pdf_splits_past_section_gutter(tmp_path):
     assert sheet.extraction == "pdf_table"
     assert sheet.rows[0] == ("DETALLE", "PRECIO")
     assert ("DETALLE PRODUCTO 0", "200.50") in sheet.rows
+
+
+CV_LINES = [
+    "Curriculum Vitae",
+    "Experience in backend development and cloud infrastructure",
+    "Studied computer science at a public university",
+    "Speaks English and Spanish fluently",
+]
+
+
+def test_a_text_only_pdf_is_rejected_before_the_vision_call(tmp_path):
+    path = write_pdf(tmp_path, [CV_LINES])
+    vision = FakeVisionClient(error=AssertionError("vision must not be called"))
+
+    with pytest.raises(NotAPriceListError) as raised:
+        PdfPriceListReader(vision_client=vision).read_sheet(path)
+
+    assert raised.value.verdict == "not_price_list"
+    assert "no_prices" in raised.value.reasons
+    assert vision.calls == []
+
+
+def test_a_text_only_pdf_goes_to_vision_when_the_check_is_skipped(tmp_path):
+    path = write_pdf(tmp_path, [CV_LINES])
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["001", "10,00"]]}]
+    )
+
+    sheet = PdfPriceListReader(vision_client=vision).read_sheet(path, skip_price_list_check=True)
+
+    assert sheet.extraction == "pdf_vision"
+    assert len(vision.calls) == 1
+
+
+def test_a_scanned_pdf_without_digital_text_still_goes_to_vision(tmp_path):
+    path = write_pdf(tmp_path, [[]])
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["001", "10,00"]]}]
+    )
+
+    sheet = PdfPriceListReader(vision_client=vision).read_sheet(path)
+
+    assert sheet.extraction == "pdf_vision"
+    assert len(vision.calls) == 1
+
+
+def test_the_text_gate_accepts_the_borderless_price_list_fixture(tmp_path):
+    path = write_pdf(
+        tmp_path,
+        [["Codigo Descripcion Precio", "A001 Aceite 1520,50", "A002 Arroz 1100,00", "A003 Fideos 890,00"]],
+    )
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["A001", "1520,50"]]}]
+    )
+
+    sheet = PdfPriceListReader(vision_client=vision).read_sheet(path)
+
+    assert sheet.extraction == "pdf_vision"
+
+
+def test_a_failing_text_probe_still_reaches_vision(tmp_path, monkeypatch):
+    path = write_pdf(tmp_path, [CV_LINES])
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["001", "10,00"]]}]
+    )
+    reader = PdfPriceListReader(vision_client=vision)
+
+    def broken(_path):
+        raise RuntimeError("probe failed")
+
+    monkeypatch.setattr(reader, "_first_pages_text", broken)
+
+    sheet = reader.read_sheet(path)
+
+    assert sheet.extraction == "pdf_vision"
+    assert len(vision.calls) == 1
+
+
+def test_a_text_only_pdf_without_a_vision_client_reports_the_missing_model(tmp_path):
+    path = write_pdf(tmp_path, [CV_LINES])
+
+    with pytest.raises(SpreadsheetError, match="no vision model"):
+        PdfPriceListReader().read_sheet(path)

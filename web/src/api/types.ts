@@ -416,6 +416,14 @@ export interface CreateImportInput {
   forceFirstImport?: boolean;
   /** Context for the model about this file only; sent when it is not blank. */
   note?: string;
+  /** Skip the "does this look like a price list" check after the user confirmed it is one. */
+  continueAnyway?: boolean;
+}
+
+/** What the server detected when it stopped a file that does not look like a price list. */
+export interface NotAPriceListDetails {
+  verdict?: "unsure" | "not_price_list";
+  reasons?: string[];
 }
 
 export interface ReportChange {

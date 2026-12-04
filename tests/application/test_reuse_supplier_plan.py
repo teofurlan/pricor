@@ -371,3 +371,28 @@ def test_the_supplier_is_matched_ignoring_case_and_spacing(harness):
     session = harness.use_case.start("lista.xlsx", "  FERRETERIA   ejemplo ")
 
     assert session.mode == "reuse"
+
+
+# -- files that are not price lists --
+
+NOT_A_LIST = [
+    ["Persona", "Empresa", "Rol"],
+    ["Ana Perez", "Acme", "Developer"],
+    ["Luis Gomez", "Globex", "Designer"],
+    ["Marta Diaz", "Initech", "Manager"],
+]
+
+
+def test_a_file_that_is_not_a_price_list_is_rejected_even_for_a_known_supplier(harness):
+    from pricor.ports.spreadsheet import NotAPriceListError
+
+    harness.first_import()
+
+    with pytest.raises(NotAPriceListError):
+        harness.start(NOT_A_LIST)
+
+
+def test_the_override_reaches_the_reader_when_reusing_a_plan(harness):
+    harness.start(NOT_A_LIST, skip_price_list_check=True)
+
+    assert harness.reader.skip_flags == [True]

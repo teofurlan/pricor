@@ -12,12 +12,14 @@ class FakeReader:
         self.rows = tuple(tuple(row) for row in rows)
         self.name = name
         self.calls = []
+        self.skip_flags = []
 
     def sheet_names(self, path: Path):
         return [self.name]
 
-    def read_sheet(self, path: Path, sheet=None):
+    def read_sheet(self, path: Path, sheet=None, *, skip_price_list_check=False):
         self.calls.append((path, sheet))
+        self.skip_flags.append(skip_price_list_check)
         return Sheet(self.name, self.rows)
 
 

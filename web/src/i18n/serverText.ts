@@ -117,8 +117,46 @@ const SPANISH_ERRORS: Record<string, string> = {
   internal_error: "Algo falló dentro de Pricor. Intente de nuevo.",
 };
 
+const SPANISH_NOT_FOUND: Record<string, string> = {
+  no_prices: "precios",
+  no_codes: "códigos",
+};
+const ENGLISH_NOT_FOUND: Record<string, string> = {
+  no_prices: "prices",
+  no_codes: "codes",
+};
+
+/** The two parts of the "this is not a price list" message: a headline and what was detected (null when nothing is known). */
+export function describeNotAPriceList(
+  details: { verdict?: string; reasons?: string[] } | undefined,
+  language: Language,
+): { headline: string; detected: string | null } {
+  const reasons = details?.reasons ?? [];
+  const spanish = language === "es";
+  const missing = reasons.flatMap((reason) => ((spanish ? SPANISH_NOT_FOUND : ENGLISH_NOT_FOUND)[reason] ?? []));
+  const sentences: string[] = [];
+  if (missing.length > 0) {
+    sentences.push(spanish ? `No encontramos ${missing.join(" ni ")}.` : `We found no ${missing.join(" and no ")}.`);
+  }
+  if (reasons.includes("mostly_text")) sentences.push(spanish ? "Casi todo el contenido es texto." : "Almost all of the content is text.");
+  if (reasons.includes("few_rows")) sentences.push(spanish ? "Tiene muy pocas filas." : "It has very few rows.");
+  const unsure = details?.verdict === "unsure";
+  const headline = spanish
+    ? unsure
+      ? "No estamos seguros de que este archivo sea una lista de precios. Pricor solo puede trabajar con listas de productos y precios."
+      : "Este archivo no parece una lista de precios (por ejemplo, una presentación o un documento de texto). Pricor solo puede trabajar con listas de productos y precios."
+    : unsure
+      ? "We are not sure this file is a price list. Pricor can only work with lists of products and prices."
+      : "This file does not look like a price list (for example, a presentation or a text document). Pricor can only work with lists of products and prices.";
+  return { headline, detected: sentences.length > 0 ? sentences.join(" ") : null };
+}
+
 /** A failed call for an error banner: the server's message in English, a Spanish sentence in Spanish. */
-export function describeError(error: { code: string; message: string }, language: Language): string {
+export function describeError(error: { code: string; message: string; details?: { verdict?: string; reasons?: string[] } }, language: Language): string {
+  if (error.code === "not_a_price_list") {
+    const { headline, detected } = describeNotAPriceList(error.details, language);
+    return detected ? `${headline} ${detected}` : headline;
+  }
   if (language !== "es") return error.message;
   if (error.message.startsWith("these files were approved with different output formats")) {
     return "Estos archivos se aprobaron con formatos de salida distintos. Descárguelos por separado o vuelva a aprobarlos con el mismo formato.";

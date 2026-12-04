@@ -28,7 +28,9 @@ class PdfTableReader:
     def sheet_names(self, path: Path) -> list[str]:
         return [path.stem]
 
-    def read_sheet(self, path: Path, sheet: str | None = None) -> Sheet:
+    def read_sheet(
+        self, path: Path, sheet: str | None = None, *, skip_price_list_check: bool = False
+    ) -> Sheet:
         try:
             with pdfplumber.open(path, pages=range(1, MAX_PAGES + 1)) as pdf:
                 for page in pdf.pages:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, localizeNotice, localizeServerText } from "./serverText";
+import { describeError, describeNotAPriceList, localizeNotice, localizeServerText } from "./serverText";
 
 describe("localizeServerText", () => {
   it.each([
@@ -144,5 +144,28 @@ describe("PDF error translations", () => {
     ],
   ])("translates %s (%s) in Spanish", (code, message, expected) => {
     expect(describeError({ code, message }, "es")).toBe(expected);
+  });
+});
+
+describe("not_a_price_list", () => {
+  const message = "the file does not look like a price list";
+  const error = (details: { verdict?: string; reasons?: string[] }) => ({ code: "not_a_price_list", message, details });
+
+  it("says what was detected, joined into short sentences", () => {
+    expect(describeError(error({ verdict: "not_price_list", reasons: ["no_prices", "no_codes", "mostly_text", "few_rows"] }), "es")).toBe(
+      "Este archivo no parece una lista de precios (por ejemplo, una presentación o un documento de texto). Pricor solo puede trabajar con listas de productos y precios. No encontramos precios ni códigos. Casi todo el contenido es texto. Tiene muy pocas filas.",
+    );
+  });
+
+  it("softens the headline when the server is unsure", () => {
+    const { headline, detected } = describeNotAPriceList({ verdict: "unsure", reasons: ["no_codes"] }, "es");
+    expect(headline).toMatch(/^No estamos seguros de que este archivo sea una lista de precios/);
+    expect(detected).toBe("No encontramos códigos.");
+  });
+
+  it("works without details, in both languages", () => {
+    expect(describeNotAPriceList(undefined, "es").detected).toBeNull();
+    expect(describeError({ code: "not_a_price_list", message }, "en")).toMatch(/^This file does not look like a price list/);
+    expect(describeNotAPriceList({ verdict: "not_price_list", reasons: ["no_prices", "no_codes"] }, "en").detected).toBe("We found no prices and no codes.");
   });
 });
