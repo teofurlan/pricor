@@ -319,3 +319,22 @@ describe("ImportWizard hand-off with a non-price-list file", () => {
     expect(await screen.findByRole("button", { name: "Try again with the same list" })).toBeInTheDocument();
   });
 });
+
+describe("ImportWizard hand-off retry after another upload", () => {
+  it("drops the hand-off retry when the user uploads a different file", async () => {
+    taken.queue = [{ file: new File(["a,b"], "lista.csv"), supplierName: "Acme", createdAt: Date.now() }];
+    const createImport = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(422, "not_a_price_list", "not a price list", { verdict: "not_price_list", reasons: ["no_prices"] }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(api({ createImport: createImport as ApiClient["createImport"] }));
+
+    expect(await screen.findByRole("button", { name: "Try again with the same list" })).toBeInTheDocument();
+
+    await userEvent.upload(screen.getByLabelText(/price list file/i), new File(["c,d"], "otra.csv"));
+    await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again with the same list" })).toBeNull());
+  });
+});
