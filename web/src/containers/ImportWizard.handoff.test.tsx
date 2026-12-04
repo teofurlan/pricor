@@ -239,6 +239,7 @@ describe("ImportWizard hand-off", () => {
 
     expect(createImport).toHaveBeenCalledTimes(1);
     expect(taken.saved).toEqual([lateHandoff]);
+    expect(window.location.search).toContain("handoff");
 
     resolveManual(session({ status: "questions_pending" }));
     expect(await screen.findByText("Ferreteria Ejemplo")).toBeInTheDocument();

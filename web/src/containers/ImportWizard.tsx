@@ -114,7 +114,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [switchPrompt, setSwitchPrompt] = useState(false);
   const [googleConflict, setGoogleConflict] = useState<{ credential: string; email: string } | null>(null);
   const googleConflictRef = useRef(googleConflict);
-  googleConflictRef.current = googleConflict;
+  const updateGoogleConflict = useCallback((next: { credential: string; email: string } | null) => {
+    googleConflictRef.current = next;
+    setGoogleConflict(next);
+  }, []);
   const [googlePasswordEmail, setGooglePasswordEmail] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState(false);
   const [resetPrompt, setResetPrompt] = useState(false);
@@ -458,12 +461,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const handoffTried = useRef(false);
   const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
   startHandoffRef.current = async (handoff) => {
-    if (creatingImportRef.current) {
+    if (creatingImportRef.current || sessionRef.current !== null) {
       void saveHandoff(handoff).catch(() => undefined);
       return;
     }
     creatingImportRef.current = true;
+    clearHandoffParam();
     setFailedHandoff(null);
+    resetQueue();
     setView("upload");
     // The reading state shows in the dropzone from the first moment, sample download included.
     setHandoffReading({ fileName: handoff.file?.name ?? "", supplierName: handoff.supplierName });
@@ -498,9 +503,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     if (!expectsHandoff || !dataReady || handoffTried.current) return;
     handoffTried.current = true;
     void takeHandoff().then((handoff) => {
-      clearHandoffParam();
-      if (!handoff) return;
+      if (!handoff) {
+        clearHandoffParam();
+        return;
+      }
       // Never start a second import over one the user already submitted or is reviewing.
+      // Keep `?handoff` intact when restoring so a reload can still recover if the manual import fails.
       if (!mountedRef.current || creatingImportRef.current || sessionRef.current !== null) {
         void saveHandoff(handoff).catch(() => undefined);
         return;
@@ -749,15 +757,15 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     try {
       const reply = await workspaceApi.googleSignIn(credential, resolution);
       if (reply.status === "password_required") {
-        setGoogleConflict(null);
+        updateGoogleConflict(null);
         setGooglePasswordEmail(reply.account?.email ?? "");
         return;
       }
       if (reply.status === "conflict") {
-        setGoogleConflict({ credential, email: reply.account?.email ?? "" });
+        updateGoogleConflict({ credential, email: reply.account?.email ?? "" });
         return;
       }
-      setGoogleConflict(null);
+      updateGoogleConflict(null);
       if (reply.link) setWorkspaceLink(reply.link);
       setWorkspaceAccount(reply.account ?? null);
       if (reply.status === "switched") {
@@ -1067,7 +1075,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               className="workspace-switch"
               role="alertdialog"
               aria-labelledby="workspace-google-conflict-body"
-              onKeyDown={(event) => { if (event.key === "Escape") setGoogleConflict(null); }}
+              onKeyDown={(event) => { if (event.key === "Escape") updateGoogleConflict(null); }}
             >
               <p id="workspace-google-conflict-body">
                 {t("workspace.google.conflict.body", { email: googleConflict.email })}
@@ -1090,7 +1098,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 <Button
                   variant="quiet"
                   disabled={busy}
-                  onClick={() => setGoogleConflict(null)}
+                  onClick={() => updateGoogleConflict(null)}
                 >
                   {t("workspace.google.conflict.cancel")}
                 </Button>

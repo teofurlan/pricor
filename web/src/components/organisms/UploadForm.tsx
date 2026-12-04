@@ -159,7 +159,7 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
         <label className="field__label" htmlFor={fileId}>
           {t("upload.file")}
         </label>
-        {chosen.length === 0 && reading ? (
+        {reading ? (
           <div className="dropzone dropzone--reading" aria-busy="true">
             <div className="dropzone__reading">
               <div className="dropzone__reading-file">
