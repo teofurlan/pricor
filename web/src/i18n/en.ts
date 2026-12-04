@@ -736,6 +736,13 @@ export const en = {
   "auth.error.emailDeliveryFailed": "Could not send the email right now. Try again in a few minutes.",
   "auth.error.googleFailed": "Could not verify your Google account. Try again.",
   "auth.error.generic": "Could not complete the request. Check your connection and try again.",
+
+  "nudge.signIn": "Sign in",
+  "nudge.anonymousLine": "Your work lives in this browser",
+  "nudge.export.label": "Create an account",
+  "nudge.export.prefix": "Save this supplier for next time:",
+  "nudge.export.cta": "create your account",
+  "nudge.dismiss": "Dismiss notice",
 } satisfies Record<string, string>;
 
 export type TextKey = keyof typeof en;

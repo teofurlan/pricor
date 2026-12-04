@@ -10,6 +10,7 @@ import { DownloadList } from "../components/molecules/DownloadList";
 import { NoticeList } from "../components/molecules/NoticeList";
 import { type SampleData } from "../components/molecules/SamplePreview";
 import { SaveNoteOffer } from "../components/molecules/RememberSuggestion";
+import { SignInNudge } from "../components/molecules/SignInNudge";
 import { SheetPreview } from "../components/organisms/ApprovePanel";
 import { ColumnsTable } from "../components/organisms/ColumnsTable";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
@@ -30,6 +31,7 @@ import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
 import { captureGroup, storedGroup } from "../lib/group";
 import { clearHandoffParam, handoffExpected, saveHandoff, takeHandoff, type Handoff } from "../lib/handoff";
+import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "../lib/signInNudge";
 import { formatDate } from "../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalText";
 import { describeError, formatTypedValue } from "../i18n/serverText";
@@ -168,6 +170,28 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       .catch(() => claimThenContinue());
   }, [workspaceOn, workspaceApi, linkToken, continueWithWorkspace, claimThenContinue]);
   const dataReady = loaded && (!workspaceOn || workspaceSettled);
+  const anonymousHosted = workspaceOn && dataReady && workspaceLink !== null && workspaceAccount === null;
+  const anonymousHostedRef = useRef(anonymousHosted);
+  anonymousHostedRef.current = anonymousHosted;
+  const [exportNudgeVisible, setExportNudgeVisible] = useState(false);
+  const exportNudgeConsumedRef = useRef(false);
+  const exportNudgeScopeRef = useRef(0);
+  const hideExportNudge = () => {
+    exportNudgeScopeRef.current += 1;
+    setExportNudgeVisible(false);
+  };
+  const triggerExportNudge = (expectedScope?: number) => {
+    if (expectedScope !== undefined && exportNudgeScopeRef.current !== expectedScope) return;
+    if (!anonymousHostedRef.current || exportNudgeConsumedRef.current || isExportSignInNudgeDismissed()) return;
+    exportNudgeConsumedRef.current = true;
+    dismissExportSignInNudge();
+    setExportNudgeVisible(true);
+  };
+  const dismissExportNudge = () => {
+    exportNudgeConsumedRef.current = true;
+    dismissExportSignInNudge();
+    setExportNudgeVisible(false);
+  };
   const [session, setSession] = useState<SessionState | null>(null);
   const [step, setStep] = useState<StepId>("upload");
   const stepRef = useRef<StepId>(step);
@@ -424,6 +448,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   /** Take a freshly created import as the one under review. */
   const open = (created: SessionState) => {
+    hideExportNudge();
     setAskedQuestions([]);
     setColumnsOpened(false);
     setAnswerSaved(false);
@@ -576,6 +601,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         setSession(null);
         setHeaderNeeded(false);
         setSample(null);
+        hideExportNudge();
         setQueueDone(true);
       } finally {
         creatingImportRef.current = false;
@@ -596,11 +622,15 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const downloadCombined = (format: "csv" | "xlsx", kind: ExportFile) =>
     run(async () => {
       if (!combinedApi || !queue) return;
+      const nudgeScope = exportNudgeScopeRef.current;
       const ids = queue.filter((item) => item.status === "approved" && item.sessionId).map((item) => item.sessionId as string);
       const { blob, fileName } = await (format === "csv" && csvDelimiter === "semicolon"
         ? combinedApi.downloadCombined(ids, format, kind, csvDelimiter)
         : combinedApi.downloadCombined(ids, format, kind));
-      if (kind === "products") track("downloaded");
+      if (kind === "products") {
+        track("downloaded");
+        triggerExportNudge(nudgeScope);
+      }
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -729,6 +759,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }
 
   function performResetToUpload() {
+    hideExportNudge();
     setResetPrompt(false);
     setError(null);
     setFailedHandoff(null);
@@ -795,6 +826,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
   function navigate(target: ShellView) {
     if (target === "home" && api.activity) {
+      hideExportNudge();
       setError(null);
       setFailedHandoff(null);
       setResetPrompt(false);
@@ -946,7 +978,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     // A click on a products download link (single file) counts as a download; the link itself is untouched.
     <div className={`shell${sidebarCollapsed ? " shell--collapsed" : ""}`} onClick={(event) => {
       const link = (event.target as HTMLElement).closest?.("a[href]");
-      if (link && PRODUCTS_DOWNLOAD.test(link.getAttribute("href") ?? "")) track("downloaded");
+      if (link && PRODUCTS_DOWNLOAD.test(link.getAttribute("href") ?? "")) {
+        track("downloaded");
+        triggerExportNudge();
+      }
     }}>
       <Sidebar
         view={view}
@@ -957,6 +992,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         notesCount={memories.length}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
+        hosted={workspaceOn}
       />
       {formatApi && dataReady && (
         <SideDrawer
@@ -977,17 +1013,22 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           onMemoriesChange={setMemories}
         />
       )}
-      {view === "home" ? (
-        <div className="main">
+      <div className="main">
+        {anonymousHosted && (
+          <header className="app-topbar">
+            <p className="app-topbar__note">{t("nudge.anonymousLine")}</p>
+            <a className="app-topbar__signin" href="/ingresar">{t("nudge.signIn")}</a>
+          </header>
+        )}
+        {view === "home" ? (
           <HomeContainer
             api={api}
             onUpload={() => navigate("upload")}
             onOpenFormat={formatApi ? openFormatDrawer : undefined}
             formatHint={sidebarFormatHint}
           />
-        </div>
-      ) : (
-      <div className="main">
+        ) : (
+        <>
         <div className="rail">
           {queue && <UploadQueueTray items={queue} />}
           <Stepper steps={steps} onSelect={select} />
@@ -1116,12 +1157,15 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             />
           )}
           {queueDone && queue && (
-            <QueueSummary
-              items={queue}
-              busy={busy}
-              onDownload={combinedApi ? downloadCombined : undefined}
-              onRestart={() => select("upload")}
-            />
+            <>
+              <QueueSummary
+                items={queue}
+                busy={busy}
+                onDownload={combinedApi ? downloadCombined : undefined}
+                onRestart={() => select("upload")}
+              />
+              {anonymousHosted && exportNudgeVisible && <SignInNudge onDismiss={dismissExportNudge} />}
+            </>
           )}
           {step === "upload" && !queueDone && (
             <div className="upload-step">
@@ -1277,6 +1321,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 <section className="remito__done" aria-label={t("remito.downloads")}>
                   <DownloadList links={links(session.id)} />
                   {memoryApi && session.note?.trim() && <SaveNoteOffer key={session.id} supplier={session.supplier_name} onSave={saveNote} />}
+                  {anonymousHosted && exportNudgeVisible && <SignInNudge embedded onDismiss={dismissExportNudge} />}
                   <div className="actions">
                     {queue &&
                       (queue.some((item) => item.status === "pending") ? (
@@ -1334,8 +1379,9 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             </div>
           )}
         </main>
+        </>
+        )}
       </div>
-      )}
     </div>
   );
 }
