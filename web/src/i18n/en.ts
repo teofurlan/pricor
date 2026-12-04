@@ -220,6 +220,7 @@ export const en = {
   "upload.sheetsFailed": "Could not read this file: {reason}",
   "upload.language": "Language of the questions",
   "upload.reading": "Reading the file…",
+  "upload.handoffRetry": "Try again with the same list",
   "upload.start": "Start import",
   "upload.samples": "Don't have a list at hand? Try an example",
   "upload.samplesHint": "Made-up data from a fictional distributor. Choosing one fills in the supplier and the file.",
