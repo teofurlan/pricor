@@ -9,7 +9,8 @@ unsettled after the last stage get no role: the user decides.
 import inspect
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
@@ -88,6 +89,16 @@ class _Outcome:
 
     proposals: tuple[StageProposal, ...]
     settled: StageProposal | None = None
+
+
+@contextmanager
+def _log_stage_seconds(stage: Stage) -> Iterator[None]:
+    """Log how long a stage took, also when it fails (the log line precedes any failure handling)."""
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
 
 
 def _skipped_notice(stage: Stage, reason: str) -> Notice:
@@ -273,16 +284,14 @@ def run_cascade(
             continue
         subset = replace(profile, columns=tuple(remaining))
         evaluate = _agreement_outcomes if isinstance(stage, AgreementStage) else _classifier_outcomes
-        started = time.perf_counter()
         try:
-            outcomes = evaluate(stage, subset, language)
+            with _log_stage_seconds(stage):
+                outcomes = evaluate(stage, subset, language)
         except ModelNotInstalledError as error:
-            logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
             logger.warning("cascade stage %s skipped (%s): %s", stage.name, type(error).__name__, error)
             notices.append(_skipped_notice(stage, str(error)))
             continue
         except ModelError as error:
-            logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
             # The notice reaches the user; without this line a failed model call leaves no trace in the server logs.
             logger.warning("cascade stage %s failed (%s): %s", stage.name, type(error).__name__, error)
             notices.append(
@@ -295,7 +304,6 @@ def run_cascade(
             )
             unreachable = isinstance(error, ModelUnavailableError | ModelTimeoutError)
             break
-        logger.info("cascade stage %s: %.2fs", stage.name, time.perf_counter() - started)
         remaining_by_index = {column.index: column for column in remaining}
         outcomes = _reject_numeric_currency(outcomes, remaining_by_index)
         has_cost = any(decision.role is ColumnRole.COST_PRICE for decision in decisions.values()) or any(
@@ -311,9 +319,17 @@ def run_cascade(
         outcomes = _suppress_retail_price(outcomes, promote_to_cost=(not has_cost and has_product_col))
         for role in _UNIQUE_ROLES:
             role_settled = any(decision.role is role for decision in decisions.values())
+            previous_winner = contested[role]
             outcomes, contested[role] = _one_unique_role_suggestion(
-                outcomes, remaining_by_index, role, role_settled, contested[role]
+                outcomes, remaining_by_index, role, role_settled, previous_winner
             )
+            winner = contested[role]
+            if winner is not None and winner != previous_winner:
+                # A new winner: suggestions for this role kept from earlier stages on any other
+                # column (an earlier winner, or a lone candidate that opened no contest) must go.
+                for index, items in proposals.items():
+                    if index != winner:
+                        proposals[index] = [item for item in items if item.role is not role]
         undecided = []
         for column in remaining:
             outcome = outcomes.get(column.index)

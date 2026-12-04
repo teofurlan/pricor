@@ -1,4 +1,5 @@
 import logging
+import threading
 
 import pytest
 
@@ -6,6 +7,7 @@ from pricor.adapters.laya_classifier import LayaColumnClassifier
 from pricor.application.cascade import AgreementStage, ClassifierStage, Member
 from pricor.entrypoints.wiring import (
     configure_logging,
+    build_stages,
     dependencies_from_env,
     preload_from_env,
     preload_warm_up,
@@ -55,6 +57,32 @@ def test_the_environment_flag_enables_the_warm_up_only_when_laya_can_run(tmp_pat
 
     assert dependencies_from_env(base).warm_up is None
     assert dependencies_from_env({**base, "PRICOR_PRELOAD_MODELS": "1"}).warm_up is None  # model missing
+
+
+def test_the_flag_with_an_available_laya_model_yields_a_warm_up_that_loads_it(tmp_path, monkeypatch):
+    loaded = threading.Event()
+    loads = []
+
+    def fake_load(model_path, device="auto"):
+        loads.append(model_path)
+        loaded.set()
+        return object()
+
+    monkeypatch.setattr("pricor.adapters.laya_classifier.load_laya_agent", fake_load)
+    env = {"PRICOR_DB": str(tmp_path / "p.db"), "PRICOR_LAYA_MODEL": str(tmp_path / "model")}
+    stages = build_stages(env, client=object(), laya_unavailable_reason=lambda path: None)
+
+    assert preload_from_env({**env, "PRICOR_PRELOAD_MODELS": "1"}) is True
+    warm_up = preload_warm_up(stages)
+    assert warm_up is not None
+    assert loads == []
+
+    background = threading.Thread(target=warm_up)
+    background.start()
+    background.join(5)
+
+    assert loaded.is_set()
+    assert loads == [tmp_path / "model"]
 
 
 def test_pricor_info_logs_reach_the_console_once_configured():

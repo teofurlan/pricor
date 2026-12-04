@@ -205,24 +205,32 @@ def test_importing_the_adapter_does_not_import_laya_or_torch():
 
 
 def test_a_classification_during_the_warm_up_waits_for_it_instead_of_loading_again():
-    loading = threading.Event()
+    first_loading = threading.Event()
+    second_loading = threading.Event()
     release = threading.Event()
     loads = []
 
-    def slow_loader():
+    def blocking_loader():
         loads.append(1)
-        loading.set()
+        if len(loads) == 1:
+            first_loading.set()
+        else:
+            second_loading.set()
         release.wait(5)
         return FakeAgent([])
 
-    laya = LayaColumnClassifier(loader=slow_loader)
+    laya = LayaColumnClassifier(loader=blocking_loader)
     warm_up = threading.Thread(target=laya.warm_up)
     warm_up.start()
-    loading.wait(5)
+    assert first_loading.wait(5)  # the first caller is now inside the load, blocked on `release`
     second = threading.Thread(target=laya.warm_up)
     second.start()
+    # Without the lock the second caller enters the loader at once; with it, it waits. Either way
+    # the first load is still blocked here, so the second caller cannot have finished early.
+    second_started_a_load = second_loading.wait(0.3)
     release.set()
     warm_up.join(5)
     second.join(5)
 
+    assert not second_started_a_load
     assert loads == [1]
