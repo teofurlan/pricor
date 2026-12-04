@@ -303,3 +303,28 @@ def test_borderless_pdf_omits_two_column_section_rows_and_carries_category(tmp_p
     recomputed = _session_result(stored)
     assert [item.record.category for item in recomputed.accepted] == ["01 - AUTOMOVIL", "02 - HOGAR"]
 
+
+
+def test_vision_extracted_rows_are_not_rejected_by_the_row_check(tmp_path):
+    pdf = tmp_path / "escaneado.pdf"
+    pdf.write_bytes(pdf_bytes([["Codigo  Detalle  Precio"]]))
+    vision = FakeVisionClient(
+        [
+            {
+                "columns": ["Codigo", "Descripcion", "Observaciones"],
+                "rows": [
+                    ["tornillo", "Tornillo 8x1", "consultar"],
+                    ["tuerca", "Tuerca M8", "consultar"],
+                    ["arandela", "Arandela 8", "consultar"],
+                ],
+            }
+        ]
+    )
+    reader = FileSpreadsheetReader(
+        pdf_reader=PdfPriceListReader(vision_client=vision, page_renderer=lambda *_: [b"png"])
+    )
+    use_case = ImportFirstTime(reader, InMemoryImportSessionRepository(), [])
+
+    session = use_case.start(pdf, "Proveedor PDF")
+
+    assert [n.code for n in session.notices] == ["pdf_vision_extracted"]

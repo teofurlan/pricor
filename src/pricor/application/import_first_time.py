@@ -175,7 +175,9 @@ class ImportFirstTime:
         data = self._reader.read_sheet(
             path, sheet, skip_price_list_check=skip_price_list_check
         )
-        if not skip_price_list_check:
+        # Vision output is already paid for and model-structured, so only table and spreadsheet
+        # rows are checked; the PDF text gate before vision stays in the reader.
+        if not skip_price_list_check and data.extraction != "pdf_vision":
             assessment = assess_price_list(data.rows)
             if assessment.verdict != Verdict.PRICE_LIST:
                 raise NotAPriceListError(assessment.verdict.value, assessment.reasons)

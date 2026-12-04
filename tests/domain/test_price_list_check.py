@@ -51,6 +51,29 @@ def test_a_tiny_list_with_a_price_header_is_still_a_price_list():
     assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
 
 
+def test_a_numeric_code_column_is_not_price_evidence():
+    rows = [("Codigo", "Descripcion"), ("1001", "Tornillo"), ("1002", "Tuerca")]
+    assert assess_price_list(rows).verdict != Verdict.PRICE_LIST
+
+
+def test_a_numeric_code_column_next_to_an_amount_column_is_a_price_list():
+    rows = [
+        ("Codigo", "Descripcion", "Importe"),
+        ("1001", "Tornillo", D("120.50")),
+        ("1002", "Tuerca", D("80")),
+    ]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
+def test_a_numeric_code_column_next_to_an_unlabelled_amount_column_is_a_price_list():
+    rows = [
+        ("Codigo", "Descripcion", ""),
+        ("1001", "Tornillo", D("120.50")),
+        ("1002", "Tuerca", D("80")),
+    ]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
 def test_no_rows_is_not_a_price_list():
     assessment = assess_price_list([(None, None), ()])
     assert assessment.verdict == Verdict.NOT_PRICE_LIST

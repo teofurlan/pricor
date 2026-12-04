@@ -129,22 +129,40 @@ def _is_code_like(value: Any) -> bool:
 
 def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
     """Judge rows read from a spreadsheet or a PDF table."""
-    filled = [[cell for cell in row if not is_blank(cell)] for row in rows]
-    filled = [cells for cells in filled if cells]
-    table_rows = [cells for cells in filled if len(cells) >= 2]
+    # Keep column positions: a numeric code column must not count as price evidence.
+    positioned = [
+        [(index, cell) for index, cell in enumerate(row) if not is_blank(cell)] for row in rows
+    ]
+    positioned = [cells for cells in positioned if cells]
 
     price_header = code_header = False
-    for cells in filled[:_HEADER_SCAN_ROWS]:
-        for cell in cells:
+    price_columns: set[int] = set()
+    label_columns: set[int] = set()
+    for cells in positioned[:_HEADER_SCAN_ROWS]:
+        for index, cell in cells:
             if isinstance(cell, str):
                 price, code, description = _header_hits(cell)
                 price_header = price_header or price
                 code_header = code_header or code or description
+                if price:
+                    price_columns.add(index)
+                elif code or description:
+                    label_columns.add(index)
+    # Columns headed as a code or description (and never as a price) are not price evidence.
+    excluded = label_columns - price_columns
 
-    priced_rows = sum(any(_is_price_like(cell) for cell in cells) for cells in table_rows)
-    coded_rows = sum(any(_is_code_like(cell) for cell in cells) for cells in table_rows)
+    filled = [[cell for _, cell in cells] for cells in positioned]
+    table_rows = [cells for cells in positioned if len(cells) >= 2]
+
+    priced_rows = sum(
+        any(index not in excluded and _is_price_like(cell) for index, cell in cells)
+        for cells in table_rows
+    )
+    coded_rows = sum(any(_is_code_like(cell) for _, cell in cells) for cells in table_rows)
     all_cells = [cell for cells in filled for cell in cells]
-    numeric_cells = sum(_is_numeric(cell) for cell in all_cells)
+    numeric_cells = sum(
+        index not in excluded and _is_numeric(cell) for cells in positioned for index, cell in cells
+    )
 
     table_count = len(table_rows)
     priced_share = priced_rows / table_count if table_count else 0.0
