@@ -39,7 +39,11 @@ Endpoints:
     POST /sheets                  multipart: file -> {"sheets": ["..."]}
     GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
     POST /imports                 multipart: file, supplier_name, [sheet], [language],
-                                  [force_first_import]  -> 201 state
+                                  [force_first_import], [note], [continue_anyway]  -> 201 state
+                                  A file that opens but does not look like a price list is a 422
+                                  `not_a_price_list` whose error also carries
+                                  `details: {"verdict": "unsure"|"not_price_list", "reasons": [...]}`;
+                                  send `continue_anyway=true` to import it regardless
     GET  /imports/{id}            current state
     GET  /imports/{id}/sample     ?limit=5 (1..20) -> {"header": [...], "rows": [[...], ...]}
     PUT  /imports/{id}/header     {"row_index": 3 | null}   (null = the sheet has no header)
@@ -198,6 +202,7 @@ from pricor.ports.spreadsheet import (
     SpreadsheetError,
     SpreadsheetReader,
     TooManyRowsError,
+    NotAPriceListError,
     UnsupportedFormatError,
 )
 
@@ -714,6 +719,8 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 
 def _spreadsheet_status(error: SpreadsheetError) -> tuple[int, str]:
+    if isinstance(error, NotAPriceListError):
+        return 422, "not_a_price_list"
     if isinstance(error, UnsupportedFormatError):
         return 415, "unsupported_format"
     if isinstance(error, FileTooLargeError):
@@ -785,7 +792,21 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(SpreadsheetError)
     async def spreadsheet(_: Request, error: SpreadsheetError) -> JSONResponse:
         status, code = _spreadsheet_status(error)
-        return _error(status, code, str(error))
+        if not isinstance(error, NotAPriceListError):
+            return _error(status, code, str(error))
+        events_logger.info(
+            "pricor_event event=not_a_price_list verdict=%s reasons=%s",
+            error.verdict,
+            ",".join(error.reasons) or "-",
+        )
+        body = {
+            "error": {
+                "code": code,
+                "message": str(error),
+                "details": {"verdict": error.verdict, "reasons": list(error.reasons)},
+            }
+        }
+        return JSONResponse(body, status_code=status)
 
     @app.exception_handler(RequestValidationError)
     async def validation(_: Request, error: RequestValidationError) -> JSONResponse:
@@ -1005,6 +1026,7 @@ def create_app(
         language: str = Form("en"),
         force_first_import: bool = Form(False),
         note: str | None = Form(None),
+        continue_anyway: bool = Form(False),
     ) -> dict[str, Any]:
         if language not in ("en", "es"):
             raise InvalidInputError("language must be 'en' or 'es'")
@@ -1017,8 +1039,16 @@ def create_app(
         directory = Path(tempfile.mkdtemp(prefix="pricor-upload-", dir=parent))
         try:
             path = _store_upload(file, directory, dependencies.max_upload_bytes)
+            if continue_anyway:
+                events_logger.info("pricor_event event=price_list_check_overridden")
             session = use_case.start(
-                path, supplier_name, sheet or None, language, force_first_import, note=clean_note
+                path,
+                supplier_name,
+                sheet or None,
+                language,
+                force_first_import,
+                note=clean_note,
+                skip_price_list_check=continue_anyway,
             )
         finally:
             shutil.rmtree(directory, ignore_errors=True)
