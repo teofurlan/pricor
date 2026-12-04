@@ -177,3 +177,54 @@ def test_sample_rows_still_widen_the_template(manager, tmp_path):
     path = tmp_path / "wide.csv"
     path.write_text("SKU,Costo\n001,2,extra\n", encoding="utf-8")
     assert [column.name for column in manager.upload(path).columns] == ["SKU", "Costo", "Column 3"]
+
+
+def csv_template(tmp_path, rows):
+    import csv
+    path = tmp_path / "template.csv"
+    buffer = io.StringIO()
+    csv.writer(buffer).writerows(rows)
+    path.write_text(buffer.getvalue(), encoding="utf-8", newline="")
+    return path
+
+
+def model_reply(*proposals):
+    return {"columns": [
+        {"index": index, "source": source, "confidence": confidence}
+        for index, (source, confidence) in enumerate(proposals)
+    ]}
+
+
+def upload_with_model(tmp_path, rows, *proposals):
+    db = SqliteDatabase(":memory:")
+    chat = Chat(model_reply(*proposals))
+    manager = ManageOutputFormat(FileSpreadsheetReader(), db.output_format, HeuristicOutputFormat(), GemmaOutputFormat(chat))
+    result = manager.upload(csv_template(tmp_path, rows))
+    db.close()
+    return [(c.proposal.source, c.proposal.proposed_by) for c in result.columns]
+
+
+@pytest.mark.parametrize("header,sample", [("SKU", "A-001"), ("Codigo", "A-1")])
+def test_exact_heuristic_alias_wins_over_the_model(tmp_path, header, sample):
+    rows = [[header, "Producto", "Costo"], [sample, "Detergente 1L", "1063.02"]]
+    proposals = upload_with_model(
+        tmp_path, rows, ("field:barcode", 0.7), ("field:category", 0.9), ("field:unit_price", 0.9),
+    )
+    assert proposals == [
+        ("field:supplier_code", "heuristics"),
+        ("field:description", "heuristics"),
+        ("field:unit_cost_net", "heuristics"),
+    ]
+
+
+def test_model_fills_the_columns_the_heuristic_cannot_match(tmp_path):
+    rows = [["Identificador", "Marca comercial"], ["7790001000011", "Acme"]]
+    proposals = upload_with_model(tmp_path, rows, ("field:barcode", 0.8), ("field:category", 0.6))
+    assert proposals == [("field:barcode", "gemma"), ("field:category", "gemma")]
+
+
+@pytest.mark.parametrize("samples", [("A-001", "A-002"), ("12345", "67890"), ("7790001000011", "A-002")])
+def test_model_barcode_needs_ean_gtin_samples(tmp_path, samples):
+    rows = [["Identificador"], *[[sample] for sample in samples]]
+    proposals = upload_with_model(tmp_path, rows, ("field:barcode", 0.8))
+    assert proposals == [("empty", "gemma")]
