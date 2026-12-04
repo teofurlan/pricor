@@ -323,11 +323,13 @@ def run_cascade(
             outcomes, contested[role] = _one_unique_role_suggestion(
                 outcomes, remaining_by_index, role, role_settled, previous_winner
             )
-            if previous_winner is not None and previous_winner != contested[role]:
-                # The earlier winner lost the contest: its suggestion from an earlier stage must go too.
-                proposals[previous_winner] = [
-                    item for item in proposals[previous_winner] if item.role is not role
-                ]
+            winner = contested[role]
+            if winner is not None and winner != previous_winner:
+                # A new winner: suggestions for this role kept from earlier stages on any other
+                # column (an earlier winner, or a lone candidate that opened no contest) must go.
+                for index, items in proposals.items():
+                    if index != winner:
+                        proposals[index] = [item for item in items if item.role is not role]
         undecided = []
         for column in remaining:
             outcome = outcomes.get(column.index)
