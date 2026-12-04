@@ -139,6 +139,8 @@ export interface Suggestion {
   evidence: { column_index: number; sample: string }[];
   /** Memories the advisor used; older servers omit this field. */
   memory_ids?: string[];
+  /** True when the suggestion rests on the note the user typed with the file; older servers omit it. */
+  cites_note?: boolean;
 }
 
 export type MemorySource = "user_note" | "accepted_suggestion";
@@ -320,6 +322,8 @@ export interface SessionState {
   based_on_approved_at?: string | null;
   changes: PlanChange[];
   fx: FxState | null;
+  /** The one-time note given with the file; older servers omit it. */
+  note?: string | null;
 }
 
 export interface TraceStep {
@@ -410,6 +414,8 @@ export interface CreateImportInput {
   language: Language;
   /** Ignore the supplier's saved plan and run a first import. */
   forceFirstImport?: boolean;
+  /** Context for the model about this file only; sent when it is not blank. */
+  note?: string;
 }
 
 export interface ReportChange {

@@ -9,6 +9,7 @@ import { useCsvDelimiter } from "../lib/csvDelimiter";
 import { DownloadList } from "../components/molecules/DownloadList";
 import { NoticeList } from "../components/molecules/NoticeList";
 import { type SampleData } from "../components/molecules/SamplePreview";
+import { SaveNoteOffer } from "../components/molecules/RememberSuggestion";
 import { SheetPreview } from "../components/organisms/ApprovePanel";
 import { ColumnsTable } from "../components/organisms/ColumnsTable";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
@@ -28,6 +29,7 @@ import { UploadForm } from "../components/organisms/UploadForm";
 import type { QueueDraft } from "../components/organisms/UploadForm";
 import { UploadQueueTray, QueueSummary, type QueueItem } from "../components/organisms/UploadQueueTray";
 import { captureGroup, storedGroup } from "../lib/group";
+import { clearHandoffParam, handoffExpected, saveHandoff, takeHandoff, type Handoff } from "../lib/handoff";
 import { formatDate } from "../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalText";
 import { describeError, formatTypedValue } from "../i18n/serverText";
@@ -111,6 +113,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   useEffect(() => { pendingLinkToken = null; }, []);
   const [switchPrompt, setSwitchPrompt] = useState(false);
   const [googleConflict, setGoogleConflict] = useState<{ credential: string; email: string } | null>(null);
+  const googleConflictRef = useRef(googleConflict);
+  const updateGoogleConflict = useCallback((next: { credential: string; email: string } | null) => {
+    googleConflictRef.current = next;
+    setGoogleConflict(next);
+  }, []);
   const [googlePasswordEmail, setGooglePasswordEmail] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState(false);
   const [resetPrompt, setResetPrompt] = useState(false);
@@ -173,6 +180,14 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }, [step]);
   // True once the server has stored an answer given in this import.
   const [answerSaved, setAnswerSaved] = useState(false);
+  const [expectsHandoff] = useState(handoffExpected);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const busyCountRef = useRef(0);
+  const creatingImportRef = useRef(false);
   const [busy, setBusy] = useState(false);
   // True while an import is being created; after a few seconds the wait gets an honest note (cold model start).
   const [starting, setStarting] = useState(false);
@@ -377,15 +392,19 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         )
     : undefined;
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>): Promise<boolean> {
+    busyCountRef.current += 1;
     setBusy(true);
     setError(null);
     try {
       await action();
+      return true;
     } catch (failure) {
       setError(toApiError(failure));
+      return false;
     } finally {
-      setBusy(false);
+      busyCountRef.current = Math.max(0, busyCountRef.current - 1);
+      if (busyCountRef.current === 0) setBusy(false);
     }
   }
 
@@ -419,16 +438,100 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     setStep(needsHeader ? "header" : firstStep(created));
   };
 
-  const upload = (input: CreateImportInput) =>
-    run(async () => {
+  const upload = (input: CreateImportInput) => {
+    if (creatingImportRef.current) return Promise.resolve(false);
+    creatingImportRef.current = true;
+    setFailedHandoff(null);
+    return run(async () => {
       resetAnswerQueue();
       setStarting(true);
       try {
         open(await api.createImport(input));
       } finally {
         setStarting(false);
+        creatingImportRef.current = false;
       }
     });
+  };
+
+  // A file or sample chosen on the landing page: taken once when entered via `/app?handoff`, then imported.
+  const [handoffReading, setHandoffReading] = useState<{ fileName: string; supplierName: string } | null>(null);
+  const [failedHandoff, setFailedHandoff] = useState<Handoff | null>(null);
+  const deferredHandoffRef = useRef<Handoff | null>(null);
+  const handoffTried = useRef(false);
+  const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
+  startHandoffRef.current = async (handoff) => {
+    if (creatingImportRef.current || sessionRef.current !== null) {
+      void saveHandoff(handoff).catch(() => undefined);
+      return;
+    }
+    creatingImportRef.current = true;
+    clearHandoffParam();
+    setFailedHandoff(null);
+    resetQueue();
+    setView("upload");
+    // The reading state shows in the dropzone from the first moment, sample download included.
+    setHandoffReading({ fileName: handoff.file?.name ?? "", supplierName: handoff.supplierName });
+    let resolvedFile = handoff.file;
+    try {
+      const ok = await run(async () => {
+        if (!resolvedFile) {
+          const sampleId = handoff.sampleId;
+          if (!sampleApi || !sampleId) throw new Error(`Unknown sample ${sampleId ?? ""}`);
+          const listing = (await sampleApi.listSamples()).find((item) => item.id === sampleId);
+          if (!listing) throw new Error(`Unknown sample ${sampleId}`);
+          setHandoffReading({ fileName: listing.title[language] || listing.file_name, supplierName: handoff.supplierName });
+          resolvedFile = await sampleApi.downloadSample(listing);
+        }
+        resetAnswerQueue();
+        setStarting(true);
+        try {
+          open(await api.createImport({ file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) }));
+        } finally {
+          setStarting(false);
+        }
+      });
+      if (!ok) {
+        setFailedHandoff(resolvedFile ? { ...handoff, file: resolvedFile } : handoff);
+      }
+    } finally {
+      creatingImportRef.current = false;
+      setHandoffReading(null);
+    }
+  };
+  useEffect(() => {
+    if (!expectsHandoff || !dataReady || handoffTried.current) return;
+    handoffTried.current = true;
+    void takeHandoff().then((handoff) => {
+      if (!handoff) {
+        clearHandoffParam();
+        return;
+      }
+      // Never start a second import over one the user already submitted or is reviewing.
+      // Keep `?handoff` intact when restoring so a reload can still recover if the manual import fails.
+      if (!mountedRef.current || creatingImportRef.current || sessionRef.current !== null) {
+        void saveHandoff(handoff).catch(() => undefined);
+        return;
+      }
+      // Another non-import operation (such as Google sign-in) is in flight: resume once it settles.
+      if (busyCountRef.current > 0 || googleConflictRef.current !== null) {
+        deferredHandoffRef.current = handoff;
+        return;
+      }
+      return startHandoffRef.current(handoff);
+    });
+  }, [expectsHandoff, dataReady]);
+
+  useEffect(() => {
+    if (busy || googleConflict !== null || !deferredHandoffRef.current) return;
+    const pending = deferredHandoffRef.current;
+    deferredHandoffRef.current = null;
+    if (creatingImportRef.current || sessionRef.current !== null) {
+      void saveHandoff(pending).catch(() => undefined);
+      return;
+    }
+    void startHandoffRef.current(pending);
+  }, [busy, googleConflict]);
 
   // Several files: each one stays its own import; the queue only lives here in the client.
   const [csvDelimiter] = useCsvDelimiter();
@@ -438,39 +541,47 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [queueDone, setQueueDone] = useState(false);
 
   /** Import the first pending file from `from` on; a file that cannot be read is marked failed and the next one is tried. */
-  const importFrom = (items: QueueItem[], from: number) =>
-    run(async () => {
-      let list = items;
-      for (let index = from; index < list.length; index += 1) {
-        if (list[index].status !== "pending") continue;
-        list = list.map((item, position) => (position === index ? { ...item, status: "reviewing" } : item));
-        setQueue(list);
-        setQueueIndex(index);
-        resetAnswerQueue();
-        setStarting(true);
-        try {
-          open(await api.createImport({
-            file: list[index].file,
-            supplierName: list[index].supplierName,
-            sheet: list[index].sheet,
-            language: list[index].language ?? language,
-            ...(list[index].forceFirstImport && { forceFirstImport: true }),
-          }));
-          return;
-        } catch (failure) {
-          const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
-          list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason } : item));
-        } finally {
-          setStarting(false);
+  const importFrom = (items: QueueItem[], from: number) => {
+    if (creatingImportRef.current) return Promise.resolve(false);
+    creatingImportRef.current = true;
+    setFailedHandoff(null);
+    return run(async () => {
+      try {
+        let list = items;
+        for (let index = from; index < list.length; index += 1) {
+          if (list[index].status !== "pending") continue;
+          list = list.map((item, position) => (position === index ? { ...item, status: "reviewing" } : item));
+          setQueue(list);
+          setQueueIndex(index);
+          resetAnswerQueue();
+          setStarting(true);
+          try {
+            open(await api.createImport({
+              file: list[index].file,
+              supplierName: list[index].supplierName,
+              sheet: list[index].sheet,
+              language: list[index].language ?? language,
+              ...(list[index].forceFirstImport && { forceFirstImport: true }),
+            }));
+            return;
+          } catch (failure) {
+            const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
+            list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason } : item));
+          } finally {
+            setStarting(false);
+          }
         }
+        setQueue(list);
+        sessionRef.current = null;
+        setSession(null);
+        setHeaderNeeded(false);
+        setSample(null);
+        setQueueDone(true);
+      } finally {
+        creatingImportRef.current = false;
       }
-      setQueue(list);
-      sessionRef.current = null;
-      setSession(null);
-      setHeaderNeeded(false);
-      setSample(null);
-      setQueueDone(true);
     });
+  };
 
   const startQueue = (drafts: QueueDraft[]) =>
     void importFrom(drafts.map((draft) => ({ ...draft, sessionId: null, accepted: 0, status: "pending", error: null })), 0);
@@ -593,6 +704,19 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       setStep("approve");
     });
 
+  /** Saves the note given with this file as a supplier note; the message is the error to show, or null. */
+  async function saveNote(): Promise<string | null> {
+    const note = session?.note?.trim();
+    if (!session || !memoryApi || !note) return null;
+    try {
+      const created = await memoryApi.createMemoryNote(note, session.supplier_name);
+      setMemories((known) => known.some((item) => item.id === created.id) ? known : [...known, created]);
+      return null;
+    } catch (failure) {
+      return failure instanceof Error ? failure.message : String(failure);
+    }
+  }
+
   async function rememberSuggestion(questionId: string): Promise<string | null> {
     if (!session || !memoryApi) return null;
     try {
@@ -607,6 +731,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   function performResetToUpload() {
     setResetPrompt(false);
     setError(null);
+    setFailedHandoff(null);
     setGoogleError(false);
     setGooglePasswordEmail(null);
     setResolutionNotice(null);
@@ -624,6 +749,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   async function handleGoogleCredential(credential: string, resolution: GoogleResolution = "auto") {
     if (!workspaceApi?.googleSignIn) return;
+    busyCountRef.current += 1;
     setBusy(true);
     setError(null);
     setGoogleError(false);
@@ -631,15 +757,15 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     try {
       const reply = await workspaceApi.googleSignIn(credential, resolution);
       if (reply.status === "password_required") {
-        setGoogleConflict(null);
+        updateGoogleConflict(null);
         setGooglePasswordEmail(reply.account?.email ?? "");
         return;
       }
       if (reply.status === "conflict") {
-        setGoogleConflict({ credential, email: reply.account?.email ?? "" });
+        updateGoogleConflict({ credential, email: reply.account?.email ?? "" });
         return;
       }
-      setGoogleConflict(null);
+      updateGoogleConflict(null);
       if (reply.link) setWorkspaceLink(reply.link);
       setWorkspaceAccount(reply.account ?? null);
       if (reply.status === "switched") {
@@ -650,7 +776,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     } catch {
       setGoogleError(true);
     } finally {
-      setBusy(false);
+      busyCountRef.current = Math.max(0, busyCountRef.current - 1);
+      if (busyCountRef.current === 0) setBusy(false);
     }
   }
 
@@ -665,10 +792,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }
 
   // Home needs the activity endpoint; without it the app is the upload flow, as before.
-  const [view, setView] = useState<ShellView>(() => (api.activity ? "home" : "upload"));
+  const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
   function navigate(target: ShellView) {
     if (target === "home" && api.activity) {
       setError(null);
+      setFailedHandoff(null);
       setResetPrompt(false);
       setAssistantOpen(false);
       setView("home");
@@ -893,6 +1021,17 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           )}
           {session && <NoticeList notices={session.notices} compact={step !== "columns"} />}
           <ErrorBanner error={error ?? preview.error} />
+          {failedHandoff && step === "upload" && !handoffReading && (
+            <div className="actions">
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => void startHandoffRef.current(failedHandoff)}
+              >
+                {t("upload.handoffRetry")}
+              </Button>
+            </div>
+          )}
           {googleError && <div role="alert" className="error">{t("workspace.google.error")}</div>}
           {googlePasswordEmail !== null && (
             <div role="alert" className="error">
@@ -903,7 +1042,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           {queue && !queueDone && session && !session.approved && (
             <div className="actions"><Button variant="quiet" disabled={busy} onClick={skipCurrent}>{t("queue.skip")}</Button></div>
           )}
-          {busy && (
+          {busy && !handoffReading && (
             <div className="working" role="status">
               {step === "upload" ? (
                 <span>{t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working")}</span>
@@ -936,7 +1075,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               className="workspace-switch"
               role="alertdialog"
               aria-labelledby="workspace-google-conflict-body"
-              onKeyDown={(event) => { if (event.key === "Escape") setGoogleConflict(null); }}
+              onKeyDown={(event) => { if (event.key === "Escape") updateGoogleConflict(null); }}
             >
               <p id="workspace-google-conflict-body">
                 {t("workspace.google.conflict.body", { email: googleConflict.email })}
@@ -959,7 +1098,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 <Button
                   variant="quiet"
                   disabled={busy}
-                  onClick={() => setGoogleConflict(null)}
+                  onClick={() => updateGoogleConflict(null)}
                 >
                   {t("workspace.google.conflict.cancel")}
                 </Button>
@@ -988,6 +1127,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             <div className="upload-step">
               <UploadForm
                 busy={busy}
+                {...(handoffReading && { reading: { ...handoffReading, wait: t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working") } })}
                 onSubmit={upload}
                 {...(combinedApi && { onSubmitMany: startQueue })}
                 onInspectSheets={(file) => api.listSheets(file)}
@@ -1049,6 +1189,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                   if (latest) setStep(stepAfterColumns(latest));
                 }}
                 memories={memories}
+                note={session?.note}
                 onRemember={memoryApi ? rememberSuggestion : undefined}
                 onAsk={(questionId, message, history) => api.askQuestion(session.id, questionId, message, history)}
                 sample={sample}
@@ -1135,6 +1276,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               <div className="stack">
                 <section className="remito__done" aria-label={t("remito.downloads")}>
                   <DownloadList links={links(session.id)} />
+                  {memoryApi && session.note?.trim() && <SaveNoteOffer key={session.id} supplier={session.supplier_name} onSave={saveNote} />}
                   <div className="actions">
                     {queue &&
                       (queue.some((item) => item.status === "pending") ? (

@@ -208,13 +208,14 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const data = await call<{ sheets: string[] }>("/sheets", { method: "POST", body: form });
       return data.sheets;
     },
-    createImport({ file, supplierName, sheet, language, forceFirstImport }) {
+    createImport({ file, supplierName, sheet, language, forceFirstImport, note }) {
       const form = new FormData();
       form.set("file", file);
       form.set("supplier_name", supplierName);
       if (sheet?.trim()) form.set("sheet", sheet.trim());
       form.set("language", language);
       if (forceFirstImport) form.set("force_first_import", "true");
+      if (note?.trim()) form.set("note", note.trim());
       return call("/imports", { method: "POST", body: form });
     },
     getImport: (id) => call(base(id)),

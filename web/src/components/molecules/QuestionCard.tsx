@@ -13,6 +13,8 @@ interface Props {
   onAnswer(questionId: string, option: string): void;
   disabled?: boolean;
   memories?: Memory[];
+  /** The note given with the file, quoted when the suggestion cites it. */
+  note?: string | null;
   onRemember?(questionId: string): Promise<string | null>;
   /** An option Gemma suggested in the side conversation; marked, never selected. */
   chatSuggestion?: string | null;
@@ -38,7 +40,7 @@ function customToken(questionId: string, text: string): string | null {
  * One closed question. A model suggestion is shown on its option as a label,
  * but nothing is ever selected until the user picks it.
  */
-export function QuestionCard({ question, answer, onAnswer, disabled = false, memories = [], onRemember, chatSuggestion = null }: Props) {
+export function QuestionCard({ question, answer, onAnswer, disabled = false, memories = [], note, onRemember, chatSuggestion = null }: Props) {
   const { t, language } = useI18n();
   const [custom, setCustom] = useState("");
   const customId = useId();
@@ -100,7 +102,7 @@ export function QuestionCard({ question, answer, onAnswer, disabled = false, mem
           {more.some((option) => option.token === chatSuggestion) && <span className="badge badge--chat">{t("ask.suggested")}</span>}
         </div>
       )}
-      <MemoryCitation memoryIds={question.suggestion?.memory_ids} memories={memories} />
+      <MemoryCitation memoryIds={question.suggestion?.memory_ids} memories={memories} note={note} citesNote={question.suggestion?.cites_note === true} />
       {suggestionAccepted && onRemember && <RememberSuggestion questionId={question.id} disabled={disabled} onRemember={onRemember} />}
       {question.allows_custom && (
         <div className="question__custom">
