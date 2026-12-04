@@ -223,6 +223,7 @@ export const es: Record<TextKey, string> = {
   "upload.sheetDefault": "Primera hoja con datos",
   "upload.language": "Idioma de las preguntas",
   "upload.reading": "Leyendo el archivo…",
+  "upload.handoffRetry": "Reintentar con la misma lista",
   "upload.start": "Iniciar importación",
   "upload.samples": "¿No tiene una lista a mano? Pruebe con un ejemplo",
   "upload.samplesHint": "Datos inventados de una distribuidora ficticia. Al elegir una se completan el proveedor y el archivo.",

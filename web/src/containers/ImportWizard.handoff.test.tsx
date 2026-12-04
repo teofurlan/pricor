@@ -1,5 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient, type SampleApiClient } from "../api/client";
 import { ServerConfigProvider } from "../api/serverConfig";
 import type { SampleListing } from "../api/types";
@@ -8,12 +9,21 @@ import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { ImportWizard } from "./ImportWizard";
 
-const taken = vi.hoisted(() => ({ queue: [] as (Handoff | null)[], calls: 0 }));
+const taken = vi.hoisted(() => ({
+  queue: [] as (Handoff | null)[],
+  saved: [] as Handoff[],
+  calls: 0,
+  takeImpl: null as (() => Promise<Handoff | null>) | null,
+}));
 vi.mock("../lib/handoff", async (original) => ({
   ...(await original<typeof import("../lib/handoff")>()),
   takeHandoff: vi.fn(async () => {
     taken.calls += 1;
+    if (taken.takeImpl) return taken.takeImpl();
     return taken.queue.shift() ?? null;
+  }),
+  saveHandoff: vi.fn(async (handoff: Handoff) => {
+    taken.saved.push(handoff);
   }),
 }));
 
@@ -41,13 +51,20 @@ function api(overrides: Partial<ApiClient & SampleApiClient> = {}): ApiClient & 
   } as unknown as ApiClient & SampleApiClient;
 }
 
-function render(client: ApiClient & SampleApiClient) {
+function render(client: ApiClient & SampleApiClient, { handoff = true }: { handoff?: boolean } = {}) {
+  window.history.replaceState(null, "", handoff ? "/app?handoff" : "/app");
   return renderWithI18n(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>);
 }
 
 beforeEach(() => {
   taken.queue = [];
+  taken.saved = [];
   taken.calls = 0;
+  taken.takeImpl = null;
+});
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/app");
 });
 
 describe("ImportWizard hand-off", () => {
@@ -127,8 +144,11 @@ describe("ImportWizard hand-off", () => {
       const client = api({ downloadSample: vi.fn(() => download.promise) as unknown as SampleApiClient["downloadSample"] });
       render(client);
 
-      expect(await screen.findByText("Example distributor, week 1")).toBeInTheDocument();
-      expect(document.querySelector(".dropzone--reading")).not.toBeNull();
+      await waitFor(() => {
+        const reading = document.querySelector<HTMLElement>(".dropzone--reading");
+        expect(reading).not.toBeNull();
+        expect(within(reading!).getByText("Example distributor, week 1")).toBeInTheDocument();
+      });
       expect(client.createImport).not.toHaveBeenCalled();
 
       download.resolve(new File(["x"], "demo-semana-1.xlsx"));
@@ -154,13 +174,74 @@ describe("ImportWizard hand-off", () => {
     });
   });
 
-  it("leaves Home as it was when there is no hand-off", async () => {
+  it("leaves Home as it was and does not consume a pending hand-off without ?handoff", async () => {
+    taken.queue = [{ file: new File(["a"], "lista.csv"), supplierName: "Acme", createdAt: Date.now() }];
     const client = api();
+    render(client, { handoff: false });
+
+    await waitFor(() => expect(client.activity).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(taken.calls).toBe(0);
+    expect(client.createImport).not.toHaveBeenCalled();
+  });
+
+  it("keeps file, supplier and note when createImport fails and retries without re-reading IndexedDB", async () => {
+    const file = new File(["a,b"], "lista.csv");
+    taken.queue = [{ file, supplierName: "Acme", note: "Precios con IVA", createdAt: Date.now() }];
+    const createImport = vi.fn()
+      .mockRejectedValueOnce(new ApiError(500, "internal_error", "boom"))
+      .mockResolvedValueOnce(session({ status: "questions_pending" }));
+    const client = api({ createImport: createImport as unknown as ApiClient["createImport"] });
     render(client);
 
-    await waitFor(() => expect(taken.calls).toBe(1));
-    expect(client.createImport).not.toHaveBeenCalled();
-    expect(client.activity).toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Try again with the same list" });
+    await userEvent.click(retry);
+
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
+    expect(createImport).toHaveBeenLastCalledWith({
+      file,
+      supplierName: "Acme",
+      note: "Precios con IVA",
+      language: "en",
+    });
+    // IndexedDB was only read once on initial mount, never again on retry
+    expect(taken.calls).toBe(1);
+    expect(await screen.findByText("Ferreteria Ejemplo")).toBeInTheDocument();
+  });
+
+  it("does not start a second import if the user already submitted a file while takeHandoff was pending, and restores the hand-off", async () => {
+    let resolveTake!: (value: Handoff | null) => void;
+    taken.takeImpl = () => new Promise<Handoff | null>((resolve) => { resolveTake = resolve; });
+
+    let resolveManual!: (value: ReturnType<typeof session>) => void;
+    const createImport = vi.fn(() => new Promise<ReturnType<typeof session>>((resolve) => { resolveManual = resolve; }));
+    const client = api({ createImport: createImport as unknown as ApiClient["createImport"] });
+    render(client, { handoff: true });
+
+    // User chooses and submits a manual file before takeHandoff finishes
+    const input = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>('input[type="file"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const manualFile = new File(["manual"], "manual.csv", { type: "text/csv" });
+    await userEvent.upload(input, manualFile);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start import" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(1));
+
+    // Late hand-off resolves while manual import is still in flight -> must NOT overwrite or start a second import
+    const lateHandoff: Handoff = { file: new File(["late"], "landing.csv"), supplierName: "Landing", note: "Nota", createdAt: Date.now() };
+    resolveTake(lateHandoff);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(createImport).toHaveBeenCalledTimes(1);
+    expect(taken.saved).toEqual([lateHandoff]);
+
+    resolveManual(session({ status: "questions_pending" }));
+    expect(await screen.findByText("Ferreteria Ejemplo")).toBeInTheDocument();
   });
 
   it("asks for the hand-off once per mount, so a re-render never replays it", async () => {

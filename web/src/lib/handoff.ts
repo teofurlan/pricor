@@ -23,6 +23,20 @@ export function handoffExpected(search: string = typeof location === "undefined"
   return new URLSearchParams(search).has(HANDOFF_PARAM);
 }
 
+/** Removes `?handoff` from the current URL once consumed so a later reload does not re-enter hand-off mode. */
+export function clearHandoffParam(): void {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has(HANDOFF_PARAM)) return;
+  params.delete(HANDOFF_PARAM);
+  const query = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + (query ? `?${query}` : "") + window.location.hash,
+  );
+}
+
 /** The smallest storage the module needs; the default one is IndexedDB, tests pass their own. */
 export interface HandoffStore {
   put(value: Handoff): Promise<void>;
@@ -57,7 +71,14 @@ export function indexedDbStore(factory: IDBFactory | undefined = typeof indexedD
     if (!factory) throw new Error("IndexedDB is unavailable");
     const db = await open(factory);
     try {
-      return await work(db.transaction(STORE, mode).objectStore(STORE));
+      const tx = db.transaction(STORE, mode);
+      const committed = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+        tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+      });
+      const [result] = await Promise.all([work(tx.objectStore(STORE)), committed]);
+      return result;
     } finally {
       db.close();
     }

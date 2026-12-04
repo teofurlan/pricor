@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HANDOFF_MAX_AGE_MS, handoffExpected, saveHandoff, takeHandoff, type Handoff, type HandoffStore } from "./handoff";
+import { HANDOFF_MAX_AGE_MS, clearHandoffParam, handoffExpected, indexedDbStore, saveHandoff, takeHandoff, type Handoff, type HandoffStore } from "./handoff";
 
 function memoryStore(): HandoffStore {
   let held: Handoff | null = null;
@@ -62,5 +62,75 @@ describe("handoff", () => {
   it("returns null when IndexedDB does not exist", async () => {
     // jsdom has no indexedDB: the default store throws and takeHandoff swallows it.
     expect(await takeHandoff()).toBeNull();
+  });
+
+  it("clears only the handoff query parameter from the URL", () => {
+    window.history.replaceState(null, "", "/app?g=alpha&handoff=1#top");
+    clearHandoffParam();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/app?g=alpha#top");
+    window.history.replaceState(null, "", "/app");
+  });
+
+  it("waits for IndexedDB transaction commit before confirming takeHandoff, and returns null on abort", async () => {
+    function makeFakeIdb(outcome: "complete" | "abort") {
+      let stored: Handoff | undefined = fileHandoff(1000);
+      let triggerCommit!: () => void;
+      const factory = {
+        open: () => {
+          const openReq: Record<string, unknown> = {};
+          const db = {
+            createObjectStore: () => undefined,
+            close: () => undefined,
+            transaction: () => {
+              const tx: Record<string, unknown> = { error: new Error("tx aborted") };
+              const objectStore = {
+                get: () => {
+                  const req: Record<string, unknown> = { result: stored };
+                  queueMicrotask(() => (req.onsuccess as (() => void) | undefined)?.());
+                  return req;
+                },
+                delete: () => {
+                  const req: Record<string, unknown> = { result: undefined };
+                  queueMicrotask(() => {
+                    stored = undefined;
+                    (req.onsuccess as (() => void) | undefined)?.();
+                  });
+                  return req;
+                },
+              };
+              tx.objectStore = () => objectStore;
+              triggerCommit = () => {
+                if (outcome === "complete") (tx.oncomplete as (() => void) | undefined)?.();
+                else (tx.onabort as (() => void) | undefined)?.();
+              };
+              return tx;
+            },
+          };
+          openReq.result = db;
+          queueMicrotask(() => (openReq.onsuccess as (() => void) | undefined)?.());
+          return openReq;
+        },
+      } as unknown as IDBFactory;
+      return { factory, triggerCommit: () => triggerCommit() };
+    }
+
+    // 1. Does not resolve until tx.oncomplete fires
+    const okIdb = makeFakeIdb("complete");
+    let settled = false;
+    const pendingTake = takeHandoff(indexedDbStore(okIdb.factory), 1001).then((res) => {
+      settled = true;
+      return res;
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    expect(settled).toBe(false);
+    okIdb.triggerCommit();
+    expect((await pendingTake)?.supplierName).toBe("Acme");
+
+    // 2. Returns null if the transaction aborts after request.onsuccess
+    const abortIdb = makeFakeIdb("abort");
+    const abortedTake = takeHandoff(indexedDbStore(abortIdb.factory), 1001);
+    await new Promise((r) => setTimeout(r, 15));
+    abortIdb.triggerCommit();
+    expect(await abortedTake).toBeNull();
   });
 });
