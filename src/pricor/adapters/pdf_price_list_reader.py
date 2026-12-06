@@ -49,8 +49,10 @@ logger = logging.getLogger(__name__)
 
 _TEXT_GATE_PAGES = 3
 # Items stacked in one ruled-table row are split at blank bands taller than this share of
-# the median word height (lines of one cell sit about 1 pt apart, items several points).
+# the median word height and this many times the tightest gap between two lines of one
+# cell (wrapped lines sit about 1 pt apart, items several points).
 _ITEM_GAP_RATIO = 0.4
+_ITEM_GAP_CONTRAST = 3.0
 _MIN_ITEM_GAP = 2.0
 
 PDF_VISION_SCHEMA: dict[str, Any] = {
@@ -121,54 +123,91 @@ def _split_collapsed_row(
     """Split a ruled-table row that stacks several items back into one row per item.
 
     A table ruled only between columns comes back from pdfplumber as a single row whose
-    cells hold every item. Items are separated by blank bands taller than the spacing
-    between the lines of one cell, so the row is cut at those bands and each word goes
-    to the column whose cell spans it. A row that is not stacked is returned unchanged.
+    cells hold every item. Inside one item the lines of a cell sit close together; between
+    items there is a blank band several times taller. The row is cut only at bands that
+    are both tall in absolute terms and clearly taller than the tightest gap between two
+    lines of one cell, so evenly spaced wrapped text stays one row. Each cell's text is read only
+    from that cell, and every resulting item must fill at least two columns; otherwise
+    the row is returned unchanged.
     """
     unchanged = [list(raw_row)]
     stacked_cells = sum(1 for value in raw_row if isinstance(value, str) and "\n" in value.strip())
     boxes = [(index, box) for index, box in enumerate(cell_boxes) if box is not None]
     if stacked_cells < MIN_COLUMNS or len(boxes) < MIN_COLUMNS:
         return unchanged
-    row_box = (
-        min(box[0] for _, box in boxes),
-        min(box[1] for _, box in boxes),
-        max(box[2] for _, box in boxes),
-        max(box[3] for _, box in boxes),
-    )
-    words = page.within_bbox(row_box).extract_words()
-    heights = [float(w["bottom"]) - float(w["top"]) for w in words if float(w["bottom"]) > float(w["top"])]
+    words = _words_by_cell(page, boxes)
+    heights = [float(w["bottom"]) - float(w["top"]) for _, w in words if float(w["bottom"]) > float(w["top"])]
     if not heights:
         return unchanged
-    gap = max(_MIN_ITEM_GAP, statistics.median(heights) * _ITEM_GAP_RATIO)
 
-    items: list[list[dict[str, Any]]] = []
-    item_bottom = 0.0
-    for word in sorted(words, key=lambda w: float(w["top"])):
-        if items and float(word["top"]) - item_bottom <= gap:
-            items[-1].append(word)
-            item_bottom = max(item_bottom, float(word["bottom"]))
+    bands: list[tuple[float, list[tuple[int, dict[str, Any]]]]] = []
+    gaps: list[float] = []
+    for column, word in sorted(words, key=lambda entry: float(entry[1]["top"])):
+        top, bottom = float(word["top"]), float(word["bottom"])
+        if bands and top <= bands[-1][0]:
+            bands[-1] = (max(bands[-1][0], bottom), [*bands[-1][1], (column, word)])
         else:
-            items.append([word])
-            item_bottom = float(word["bottom"])
+            if bands:
+                gaps.append(top - bands[-1][0])
+            bands.append((bottom, [(column, word)]))
+    line_gaps = _line_gaps_within_cells(words, len(cell_boxes))
+    if not gaps or not line_gaps:
+        return unchanged
+    item_gap = max(
+        _MIN_ITEM_GAP,
+        statistics.median(heights) * _ITEM_GAP_RATIO,
+        min(line_gaps) * _ITEM_GAP_CONTRAST,
+    )
+
+    items = [list(bands[0][1])]
+    for gap, (_, band_words) in zip(gaps, bands[1:], strict=True):
+        if gap > item_gap:
+            items.append([])
+        items[-1].extend(band_words)
     if len(items) < 2:
         return unchanged
-    return [_item_cells(item, len(cell_boxes), boxes) for item in items]
+    rows = [_item_cells(item, len(cell_boxes)) for item in items]
+    if any(sum(cell is not None for cell in row) < MIN_COLUMNS for row in rows):
+        return unchanged
+    return rows
 
 
-def _item_cells(
-    words: Sequence[dict[str, Any]],
-    width: int,
-    boxes: Sequence[tuple[int, tuple[float, float, float, float]]],
-) -> list[str | None]:
+def _words_by_cell(
+    page: Any, boxes: Sequence[tuple[int, tuple[float, float, float, float]]]
+) -> list[tuple[int, dict[str, Any]]]:
+    """Group characters into words inside each cell, so no word crosses a column rule."""
+    words: list[tuple[int, dict[str, Any]]] = []
+    for column, (x0, top, x1, bottom) in boxes:
+
+        def in_cell(obj: dict[str, Any], x0=x0, top=top, x1=x1, bottom=bottom) -> bool:
+            if obj.get("object_type") != "char":
+                return False
+            mid_x = (float(obj["x0"]) + float(obj["x1"])) / 2
+            mid_y = (float(obj["top"]) + float(obj["bottom"])) / 2
+            return x0 <= mid_x < x1 and top <= mid_y < bottom
+
+        words.extend((column, word) for word in page.filter(in_cell).extract_words())
+    return words
+
+
+def _line_gaps_within_cells(words: Sequence[tuple[int, dict[str, Any]]], width: int) -> list[float]:
+    """Blank space between consecutive lines of the same cell."""
     by_column: list[list[dict[str, Any]]] = [[] for _ in range(width)]
-    for word in words:
-        center = (float(word["x0"]) + float(word["x1"])) / 2
-        column = min(
-            boxes,
-            key=lambda entry: 0.0 if entry[1][0] <= center <= entry[1][2]
-            else min(abs(center - entry[1][0]), abs(center - entry[1][2])),
-        )[0]
+    for column, word in words:
+        by_column[column].append(word)
+    gaps: list[float] = []
+    for column_words in by_column:
+        lines = _group_words_into_lines(column_words)
+        for upper, lower in zip(lines, lines[1:]):
+            gaps.append(
+                min(float(w["top"]) for w in lower) - max(float(w["bottom"]) for w in upper)
+            )
+    return gaps
+
+
+def _item_cells(words: Sequence[tuple[int, dict[str, Any]]], width: int) -> list[str | None]:
+    by_column: list[list[dict[str, Any]]] = [[] for _ in range(width)]
+    for column, word in words:
         by_column[column].append(word)
     return [
         " ".join(word["text"] for line in _group_words_into_lines(column) for word in line) or None

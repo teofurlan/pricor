@@ -120,15 +120,20 @@ def column_ruled_pdf_bytes(
     *,
     rule_between_items: bool = False,
     col_w: int = 100,
+    pitch: int = 10,
+    text_inset: int = 3,
+    right_aligned: tuple[int, ...] = (),
 ) -> bytes:
     """Build a one-page PDF whose table has vertical rules between columns.
 
     `items` holds one entry per product; each cell is a list of text lines, centered
     vertically in the item block like supplier quotes print them. Horizontal rules frame
     the header and the bottom of the table; between items they are drawn only when
-    `rule_between_items` is set.
+    `rule_between_items` is set. Text starts `text_inset` points after the left rule;
+    columns in `right_aligned` must hold digits only (Helvetica digits are 0.556 em wide)
+    and end `text_inset` points before the right rule.
     """
-    font, pitch, padding = 9, 10, 4
+    font, padding = 9, 4
     left, top = 40, 760
     columns = len(header)
     right = left + columns * col_w
@@ -144,8 +149,11 @@ def column_ruled_pdf_bytes(
         for c, lines in enumerate(item):
             first = y - (block_h - len(lines) * pitch) / 2 - font
             for n, text in enumerate(lines):
+                x = left + c * col_w + text_inset
+                if c in right_aligned:
+                    x = left + (c + 1) * col_w - text_inset - len(text) * 0.556 * font
                 stream.append(
-                    f"BT /F1 {font} Tf {left + c * col_w + 3} {first - n * pitch:.1f} Td ({_escape(text)}) Tj ET"
+                    f"BT /F1 {font} Tf {x:.2f} {first - n * pitch:.1f} Td ({_escape(text)}) Tj ET"
                 )
         y -= block_h
         if rule_between_items:

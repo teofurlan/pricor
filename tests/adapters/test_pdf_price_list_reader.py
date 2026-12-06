@@ -504,3 +504,36 @@ def test_a_fully_ruled_table_with_wrapped_cells_is_read_the_same_way(tmp_path):
     sheet = PdfPriceListReader().read_sheet(path)
 
     assert sheet.rows == QUOTE_ROWS
+
+
+def test_text_touching_a_column_rule_stays_in_its_own_column(tmp_path):
+    path = tmp_path / "presupuesto.pdf"
+    items = [
+        [["10001"], ["Tornillo"], ["$ 10,50", "Promo"]],
+        [["10002"], ["Tuerca"], ["$ 5,00"]],
+    ]
+    path.write_bytes(
+        column_ruled_pdf_bytes(
+            ["Codigo", "Detalle", "Precio"], items, text_inset=1, right_aligned=(0,)
+        )
+    )
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.rows == (
+        ("Codigo", "Detalle", "Precio"),
+        ("10001", "Tornillo", "$ 10,50 Promo"),
+        ("10002", "Tuerca", "$ 5,00"),
+    )
+
+
+def test_a_ruled_row_with_widely_spaced_wrapped_lines_stays_one_row(tmp_path):
+    path = tmp_path / "lista.pdf"
+    items = [[["Alpha", "Beta"], ["12", "pcs"]], [["Gamma"], ["3"]]]
+    path.write_bytes(
+        column_ruled_pdf_bytes(["Detalle", "Cant."], items, rule_between_items=True, pitch=15)
+    )
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.rows == (("Detalle", "Cant."), ("Alpha Beta", "12 pcs"), ("Gamma", "3"))
