@@ -596,11 +596,13 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               sheet: list[index].sheet,
               language: list[index].language ?? language,
               ...(list[index].forceFirstImport && { forceFirstImport: true }),
+              ...(list[index].continueAnyway && { continueAnyway: true }),
             }));
             return;
           } catch (failure) {
             const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
-            list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason } : item));
+            const rejection = (failure as ApiError | null)?.code === "not_a_price_list" ? ((failure as ApiError).details ?? {}) : null;
+            list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason, rejection } : item));
           } finally {
             setStarting(false);
           }
@@ -620,6 +622,13 @@ export function ImportWizard({ api }: { api: ApiClient }) {
 
   const startQueue = (drafts: QueueDraft[]) =>
     void importFrom(drafts.map((draft) => ({ ...draft, sessionId: null, accepted: 0, status: "pending", error: null })), 0);
+
+  /** "It is a price list": resend only that failed file, with its own options, once no other file is under review. */
+  const continueQueueFileAnyway = (index: number) => {
+    if (!queue || queue[index]?.status !== "failed") return;
+    setQueueDone(false);
+    void importFrom(queue.map((item, position) => (position === index ? { ...item, status: "pending", error: null, rejection: null, continueAnyway: true } : item)), index);
+  };
 
   const markCurrent = (change: Partial<QueueItem>) =>
     setQueue((items) => items && items.map((item, position) => (position === queueIndex ? { ...item, ...change } : item)));
@@ -1039,7 +1048,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         ) : (
         <>
         <div className="rail">
-          {queue && <UploadQueueTray items={queue} />}
+          {queue && <UploadQueueTray items={queue} busy={busy} {...(queueDone && { onContinueAnyway: continueQueueFileAnyway })} />}
           <Stepper steps={steps} onSelect={select} />
           {session && (
             <dl className="rail__session">
