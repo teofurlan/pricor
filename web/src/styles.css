@@ -433,7 +433,9 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .not-a-price-list p { margin: 0; max-width: 65ch; }
 .not-a-price-list__detected, .not-a-price-list__file { font-weight: 400; }
 .not-a-price-list__file { font-size: 0.875rem; overflow-wrap: anywhere; }
-.not-a-price-list__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.not-a-price-list__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 4px; }
+/* Inside a red error the link keeps the error colour: the underline, not a blue, marks it as a link. */
+.supported-files-link { color: inherit; font-weight: 600; text-decoration: underline; }
 .issues { margin: 0; padding: 14px 16px 14px 32px; background: var(--amber-bg); border-color: var(--amber-border); color: var(--ink); }
 .reuse { display: grid; gap: 8px; background: var(--green-bg); border-color: var(--green-border); }
 .reuse__title { font-size: 1rem; font-weight: 650; color: var(--green); }

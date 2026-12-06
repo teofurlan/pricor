@@ -11,10 +11,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body
 from fastapi.responses import Response
 
+from pricor.adapters.pdf_price_list_reader import MAX_VISION_PAGES
+from pricor.adapters.spreadsheet_reader import MAX_ROWS
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _error
 from pricor.entrypoints.http.report_presenters import activity_body
+from pricor.entrypoints.http.uploads import ALLOWED_EXTENSIONS
 from pricor.samples import SAMPLES, XLSX_CONTENT_TYPE, find_sample
 
 logger = logging.getLogger(__name__)
@@ -126,6 +129,13 @@ def build_router(dependencies: ApiDependencies, warm_up: _WarmUp | None) -> APIR
             "model_provider": dependencies.model_provider,
             "demo": dependencies.demo,
             "workspaces": dependencies.workspaces,
+            # What the supported-files page shows; spreadsheets and PDFs share the row limit.
+            "upload_limits": {
+                "extensions": sorted(ALLOWED_EXTENSIONS),
+                "max_upload_bytes": dependencies.max_upload_bytes,
+                "max_rows": MAX_ROWS,
+                "max_vision_pages": MAX_VISION_PAGES,
+            },
         }
         if dependencies.google_client_id:
             body["google_client_id"] = dependencies.google_client_id
