@@ -48,6 +48,10 @@ _PDF_SIGNATURE = b"%PDF-"
 logger = logging.getLogger(__name__)
 
 _TEXT_GATE_PAGES = 3
+# Items stacked in one ruled-table row are split at blank bands taller than this share of
+# the median word height (lines of one cell sit about 1 pt apart, items several points).
+_ITEM_GAP_RATIO = 0.4
+_MIN_ITEM_GAP = 2.0
 
 PDF_VISION_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -107,6 +111,69 @@ def _group_words_into_lines(
     if current:
         lines.append(sorted(current, key=lambda w: float(w["x0"])))
     return lines
+
+
+def _split_collapsed_row(
+    page: Any,
+    cell_boxes: Sequence[tuple[float, float, float, float] | None],
+    raw_row: Sequence[object],
+) -> list[list[str | None]]:
+    """Split a ruled-table row that stacks several items back into one row per item.
+
+    A table ruled only between columns comes back from pdfplumber as a single row whose
+    cells hold every item. Items are separated by blank bands taller than the spacing
+    between the lines of one cell, so the row is cut at those bands and each word goes
+    to the column whose cell spans it. A row that is not stacked is returned unchanged.
+    """
+    unchanged = [list(raw_row)]
+    stacked_cells = sum(1 for value in raw_row if isinstance(value, str) and "\n" in value.strip())
+    boxes = [(index, box) for index, box in enumerate(cell_boxes) if box is not None]
+    if stacked_cells < MIN_COLUMNS or len(boxes) < MIN_COLUMNS:
+        return unchanged
+    row_box = (
+        min(box[0] for _, box in boxes),
+        min(box[1] for _, box in boxes),
+        max(box[2] for _, box in boxes),
+        max(box[3] for _, box in boxes),
+    )
+    words = page.within_bbox(row_box).extract_words()
+    heights = [float(w["bottom"]) - float(w["top"]) for w in words if float(w["bottom"]) > float(w["top"])]
+    if not heights:
+        return unchanged
+    gap = max(_MIN_ITEM_GAP, statistics.median(heights) * _ITEM_GAP_RATIO)
+
+    items: list[list[dict[str, Any]]] = []
+    item_bottom = 0.0
+    for word in sorted(words, key=lambda w: float(w["top"])):
+        if items and float(word["top"]) - item_bottom <= gap:
+            items[-1].append(word)
+            item_bottom = max(item_bottom, float(word["bottom"]))
+        else:
+            items.append([word])
+            item_bottom = float(word["bottom"])
+    if len(items) < 2:
+        return unchanged
+    return [_item_cells(item, len(cell_boxes), boxes) for item in items]
+
+
+def _item_cells(
+    words: Sequence[dict[str, Any]],
+    width: int,
+    boxes: Sequence[tuple[int, tuple[float, float, float, float]]],
+) -> list[str | None]:
+    by_column: list[list[dict[str, Any]]] = [[] for _ in range(width)]
+    for word in words:
+        center = (float(word["x0"]) + float(word["x1"])) / 2
+        column = min(
+            boxes,
+            key=lambda entry: 0.0 if entry[1][0] <= center <= entry[1][2]
+            else min(abs(center - entry[1][0]), abs(center - entry[1][2])),
+        )[0]
+        by_column[column].append(word)
+    return [
+        " ".join(word["text"] for line in _group_words_into_lines(column) for word in line) or None
+        for column in by_column
+    ]
 
 
 def _merge_line_segments(
@@ -444,10 +511,15 @@ class PdfPriceListReader:
     def _extract_ruled_tables(self, pdf: Any) -> tuple[Row, ...] | None:
         tables: list[tuple[int, list[list[str | None]]]] = []
         for page in pdf.pages:
-            for raw_table in page.extract_tables():
+            for table in page.find_tables():
+                raw_rows = [
+                    split_row
+                    for table_row, raw_row in zip(table.rows, table.extract(), strict=True)
+                    for split_row in _split_collapsed_row(page, table_row.cells, raw_row)
+                ]
                 cleaned = [
                     [_cell(c) for c in row]
-                    for row in raw_table
+                    for row in raw_rows
                     if any(_cell(c) is not None for c in row)
                 ]
                 if not cleaned:
