@@ -52,6 +52,10 @@ Endpoints:
     POST /imports/{id}/questions/{question_id}/ask
                                   {"message": "...", "history": [{"role": "user|model", "text": "..."}]}
                                   -> {"reply": "...", "suggested_option": "yes" | null}
+    POST /assistant/ask           {"message": "...", "screen": "...", "language": "es"|"en",
+                                   "session_id": "<id>"|null, "supplier_name": "..."|null,
+                                   "history": [{"role": "user|model", "text": "..."}]}
+                                  -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model)
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
@@ -156,6 +160,7 @@ from pricor.application.errors import (
 from pricor.adapters.csv_exporter import CsvExporter
 from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.ask_about_question import AskAboutQuestion
+from pricor.application.ask_assistant import AskAssistant
 from pricor.application.export_import import ExportedFile, ExportImport
 from pricor.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import (
@@ -173,11 +178,21 @@ from pricor.application.report_price_changes import (
 )
 from pricor.domain.price_report import PriceChange, ProductPrice, percent_text
 from pricor.domain.roles import ColumnRole
+from pricor.ports.assistant import (
+    MAX_HISTORY_TURNS as ASSISTANT_MAX_HISTORY_TURNS,
+    MAX_MESSAGE_LENGTH as ASSISTANT_MAX_MESSAGE_LENGTH,
+    MAX_REPLY_LENGTH as ASSISTANT_MAX_REPLY_LENGTH,
+    AssistantCitation,
+    AssistantModel,
+    AssistantRequestContext,
+    AssistantScreen,
+    AssistantTurn,
+)
 from pricor.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
 from pricor.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.memory import Memory, MemoryNotFoundError
 from pricor.ports.plan_repository import PlanRepository
-from pricor.ports.price_history import ImportSummary
+from pricor.ports.price_history import ImportSummary, PriceHistory
 from pricor.ports.question_model import Option
 from pricor.ports.output_format import (
     OUTPUT_FIELDS,
@@ -232,6 +247,8 @@ class ApiDependencies:
     memory_top_k: int = 3  # retrieval count used by the later Gemma integration
     reader: SpreadsheetReader | None = None
     question_helper: QuestionHelper | None = None  # read-only model explanations; optional
+    assistant: AssistantModel | None = None  # read-only in-app assistant model; optional
+    history: PriceHistory | None = None  # price history; falls back to reports._history
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
     model_provider: str = "ollama"
     demo: bool = False
@@ -316,6 +333,40 @@ class AskQuestionBody(BaseModel):
     history: list[QuestionTurnBody] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
 
 
+class AssistantTurnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "model"]
+    text: Annotated[str, StringConstraints(strict=True, max_length=ASSISTANT_MAX_REPLY_LENGTH)]
+
+
+class AskAssistantBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: Annotated[
+        str,
+        StringConstraints(
+            strict=True,
+            strip_whitespace=True,
+            min_length=1,
+            max_length=ASSISTANT_MAX_MESSAGE_LENGTH,
+        ),
+    ]
+    screen: AssistantScreen = "other"
+    language: Literal["en", "es"] = "es"
+    session_id: (
+        Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
+    supplier_name: (
+        Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
+    history: list[AssistantTurnBody] = Field(
+        default_factory=list, max_length=ASSISTANT_MAX_HISTORY_TURNS
+    )
+
+
 class RateBody(BaseModel):
     rate: str
 
@@ -358,6 +409,23 @@ def _option(option: Option, groups: dict[str, str] | None) -> dict[str, Any]:
     if groups is not None:
         body["group"] = groups[option.token]
     return body
+
+
+def _assistant_citation_body(citation: AssistantCitation) -> dict[str, Any]:
+    return {
+        "id": citation.id,
+        "kind": citation.kind,
+        "label": citation.label,
+        "detail": citation.detail,
+        "supplier_name": citation.supplier_name,
+        "session_id": citation.session_id,
+        "file_name": citation.file_name,
+        "sheet_name": citation.sheet_name,
+        "row_number": citation.row_number,
+        "supplier_code": citation.supplier_code,
+        "plan_version": citation.plan_version,
+        "memory_id": citation.memory_id,
+    }
 
 
 def _question(question: Question) -> dict[str, Any]:
@@ -911,7 +979,19 @@ def create_app(
     use_case = dependencies.use_case
     reader = dependencies.reader or getattr(use_case, "_reader", None)
     plans = dependencies.plans or getattr(use_case, "_plans", None)
+    history = dependencies.history or (
+        getattr(dependencies.reports, "_history", None) if dependencies.reports is not None else None
+    )
     question_help = AskAboutQuestion(use_case.get, dependencies.question_helper)
+    assistant = AskAssistant(
+        dependencies.assistant,
+        use_case.get,
+        history=history,
+        plans=plans,
+        reports=dependencies.reports,
+        memory=dependencies.memory,
+        memory_top_k=max(4, dependencies.memory_top_k),
+    )
     exports = dependencies.exports or ExportImport(
         use_case.get, [CsvExporter(), XlsxExporter()],
         output_format=dependencies.output_format.store if dependencies.output_format else None,
@@ -1081,6 +1161,23 @@ def create_app(
             tuple(QuestionTurn(turn.role, turn.text) for turn in body.history),
         )
         return {"reply": reply.reply, "suggested_option": reply.suggested_option}
+
+    @app.post("/assistant/ask")
+    def ask_assistant(body: AskAssistantBody) -> dict[str, Any]:
+        reply = assistant.execute(
+            AssistantRequestContext(
+                screen=body.screen,
+                language=body.language,
+                session_id=body.session_id,
+                supplier_name=body.supplier_name,
+            ),
+            body.message,
+            tuple(AssistantTurn(turn.role, turn.text) for turn in body.history),
+        )
+        return {
+            "reply": reply.reply,
+            "citations": [_assistant_citation_body(item) for item in reply.citations],
+        }
 
     @app.put("/imports/{session_id}/fx")
     def set_manual_rate(session_id: str, body: RateBody) -> dict[str, Any]:
