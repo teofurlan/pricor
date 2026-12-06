@@ -11,7 +11,7 @@ from pricor.ports.spreadsheet import (
     TooManyRowsError,
 )
 
-from .pdf_fixtures import borderless_pdf_bytes, pdf_bytes
+from .pdf_fixtures import borderless_pdf_bytes, column_ruled_pdf_bytes, pdf_bytes
 
 
 class FakeVisionClient:
@@ -471,3 +471,69 @@ def test_a_text_only_pdf_without_a_vision_client_reports_the_missing_model(tmp_p
 
     with pytest.raises(SpreadsheetError, match="no vision model"):
         PdfPriceListReader().read_sheet(path)
+
+
+QUOTE_HEADER = ["Item", "Codigo", "Detalle", "Marca", "Precio"]
+QUOTE_ITEMS = [
+    [["1"], ["A-1"], ["Rollo de prueba pH", "x 5 metros"], ["Arcano", "Green"], ["$ 9.746,10"]],
+    [["2"], ["B-2"], ["Vaso de precipitado"], ["Arco"], ["$ 3.277,26", "Promo"]],
+    [["3"], ["C-3"], ["Tiras para lectura", "de pH 1-14", "100 tiras"], ["HDA"], ["$ 4.276,35"]],
+]
+QUOTE_ROWS = (
+    ("Item", "Codigo", "Detalle", "Marca", "Precio"),
+    ("1", "A-1", "Rollo de prueba pH x 5 metros", "Arcano Green", "$ 9.746,10"),
+    ("2", "B-2", "Vaso de precipitado", "Arco", "$ 3.277,26 Promo"),
+    ("3", "C-3", "Tiras para lectura de pH 1-14 100 tiras", "HDA", "$ 4.276,35"),
+)
+
+
+def test_a_table_ruled_only_between_columns_keeps_one_row_per_item(tmp_path):
+    path = tmp_path / "presupuesto.pdf"
+    path.write_bytes(column_ruled_pdf_bytes(QUOTE_HEADER, QUOTE_ITEMS))
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.extraction == "pdf_table"
+    assert sheet.rows == QUOTE_ROWS
+
+
+def test_a_fully_ruled_table_with_wrapped_cells_is_read_the_same_way(tmp_path):
+    path = tmp_path / "presupuesto.pdf"
+    path.write_bytes(column_ruled_pdf_bytes(QUOTE_HEADER, QUOTE_ITEMS, rule_between_items=True))
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.rows == QUOTE_ROWS
+
+
+def test_text_touching_a_column_rule_stays_in_its_own_column(tmp_path):
+    path = tmp_path / "presupuesto.pdf"
+    items = [
+        [["10001"], ["Tornillo"], ["$ 10,50", "Promo"]],
+        [["10002"], ["Tuerca"], ["$ 5,00"]],
+    ]
+    path.write_bytes(
+        column_ruled_pdf_bytes(
+            ["Codigo", "Detalle", "Precio"], items, text_inset=1, right_aligned=(0,)
+        )
+    )
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.rows == (
+        ("Codigo", "Detalle", "Precio"),
+        ("10001", "Tornillo", "$ 10,50 Promo"),
+        ("10002", "Tuerca", "$ 5,00"),
+    )
+
+
+def test_a_ruled_row_with_widely_spaced_wrapped_lines_stays_one_row(tmp_path):
+    path = tmp_path / "lista.pdf"
+    items = [[["Alpha", "Beta"], ["12", "pcs"]], [["Gamma"], ["3"]]]
+    path.write_bytes(
+        column_ruled_pdf_bytes(["Detalle", "Cant."], items, rule_between_items=True, pitch=15)
+    )
+
+    sheet = PdfPriceListReader().read_sheet(path)
+
+    assert sheet.rows == (("Detalle", "Cant."), ("Alpha Beta", "12 pcs"), ("Gamma", "3"))
