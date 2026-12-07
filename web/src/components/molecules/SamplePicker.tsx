@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { SampleListing } from "../../api/types";
-import { useI18n } from "../../i18n";
+import type { SampleListing } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 
 interface Props {
   list(): Promise<SampleListing[]>;

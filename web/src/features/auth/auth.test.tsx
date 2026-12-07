@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiError, type ApiClient, type WorkspaceApiClient } from "../../api/client";
-import type { ServerConfig } from "../../api/types";
-import { I18nProvider } from "../../i18n";
+import { ApiError, type ApiClient, type WorkspaceApiClient } from "../../shared/api/client";
+import type { ServerConfig } from "../../shared/api/types";
+import { I18nProvider } from "../../shared/i18n";
 import { AuthContainer } from "./AuthContainer";
 
 type AuthApi = Pick<ApiClient, "config"> & WorkspaceApiClient;

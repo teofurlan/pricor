@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { HeaderCandidate } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
-import { usePendingAction } from "../atoms/usePendingAction";
+import type { HeaderCandidate } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 interface Props {
   candidates: HeaderCandidate[];

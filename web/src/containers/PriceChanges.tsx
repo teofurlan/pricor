@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ApiClient, ApiError } from "../api/client";
-import type { PriceReport } from "../api/types";
+import type { ApiClient, ApiError } from "../shared/api/client";
+import type { PriceReport } from "../shared/api/types";
 import { ErrorBanner } from "../components/organisms/ErrorBanner";
 import { PriceReportView } from "../components/organisms/PriceReportView";
-import { useI18n } from "../i18n";
-import { useCsvDelimiter } from "../lib/csvDelimiter";
-import { percentToRatio, ratioToPercent } from "../lib/percent";
+import { useI18n } from "../shared/i18n";
+import { useCsvDelimiter } from "../shared/lib/csvDelimiter";
+import { percentToRatio, ratioToPercent } from "../shared/lib/percent";
 import { toApiError } from "./usePreview";
-import { TapeLoader } from "../components/atoms/TapeLoader";
+import { TapeLoader } from "../shared/ui/atoms/TapeLoader";
 
 const STORAGE_KEY = "pricor.anomalyThresholdPercent";
 

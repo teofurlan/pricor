@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
-import type { FxState } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { formatDecimalText } from "../../lib/decimalText";
-import { Badge } from "../atoms/Badge";
-import { Button } from "../atoms/Button";
-import { usePendingAction } from "../atoms/usePendingAction";
+import type { FxState } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { formatDecimalText } from "../../shared/lib/decimalText";
+import { Badge } from "../../shared/ui/atoms/Badge";
+import { Button } from "../../shared/ui/atoms/Button";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 interface Props {
   fx: FxState;

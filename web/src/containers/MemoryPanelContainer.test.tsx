@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type MemoryApiClient } from "../api/client";
-import type { Memory } from "../api/types";
+import { ApiError, type MemoryApiClient } from "../shared/api/client";
+import type { Memory } from "../shared/api/types";
 import { renderWithI18n } from "../test/render";
-import { I18nProvider } from "../i18n";
+import { I18nProvider } from "../shared/i18n";
 import { MemoryPanelContainer } from "./MemoryPanelContainer";
 
 const memory: Memory = {

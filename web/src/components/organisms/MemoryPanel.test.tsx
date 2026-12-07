@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Memory } from "../../api/types";
+import type { Memory } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { MemoryPanel } from "./MemoryPanel";
 

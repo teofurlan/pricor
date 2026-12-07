@@ -1,19 +1,19 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../../api/client";
+import { ApiError } from "../../shared/api/client";
 import { column, previewItem, previewPage, question } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { I18nProvider, useI18n } from "../../i18n";
+import { I18nProvider, useI18n } from "../../shared/i18n";
 import { ApprovePanel } from "./ApprovePanel";
 import { ColumnsTable } from "./ColumnsTable";
 import { ErrorBanner } from "./ErrorBanner";
 import { HeaderChoice } from "./HeaderChoice";
-import { LanguageToggle } from "./LanguageToggle";
+import { LanguageToggle } from "../../shared/ui/organisms/LanguageToggle";
 import { PreviewTable } from "./PreviewTable";
 import { QuestionsPanel } from "./QuestionsPanel";
 import { RejectedList } from "./RejectedList";
-import { Stepper, type StepItem } from "./Stepper";
+import { Stepper, type StepItem } from "../../shared/ui/organisms/Stepper";
 import { UploadForm } from "./UploadForm";
 import { WorkspacePanel } from "./WorkspacePanel";
 

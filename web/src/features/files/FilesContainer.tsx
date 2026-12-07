@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { createApiClient, type ApiClient } from "../../api/client";
-import type { UploadLimits } from "../../api/types";
+import { createApiClient, type ApiClient } from "../../shared/api/client";
+import type { UploadLimits } from "../../shared/api/types";
 import { FilesLimits } from "./FilesLimits";
 
 interface Props {

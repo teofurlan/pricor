@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type ApiClient } from "../api/client";
-import type { PreviewFilter, PreviewPage } from "../api/types";
+import { ApiError, type ApiClient } from "../shared/api/client";
+import type { PreviewFilter, PreviewPage } from "../shared/api/types";
 
 export const PREVIEW_PAGE_SIZE = 50;
 export const DEFAULT_PREVIEW_FILTER: PreviewFilter = { query: "", status: "all" };

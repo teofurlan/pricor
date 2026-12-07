@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n";
+import { useI18n } from "../../shared/i18n";
 
 /** Where the page that explains which files Pricor can use lives (built from `pages/archivos.astro`). */
 export const SUPPORTED_FILES_PATH = "/archivos";

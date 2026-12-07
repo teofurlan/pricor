@@ -4,15 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithI18n } from "../../test/render";
 import { previewPage, question } from "../../test/fixtures";
 import { CountsSummary } from "./CountsSummary";
-import { NoticeList } from "./NoticeList";
+import { NoticeList } from "../../shared/ui/molecules/NoticeList";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 import { QuestionCard } from "./QuestionCard";
 import { StepTrace } from "./StepTrace";
 import { SuggestionBadge } from "./SuggestionBadge";
 import { MemoryCitation } from "./MemoryCitation";
 import { AskGemma } from "./AskGemma";
-import { ServerConfigProvider } from "../../api/serverConfig";
-import type { Memory } from "../../api/types";
+import { ServerConfigProvider } from "../../shared/api/serverConfig";
+import type { Memory } from "../../shared/api/types";
 
 describe("ProvenanceBadge", () => {
   it.each([

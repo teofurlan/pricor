@@ -4,7 +4,7 @@
  * /app does not wait for either.
  */
 
-import { requestWarmUp } from "../../api/warmUp";
+import { requestWarmUp } from "../../shared/api/warmUp";
 
 const APP_PATH = "/app";
 

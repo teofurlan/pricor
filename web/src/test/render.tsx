@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import React, { type ReactElement } from "react";
-import type { Language } from "../api/types";
-import { I18nProvider } from "../i18n";
+import type { Language } from "../shared/api/types";
+import { I18nProvider } from "../shared/i18n";
 
 export function renderWithI18n(ui: ReactElement, language: Language = "en") {
   let currentLanguage = language;

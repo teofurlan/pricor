@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, createApiClient, type ApiClient, type WorkspaceApiClient } from "../../api/client";
-import type { GoogleResolution } from "../../api/types";
-import { useI18n } from "../../i18n";
+import { ApiError, createApiClient, type ApiClient, type WorkspaceApiClient } from "../../shared/api/client";
+import type { GoogleResolution } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 import { AuthView, type AuthField, type AuthViewState } from "./AuthView";
 
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";

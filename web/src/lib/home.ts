@@ -1,4 +1,4 @@
-import type { Activity, ActivityIncrease, ActivityImport } from "../api/types";
+import type { Activity, ActivityIncrease, ActivityImport } from "../shared/api/types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const TOP = 5;

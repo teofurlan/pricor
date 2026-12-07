@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { ApiClient, SampleApiClient } from "../api/client";
-import { ServerConfigProvider } from "../api/serverConfig";
-import type { SampleListing } from "../api/types";
+import type { ApiClient, SampleApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { SampleListing } from "../shared/api/types";
 import { session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { ImportWizard } from "./ImportWizard";

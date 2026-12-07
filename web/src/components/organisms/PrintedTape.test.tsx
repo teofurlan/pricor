@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { previewItem, previewPage } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { TapeFigure } from "../atoms/TapeFigure";
+import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 import { PreviewTable } from "./PreviewTable";
 import { UploadForm } from "./UploadForm";
 

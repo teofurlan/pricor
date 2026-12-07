@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { ApiClient } from "../api/client";
-import type { Activity } from "../api/types";
+import type { ApiClient } from "../shared/api/client";
+import type { Activity } from "../shared/api/types";
 import { HomeView } from "../components/organisms/HomeView";
 
 export interface HomeContainerProps {

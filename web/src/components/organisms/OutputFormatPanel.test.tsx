@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { OutputFormat } from "../../api/types";
+import type { OutputFormat } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { OutputFormatPanel } from "./OutputFormatPanel";
 

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { useI18n } from "../../i18n";
+import { useI18n } from "../../shared/i18n";
 
 interface Props {
   value: string;

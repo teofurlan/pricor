@@ -6,7 +6,7 @@
  */
 
 import { saveHandoff, HANDOFF_PARAM, type Handoff } from "../../lib/handoff";
-import { supplierFromFileName } from "../../lib/supplierName";
+import { supplierFromFileName } from "../../shared/lib/supplierName";
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const ALLOWED_EXTENSIONS = ["csv", "xlsx", "xlsm", "xls", "pdf"];

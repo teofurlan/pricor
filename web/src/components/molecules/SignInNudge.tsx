@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n";
+import { useI18n } from "../../shared/i18n";
 
 export interface SignInNudgeProps {
   /** Inside an already tinted container (like `.remito__done`), sit behind a hairline instead of a nested card. */

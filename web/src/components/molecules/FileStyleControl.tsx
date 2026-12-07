@@ -1,6 +1,6 @@
 import { useId } from "react";
-import type { FileStyle } from "../../api/types";
-import { useI18n } from "../../i18n";
+import type { FileStyle } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 
 interface Props {
   /** The choice being edited; the panel owns it and saves it with the columns. */

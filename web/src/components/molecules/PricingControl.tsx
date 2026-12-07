@@ -1,8 +1,8 @@
 import { useId } from "react";
-import type { Language, OutputPricing, RoundUpStep } from "../../api/types";
-import { decimalMark, formatDecimalText } from "../../lib/decimalText";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
+import type { Language, OutputPricing, RoundUpStep } from "../../shared/api/types";
+import { decimalMark, formatDecimalText } from "../../shared/lib/decimalText";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 
 const STEPS: readonly RoundUpStep[] = [1, 10, 50, 100];
 const MARKUP = /^\d+(?:[.,]\d{1,4})?$/;

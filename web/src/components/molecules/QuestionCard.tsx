@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
-import type { Memory, Question } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { formatTypedValue, localizeServerText } from "../../i18n/serverText";
-import { Button } from "../atoms/Button";
+import type { Memory, Question } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { formatTypedValue, localizeServerText } from "../../shared/i18n/serverText";
+import { Button } from "../../shared/ui/atoms/Button";
 import { SuggestionBadge } from "./SuggestionBadge";
 import { MemoryCitation } from "./MemoryCitation";
 import { acceptedModelSuggestion, RememberSuggestion } from "./RememberSuggestion";

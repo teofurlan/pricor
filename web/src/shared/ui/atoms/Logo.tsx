@@ -7,7 +7,7 @@ import {
   SYMBOL_TONES,
   SYMBOL_VIEWBOX,
   type SymbolTone,
-} from "../../shared/brand";
+} from "../../brand";
 
 interface LogoProps {
   tone?: SymbolTone;

@@ -6,9 +6,9 @@ import {
   type ApiClient,
   type CombinedExportApiClient,
   type WorkspaceApiClient,
-} from "../api/client";
-import { ServerConfigProvider } from "../api/serverConfig";
-import type { ServerConfig } from "../api/types";
+} from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { ServerConfig } from "../shared/api/types";
 import { EXPORT_NUDGE_DISMISSED_KEY } from "../lib/signInNudge";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";

@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import type { UploadLimits } from "../../api/types";
-import { I18nProvider } from "../../i18n";
+import type { UploadLimits } from "../../shared/api/types";
+import { I18nProvider } from "../../shared/i18n";
 import { FilesContainer } from "./FilesContainer";
 import { FilesLimits } from "./FilesLimits";
 import { SupportedFilesLink } from "./SupportedFilesLink";

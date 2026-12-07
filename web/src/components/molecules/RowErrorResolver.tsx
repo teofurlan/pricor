@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { PreviewItem, ResolveRowsInput, ResolveRowsResult, RowContext } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { formatInteger } from "../../lib/decimalText";
-import { Button } from "../atoms/Button";
+import type { PreviewItem, ResolveRowsInput, ResolveRowsResult, RowContext } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { formatInteger } from "../../shared/lib/decimalText";
+import { Button } from "../../shared/ui/atoms/Button";
 
 interface Props {
   item: PreviewItem;

@@ -1,6 +1,6 @@
-import type { ApiError } from "../../api/client";
-import { isTextKey, useI18n } from "../../i18n";
-import { describeError } from "../../i18n/serverText";
+import type { ApiError } from "../../shared/api/client";
+import { isTextKey, useI18n } from "../../shared/i18n";
+import { describeError } from "../../shared/i18n/serverText";
 import { isFileProblem, SupportedFilesLink } from "../../features/files";
 
 /** A failed call, in words the user can act on; other codes are described by `describeError`. */

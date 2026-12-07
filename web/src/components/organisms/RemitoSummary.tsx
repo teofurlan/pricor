@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import type { PreviewTotals, PriceReport } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { formatDecimalText, formatFigure, formatInteger } from "../../lib/decimalText";
+import type { PreviewTotals, PriceReport } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
 import { formatDate } from "../../lib/home";
-import { signedPercent } from "../../lib/percent";
+import { signedPercent } from "../../shared/lib/percent";
 import { averageIncrease } from "../../lib/remito";
-import { Button } from "../atoms/Button";
-import { usePendingAction } from "../atoms/usePendingAction";
+import { Button } from "../../shared/ui/atoms/Button";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 /** What is known about the supplier's earlier list, and when. */
 export type Comparison =

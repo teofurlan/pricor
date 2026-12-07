@@ -1,5 +1,5 @@
-import type { UploadLimits } from "../../api/types";
-import { useI18n, type TextKey } from "../../i18n";
+import type { UploadLimits } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
 
 const FORMATS: readonly { name: TextKey; extensions: readonly string[] }[] = [
   { name: "files.format.excel", extensions: [".xls", ".xlsm", ".xlsx"] },

@@ -1,5 +1,5 @@
-import { Badge, type BadgeTone } from "../atoms/Badge";
-import { useI18n, type TextKey } from "../../i18n";
+import { Badge, type BadgeTone } from "../../shared/ui/atoms/Badge";
+import { useI18n, type TextKey } from "../../shared/i18n";
 
 const KNOWN: Record<string, { tone: BadgeTone; key: TextKey }> = {
   heuristics: { tone: "heuristics", key: "provenance.heuristics" },

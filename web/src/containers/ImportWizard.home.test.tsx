@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient } from "../api/client";
-import type { Activity, ActivityChanges, ActivityImport } from "../api/types";
-import { I18nProvider } from "../i18n";
+import type { ApiClient } from "../shared/api/client";
+import type { Activity, ActivityChanges, ActivityImport } from "../shared/api/types";
+import { I18nProvider } from "../shared/i18n";
 import { ImportWizard } from "./ImportWizard";
 
 function baseApi(): ApiClient {

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useServerConfig } from "../../api/serverConfig";
-import type { AskTurn } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
+import { useServerConfig } from "../../shared/api/serverConfig";
+import type { AskTurn } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 import { ChatMessageText } from "./ChatMessageText";
 
 interface Props {

@@ -1,5 +1,5 @@
-import type { ColumnRole, ColumnState } from "../../api/types";
-import { useI18n } from "../../i18n";
+import type { ColumnRole, ColumnState } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 
 export interface SampleData {
   header: string[];

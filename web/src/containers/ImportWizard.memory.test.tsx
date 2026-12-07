@@ -1,8 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type MemoryApiClient } from "../api/client";
-import type { Memory, SessionState } from "../api/types";
+import { ApiError, type ApiClient, type MemoryApiClient } from "../shared/api/client";
+import type { Memory, SessionState } from "../shared/api/types";
 import { previewPage, question, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { ImportWizard } from "./ImportWizard";

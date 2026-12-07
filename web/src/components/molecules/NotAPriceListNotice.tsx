@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import type { ApiError } from "../../api/client";
-import { useI18n } from "../../i18n";
-import { describeNotAPriceList } from "../../i18n/serverText";
+import type { ApiError } from "../../shared/api/client";
+import { useI18n } from "../../shared/i18n";
+import { describeNotAPriceList } from "../../shared/i18n/serverText";
 import { SupportedFilesLink } from "../../features/files";
-import { Button } from "../atoms/Button";
+import { Button } from "../../shared/ui/atoms/Button";
 
 interface Props {
   error: ApiError;

@@ -1,5 +1,5 @@
-import type { Memory } from "../../api/types";
-import { useI18n } from "../../i18n";
+import type { Memory } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 
 /** Long enough for a sentence or two; the rest stays in the note itself. */
 const NOTE_PREVIEW_CHARS = 160;
