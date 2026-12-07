@@ -26,6 +26,13 @@ describe("FilesLimits", () => {
     expect(screen.getByText("PDF escaneado: hasta 20 páginas.")).toBeInTheDocument();
   });
 
+  it("never announces a size above the real limit", () => {
+    // 1.75 MiB: rounding to the nearest MB would promise 2 MB, more than the server accepts.
+    inSpanish(<FilesLimits limits={{ ...LIMITS, max_upload_bytes: 1_835_008 }} />);
+
+    expect(screen.getByText("Tamaño: hasta 1,7 MB por archivo.")).toBeInTheDocument();
+  });
+
   it("shows only the formats, with no numbers, when the limits are unknown", () => {
     inSpanish(<FilesLimits limits={null} />);
 
