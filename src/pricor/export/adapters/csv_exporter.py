@@ -16,7 +16,6 @@ from collections.abc import Sequence
 from pricor.export.adapters.export_common import (
     combined_products,
     combined_rejected,
-    csv_bytes,
     formatted_product_values,
     product_columns,
     product_headers,
@@ -26,6 +25,7 @@ from pricor.export.adapters.export_common import (
 )
 from pricor.ports.exporter import ImportExport
 from pricor.ports.output_format import OutputFormat
+from pricor.shared.adapters.csv_writing import csv_bytes
 
 
 class CsvExporter:

@@ -3,8 +3,8 @@
 from decimal import Decimal
 from typing import Any
 
-from pricor.application.recent_activity import Activity
-from pricor.application.report_price_changes import ImportComparison
+from pricor.price_report.application.recent_activity import Activity
+from pricor.price_report.application.report_price_changes import ImportComparison
 from pricor.domain.price_report import PriceChange, ProductPrice, percent_text
 from pricor.ports.price_history import ImportSummary
 

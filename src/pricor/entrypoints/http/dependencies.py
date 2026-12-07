@@ -8,8 +8,8 @@ from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
-from pricor.application.recent_activity import RecentActivity
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.recent_activity import RecentActivity
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
 from pricor.ports.assistant import AssistantModel
 from pricor.importing.ports.plan_repository import PlanRepository

@@ -25,7 +25,7 @@ from pricor.application.errors import (
 )
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.domain.contract import ContractRecord
 from pricor.domain.engine import AcceptedRow, ImportResult, RejectedRow, execute_numbered_rows
 from pricor.domain.parsing import lookup_key
