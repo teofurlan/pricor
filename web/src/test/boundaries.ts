@@ -12,6 +12,8 @@ const PUBLIC_ENTRY = /^index(?:\.tsx?)?$/;
 // What an Astro page may import from a feature directly: sections and stylesheets have no TypeScript index.
 const PAGE_ASSET = /\.(?:astro|css)$/;
 const TEST_FILE = /\.test\.tsx?$/;
+// Marker for an `import.meta.glob` call; no real module specifier looks like this.
+const VITE_GLOB = "import.meta.glob";
 const VITEST_MODULE_CALLS = new Set(["mock", "doMock", "unmock", "importActual", "importMock"]);
 
 /**
@@ -24,6 +26,10 @@ export function findViolations(files: SourceFile[]): string[] {
   const violations: string[] = [];
   for (const file of files) {
     for (const specifier of moduleSpecifiers(file)) {
+      if (specifier === VITE_GLOB) {
+        violations.push(`${file.path} uses import.meta.glob: import each module explicitly so its boundary can be checked`);
+        continue;
+      }
       if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue;
       const target = posix.normalize(posix.join(posix.dirname(file.path), specifier));
       const message = checkImport(file.path, target);
@@ -69,7 +75,8 @@ function astroChunks(source: string): { text: string; kind: ts.ScriptKind }[] {
   const chunks: { text: string; kind: ts.ScriptKind }[] = [];
   const frontmatter = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(source);
   if (frontmatter) chunks.push({ text: frontmatter[1], kind: ts.ScriptKind.TS });
-  const template = frontmatter ? source.slice(frontmatter[0].length) : source;
+  // HTML comments are not code, even when they hold `{...}` or a `<script>`.
+  const template = (frontmatter ? source.slice(frontmatter[0].length) : source).replace(/<!--[\s\S]*?-->/g, "");
   chunks.push({ text: template, kind: ts.ScriptKind.TSX });
   for (const script of template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
     chunks.push({ text: script[1], kind: ts.ScriptKind.TS });
@@ -87,12 +94,8 @@ function collect(node: ts.Node, found: string[]): void {
     const [first] = node.arguments;
     if (first && ts.isStringLiteralLike(first)) found.push(first.text);
   } else if (ts.isCallExpression(node) && isViteGlob(node.expression)) {
-    // Vite turns every file a pattern matches into an import, so each pattern is checked as a path.
-    const [first] = node.arguments;
-    const patterns = first && ts.isArrayLiteralExpression(first) ? [...first.elements] : first ? [first] : [];
-    for (const pattern of patterns) {
-      if (ts.isStringLiteralLike(pattern) && !pattern.text.startsWith("!")) found.push(pattern.text);
-    }
+    // Which files a glob reaches depends on its patterns, `base` option and the disk, so it is reported as is.
+    found.push(VITE_GLOB);
   }
   ts.forEachChild(node, (child) => collect(child, found));
 }

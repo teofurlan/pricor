@@ -94,15 +94,19 @@ describe("findViolations", () => {
     ]);
   });
 
-  it("checks the patterns of Vite glob imports", () => {
+  it("ignores imports inside HTML comments of an Astro template", () => {
+    const files = [file("features/files/Panel.astro", '---\n---\n<!-- {(await import("../landing/text")).t("x")} -->\n<p />')];
+    expect(findViolations(files)).toEqual([]);
+  });
+
+  it("rejects Vite glob imports, whose targets the check cannot resolve", () => {
     const files = [
-      file("shared/lib/all.ts", 'const pages = import.meta.glob("../../features/*/index.ts");'),
-      file("app/App.tsx", 'const parts = import.meta.glob(["../features/files/*.tsx", "!../features/files/*.test.tsx"]);'),
-      file("app/Routes.tsx", 'const entries = import.meta.glob("../features/*/index.ts");'),
+      file("app/App.tsx", 'const parts = import.meta.glob("../**/FilesLimits.tsx");'),
+      file("shared/lib/all.ts", 'const auth = import.meta.glob("./index.ts", { base: "../../features/auth" });'),
     ];
     expect(findViolations(files)).toEqual([
-      "shared/lib/all.ts imports features/*/index.ts: shared/ code may only import shared/ code",
-      "app/App.tsx imports features/files/*.tsx: import features/files only through its index.ts",
+      "app/App.tsx uses import.meta.glob: import each module explicitly so its boundary can be checked",
+      "shared/lib/all.ts uses import.meta.glob: import each module explicitly so its boundary can be checked",
     ]);
   });
 
