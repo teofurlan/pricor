@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../../api/client";
-import type { AskReply, AskTurn, ColumnState, Memory, Question } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { formatTypedValue } from "../../i18n/serverText";
-import { Button } from "../atoms/Button";
-import { TapeFigure } from "../atoms/TapeFigure";
-import { usePendingAction } from "../atoms/usePendingAction";
+import { ApiError } from "../../shared/api/client";
+import type { AskReply, AskTurn, ColumnState, Memory, Question } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { formatTypedValue } from "../../shared/i18n/serverText";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 import { AskGemma } from "../molecules/AskGemma";
 import { QuestionCard } from "../molecules/QuestionCard";
 import { acceptedModelSuggestion, RememberSuggestion } from "../molecules/RememberSuggestion";
 import { SamplePreview, type SampleData } from "../molecules/SamplePreview";
-import { SideDrawer } from "./SideDrawer";
+import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 
 /** Parses a plain decimal string from a sample cell for an illustrative live preview only. */
 function parseSampleNumber(raw: string): number | null {

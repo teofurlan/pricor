@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Language, TraceStep } from "../../api/types";
-import { isTextKey, useI18n } from "../../i18n";
-import { conversionText, formatDecimalText, formatFigure } from "../../lib/decimalText";
-import { splitFigure, TapeFigure } from "../atoms/TapeFigure";
+import type { Language, TraceStep } from "../../shared/api/types";
+import { isTextKey, useI18n } from "../../shared/i18n";
+import { conversionText, formatDecimalText, formatFigure } from "../../shared/lib/decimalText";
+import { splitFigure, TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 
 const LONG_DECIMAL = /^(-?\d+)\.(\d{7,})$/;
 const OPERATORS: Record<string, string> = {

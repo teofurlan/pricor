@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Memory } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { Badge } from "../atoms/Badge";
-import { Button } from "../atoms/Button";
-import { TapeLoader } from "../atoms/TapeLoader";
+import type { Memory } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { Badge } from "../../shared/ui/atoms/Badge";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 
 interface Props {
   memories: Memory[];

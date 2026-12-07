@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ApiError, type OutputFormatApiClient } from "../api/client";
-import type { FileStyle, OutputColumnDefinition, OutputFormat } from "../api/types";
+import { ApiError, type OutputFormatApiClient } from "../shared/api/client";
+import type { FileStyle, OutputColumnDefinition, OutputFormat } from "../shared/api/types";
 import type { PricingChange } from "../components/molecules/PricingControl";
 import { OutputFormatPanel } from "../components/organisms/OutputFormatPanel";
-import { useI18n } from "../i18n";
-import { describeError } from "../i18n/serverText";
+import { useI18n } from "../shared/i18n";
+import { describeError } from "../shared/i18n/serverText";
 
 /**
  * The product file's fields, in file order, mirroring the server's `OUTPUT_FIELDS`. The server

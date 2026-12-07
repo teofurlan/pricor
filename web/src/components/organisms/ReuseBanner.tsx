@@ -1,5 +1,5 @@
-import type { PlanChange } from "../../api/types";
-import { isTextKey, useI18n } from "../../i18n";
+import type { PlanChange } from "../../shared/api/types";
+import { isTextKey, useI18n } from "../../shared/i18n";
 
 interface Props {
   version: number;

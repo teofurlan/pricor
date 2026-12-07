@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 

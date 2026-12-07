@@ -56,7 +56,7 @@ Rules:
 - `shared/` never imports from `features/` or `app/`.
 - A component used by two or more features moves to `shared/ui/`.
 
-The boundaries check that enforces these rules, and the migration from the current `containers/` and `components/` folders, are tracked in #34, #35 and #36.
+The `index.ts` rule and the `shared/` rule are enforced by `web/src/test/boundaries.test.ts`, which runs with `npm test` in CI. `shared/` may import only `shared/` (and npm packages); its tests may also use the helpers in `src/test/`. `import.meta.glob` is not allowed, because the check cannot tell which files a glob reaches. Astro pages in `src/pages/` may import a feature's `.astro` sections and stylesheets directly, because those cannot be re-exported from a TypeScript `index.ts`. The migration from the current `containers/` and `components/` folders is tracked in #35 and #36.
 
 ### Why not micro-frontends
 

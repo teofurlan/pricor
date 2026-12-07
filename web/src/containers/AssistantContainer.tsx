@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type AssistantApiClient } from "../api/client";
-import type { AssistantCitation, AssistantScreen } from "../api/types";
+import { ApiError, type AssistantApiClient } from "../shared/api/client";
+import type { AssistantCitation, AssistantScreen } from "../shared/api/types";
 import { AssistantPanel, type AssistantMessage } from "../components/organisms/AssistantPanel";
-import { SideDrawer } from "../components/organisms/SideDrawer";
-import { useI18n } from "../i18n";
-import { describeError } from "../i18n/serverText";
+import { SideDrawer } from "../shared/ui/organisms/SideDrawer";
+import { useI18n } from "../shared/i18n";
+import { describeError } from "../shared/i18n/serverText";
 
 interface Props {
   api: AssistantApiClient;

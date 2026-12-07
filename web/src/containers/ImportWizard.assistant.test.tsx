@@ -8,9 +8,9 @@ import {
   type MemoryApiClient,
   type OutputFormatApiClient,
   type WorkspaceApiClient,
-} from "../api/client";
-import { ServerConfigProvider } from "../api/serverConfig";
-import { I18nProvider } from "../i18n";
+} from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import { I18nProvider } from "../shared/i18n";
 import { previewItem, previewPage, priceReport, question, session } from "../test/fixtures";
 import { ImportWizard } from "./ImportWizard";
 

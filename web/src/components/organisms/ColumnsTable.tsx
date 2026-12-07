@@ -1,11 +1,11 @@
 import { confidenceLevel } from "../../lib/confidence";
 import { useEffect, useState } from "react";
-import { COLUMN_ROLES, type ColumnRole, type ColumnState } from "../../api/types";
-import { localizeServerText } from "../../i18n/serverText";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
+import { COLUMN_ROLES, type ColumnRole, type ColumnState } from "../../shared/api/types";
+import { localizeServerText } from "../../shared/i18n/serverText";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 import { SamplePreview, type SampleData } from "../molecules/SamplePreview";
-import { usePendingAction } from "../atoms/usePendingAction";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 interface Props {
   columns: ColumnState[];

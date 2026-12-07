@@ -1,8 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../../api/client";
-import type { SampleListing } from "../../api/types";
+import { ApiError } from "../../shared/api/client";
+import type { SampleListing } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { UploadForm } from "./UploadForm";
 

@@ -1,4 +1,4 @@
-import type { PriceReport } from "../api/types";
+import type { PriceReport } from "../shared/api/types";
 
 /** Mean of the rounded percentages of the products that went up, to one decimal ("7.5"); null when none carries a percentage. */
 export function averageIncrease(report: PriceReport): string | null {

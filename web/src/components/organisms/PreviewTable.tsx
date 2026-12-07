@@ -9,14 +9,14 @@ import type {
   ResolveRowsInput,
   ResolveRowsResult,
   RowContext,
-} from "../../api/types";
-import { useI18n } from "../../i18n";
-import { conversionText, formatDecimalText, formatFigure, formatInteger } from "../../lib/decimalText";
-import { Badge } from "../atoms/Badge";
-import { Button } from "../atoms/Button";
+} from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { conversionText, formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
+import { Badge } from "../../shared/ui/atoms/Badge";
+import { Button } from "../../shared/ui/atoms/Button";
 import { RowErrorResolver } from "../molecules/RowErrorResolver";
 import { StepTrace, visibleSteps } from "../molecules/StepTrace";
-import { usePendingAction } from "../atoms/usePendingAction";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 const DEFAULT_FILTER: PreviewFilter = { query: "", status: "all" };
 const STATUS_OPTIONS: readonly PreviewStatusFilter[] = ["all", "accepted", "rejected"];

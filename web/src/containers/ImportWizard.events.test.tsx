@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type CombinedExportApiClient, type EventsApiClient } from "../api/client";
+import { ApiError, type ApiClient, type CombinedExportApiClient, type EventsApiClient } from "../shared/api/client";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { ImportWizard } from "./ImportWizard";

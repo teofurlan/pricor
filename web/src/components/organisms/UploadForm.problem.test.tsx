@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../../api/client";
+import { ApiError } from "../../shared/api/client";
 import { renderWithI18n } from "../../test/render";
 import { UploadForm } from "./UploadForm";
 

@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type SampleApiClient } from "../api/client";
-import { ServerConfigProvider } from "../api/serverConfig";
-import type { SampleListing } from "../api/types";
+import { ApiError, type ApiClient, type SampleApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { SampleListing } from "../shared/api/types";
 import type { Handoff } from "../lib/handoff";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";

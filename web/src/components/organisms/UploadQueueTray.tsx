@@ -1,7 +1,7 @@
-import type { NotAPriceListDetails } from "../../api/types";
-import { useI18n, type TextKey } from "../../i18n";
-import { describeNotAPriceList } from "../../i18n/serverText";
-import { Button } from "../atoms/Button";
+import type { NotAPriceListDetails } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
+import { describeNotAPriceList } from "../../shared/i18n/serverText";
+import { Button } from "../../shared/ui/atoms/Button";
 import { CsvDelimiterControl } from "../molecules/CsvDelimiterControl";
 import type { QueueDraft } from "./UploadForm";
 

@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { Language, PriceReport, ReportChange, ReportProduct } from "../../api/types";
-import { formatFigure, formatInteger } from "../../lib/decimalText";
-import { percentToRatio, ratioToPercent, signedPercent } from "../../lib/percent";
-import { useI18n, type TextKey } from "../../i18n";
-import { Button } from "../atoms/Button";
+import type { Language, PriceReport, ReportChange, ReportProduct } from "../../shared/api/types";
+import { formatFigure, formatInteger } from "../../shared/lib/decimalText";
+import { percentToRatio, ratioToPercent, signedPercent } from "../../shared/lib/percent";
+import { useI18n, type TextKey } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 import { CsvDelimiterControl } from "../molecules/CsvDelimiterControl";
-import { TapeFigure } from "../atoms/TapeFigure";
+import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 
 const ROW_LIMIT = 50;
 const BATCH_STEP = 100;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Logo } from "../../components/atoms/Logo";
-import { useI18n } from "../../i18n";
+import { Logo } from "../../shared/ui/atoms/Logo";
+import { useI18n } from "../../shared/i18n";
 
 export type AuthViewState =
   | "loading"

@@ -1,7 +1,7 @@
-import type { Suggestion } from "../../api/types";
-import { useI18n } from "../../i18n";
+import type { Suggestion } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
 import { confidenceLevel } from "../../lib/confidence";
-import { Badge } from "../atoms/Badge";
+import { Badge } from "../../shared/ui/atoms/Badge";
 
 /** A model hypothesis, labeled with its source and whether its confidence is calibrated. */
 export function SuggestionBadge({ suggestion }: { suggestion: Suggestion }) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { Question } from "../../api/types";
-import { useI18n } from "../../i18n";
-import { Button } from "../atoms/Button";
+import type { Question } from "../../shared/api/types";
+import { useI18n } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
 
 /** True when the user chose exactly what Gemma suggested, the only answer worth remembering. */
 export function acceptedModelSuggestion(question: Question, answer: string | undefined): boolean {

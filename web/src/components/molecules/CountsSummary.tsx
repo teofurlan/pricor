@@ -1,8 +1,8 @@
-import type { PreviewTotals } from "../../api/types";
-import { useI18n, type TextKey } from "../../i18n";
-import { formatInteger } from "../../lib/decimalText";
-import { Button } from "../atoms/Button";
-import { TapeFigure } from "../atoms/TapeFigure";
+import type { PreviewTotals } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
+import { formatInteger } from "../../shared/lib/decimalText";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 
 const SKIPPED: [string, TextKey][] = [
   ["empty", "counts.skipped.empty"],

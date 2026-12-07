@@ -1,11 +1,11 @@
 import { useId, useRef, useState } from "react";
-import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../api/types";
-import { isTextKey, useI18n, type TextKey } from "../../i18n";
+import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../shared/api/types";
+import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import { confidenceLevel } from "../../lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
-import { Button } from "../atoms/Button";
-import { TapeLoader } from "../atoms/TapeLoader";
-import { usePendingAction } from "../atoms/usePendingAction";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
+import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 import { FileStyleControl } from "../molecules/FileStyleControl";
 import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "../molecules/PricingControl";
 

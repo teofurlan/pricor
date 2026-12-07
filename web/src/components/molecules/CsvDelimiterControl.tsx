@@ -1,6 +1,6 @@
 import { useId } from "react";
-import { useI18n } from "../../i18n";
-import { useCsvDelimiter, type CsvDelimiter } from "../../lib/csvDelimiter";
+import { useI18n } from "../../shared/i18n";
+import { useCsvDelimiter, type CsvDelimiter } from "../../shared/lib/csvDelimiter";
 
 const OPTIONS: { value: CsvDelimiter; label: "csvDelimiter.comma" | "csvDelimiter.semicolon"; mark: string }[] = [
   { value: "comma", label: "csvDelimiter.comma", mark: "," },

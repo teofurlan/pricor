@@ -1,5 +1,5 @@
 import type { CsvDelimiter } from "../lib/csvDelimiter";
-import { createAskAssistant, type AssistantApiClient } from "../shared/api/assistant";
+import { createAskAssistant, type AssistantApiClient } from "./assistant";
 import { parseCsv } from "./csv";
 import type {
   OutputColumnDefinition,
@@ -32,7 +32,7 @@ import type {
 } from "./types";
 import { requestWarmUp } from "./warmUp";
 
-export type { AskAssistantInput, AssistantApiClient, AssistantReply } from "../shared/api/assistant";
+export type { AskAssistantInput, AssistantApiClient, AssistantReply } from "./assistant";
 
 /** A failed API call, normalized from the server's `{"error": {code, message}}` envelope. */
 export class ApiError extends Error {

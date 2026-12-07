@@ -252,7 +252,7 @@ export type {
   AssistantReply,
   AssistantRowStatus,
   AssistantScreen,
-} from "../shared/api/assistant";
+} from "./assistant";
 
 export interface Question {
   id: string;

@@ -8,7 +8,7 @@ import type {
   Question,
   ReportChange,
   SessionState,
-} from "../api/types";
+} from "../shared/api/types";
 
 export function change(overrides: Partial<PlanChange> = {}): PlanChange {
   return {

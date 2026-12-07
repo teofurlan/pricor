@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
-import { createApiClient } from "./api/client";
-import { ServerConfigProvider } from "./api/serverConfig";
-import { ImportWizard } from "./containers/ImportWizard";
-import { I18nProvider } from "./i18n";
+import { createApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import { ImportWizard } from "../containers/ImportWizard";
+import { I18nProvider } from "../shared/i18n";
 
 export function App() {
   const api = useMemo(() => createApiClient(), []);

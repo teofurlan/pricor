@@ -1,7 +1,7 @@
 import type { ApiError } from "../../api/client";
 import { isTextKey, useI18n } from "../../i18n";
 import { describeError } from "../../i18n/serverText";
-import { isFileProblem, SupportedFilesLink } from "../../features/files";
+import { isFileProblem, SupportedFilesLink } from "../molecules/SupportedFilesLink";
 
 /** A failed call, in words the user can act on; other codes are described by `describeError`. */
 export function ErrorBanner({ error }: { error: ApiError | null }) {

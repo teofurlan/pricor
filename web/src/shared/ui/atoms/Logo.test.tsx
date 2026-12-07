@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { Logo } from "./Logo";
-import { SYMBOL_STRANDS } from "../../shared/brand";
+import { SYMBOL_STRANDS } from "../../brand";
 
 describe("Logo", () => {
   it("names Pricor next to its symbol", () => {

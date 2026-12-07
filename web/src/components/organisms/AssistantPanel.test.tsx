@@ -1,8 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { AssistantCitation } from "../../api/types";
-import { I18nProvider } from "../../i18n";
+import type { AssistantCitation } from "../../shared/api/types";
+import { I18nProvider } from "../../shared/i18n";
 import { AssistantPanel } from "./AssistantPanel";
 
 function citation(overrides: Partial<AssistantCitation> = {}): AssistantCitation {

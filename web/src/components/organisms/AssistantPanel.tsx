@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useServerConfig } from "../../api/serverConfig";
-import type { AssistantCitation, AssistantScreen } from "../../api/types";
-import { useI18n, type TextKey } from "../../i18n";
-import { Button } from "../atoms/Button";
-import { TapeLoader } from "../atoms/TapeLoader";
+import { useServerConfig } from "../../shared/api/serverConfig";
+import type { AssistantCitation, AssistantScreen } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { AssistantCitations } from "../molecules/AssistantCitations";
 import { ChatMessageText } from "../molecules/ChatMessageText";
 

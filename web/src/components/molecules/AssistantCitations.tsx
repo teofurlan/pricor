@@ -1,5 +1,5 @@
-import type { AssistantCitation, AssistantCitationKind } from "../../api/types";
-import { useI18n, type TextKey } from "../../i18n";
+import type { AssistantCitation, AssistantCitationKind } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
 
 const KIND_KEY: Record<AssistantCitationKind, TextKey> = {
   screen_guide: "assistant.citation.screen_guide",
