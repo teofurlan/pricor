@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
 import { describeNotAPriceList } from "../../i18n/serverText";
+import { SupportedFilesLink } from "../../features/files";
 import { Button } from "../atoms/Button";
 
 interface Props {
@@ -26,6 +27,7 @@ export function NotAPriceListNotice({ error, fileName, busy, onContinueAnyway }:
       <p className="not-a-price-list__file">{t("error.notAPriceList.file", { file: fileName })}</p>
       <div className="not-a-price-list__actions">
         <Button disabled={busy} onClick={onContinueAnyway}>{t("error.notAPriceList.continue")}</Button>
+        <SupportedFilesLink className="supported-files-link" />
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
 import { supplierFromFileName } from "../../lib/supplierName";
 import { describeError } from "../../i18n/serverText";
+import { isFileProblem, SupportedFilesLink } from "../../features/files";
 import { Button } from "../atoms/Button";
 import { FileMark } from "../atoms/FileMark";
 import { TapeLoader } from "../atoms/TapeLoader";
@@ -25,6 +26,8 @@ interface Chosen extends QueueDraft {
   sheets: string[] | null;
   reading: boolean;
   problem: string | null;
+  /** The problem is the file itself, so the supported-files page can help. */
+  fileProblem?: boolean;
 }
 
 interface Props {
@@ -91,7 +94,8 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
       .then((names) => patch(item.id, { sheets: names, reading: false }))
       .catch((failure: unknown) => {
         const reason = failure instanceof ApiError ? describeError(failure, interfaceLanguage) : failure instanceof Error ? failure.message : String(failure);
-        patch(item.id, { sheets: [], reading: false, problem: t("upload.sheetsFailed", { reason }) });
+        const fileProblem = failure instanceof ApiError && isFileProblem(failure.code);
+        patch(item.id, { sheets: [], reading: false, problem: t("upload.sheetsFailed", { reason }), fileProblem });
       });
   }
 
@@ -283,7 +287,17 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
                   <span className="file-list__none">{t("upload.sheetDefault")}</span>
                 )}
               </span>
-              {item.problem && <p className="field__error file-list__problem" role="status">{item.problem}</p>}
+              {item.problem && (
+                <p className="field__error file-list__problem" role="status">
+                  {item.problem}
+                  {item.fileProblem && (
+                    <>
+                      {" "}
+                      <SupportedFilesLink className="supported-files-link" />
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           ))}
           {chosen.length > 1 && <p className="hint">{t("queue.lede")}</p>}

@@ -1,0 +1,43 @@
+"""The collaborators the HTTP layer is built from."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from pricor.application.export_import import ExportImport
+from pricor.application.import_first_time import ImportFirstTime
+from pricor.application.manage_memory import ManageMemory
+from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.application.recent_activity import RecentActivity
+from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
+from pricor.ports.assistant import AssistantModel
+from pricor.ports.plan_repository import PlanRepository
+from pricor.ports.price_history import PriceHistory
+from pricor.ports.question_helper import QuestionHelper
+from pricor.ports.spreadsheet import SpreadsheetReader
+
+
+@dataclass(frozen=True)
+class ApiDependencies:
+    use_case: ImportFirstTime
+    max_upload_bytes: int = MAX_UPLOAD_BYTES
+    upload_dir: Path | None = None  # parent for temporary uploads; the system default if None
+    exports: ExportImport | None = None  # downloads; unavailable if None (wiring fills the default)
+    web_dist: Path | None = None  # built web app to serve at `/`; API only if None
+    reports: ReportPriceChanges | None = None  # price-change reports; unavailable if None
+    memory: ManageMemory | None = None  # semantic memory; unavailable if None
+    memory_top_k: int = 3  # retrieval count used by the later Gemma integration
+    reader: SpreadsheetReader | None = None
+    question_helper: QuestionHelper | None = None  # read-only model explanations; optional
+    assistant: AssistantModel | None = None  # read-only in-app assistant model; optional
+    history: PriceHistory | None = None  # price history; falls back to reports._history
+    output_format: ManageOutputFormat | None = None  # one persistent store-wide template
+    model_provider: str = "ollama"
+    demo: bool = False
+    warm_up: Callable[[], None] | None = None  # run once in the background at startup
+    workspaces: bool = False  # private workspace per visitor (hosted demo); see workspaces.py
+    warm_up_timeout: float = 120.0  # seconds `POST /warm-up` holds a request open for the load
+    google_client_id: str | None = None  # optional OAuth client ID for Google Sign-In
+    plans: PlanRepository | None = None  # saved supplier plans; falls back to use_case._plans
+    activity: RecentActivity | None = None  # home-screen activity; unavailable if None

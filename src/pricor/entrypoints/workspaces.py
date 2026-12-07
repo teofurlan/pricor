@@ -30,7 +30,8 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from pricor.entrypoints.api import ApiDependencies, create_app
+from pricor.entrypoints.http.app import create_app
+from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.workspace_accounts import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,

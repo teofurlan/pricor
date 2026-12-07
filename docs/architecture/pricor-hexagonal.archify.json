@@ -24,7 +24,7 @@
     { "id": "wiring", "type": "backend", "label": "Composition root", "sublabel": "wiring.py", "pos": [490, 60], "size": [170, 64],
       "sources": [ { "path": "src/pricor/entrypoints/wiring.py", "line": 224, "end_line": 232, "label": "builds stages" }, { "path": "src/pricor/entrypoints/wiring.py", "line": 526, "label": "app_from_env" } ] },
     { "id": "entry", "type": "backend", "label": "Entrypoints", "sublabel": "FastAPI api, CLI, SPA host", "pos": [490, 230], "size": [170, 70],
-      "sources": [ { "path": "src/pricor/entrypoints/api.py", "line": 859, "label": "create_app" }, { "path": "src/pricor/entrypoints/cli.py", "line": 73, "label": "CLI main" }, { "path": "src/pricor/entrypoints/web_app.py", "line": 13, "label": "serves built SPA" } ] },
+      "sources": [ { "path": "src/pricor/entrypoints/http/app.py", "line": 142, "label": "create_app" }, { "path": "src/pricor/entrypoints/cli.py", "line": 73, "label": "CLI main" }, { "path": "src/pricor/entrypoints/web_app.py", "line": 13, "label": "serves built SPA" } ] },
     { "id": "app", "type": "backend", "label": "Application", "sublabel": "use cases", "pos": [740, 230], "size": [170, 70],
       "sources": [ { "path": "src/pricor/application/import_first_time.py", "line": 103, "label": "ImportFirstTime" }, { "path": "src/pricor/application/reuse_supplier_plan.py", "line": 50 }, { "path": "src/pricor/application/cascade.py", "line": 1, "end_line": 6, "label": "classification cascade" } ] },
     { "id": "domain", "type": "security", "label": "Domain", "sublabel": "price math, plans, parsing, FX", "tag": "CORE - stdlib only", "pos": [990, 205], "size": [220, 120],

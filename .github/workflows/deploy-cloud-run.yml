@@ -61,9 +61,13 @@ jobs:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'pricor' }}
+        # --no-cpu-throttling keeps CPU allocated while an instance is alive, not only during
+        # requests, so the background Laya preload (PRICOR_PRELOAD_MODELS) finishes at startup
+        # instead of stalling until enough requests arrive (#83). The service still scales to zero.
         run: |
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --source . \
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT_ID" \
+            --no-cpu-throttling \
             --quiet

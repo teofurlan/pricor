@@ -1,0 +1,140 @@
+"""The shared error envelope and the exception handlers that produce it."""
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from pricor.application.errors import (
+    AcceptedSuggestionConflictError,
+    ApplicationError,
+    EmbedderUnavailableError,
+    InvalidInputError,
+    InvalidOperationError,
+    MemoryUnavailableError,
+    NoAcceptedRowsError,
+    NoPreviousImportError,
+    QuestionNotFoundError,
+)
+from pricor.application.manage_memory import InvalidMemoryTextError
+from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.ports.memory import MemoryNotFoundError
+from pricor.ports.model_errors import ModelError
+from pricor.ports.output_format import OutputFormatNotFoundError
+from pricor.ports.spreadsheet import (
+    FileTooLargeError,
+    NotAPriceListError,
+    SpreadsheetError,
+    TooManyRowsError,
+    UnsupportedFormatError,
+)
+
+events_logger = logging.getLogger("pricor.events")
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+
+
+def _spreadsheet_status(error: SpreadsheetError) -> tuple[int, str]:
+    if isinstance(error, NotAPriceListError):
+        return 422, "not_a_price_list"
+    if isinstance(error, UnsupportedFormatError):
+        return 415, "unsupported_format"
+    if isinstance(error, FileTooLargeError):
+        return 413, "file_too_large"
+    if isinstance(error, TooManyRowsError):
+        return 422, "too_many_rows"
+    return 422, "unreadable_file"
+
+
+def _install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(SessionNotFoundError)
+    async def not_found(_: Request, error: SessionNotFoundError) -> JSONResponse:
+        return _error(404, "session_not_found", str(error))
+
+    @app.exception_handler(OutputFormatNotFoundError)
+    async def output_format_not_found(_: Request, error: OutputFormatNotFoundError) -> JSONResponse:
+        return _error(404, "output_format_not_found", str(error))
+
+    @app.exception_handler(MemoryNotFoundError)
+    async def memory_not_found(_: Request, error: MemoryNotFoundError) -> JSONResponse:
+        return _error(404, "memory_not_found", str(error))
+
+    @app.exception_handler(QuestionNotFoundError)
+    async def question_not_found(_: Request, error: QuestionNotFoundError) -> JSONResponse:
+        return _error(404, "question_not_found", str(error))
+
+    @app.exception_handler(AcceptedSuggestionConflictError)
+    async def suggestion_conflict(
+        _: Request, error: AcceptedSuggestionConflictError
+    ) -> JSONResponse:
+        return _error(409, "accepted_suggestion_conflict", str(error))
+
+    @app.exception_handler(InvalidMemoryTextError)
+    async def invalid_memory_text(_: Request, error: InvalidMemoryTextError) -> JSONResponse:
+        return _error(422, "invalid_memory_text", str(error))
+
+    @app.exception_handler(MemoryUnavailableError)
+    async def memory_unavailable(_: Request, error: MemoryUnavailableError) -> JSONResponse:
+        return _error(503, "memory_unavailable", str(error))
+
+    @app.exception_handler(EmbedderUnavailableError)
+    async def embedder_unavailable(_: Request, error: EmbedderUnavailableError) -> JSONResponse:
+        return _error(503, "embedder_unavailable", str(error))
+
+    @app.exception_handler(ModelError)
+    async def model_unavailable(_: Request, error: ModelError) -> JSONResponse:
+        return _error(503, "model_unavailable", str(error))
+
+    @app.exception_handler(NoPreviousImportError)
+    async def no_previous_import(_: Request, error: NoPreviousImportError) -> JSONResponse:
+        return _error(409, "no_previous_import", str(error))
+
+    @app.exception_handler(NoAcceptedRowsError)
+    async def no_accepted_rows(_: Request, error: NoAcceptedRowsError) -> JSONResponse:
+        return _error(409, "no_accepted_rows", str(error))
+
+    @app.exception_handler(InvalidOperationError)
+    async def conflict(_: Request, error: InvalidOperationError) -> JSONResponse:
+        return _error(409, "invalid_operation", str(error))
+
+    @app.exception_handler(InvalidInputError)
+    async def invalid(_: Request, error: InvalidInputError) -> JSONResponse:
+        return _error(422, "invalid_input", str(error))
+
+    @app.exception_handler(ApplicationError)
+    async def application(_: Request, error: ApplicationError) -> JSONResponse:
+        return _error(422, "application_error", str(error))
+
+    @app.exception_handler(SpreadsheetError)
+    async def spreadsheet(_: Request, error: SpreadsheetError) -> JSONResponse:
+        status, code = _spreadsheet_status(error)
+        if not isinstance(error, NotAPriceListError):
+            return _error(status, code, str(error))
+        events_logger.info(
+            "pricor_event event=not_a_price_list verdict=%s reasons=%s",
+            error.verdict,
+            ",".join(error.reasons) or "-",
+        )
+        body = {
+            "error": {
+                "code": code,
+                "message": str(error),
+                "details": {"verdict": error.verdict, "reasons": list(error.reasons)},
+            }
+        }
+        return JSONResponse(body, status_code=status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(_: Request, error: RequestValidationError) -> JSONResponse:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in item['loc'][1:]) or item['loc'][0]}: {item['msg']}"
+            for item in error.errors()
+        )
+        return _error(422, "invalid_request", problems)
+
+    @app.exception_handler(Exception)
+    async def unexpected(_: Request, __: Exception) -> JSONResponse:
+        return _error(500, "internal_error", "unexpected server error")

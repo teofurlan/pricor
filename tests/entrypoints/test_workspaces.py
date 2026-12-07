@@ -378,7 +378,9 @@ def test_public_paths_need_no_workspace(tmp_path):
     assert client.get("/samples").status_code == 200
     config = client.get("/config")
     assert config.status_code == 200
-    assert config.json() == {"model_provider": "gemini", "demo": True, "workspaces": True}
+    body = config.json()
+    body.pop("upload_limits")
+    assert body == {"model_provider": "gemini", "demo": True, "workspaces": True}
     assert COOKIE_NAME not in client.cookies
 
 
@@ -678,7 +680,9 @@ def test_registry_is_empty_checks_tables_and_missing_tokens(tmp_path):
 def test_config_includes_google_client_id_only_when_configured(tmp_path):
     app, _, _, _ = make_google_host(tmp_path, google_client_id="my-google-client-id")
     client = client_for(app)
-    assert client.get("/config").json() == {
+    config = client.get("/config").json()
+    config.pop("upload_limits")
+    assert config == {
         "model_provider": "gemini",
         "demo": True,
         "workspaces": True,
