@@ -1,6 +1,6 @@
 """Labeled examples for Laya: real columns (resampled), synthetic columns, validation carve-out.
 
-Every example's state text goes through `pricor.adapters.laya_state`, the serializer the
+Every example's state text goes through `pricor.importing.adapters.laya_state`, the serializer the
 runtime adapter uses, and every state is built from a *profile* of the column (the profiler is
 what decides the apparent type and the samples at inference time), so training sees exactly the
 shape of input the classifier will get.
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pricor.adapters.laya_state import QUESTION_ID, QUESTIONS, serialize_column, state_for_column
+from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS, serialize_column, state_for_column
 from pricor.domain.profile import ColumnProfile, RowClass, SheetProfile, profile_sheet
 from pricor.domain.roles import ColumnRole
 

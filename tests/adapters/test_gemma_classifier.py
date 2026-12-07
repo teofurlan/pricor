@@ -1,7 +1,7 @@
 import pytest
 
-from pricor.adapters.gemma_classifier import GemmaColumnClassifier
-from pricor.adapters.gemma_prompts import DATA_BEGIN, DATA_END
+from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
+from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.domain.profile import profile_sheet
 from pricor.ports.column_classifier import ColumnRole
 from pricor.ports.model_errors import (

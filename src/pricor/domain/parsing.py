@@ -6,6 +6,7 @@ with a human-readable reason. Nothing here uses float or evaluates input.
 
 import functools
 import re
+import unicodedata
 from decimal import Decimal
 
 MAX_CELL_LENGTH = 64
@@ -150,3 +151,11 @@ def normalize_text(text: str) -> str:
 def lookup_key(text: str) -> str:
     """Key under which `map_values` compares a cell with a table key (trim, collapse, casefold)."""
     return normalize_text(text).casefold()
+
+
+def normalize_header(raw: str) -> str:
+    """Lower-case, strip accents and punctuation, collapse whitespace."""
+    decomposed = unicodedata.normalize("NFKD", raw)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    spaced = re.sub(r"(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])", " ", stripped.casefold())
+    return " ".join(re.sub(r"[^a-z0-9$]+", " ", spaced).split())

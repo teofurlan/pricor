@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from pricor.adapters.laya_state import QUESTION_ID, QUESTIONS
+from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS
 from pricor.domain.roles import ColumnRole
 
 from .build import build_held_out

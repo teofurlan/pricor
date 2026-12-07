@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.gemma_advisor import GemmaPlanAdvisor
-from pricor.adapters.gemma_prompts import DATA_BEGIN, DATA_END
+from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
+from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.domain.plan_builder import ColumnSource, ConstantSource
 from pricor.domain.profile import profile_sheet
 from pricor.ports.column_classifier import ColumnClassification, ColumnRole

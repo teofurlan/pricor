@@ -3,13 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoAcceptedRowsError,
 )
-from pricor.application.import_first_time import (
+from pricor.importing.application.import_first_time import (
     UNCALIBRATED_THRESHOLD,
     ClassifierStage,
     ImportFirstTime,
@@ -17,7 +17,7 @@ from pricor.application.import_first_time import (
 from pricor.domain.plan_builder import ConstantSource
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import SessionStatus
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.model_errors import ModelSchemaError, ModelTimeoutError, ModelUnavailableError
 from pricor.ports.plan_advisor import (
     Evidence,
@@ -343,7 +343,7 @@ def test_advisor_failure_keeps_the_deterministic_questions_and_records_a_notice(
 
 def test_advisor_failure_is_logged_as_a_warning_with_the_reason(caplog):
     use_case, _ = make(advisor=FakeAdvisor(error=ModelSchemaError("$.hypotheses[0].value: not a token")))
-    with caplog.at_level(logging.INFO, logger="pricor.application.import_first_time"):
+    with caplog.at_level(logging.INFO, logger="pricor.importing.application.import_first_time"):
         start(use_case)
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert "advisor" in warning.getMessage()
@@ -493,7 +493,7 @@ NOT_A_LIST = [
 
 
 def test_a_sheet_without_prices_is_rejected_before_profiling(monkeypatch):
-    from pricor.application import import_first_time as module
+    from pricor.importing.application import import_first_time as module
     from pricor.ports.spreadsheet import NotAPriceListError
 
     def exploding_profile(rows):

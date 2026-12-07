@@ -23,7 +23,7 @@ from pricor.application.errors import (
     MemoryUnavailableError,
     NoPreviousImportError,
 )
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.domain.contract import ContractRecord
@@ -68,7 +68,7 @@ from pricor.ports.assistant import (
 from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.memory import Memory
 from pricor.ports.model_errors import ModelError, ModelUnavailableError
-from pricor.ports.plan_repository import PlanRepository, StoredPlan
+from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
 from pricor.ports.price_history import ImportedRecord, ImportSummary, PriceHistory
 
 SUPPORTED_LANGUAGES = frozenset({"en", "es"})

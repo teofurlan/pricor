@@ -12,7 +12,7 @@ from pricor.application.errors import (
     EmbedderUnavailableError,
     QuestionNotFoundError,
 )
-from pricor.application.questions import decorate, question_for
+from pricor.importing.application.questions import decorate, question_for
 from pricor.ports.embedder import Embedder
 from pricor.ports.import_session import ImportSession
 from pricor.ports.memory import Memory, MemorySource, MemoryStore

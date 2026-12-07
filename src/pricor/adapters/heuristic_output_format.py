@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from pricor.adapters.heuristic_classifier import normalize_header
+from pricor.domain.parsing import normalize_header
 from pricor.ports.output_format import OUTPUT_FIELDS, OutputProposal, TemplateColumn
 
 _ALIASES = {

@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.price_list_check import (
     FEW_ROWS,
     MOSTLY_TEXT,

@@ -10,8 +10,8 @@ from itertools import count
 import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.cascade import ClassifierStage
-from pricor.application.reuse_supplier_plan import SAVED_PLAN, ReuseSupplierPlan
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.reuse_supplier_plan import SAVED_PLAN, ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import SessionStatus
 

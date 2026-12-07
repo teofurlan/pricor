@@ -5,13 +5,13 @@ from copy import deepcopy
 from dataclasses import replace
 
 from pricor.application.errors import InvalidInputError, QuestionNotFoundError
-from pricor.application.questions import build_questions, decorate, question_for
+from pricor.importing.application.questions import build_questions, decorate, question_for
 from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_plan
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import ImportSession
 from pricor.ports.model_errors import ModelUnavailableError
 from pricor.ports.plan_advisor import ParameterId, parse_value, with_answer
-from pricor.ports.question_helper import (
+from pricor.importing.ports.question_helper import (
     MAX_HISTORY_TURNS,
     MAX_MESSAGE_LENGTH,
     MAX_REPLY_LENGTH,

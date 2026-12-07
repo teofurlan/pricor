@@ -10,7 +10,7 @@ from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.application.export_import import ExportImport
 from pricor.domain.cells import display
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 
 from ..persistence.sessions import Flow
 

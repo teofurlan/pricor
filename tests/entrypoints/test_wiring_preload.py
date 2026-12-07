@@ -3,8 +3,8 @@ import threading
 
 import pytest
 
-from pricor.adapters.laya_classifier import LayaColumnClassifier
-from pricor.application.cascade import AgreementStage, ClassifierStage, Member
+from pricor.importing.adapters.laya_classifier import LayaColumnClassifier
+from pricor.importing.application.cascade import AgreementStage, ClassifierStage, Member
 from pricor.entrypoints.wiring import (
     configure_logging,
     build_stages,
@@ -68,7 +68,7 @@ def test_the_flag_with_an_available_laya_model_yields_a_warm_up_that_loads_it(tm
         loaded.set()
         return object()
 
-    monkeypatch.setattr("pricor.adapters.laya_classifier.load_laya_agent", fake_load)
+    monkeypatch.setattr("pricor.importing.adapters.laya_classifier.load_laya_agent", fake_load)
     env = {"PRICOR_DB": str(tmp_path / "p.db"), "PRICOR_LAYA_MODEL": str(tmp_path / "model")}
     stages = build_stages(env, client=object(), laya_unavailable_reason=lambda path: None)
 
@@ -95,7 +95,7 @@ def test_pricor_info_logs_reach_the_console_once_configured():
         configure_logging()
         configure_logging()
 
-        assert logging.getLogger("pricor.application.cascade").isEnabledFor(logging.INFO)
+        assert logging.getLogger("pricor.importing.application.cascade").isEnabledFor(logging.INFO)
         assert len(logger.handlers) == 1
     finally:
         logger.handlers[:] = saved[1]

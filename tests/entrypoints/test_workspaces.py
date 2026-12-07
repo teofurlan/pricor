@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.cascade import ClassifierStage
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.entrypoints.workspaces import (
     COOKIE_NAME,
@@ -937,7 +937,7 @@ def test_wiring_enables_google_auth_when_client_id_env_is_set(tmp_path):
 
 
 def test_get_suppliers_is_scoped_to_each_workspace(tmp_path):
-    from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
+    from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
     from .test_api import ROWS, answer
 
     clean = [row for row in ROWS if row[0] not in ("LISTA OCTUBRE", "TOTAL", "", "A6")]

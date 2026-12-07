@@ -5,8 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.dolarapi_provider import DOLARAPI_URL, DolarApiProvider
-from pricor.ports.fx_rates import (
+from pricor.importing.adapters.dolarapi_provider import DOLARAPI_URL, DolarApiProvider
+from pricor.importing.ports.fx_rates import (
     CachedQuote,
     FxInvalidReplyError,
     FxUnavailableError,

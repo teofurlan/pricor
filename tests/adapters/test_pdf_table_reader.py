@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.pdf_table_reader import PdfTableReader
+from pricor.importing.adapters.pdf_table_reader import PdfTableReader
 from pricor.ports.spreadsheet import SpreadsheetError
 
 from .pdf_fixtures import pdf_bytes

@@ -59,8 +59,8 @@ from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp
 
-from pricor.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
-from pricor.adapters.dolarapi_provider import DolarApiProvider
+from pricor.importing.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
+from pricor.importing.adapters.dolarapi_provider import DolarApiProvider
 from pricor.adapters.gemini_client import (
     DEFAULT_MODEL as DEFAULT_GEMINI_MODEL,
     DEFAULT_TIMEOUT_SECONDS as DEFAULT_GEMINI_TIMEOUT_SECONDS,
@@ -70,11 +70,11 @@ from pricor.adapters.gemini_embedder import (
     DEFAULT_MODEL as DEFAULT_GEMINI_EMBED_MODEL,
     GeminiEmbedder,
 )
-from pricor.adapters.gemma_advisor import GemmaPlanAdvisor
+from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
 from pricor.adapters.gemma_assistant import GemmaAssistant
-from pricor.adapters.gemma_classifier import GemmaColumnClassifier
+from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.adapters.gemma_output_format import GemmaOutputFormat
-from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
+from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.adapters.google_auth import GoogleOidcVerifier
 from pricor.adapters.password_reset_mailer import (
     LogPasswordResetMailer,
@@ -82,12 +82,12 @@ from pricor.adapters.password_reset_mailer import (
     SmtpPasswordResetMailer,
     SmtpTlsMode,
 )
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
 from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
-from pricor.adapters.pdf_price_list_reader import PdfPriceListReader
-from pricor.adapters.pdf_table_reader import PdfTableReader
-from pricor.adapters.laya_classifier import (
+from pricor.importing.adapters.pdf_price_list_reader import PdfPriceListReader
+from pricor.importing.adapters.pdf_table_reader import PdfTableReader
+from pricor.importing.adapters.laya_classifier import (
     DEFAULT_MODEL_PATH,
     DEVICES,
     LayaColumnClassifier,
@@ -105,11 +105,11 @@ from pricor.adapters.csv_exporter import CsvExporter
 from pricor.adapters.report_csv_exporter import ReportCsvExporter
 from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.application.cascade import (
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.application.cascade import (
     UNCALIBRATED_THRESHOLD,
     AgreementStage,
     ClassifierStage,
@@ -117,12 +117,12 @@ from pricor.application.cascade import (
     Stage,
 )
 from pricor.application.export_import import ExportImport
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
-from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
 from pricor.entrypoints.http.dependencies import ApiDependencies

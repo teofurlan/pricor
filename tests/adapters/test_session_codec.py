@@ -1,7 +1,7 @@
 import dataclasses
 import json
 
-from pricor.adapters.session_codec import decode, encode
+from pricor.importing.adapters.session_codec import decode, encode
 from pricor.ports.question_model import Suggestion
 
 

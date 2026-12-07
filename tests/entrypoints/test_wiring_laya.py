@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.laya_classifier import DEFAULT_MODEL_PATH, LayaColumnClassifier
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
+from pricor.importing.adapters.laya_classifier import DEFAULT_MODEL_PATH, LayaColumnClassifier
 from pricor.entrypoints.wiring import build_stages, dependencies_from_env, laya_settings_from_env
 
 
@@ -104,7 +104,7 @@ def calibration_file(tmp_path, order, agreement_threshold=0.97):
 
 
 def test_an_agreement_stage_leads_the_cascade_when_the_calibrated_order_says_so(tmp_path):
-    from pricor.application.cascade import AgreementStage
+    from pricor.importing.application.cascade import AgreementStage
 
     built = stages(calibration_file(tmp_path, "agreement>laya>gemma"))
 

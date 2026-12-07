@@ -1,6 +1,6 @@
 """The text a column becomes before Laya reads it. Training and inference must share it."""
 
-from pricor.adapters.laya_state import (
+from pricor.importing.adapters.laya_state import (
     MAX_SAMPLES,
     NO_HEADER,
     QUESTION_ID,

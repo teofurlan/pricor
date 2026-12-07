@@ -18,7 +18,7 @@ from pricor.application.errors import (
     NoPreviousImportError,
 )
 from pricor.application.export_import import ExportedFile, slug, with_delimiter
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists
 from pricor.domain.profile import RowClass, section_categories

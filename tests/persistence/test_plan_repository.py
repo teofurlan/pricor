@@ -5,7 +5,7 @@ import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.plan import parse_plan, plan_to_dict
-from pricor.ports.plan_repository import ColumnFingerprint, SheetFingerprint
+from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint
 
 from ..domain.golden import golden_plan_dict
 

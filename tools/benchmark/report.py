@@ -265,7 +265,7 @@ The raw lists are not committed (`data/raw/`, see `tools/corpus`); Gemma needs `
 """
 
 METHOD = """\
-Each classifier assigns one of ten roles to every labeled column of a supplier price list. All of them receive the same deterministic column profile: Laya reads the serialized state (`src/pricor/adapters/laya_state.py`), the heuristics and Gemma read the profile directly.
+Each classifier assigns one of ten roles to every labeled column of a supplier price list. All of them receive the same deterministic column profile: Laya reads the serialized state (`src/pricor/importing/adapters/laya_state.py`), the heuristics and Gemma read the profile directly.
 
 - **Heuristics:** keyword and type rules.
 - **Laya zero-shot:** the `multilingual` base checkpoint, no fine-tuning.

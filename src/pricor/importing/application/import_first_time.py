@@ -22,14 +22,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pricor.application.cascade import UNCALIBRATED_THRESHOLD, ClassifierStage, Stage, run_cascade
+from pricor.importing.application.cascade import UNCALIBRATED_THRESHOLD, ClassifierStage, Stage, run_cascade
 from pricor.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoAcceptedRowsError,
 )
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.questions import build_questions, decorate, parse_answer, question_for
+from pricor.importing.application.questions import build_questions, decorate, parse_answer, question_for
 from pricor.domain.cells import display
 from pricor.domain.contract import ContractRecord
 from pricor.domain.engine import ImportResult, execute_numbered_rows
@@ -42,7 +42,7 @@ from pricor.domain.price_list_check import Verdict, assess_price_list
 from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet, section_categories
 from pricor.domain.roles import ColumnRole
 from pricor.ports.column_classifier import ColumnClassification
-from pricor.ports.fx_rates import FxError, FxRateProvider
+from pricor.importing.ports.fx_rates import FxError, FxRateProvider
 from pricor.ports.import_session import (
     ColumnDecision,
     HeaderCandidate,
@@ -53,8 +53,8 @@ from pricor.ports.import_session import (
     PreviewTraceStep,
     SessionStatus,
 )
-from pricor.ports.approval_unit_of_work import ApprovalUnitOfWork
-from pricor.ports.import_session_repository import ImportSessionRepository
+from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
+from pricor.importing.ports.import_session_repository import ImportSessionRepository
 from pricor.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
 from pricor.ports.output_format import OutputFormatStore
 from pricor.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer

@@ -11,8 +11,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body
 from fastapi.responses import Response
 
-from pricor.adapters.pdf_price_list_reader import MAX_VISION_PAGES
-from pricor.adapters.spreadsheet_reader import MAX_ROWS
+from pricor.importing.adapters.pdf_price_list_reader import MAX_VISION_PAGES
+from pricor.importing.adapters.spreadsheet_reader import MAX_ROWS
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _error

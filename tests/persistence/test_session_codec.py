@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.session_codec import SessionCodecError, decode, encode
+from pricor.importing.adapters.session_codec import SessionCodecError, decode, encode
 
 from .sessions import Flow
 
@@ -70,7 +70,7 @@ def _stored_type_names(node, names):
 
 
 def test_decoding_imports_each_stored_type_once(monkeypatch):
-    from pricor.adapters import session_codec
+    from pricor.importing.adapters import session_codec
 
     session_codec._load_type.cache_clear()
     imports = []

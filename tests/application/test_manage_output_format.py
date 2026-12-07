@@ -5,7 +5,7 @@ from openpyxl import Workbook
 
 from pricor.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.errors import InvalidInputError
 from pricor.application.manage_output_format import ManageOutputFormat

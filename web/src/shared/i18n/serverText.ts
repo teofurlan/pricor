@@ -4,7 +4,7 @@ import type { Language } from "../api/types";
  * The server explains questions, column issues and errors in English. These rules give the
  * Spanish interface the same sentences; a text without a rule is shown as the server wrote it.
  * Keep them in step with `domain/plan_builder.py`, `domain/cells.py` and
- * `application/reuse_supplier_plan.py`.
+ * `importing/application/reuse_supplier_plan.py`.
  */
 const ROLE_LABELS: Record<string, string> = {
   "the product code": "el código de producto",
@@ -75,8 +75,8 @@ export function localizeServerText(text: string, language: Language): string {
 /**
  * Session notices name a stage and quote the error behind it. In Spanish the sentence is
  * translated and the error (class and message, which only the library can word) is kept apart
- * as technical detail. Keep them in step with `application/cascade.py` and
- * `application/import_first_time.py`.
+ * as technical detail. Keep them in step with `importing/application/cascade.py` and
+ * `importing/application/import_first_time.py`.
  */
 const NOTICE_RULES: Array<[RegExp, (...groups: string[]) => { text: string; detail: string }]> = [
   [/^stage '(.+?)' could not classify columns \((\w+)\): ([\s\S]*)$/, (stage, kind, message) => ({ text: "La detección automática no pudo clasificar todas las columnas.", detail: `${stage} (${kind}): ${message}` })],

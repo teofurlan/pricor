@@ -9,7 +9,7 @@ import datetime
 import json
 from pathlib import Path
 
-from pricor.application.cascade import AgreementStage, ClassifierStage, Member
+from pricor.importing.application.cascade import AgreementStage, ClassifierStage, Member
 from pricor.entrypoints.calibration_file import DEFAULT_CALIBRATION_PATH, load_calibration
 
 from .calibrate import AGREEMENT_STAGE, STAGE_OF, calibrate_agreement, calibrate_stages, thresholds_document

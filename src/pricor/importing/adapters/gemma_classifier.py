@@ -13,8 +13,8 @@ from pricor.domain.profile import ColumnProfile, SheetProfile
 from pricor.ports.chat_client import ChatClient, ChatReply
 from pricor.ports.column_classifier import ColumnClassification, ColumnRole
 
-from .gemma_prompts import classifier_system, render_data_block
-from .model_output import (
+from pricor.importing.adapters.gemma_prompts import classifier_system, render_data_block
+from pricor.shared.adapters.model_output import (
     expect_choice,
     expect_index,
     expect_list,

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.profile import ColumnProfile, SheetProfile, profile_sheet
 from pricor.ports.spreadsheet import SpreadsheetReader
 from tools.laya.build import build_datasets

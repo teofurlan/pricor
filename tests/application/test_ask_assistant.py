@@ -8,12 +8,12 @@ from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.ask_assistant import AskAssistant
 from pricor.application.errors import EmbedderUnavailableError, InvalidInputError
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.report_price_changes import ReportPriceChanges
-from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
-from pricor.application.cascade import ClassifierStage
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.contract import ContractRecord
 from pricor.ports.assistant import (
     AssistantDraft,
@@ -21,7 +21,7 @@ from pricor.ports.assistant import (
     AssistantRequestContext,
     AssistantTurn,
 )
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.model_errors import ModelUnavailableError
 from pricor.ports.price_history import ImportedRecord
 

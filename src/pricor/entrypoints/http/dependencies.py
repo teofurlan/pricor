@@ -5,16 +5,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pricor.application.export_import import ExportImport
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
 from pricor.ports.assistant import AssistantModel
-from pricor.ports.plan_repository import PlanRepository
+from pricor.importing.ports.plan_repository import PlanRepository
 from pricor.ports.price_history import PriceHistory
-from pricor.ports.question_helper import QuestionHelper
+from pricor.importing.ports.question_helper import QuestionHelper
 from pricor.ports.spreadsheet import SpreadsheetReader
 
 
