@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient, type CombinedExportApiClient } from "../../shared/api/client";
 import { previewPage, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 const ready = (id: string, supplier: string) => session({ id, supplier_name: supplier, status: "ready_for_preview", answers: { currency: "ARS" } });
 const approvedOf = (id: string, supplier: string) => ({ ...ready(id, supplier), status: "approved" as const, approved: true });
@@ -55,7 +55,7 @@ describe("ImportWizard with several files", () => {
 
   it("builds a queue with supplier names from the file stems and keeps them editable", async () => {
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pick();
 
     const first = screen.getByLabelText("Supplier for Ferreteria_lista.csv");
@@ -71,7 +71,7 @@ describe("ImportWizard with several files", () => {
   it("lets the user choose the sheet of a multi-sheet file", async () => {
     const listSheets = vi.fn((file: File) => Promise.resolve(file.name.startsWith("acme") ? ["Hoja1", "Precios"] : ["Hoja1"]));
     const createImport = vi.fn().mockResolvedValue(ready("s1", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ listSheets, createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ listSheets, createImport })} />);
     await pick("en", [new File(["b"], "acme-semana-3.xlsx"), new File(["a"], "Ferreteria_lista.csv")]);
 
     const select = await screen.findByLabelText("Sheet for acme-semana-3.xlsx");
@@ -87,7 +87,7 @@ describe("ImportWizard with several files", () => {
       .mockResolvedValueOnce(ready("s1", "Ferreteria"))
       .mockResolvedValueOnce(ready("s2", "acme"));
     const approve = vi.fn().mockResolvedValueOnce(approvedOf("s1", "Ferreteria"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />);
     await pick();
 
     await userEvent.selectOptions(screen.getByLabelText("Language of the questions"), "es");
@@ -110,7 +110,7 @@ describe("ImportWizard with several files", () => {
       .mockResolvedValueOnce(approvedOf("s1", "Ferreteria"))
       .mockResolvedValueOnce(approvedOf("s2", "acme"));
     const api = fakeApi({ createImport, approve });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
 
@@ -151,7 +151,7 @@ describe("ImportWizard with several files", () => {
     const createImport = vi.fn()
       .mockRejectedValueOnce(new ApiError(422, "unreadable_file", "the file is damaged"))
       .mockResolvedValueOnce(ready("s2", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
 
@@ -168,7 +168,7 @@ describe("ImportWizard with several files", () => {
 
   it("shows what was detected for a rejected queue file and offers continue anyway only when no file is under review", async () => {
     const createImport = vi.fn().mockRejectedValueOnce(notPriceList()).mockResolvedValueOnce(ready("s2", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
     await screen.findByRole("heading", { name: "Everything is ready to sign" });
@@ -188,7 +188,7 @@ describe("ImportWizard with several files", () => {
     const approve = vi.fn()
       .mockResolvedValueOnce(approvedOf("s2", "acme"))
       .mockResolvedValueOnce(approvedOf("s1", "Ferreteria"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />);
     await pick();
     await userEvent.selectOptions(screen.getByLabelText("Language of the questions"), "es");
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
@@ -214,7 +214,7 @@ describe("ImportWizard with several files", () => {
 
   it("keeps the rejected file failed with its action when the resend fails again", async () => {
     const createImport = vi.fn().mockRejectedValue(notPriceList());
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
     await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
@@ -232,7 +232,7 @@ describe("ImportWizard with several files", () => {
       .mockResolvedValueOnce(ready("s2", "acme"))
       .mockReturnValueOnce(new Promise((resolve) => { answerResend = resolve; }));
     const approve = vi.fn().mockResolvedValueOnce(approvedOf("s2", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
     await screen.findByRole("heading", { name: "Everything is ready to sign" });
@@ -253,7 +253,7 @@ describe("ImportWizard with several files", () => {
 
   it("skips the file under review and shows the summary when nothing is left", async () => {
     const createImport = vi.fn().mockResolvedValueOnce(ready("s1", "Ferreteria")).mockResolvedValueOnce(ready("s2", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
     await screen.findByRole("heading", { name: "Everything is ready to sign" });
@@ -271,7 +271,7 @@ describe("ImportWizard with several files", () => {
   it("speaks Spanish with usted", async () => {
     const createImport = vi.fn().mockResolvedValueOnce(ready("s1", "Ferreteria")).mockResolvedValueOnce(ready("s2", "acme"));
     const approve = vi.fn().mockResolvedValueOnce(approvedOf("s1", "Ferreteria")).mockResolvedValueOnce(approvedOf("s2", "acme"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />, "es");
+    renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />, "es");
     await pick("es");
     expect(screen.getByLabelText("Proveedor de Ferreteria_lista.csv")).toHaveValue("Ferreteria");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
@@ -285,7 +285,7 @@ describe("ImportWizard with several files", () => {
 
   it("keeps the one-file flow as it was", async () => {
     const createImport = vi.fn().mockResolvedValue(ready("s1", "Ferreteria Ejemplo"));
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await userEvent.upload(screen.getByLabelText("Price list file"), new File(["a"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
     await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Ferreteria Ejemplo");

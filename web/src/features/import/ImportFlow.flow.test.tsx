@@ -5,7 +5,7 @@ import { ApiError, type ApiClient } from "../../shared/api/client";
 import type { SessionState } from "../../shared/api/types";
 import { change, previewPage, question, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -48,7 +48,7 @@ describe("ImportWizard simplified load flow", () => {
       createImport: vi.fn().mockResolvedValue(asking),
       answer: vi.fn().mockResolvedValue(session({ status: "ready_for_preview", questions: [question()], answers: { currency: "ARS" } })),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await screen.findByLabelText("Price list file");
     expect(within(progress(1)).getAllByRole("listitem").map((item) => item.textContent?.replace(/^(✓|\d+)/, ""))).toEqual([
       "Choose file",
@@ -69,7 +69,7 @@ describe("ImportWizard simplified load flow", () => {
 
   it("goes straight to the questions on a recognized list and says so", async () => {
     const reused: SessionState = { ...asking, mode: "reuse", based_on_plan_version: 2, changes: [] };
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />);
     await startImport();
     expect(await screen.findByRole("button", { name: /Argentine pesos/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirm columns" })).toBeNull();
@@ -84,7 +84,7 @@ describe("ImportWizard simplified load flow", () => {
       based_on_approved_at: "2026-10-25T12:00:00Z",
       changes: [],
     };
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />, "es");
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />, "es");
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
@@ -94,7 +94,7 @@ describe("ImportWizard simplified load flow", () => {
 
   it("still shows the columns when the recognized list has moved or new columns", async () => {
     const reused: SessionState = { ...asking, mode: "reuse", based_on_plan_version: 2, changes: [change({ kind: "new", header: "Rubro" })] };
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(reused) })} />);
     await startImport();
     expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
     expect(screen.getByText("We recognized this list. We read it the same way as the last one.")).toBeInTheDocument();
@@ -103,14 +103,14 @@ describe("ImportWizard simplified load flow", () => {
 
   it("shows the columns when the roles need the user's confirmation", async () => {
     const needsRoles = session({ status: "role_confirmation_required", role_issues: ["price"] });
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(needsRoles) })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(needsRoles) })} />);
     await startImport();
     expect(await screen.findByRole("button", { name: "Confirm columns" })).toBeInTheDocument();
     expect(within(progress(2)).getByText("Answer questions").closest("li")).toHaveAttribute("aria-current", "step");
   });
 
   it("keeps the columns hidden until the user asks for the detail", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi({ createImport: vi.fn().mockResolvedValue(asking) })} />);
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(asking) })} />);
     await startImport();
     await screen.findByRole("button", { name: /Argentine pesos/ });
     expect(screen.queryByRole("button", { name: "Confirm columns" })).toBeNull();
@@ -127,7 +127,7 @@ describe("ImportWizard simplified load flow", () => {
       createImport: vi.fn().mockResolvedValue(session({ status: "questions_pending", questions: [question(), question({ id: "vat" })] })),
       answer: vi.fn(() => new Promise<SessionState>((resolve) => { finish = resolve; })),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(screen.queryByText("Saved")).toBeNull();
     await userEvent.click(await screen.findAllByRole("button", { name: /Argentine pesos/ }).then((items) => items[0]));

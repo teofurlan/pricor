@@ -53,6 +53,7 @@ Rules:
 
 - Inside a feature, use the **container-presentational** pattern: containers own state and data fetching; presentational components receive props and never fetch.
 - A feature exposes a public `index.ts`. Other features and `app/` import only from it.
+- The import flow lives in `features/import` and is exposed as the `useImportFlow` controller and the `ImportFlow` stage; `app/` (`AppShell`) owns the sidebar, drawers, home and account, and lends the flow what it needs through a port.
 - `shared/` never imports from `features/` or `app/`.
 - A component used by two or more features moves to `shared/ui/`.
 

@@ -1,11 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type OutputFormatApiClient } from "../../shared/api/client";
-import type { OutputFormat } from "../../shared/api/types";
-import { previewPage, session } from "../../test/fixtures";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { ApiError, type ApiClient, type OutputFormatApiClient } from "../shared/api/client";
+import type { OutputFormat } from "../shared/api/types";
+import { previewPage, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 const ready = session({ status: "ready_for_preview", answers: { currency: "ARS" } });
 const approved = { ...ready, status: "approved" as const, approved: true };
@@ -63,7 +63,7 @@ const stageNames = () => within(screen.getByRole("navigation", { name: /^Step \d
 
 describe("ImportWizard output format drawer", () => {
   it("keeps the progress to 3 stages without an extra Output format stop", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />);
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await screen.findByLabelText("Price list file");
     expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);
     expect(screen.queryByRole("region", { name: "Products file columns" })).toBeNull();
@@ -71,7 +71,7 @@ describe("ImportWizard output format drawer", () => {
 
   it("shows the saved format count in the sidebar and opens the non-modal format drawer", async () => {
     const api = fakeApi(confirmed);
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     const trigger = await screen.findByRole("button", { name: "Output format My system (2 cols)" });
     await userEvent.click(trigger);
     const drawer = await screen.findByRole("complementary", { name: "Export format" });
@@ -80,7 +80,7 @@ describe("ImportWizard output format drawer", () => {
   });
 
   it("goes straight from Preview to Approve and surfaces a quick Change link before approving", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />);
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await toPreview();
     expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
     expect(screen.getByText("Export format: Your format (2 columns)")).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("ImportWizard output format drawer", () => {
   });
 
   it("shows standard format label when no custom format is stored", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi(null)} />);
+    renderWithI18n(<AppShell api={fakeApi(null)} />);
     expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();
     await toPreview();
     expect(await screen.findByText("Export format: Pricor standard columns")).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("ImportWizard output format drawer", () => {
   });
 
   it("speaks to the user as usted in Spanish", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi(confirmed)} />, "es");
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />, "es");
     expect(await screen.findByRole("button", { name: "Formato de salida Mi sistema (2 col.)" })).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
@@ -109,7 +109,7 @@ describe("ImportWizard output format drawer", () => {
 
   it("hides the format button when the server offers no output format API", async () => {
     const { getOutputFormat: _a, uploadOutputFormat: _b, confirmOutputFormat: _c, defineOutputFormat: _d, deleteOutputFormat: _e, ...plain } = fakeApi(null);
-    renderWithI18n(<ImportWizard api={plain} />);
+    renderWithI18n(<AppShell api={plain} />);
     await screen.findByLabelText("Price list file");
     expect(screen.queryByRole("button", { name: /Output format/ })).toBeNull();
     expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);

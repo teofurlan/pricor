@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type CombinedExportApiClient, type EventsApiClient } from "../../shared/api/client";
-import { previewPage, session } from "../../test/fixtures";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { ApiError, type ApiClient, type CombinedExportApiClient, type EventsApiClient } from "../shared/api/client";
+import { previewPage, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 const ready = (id: string) => session({ id, supplier_name: "Ferreteria", status: "ready_for_preview", answers: { currency: "ARS" } });
 const approvedOf = (id: string) => ({ ...ready(id), status: "approved" as const, approved: true });
@@ -65,18 +65,18 @@ describe("the group funnel record (S10)", () => {
   it("stores g, removes it from the URL and sends visit once with the group", async () => {
     window.history.replaceState(null, "", "/?g=grupo-7");
     const api = fakeApi();
-    const view = renderWithI18n(<ImportWizard api={api} />);
+    const view = renderWithI18n(<AppShell api={api} />);
 
     await waitFor(() => expect(sent(api)).toEqual([["visit", "grupo-7"]]));
     expect(window.location.search).toBe("");
     expect(window.sessionStorage.getItem("pricor_group")).toBe("grupo-7");
-    view.rerender(<ImportWizard api={api} />);
+    view.rerender(<AppShell api={api} />);
     expect(sent(api)).toHaveLength(1);
   });
 
   it("sends visit with null when the link has no group", async () => {
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await waitFor(() => expect(sent(api)).toEqual([["visit", null]]));
   });
@@ -84,7 +84,7 @@ describe("the group funnel record (S10)", () => {
   it("sends import_started, approved and downloaded with the group", async () => {
     window.history.replaceState(null, "", "/?g=grupo-7");
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pickAndStart();
     await waitFor(() => expect(sent(api)).toContainEqual(["import_started", "grupo-7"]));
     await reviewAndApprove();
@@ -97,7 +97,7 @@ describe("the group funnel record (S10)", () => {
 
   it("does not count a rejected-rows download", async () => {
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pickAndStart();
     await reviewAndApprove();
     await userEvent.click(await screen.findByRole("link", { name: "Rejected rows (XLSX)" }));
@@ -107,7 +107,7 @@ describe("the group funnel record (S10)", () => {
 
   it("failures of /events never show an error or block the flow", async () => {
     const api = fakeApi({ recordEvent: vi.fn().mockRejectedValue(new ApiError(500, "internal_error", "boom")) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pickAndStart();
     await reviewAndApprove();
 
@@ -119,7 +119,7 @@ describe("the group funnel record (S10)", () => {
   it("works when the client has no recordEvent at all", async () => {
     const api = fakeApi();
     delete (api as Partial<Api>).recordEvent;
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await pickAndStart();
     await waitFor(() => expect(api.createImport).toHaveBeenCalled());
   });
@@ -129,7 +129,7 @@ describe("the group funnel record (S10)", () => {
       createImport: vi.fn().mockResolvedValueOnce(ready("s1")).mockResolvedValueOnce(ready("s2")),
       approve: vi.fn().mockResolvedValueOnce(approvedOf("s1")).mockResolvedValueOnce(approvedOf("s2")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme-semana-3.xlsx")]);
     await reviewAndApprove();
     await userEvent.click(await screen.findByRole("button", { name: "Review the next file (2 of 2)" }));

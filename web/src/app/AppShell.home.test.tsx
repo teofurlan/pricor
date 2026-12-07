@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient } from "../../shared/api/client";
-import type { Activity, ActivityChanges, ActivityImport } from "../../shared/api/types";
-import { I18nProvider } from "../../shared/i18n";
-import { ImportWizard } from "./ImportWizard";
+import type { ApiClient } from "../shared/api/client";
+import type { Activity, ActivityChanges, ActivityImport } from "../shared/api/types";
+import { I18nProvider } from "../shared/i18n";
+import { AppShell } from "./AppShell";
 
 function baseApi(): ApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -60,7 +60,7 @@ const thisWeek: Activity = {
 };
 
 function renderApp(api: ApiClient) {
-  return render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+  return render(<I18nProvider><AppShell api={api} /></I18nProvider>);
 }
 
 describe("Home view (Inicio)", () => {

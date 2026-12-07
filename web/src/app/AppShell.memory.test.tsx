@@ -1,11 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type MemoryApiClient } from "../../shared/api/client";
-import type { Memory, SessionState } from "../../shared/api/types";
-import { previewPage, question, session } from "../../test/fixtures";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { ApiError, type ApiClient, type MemoryApiClient } from "../shared/api/client";
+import type { Memory, SessionState } from "../shared/api/types";
+import { previewPage, question, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 const memory: Memory = {
   id: "m1",
@@ -51,7 +51,7 @@ const asking = session({ questions: [suggested] });
 describe("ImportWizard memory", () => {
   it("loads memories once and displays suggestion citations including deleted ids", async () => {
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(asking) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(await screen.findByText("Based on your saved notes:")).toBeInTheDocument();
     expect(screen.getByText("Prices include VAT")).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe("ImportWizard memory", () => {
   it("remembers only an accepted model suggestion after the question leaves the server session", async () => {
     const accepted: SessionState = session({ status: "ready_for_preview", answers: { currency: "USD" }, questions: [] });
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(asking), answer: vi.fn().mockResolvedValue(accepted) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
@@ -75,7 +75,7 @@ describe("ImportWizard memory", () => {
   it("does not offer Remember this when the user rejected the suggestion", async () => {
     const rejected = session({ status: "ready_for_preview", answers: { currency: "ARS" }, questions: [] });
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(asking), answer: vi.fn().mockResolvedValue(rejected) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
     await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
@@ -92,7 +92,7 @@ describe("ImportWizard memory", () => {
       answer: vi.fn().mockResolvedValue(accepted),
       rememberSuggestion: vi.fn().mockRejectedValue(new ApiError(409, "suggestion_not_accepted", "The recorded answer is not the suggestion.")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
@@ -106,7 +106,7 @@ describe("ImportWizard memory", () => {
       suggestion: { suggested_by: "model", option: "USD", confidence: 0.6, calibrated: false, evidence: [], memory_ids: [], cites_note: true },
     });
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(session({ note: "Prices are in dollars", questions: [citing] })) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(await screen.findByText("Based on your note:")).toBeInTheDocument();
     expect(screen.getByText("Prices are in dollars")).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe("ImportWizard memory", () => {
     const signed = { ...ready, status: "approved" as const, approved: true };
 
     async function sign(api: ApiClient & MemoryApiClient) {
-      renderWithI18n(<ImportWizard api={api} />);
+      renderWithI18n(<AppShell api={api} />);
       await startImport();
       await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
       await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });

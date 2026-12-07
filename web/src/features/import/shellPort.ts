@@ -1,0 +1,58 @@
+import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "react";
+import type { ApiClient, MemoryApiClient, SampleApiClient, SuppliersApiClient } from "../../shared/api/client";
+import type { FunnelEvent, Memory } from "../../shared/api/types";
+import type { ShellView } from "../../shared/ui/organisms/Sidebar";
+
+/** What the app shell lends to the import flow: its own state and refs, and the callbacks the flow must call back. */
+export interface ImportShellPort {
+  dataReady: boolean;
+  workspaceLink: string | null;
+  workspaceIdentityKeyRef: MutableRefObject<string>;
+  view: ShellView;
+  setView: Dispatch<SetStateAction<ShellView>>;
+  expectsHandoff: boolean;
+  track(event: FunnelEvent): void;
+  /** Bumped whenever the screen changes under an assistant citation that is still being followed. */
+  citationJumpRef: MutableRefObject<number>;
+  /** Ctrl+Enter must not act while the shell shows something that owns the keyboard. */
+  suspendShortcuts: boolean;
+  exportNudge: {
+    scopeRef: MutableRefObject<number>;
+    showSignIn: boolean;
+    hide(): void;
+    trigger(expectedScope?: number): void;
+    dismiss(): void;
+  };
+  account: {
+    conflict: unknown;
+    conflictRef: MutableRefObject<unknown>;
+    /** Clears the sign-in notices that belong to the import being left. */
+    resetNotices(): void;
+  };
+  apis: {
+    memory: (ApiClient & MemoryApiClient) | null;
+    sample: (ApiClient & SampleApiClient) | null;
+    suppliers: (ApiClient & SuppliersApiClient) | null;
+  };
+  memories: Memory[];
+  setMemories: Dispatch<SetStateAction<Memory[]>>;
+  drawers: {
+    assistantOpen: boolean;
+    onAssistantOpenChange(next: boolean): void;
+    setAssistantOpen: Dispatch<SetStateAction<boolean>>;
+    setFormatOpen: Dispatch<SetStateAction<boolean>>;
+    setMemoryOpen: Dispatch<SetStateAction<boolean>>;
+    setGlobalAssistantOpen: Dispatch<SetStateAction<boolean>>;
+    setHighlightedMemoryId: Dispatch<SetStateAction<string | null>>;
+  };
+  /** Both undefined when the API has no output format. */
+  format: { summary: string | undefined; open: (() => void) | undefined };
+}
+
+/** Where the shell's own elements sit inside the stage, so the DOM order stays what the user always saw. */
+export interface ImportFlowSlots {
+  /** After the error banner and the hand-off retry. */
+  afterErrors?: ReactNode;
+  /** Right before the upload step. */
+  beforeUpload?: ReactNode;
+}

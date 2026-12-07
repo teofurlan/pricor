@@ -6,7 +6,7 @@ import { ServerConfigProvider } from "../../shared/api/serverConfig";
 import type { SampleListing } from "../../shared/api/types";
 import { session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 const listing: SampleListing = {
   id: "demo-1",
@@ -33,7 +33,7 @@ function api(overrides: Partial<ApiClient & SampleApiClient>): ApiClient & Sampl
 describe("ImportWizard samples", () => {
   it("starts an import from a sample list", async () => {
     const client = api({});
-    renderWithI18n(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>);
+    renderWithI18n(<ServerConfigProvider api={client}><AppShell api={client} /></ServerConfigProvider>);
 
     await userEvent.click(await screen.findByRole("button", { name: /Example distributor, week 1/ }));
     await waitFor(() => expect(screen.getByLabelText(/^Supplier for /)).toHaveValue("Distribuidora Ejemplo"));
@@ -47,7 +47,7 @@ describe("ImportWizard samples", () => {
 
   it("works without sample support in the client", async () => {
     const client = api({ listSamples: undefined, downloadSample: undefined });
-    renderWithI18n(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>);
+    renderWithI18n(<ServerConfigProvider api={client}><AppShell api={client} /></ServerConfigProvider>);
 
     expect(await screen.findByLabelText("Price list file")).toBeInTheDocument();
     expect(screen.queryByText("Don't have a list at hand? Try an example")).not.toBeInTheDocument();

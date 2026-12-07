@@ -5,7 +5,7 @@ import { ApiError, type ApiClient } from "../../shared/api/client";
 import type { Activity, SessionState } from "../../shared/api/types";
 import { previewPage, priceReport, question, reportChange, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -50,7 +50,7 @@ const activityWith = (suppliers: Activity["suppliers"]): Activity => ({ imports:
 const withActivity = (activity: Activity) => ({ activity: vi.fn().mockResolvedValue(activity) });
 
 async function toRemito(api: ApiClient) {
-  renderWithI18n(<ImportWizard api={api} />);
+  renderWithI18n(<AppShell api={api} />);
   if (api.activity) await userEvent.click(await screen.findByRole("button", { name: /Load a new list/ }));
   await startImport();
   await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
@@ -232,7 +232,7 @@ describe("ImportWizard remito", () => {
   });
 
   it("speaks to the user as usted in Spanish", async () => {
-    renderWithI18n(<ImportWizard api={fakeApi()} />, "es");
+    renderWithI18n(<AppShell api={fakeApi()} />, "es");
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");

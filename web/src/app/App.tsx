@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { createApiClient } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
-import { ImportWizard } from "../features/import";
+import { AppShell } from "./AppShell";
 import { I18nProvider } from "../shared/i18n";
 
 export function App() {
@@ -14,7 +14,7 @@ export function App() {
   return (
     <I18nProvider>
       <ServerConfigProvider api={api}>
-        <ImportWizard api={api} />
+        <AppShell api={api} />
       </ServerConfigProvider>
     </I18nProvider>
   );
