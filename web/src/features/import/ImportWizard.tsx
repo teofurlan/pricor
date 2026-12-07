@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../../shared/api/client";
+import type { ApiClient, AssistantApiClient, EventsApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../../shared/api/client";
 import { useServerConfig } from "../../shared/api/serverConfig";
-import type { AssistantCitation, AssistantScreen, ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, PreviewFilter, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../../shared/api/types";
+import type { AssistantScreen, ColumnRole, CreateImportInput, FunnelEvent, GoogleResolution, Memory, OutputFormat, Question, SessionState, WorkspaceAccount } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
 import { NoticeList } from "../../shared/ui/molecules/NoticeList";
-import { type SampleData } from "./SamplePreview";
 import { ApproveStep } from "./ApproveStep";
 import { ApprovedStep } from "./ApprovedStep";
 import { ColumnsStep } from "./ColumnsStep";
@@ -15,11 +14,10 @@ import { HeaderStep } from "./HeaderStep";
 import { PreviewReport, PreviewStep } from "./PreviewStep";
 import type { PreviewFocusTarget } from "./PreviewTable";
 import { QuestionsStep } from "./QuestionsStep";
-import type { Assumption, Comparison } from "./RemitoSummary";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { HomeContainer } from "../../containers/HomeContainer";
 import { Sidebar, type ShellView } from "../../shared/ui/organisms/Sidebar";
-import { Stepper, type StepId, type StepItem } from "../../shared/ui/organisms/Stepper";
+import { Stepper, type StepId } from "../../shared/ui/organisms/Stepper";
 import { WorkspacePanel } from "../../components/organisms/WorkspacePanel";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
 import { UploadStep } from "./UploadStep";
@@ -28,17 +26,19 @@ import { captureGroup, storedGroup } from "../../shared/lib/group";
 import { handoffExpected } from "../../lib/handoff";
 import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "../../lib/signInNudge";
 import { formatDate } from "../../lib/home";
-import { formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
-import { formatTypedValue } from "../../shared/i18n/serverText";
 import { useI18n } from "../../shared/i18n";
 import { AssistantContainer } from "../../containers/AssistantContainer";
 import { MemoryPanelContainer } from "../../containers/MemoryPanelContainer";
 import { OutputFormatContainer } from "../../containers/OutputFormatContainer";
-import { toApiError, usePreview } from "../../shared/lib/usePreview";
-import { firstStep, PLAN_STEPS, stepAfterColumns, TITLES } from "./steps";
+import { firstStep, stepAfterColumns, TITLES } from "./steps";
 import { useAnswerQueue } from "./useAnswerQueue";
+import type { PendingCitationFilter } from "./types";
+import { useCitations } from "./useCitations";
 import { useHandoff } from "./useHandoff";
 import { useImportSession } from "./useImportSession";
+import { useMemoryActions } from "./useMemoryActions";
+import { useReviewData } from "./useReviewData";
+import { useStageModel } from "./useStageModel";
 import { useUploadQueue } from "./useUploadQueue";
 
 // React renders a mounting component twice in development; the second pass must still see the token.
@@ -196,23 +196,17 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [formatOpen, setFormatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [globalAssistantOpen, setGlobalAssistantOpen] = useState(false);
-  const [pendingCitationFilter, setPendingCitationFilter] = useState<{
-    sessionId: string;
-    filter: PreviewFilter;
-    rowNumber: number | null;
-  } | null>(null);
+  const [pendingCitationFilter, setPendingCitationFilter] = useState<PendingCitationFilter | null>(null);
   const [focusPreviewTarget, setFocusPreviewTarget] = useState<PreviewFocusTarget | null>(null);
   const citationJumpRef = useRef(0);
   const [highlightedMemoryId, setHighlightedMemoryId] = useState<string | null>(null);
   const [savedFormat, setSavedFormat] = useState<OutputFormat | null>(null);
-  const [savedSuppliers, setSavedSuppliers] = useState<string[]>([]);
   const [approveTab, setApproveTab] = useState<"files" | "report">("files");
   // The remito is the face of stage 3; the row table or comparison report opens only on request.
   const [rowsOpen, setRowsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   // The question the remito's "Cambiar" sends the user back to.
   const [reopenId, setReopenId] = useState<string | null>(null);
-  const [reportState, setReportState] = useState<Comparison | null>(null);
   const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
@@ -228,13 +222,12 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     return () => { active = false; };
   }, [formatApi, dataReady]);
 
-  const [sample, setSample] = useState<SampleData | null>(null);
-  const [sheets, setSheets] = useState<Partial<Record<ExportFile, ExportSheet>>>({});
-  // A rate changed on the preview step reloads it; say so, since the figures move under the user.
-  const [rateChanged, setRateChanged] = useState(false);
-  const [resolutionRevision, setResolutionRevision] = useState(0);
-  const [resolutionNotice, setResolutionNotice] = useState<string | null>(null);
-  const [restoringIgnored, setRestoringIgnored] = useState(false);
+  const {
+    sample, setSample, sheets, savedSuppliers,
+    rateChanged, setRateChanged, setResolutionRevision, resolutionNotice, setResolutionNotice, restoringIgnored,
+    planRevision, preview, comparison, finalCosts,
+    loadRowContext, handleResolveRows, handleRestoreIgnored,
+  } = useReviewData({ api, session, step, dataReady, workspaceLink, suppliersApi, setError });
   useEffect(() => {
     setRateChanged(false);
     setResolutionNotice(null);
@@ -247,53 +240,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       setAssistantOpen(false);
     }
   }, [step]);
-  const approvedId = session?.approved ? session.id : null;
-
-  // What stage 3 shows: the remito before signing, the signed remito after, and the rows/report when asked for.
-  const stageThree = step === "preview" || step === "approve";
-  const reviewing = session !== null && stageThree && !session.approved;
-  const showRemito = reviewing && !(step === "preview" && (rowsOpen || reportOpen));
-  const showSigned = session !== null && session.approved && step === "approve";
-  const showDetail = session !== null && step === "preview" && (rowsOpen || session.approved);
-  const showPreviewReport = reviewing && step === "preview" && reportOpen;
-  const reportSessionId =
-    session !== null && stageThree && (session.approved || session.status === "ready_for_preview")
-      ? session.id
-      : null;
-
-  useEffect(() => {
-    if (!suppliersApi || !dataReady) return;
-    let active = true;
-    suppliersApi.listSuppliers()
-      .then((names) => { if (active) setSavedSuppliers(names); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [suppliersApi, dataReady, workspaceLink, approvedId]);
-
-  // The file preview reads the exported file itself, so it can only exist once the user signed.
-  useEffect(() => {
-    setSheets({});
-    if (!approvedId) return;
-    let active = true;
-    for (const file of ["products", "rejected"] as const) {
-      api.exportSheet(approvedId, file)
-        .then((loaded) => { if (active) setSheets((current) => ({ ...current, [file]: loaded })); })
-        // The downloads stay available; a preview is a convenience and is simply left out.
-        .catch(() => undefined);
-    }
-    return () => { active = false; };
-  }, [api, approvedId]);
-
-  useEffect(() => {
-    if (session?.id) {
-      api.getSample(session.id, 5)
-        .then(setSample)
-        .catch(() => setSample(null));
-    } else {
-      setSample(null);
-    }
-  }, [session?.id, session?.header?.row_index]);
-
   const remember = (next: SessionState) => {
     sessionRef.current = next;
     setSession(next);
@@ -306,86 +252,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const { effectiveAnswers, answeringCount, answerQueueRef, forgetLocalAnswers, resetAnswerQueue, answer } = useAnswerQueue({
     api, session, generationRef, stepRef, remember, setStep, setError, setAnswerSaved,
   });
-  const visibleQuestions = session
-    ? askedQuestions.filter(
-        (item) => session.questions.some((open) => open.id === item.id) || item.id in effectiveAnswers,
-      )
-    : [];
-
-  const previewEnabled =
-    session !== null &&
-    (step === "preview" || step === "format" || step === "approve" || (step === "questions" && session.status === "ready_for_preview"));
-  // Everything the server uses to compute the preview; when it changes, the preview is stale.
-  const planRevision = session
-    ? JSON.stringify([session.header.row_index, session.columns.map((item) => item.role), session.answers, session.fx?.snapshot, resolutionRevision])
-    : "";
-  const preview = usePreview(api, session?.id ?? null, previewEnabled, planRevision);
-
-  // The comparison with the supplier's previous approved list is available both before signing (ready_for_preview) and after approval.
-  useEffect(() => {
-    setReportState(null);
-    if (!reportSessionId) return;
-    let active = true;
-    (async () => api.report(reportSessionId))()
-      .then((report) => {
-        if (active) setReportState(report?.summary ? { kind: "report", report: report as PriceReport } : { kind: "unknown" });
-      })
-      .catch((failure) => {
-        if (!active) return;
-        const error = toApiError(failure);
-        setReportState(error.code === "no_previous_import" || error.status === 404 ? { kind: "first" } : { kind: "unknown" });
-      });
-    return () => { active = false; };
-  }, [api, reportSessionId, session?.approved, planRevision]);
-
-  const loadRowContext = useCallback(
-    (rowNumber: number) => api.getRowContext!(session!.id, rowNumber, 2),
-    [api, session?.id],
-  );
-
-  const handleResolveRows = async (input: ResolveRowsInput): Promise<ResolveRowsResult> => {
-    if (!session || !api.resolveRows) {
-      throw new Error("Row resolution is not available");
-    }
-    const result = await api.resolveRows(session.id, input);
-    const countText = formatInteger(result.affected, language);
-    if (input.action === "restore_ignored") {
-      setResolutionNotice(t(result.affected === 1 ? "preview.resolve.restored.one" : "preview.resolve.restored.other", { count: countText }));
-    } else if (input.action === "ignore_row" || input.action === "ignore_by_reason") {
-      setResolutionNotice(t(result.affected === 1 ? "preview.resolve.ignored.one" : "preview.resolve.ignored.other", { count: countText }));
-    } else {
-      setResolutionNotice(t(result.affected === 1 ? "preview.resolve.done.one" : "preview.resolve.done.other", { count: countText }));
-    }
-    if (preview.filter.status === "rejected" && result.totals.rejected === 0) {
-      preview.setFilter({ ...preview.filter, status: "all" });
-    } else {
-      setResolutionRevision((value) => value + 1);
-    }
-    return result;
-  };
-
-  const handleRestoreIgnored = async () => {
-    if (!api.resolveRows || restoringIgnored) return;
-    setRestoringIgnored(true);
-    setError(null);
-    try {
-      await handleResolveRows({ action: "restore_ignored" });
-    } catch (failure) {
-      setError(toApiError(failure));
-    } finally {
-      setRestoringIgnored(false);
-    }
-  };
-
-  const finalCosts = preview.page?.items
-    ? preview.page.items
-        .slice(0, 5)
-        .map((item) =>
-          item.record?.unit_cost_net ? formatFigure(`${item.record.unit_cost_net} ${item.record.currency ?? ""}`.trim(), language) : null,
-        )
-    : undefined;
-
-  /** Take a freshly created import as the one under review. */
   const open = (created: SessionState) => {
     citationJumpRef.current += 1;
     hideExportNudge();
@@ -497,29 +363,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       setStep("approve");
     });
 
-  /** Saves the note given with this file as a supplier note; the message is the error to show, or null. */
-  async function saveNote(): Promise<string | null> {
-    const note = session?.note?.trim();
-    if (!session || !memoryApi || !note) return null;
-    try {
-      const created = await memoryApi.createMemoryNote(note, session.supplier_name);
-      setMemories((known) => known.some((item) => item.id === created.id) ? known : [...known, created]);
-      return null;
-    } catch (failure) {
-      return failure instanceof Error ? failure.message : String(failure);
-    }
-  }
-
-  async function rememberSuggestion(questionId: string): Promise<string | null> {
-    if (!session || !memoryApi) return null;
-    try {
-      const created = await memoryApi.rememberSuggestion(session.id, questionId);
-      setMemories((known) => known.some((item) => item.id === created.id) ? known : [...known, created]);
-      return null;
-    } catch (failure) {
-      return failure instanceof Error ? failure.message : String(failure);
-    }
-  }
+  const { saveNote, rememberSuggestion } = useMemoryActions({ session, memoryApi, setMemories });
 
   function performResetToUpload() {
     citationJumpRef.current += 1;
@@ -648,23 +492,13 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     if (googleConflict) googleConflictDialogRef.current?.focus();
   }, [googleConflict]);
 
-  const order: StepId[] = [
-    "upload",
-    ...(headerNeeded ? (["header"] as const) : []),
-    ...(columnsOpened || step === "columns" ? (["columns"] as const) : []),
-    "questions",
-    "preview",
-    "approve",
-  ];
-  const current = order.indexOf(step);
-  const steps: StepItem[] = order.map((id, position) => ({
-    id,
-    state: position < current ? "done" : position === current ? "current" : "upcoming",
-    locked: session?.approved === true && PLAN_STEPS.includes(id),
-  }));
-  const previousStep = !queueDone
-    ? steps.slice(0, current).reverse().find((item) => !item.locked) ?? null
-    : null;
+  const {
+    steps, previousStep, visibleQuestions, assumptions, changeAssumption,
+    showRemito, showSigned, showDetail, showPreviewReport,
+  } = useStageModel({
+    session, step, headerNeeded, columnsOpened, queueDone, rowsOpen, reportOpen,
+    askedQuestions, effectiveAnswers, select, setReopenId,
+  });
 
   const confirmedFormat = savedFormat?.state === "confirmed" ? savedFormat : null;
   const formatCount = confirmedFormat?.columns.length ?? 0;
@@ -701,33 +535,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // One line per answer that shapes a cost, as the session exposes them; never a guess.
-  const assumptions: Assumption[] = session
-    ? [
-        ...visibleQuestions
-          .filter((item) => item.id in effectiveAnswers)
-          .map((item) => {
-            const token = effectiveAnswers[item.id];
-            const option = item.options.find((candidate) => candidate.token === token);
-            return {
-              id: item.id,
-              item: option ? option.label[language] : t("question.custom.chosen", { value: formatTypedValue(item.id, token, language) }),
-              question: item.text[language],
-            };
-          }),
-        ...(session.fx?.snapshot
-          ? [{
-              id: "fx",
-              item: t("remito.rate", { rate: t("fx.rateLine", { from: session.fx.from, to: session.fx.to, rate: formatDecimalText(session.fx.snapshot.rate, language) }) }),
-            }]
-          : []),
-      ]
-    : [];
-  const changeAssumption = (assumption: Assumption) => {
-    setReopenId(assumption.id === "fx" ? null : assumption.id);
-    select("questions");
-  };
-  const comparison: Comparison = reportSessionId ? reportState ?? { kind: "loading" } : { kind: "unknown" };
   const openRows = () => {
     setStep("preview");
     setReportOpen(false);
@@ -784,146 +591,16 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }, [view, step, session?.status, session?.approved]);
 
   const previewSetFilter = preview.setFilter;
-  useEffect(() => {
-    if (!pendingCitationFilter || view !== "upload" || step !== "preview") return;
-    if (session?.id !== pendingCitationFilter.sessionId) return;
-    previewSetFilter(pendingCitationFilter.filter, pendingCitationFilter.rowNumber);
-    setPendingCitationFilter(null);
-  }, [pendingCitationFilter, view, step, session?.id, previewSetFilter]);
-
   const workspaceIdentityKey = `${workspaceLink ?? "local"}:${workspaceEpoch}`;
   const workspaceIdentityKeyRef = useRef(workspaceIdentityKey);
   workspaceIdentityKeyRef.current = workspaceIdentityKey;
 
-  const canOpenCitation = useCallback(
-    (citation: AssistantCitation): boolean => {
-      if (citation.kind === "memory") return memoryApi !== null;
-      if (citation.kind === "session_row") {
-        const previewableRow = citation.row_status === "accepted" || citation.row_status === "rejected";
-        return Boolean(
-          previewableRow &&
-            session &&
-            citation.session_id === session.id &&
-            (session.approved || session.status === "ready_for_preview"),
-        );
-      }
-      if (citation.kind === "price_record" && citation.session_id) {
-        if (session && citation.session_id === session.id) {
-          return session.approved || session.status === "ready_for_preview";
-        }
-        // Only jump to another approved import when no unsaved import or upload is in progress.
-        return !starting && !hasActiveQueue && (!session || session.approved);
-      }
-      return false;
-    },
-    [hasActiveQueue, memoryApi, session, starting],
-  );
-
-  const openCitation = useCallback(
-    (citation: AssistantCitation) => {
-      if (citation.kind === "memory" && memoryApi) {
-        setFormatOpen(false);
-        setAssistantOpen(false);
-        setGlobalAssistantOpen(false);
-        setHighlightedMemoryId(citation.memory_id);
-        setMemoryOpen(true);
-        return;
-      }
-      if (
-        citation.kind === "session_row" &&
-        (citation.row_status === "accepted" || citation.row_status === "rejected") &&
-        session &&
-        citation.session_id === session.id &&
-        (session.approved || session.status === "ready_for_preview")
-      ) {
-        const nextFilter: PreviewFilter =
-          citation.row_status === "rejected"
-            ? { query: "", status: "rejected" }
-            : { query: citation.supplier_code ?? "", status: "all" };
-        citationJumpRef.current += 1;
-        setGlobalAssistantOpen(false);
-        setView("upload");
-        setStep("preview");
-        setReportOpen(false);
-        setRowsOpen(true);
-        setFocusPreviewTarget(
-          citation.row_number !== null
-            ? { sessionId: session.id, filter: nextFilter, rowNumber: citation.row_number }
-            : null,
-        );
-        setPendingCitationFilter({
-          sessionId: session.id,
-          filter: nextFilter,
-          rowNumber: citation.row_number,
-        });
-        return;
-      }
-      if (citation.kind === "price_record" && citation.session_id) {
-        const wantsRow = citation.row_number !== null || Boolean(citation.supplier_code);
-        const jumpToSession = (target: SessionState) => {
-          setView("upload");
-          if (wantsRow) {
-            const nextFilter: PreviewFilter = { query: citation.supplier_code ?? "", status: "all" };
-            setStep("preview");
-            setReportOpen(false);
-            setRowsOpen(true);
-            setFocusPreviewTarget(
-              citation.row_number !== null
-                ? { sessionId: target.id, filter: nextFilter, rowNumber: citation.row_number }
-                : null,
-            );
-            setPendingCitationFilter({
-              sessionId: target.id,
-              filter: nextFilter,
-              rowNumber: citation.row_number,
-            });
-          } else if (target.approved) {
-            setReportOpen(false);
-            setStep("approve");
-            setApproveTab("report");
-          } else {
-            setStep("preview");
-            setRowsOpen(false);
-            setReportOpen(true);
-          }
-        };
-
-        if (session && citation.session_id === session.id && (session.approved || session.status === "ready_for_preview")) {
-          citationJumpRef.current += 1;
-          setGlobalAssistantOpen(false);
-          jumpToSession(session);
-          return;
-        }
-        if (
-          !creatingImportRef.current &&
-          !hasActiveQueueRef.current &&
-          (!sessionRef.current || sessionRef.current.approved)
-        ) {
-          setGlobalAssistantOpen(false);
-          const targetId = citation.session_id;
-          const jumpId = ++citationJumpRef.current;
-          const workspaceAtStart = workspaceIdentityKeyRef.current;
-          void run(async () => {
-            const loaded = await api.getImport(targetId);
-            if (
-              !mountedRef.current ||
-              jumpId !== citationJumpRef.current ||
-              workspaceAtStart !== workspaceIdentityKeyRef.current ||
-              creatingImportRef.current ||
-              hasActiveQueueRef.current ||
-              (sessionRef.current !== null && !sessionRef.current.approved) ||
-              !loaded.approved
-            ) {
-              return;
-            }
-            remember(loaded);
-            jumpToSession(loaded);
-          });
-        }
-      }
-    },
-    [api, memoryApi, remember, run, session],
-  );
+  const { canOpenCitation, openCitation } = useCitations({
+    api, memoryApi, session, view, step, starting, hasActiveQueue, hasActiveQueueRef, creatingImportRef,
+    sessionRef, mountedRef, citationJumpRef, workspaceIdentityKeyRef, pendingCitationFilter, previewSetFilter,
+    remember, run, setView, setStep, setFormatOpen, setMemoryOpen, setAssistantOpen, setGlobalAssistantOpen,
+    setHighlightedMemoryId, setApproveTab, setRowsOpen, setReportOpen, setFocusPreviewTarget, setPendingCitationFilter,
+  });
 
   return (
     // A click on a products download link (single file) counts as a download; the link itself is untouched.
