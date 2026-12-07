@@ -1,6 +1,6 @@
 import type { Suggestion } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
-import { confidenceLevel } from "../../lib/confidence";
+import { confidenceLevel } from "../../shared/lib/confidence";
 import { Badge } from "../../shared/ui/atoms/Badge";
 
 /** A model hypothesis, labeled with its source and whether its confidence is calibrated. */

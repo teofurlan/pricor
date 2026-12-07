@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../shared/api/types";
 import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
-import { confidenceLevel } from "../../lib/confidence";
+import { confidenceLevel } from "../../shared/lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";

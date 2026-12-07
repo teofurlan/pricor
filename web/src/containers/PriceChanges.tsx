@@ -6,7 +6,7 @@ import { PriceReportView } from "../components/organisms/PriceReportView";
 import { useI18n } from "../shared/i18n";
 import { useCsvDelimiter } from "../shared/lib/csvDelimiter";
 import { percentToRatio, ratioToPercent } from "../shared/lib/percent";
-import { toApiError } from "./usePreview";
+import { toApiError } from "../shared/lib/usePreview";
 import { TapeLoader } from "../shared/ui/atoms/TapeLoader";
 
 const STORAGE_KEY = "pricor.anomalyThresholdPercent";
