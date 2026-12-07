@@ -295,6 +295,10 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     setFocusPreviewTarget, setPendingCitationFilter,
   });
 
+  // Data access stays in the controller; the stage only calls these.
+  const inspectSheets: ApiClient["listSheets"] = (file) => api.listSheets(file);
+  const askQuestion: ApiClient["askQuestion"] = (id, questionId, message, history) => api.askQuestion(id, questionId, message, history);
+
   return {
     api, port,
     // What the shell reads.
@@ -312,6 +316,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     preview, comparison, restoringIgnored, rateChanged, resolutionNotice, planRevision,
     focusPreviewTarget, setFocusPreviewTarget, handleRestoreIgnored, loadRowContext, handleResolveRows,
     openRows, setRowsOpen, setReportOpen, sheets, links, approve, approveTab, setApproveTab,
+    inspectSheets, askQuestion,
   };
 }
 

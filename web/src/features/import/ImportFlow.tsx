@@ -123,7 +123,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             sampleApi={apis.sample}
             onSubmit={flow.upload}
             onSubmitMany={flow.combinedApi ? flow.startQueue : undefined}
-            onInspectSheets={(file) => api.listSheets(file)}
+            onInspectSheets={flow.inspectSheets}
           />
         )}
         {session?.mode === "reuse" && (step === "header" || step === "columns" || step === "questions") && (
@@ -171,7 +171,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
               if (latest) flow.setStep(stepAfterColumns(latest));
             }}
             onRemember={apis.memory ? flow.rememberSuggestion : undefined}
-            onAsk={(questionId, message, history) => api.askQuestion(session.id, questionId, message, history)}
+            onAsk={(questionId, message, history) => flow.askQuestion(session.id, questionId, message, history)}
             onManualRate={flow.setManualRate}
             onRefreshRate={flow.refreshRate}
             onShowDetail={() => flow.setStep("columns")}
