@@ -28,6 +28,16 @@ describe("findViolations", () => {
     expect(findViolations(files)).toHaveLength(2);
   });
 
+  it("lets shared tests, and only tests, use the test helpers", () => {
+    const files = [
+      file("shared/ui/organisms/Banner.test.tsx", 'import { renderWithI18n } from "../../../test/render";'),
+      file("shared/ui/organisms/Banner.tsx", 'import { renderWithI18n } from "../../../test/render";'),
+    ];
+    expect(findViolations(files)).toEqual([
+      "shared/ui/organisms/Banner.tsx imports test/render: shared/ code may only import shared/ code",
+    ]);
+  });
+
   it("allows importing a feature through its public index", () => {
     const files = [
       file("app/App.tsx", 'import { AuthIsland } from "../features/auth";'),

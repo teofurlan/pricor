@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../../shared/api/client";
-import { renderWithI18n } from "../../test/render";
+import { ApiError } from "../../api/client";
+import { renderWithI18n } from "../../../test/render";
 import { ErrorBanner } from "./ErrorBanner";
 
 describe("ErrorBanner supported-files link", () => {

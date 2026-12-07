@@ -3,7 +3,6 @@ import type { UploadLimits } from "../../shared/api/types";
 import { I18nProvider } from "../../shared/i18n";
 import { FilesContainer } from "./FilesContainer";
 import { FilesLimits } from "./FilesLimits";
-import { SupportedFilesLink } from "./SupportedFilesLink";
 
 const LIMITS: UploadLimits = {
   extensions: [".csv", ".pdf", ".xls", ".xlsm", ".xlsx"],
@@ -66,16 +65,5 @@ describe("FilesContainer", () => {
 
     await waitFor(() => expect(config).toHaveBeenCalled());
     expect(screen.queryByText(/hasta/)).toBeNull();
-  });
-});
-
-describe("SupportedFilesLink", () => {
-  it("opens the supported-files page in a new tab so an import in progress is kept", () => {
-    inSpanish(<SupportedFilesLink />);
-
-    const link = screen.getByRole("link", { name: /Qué archivos puede usar Pricor/ });
-    expect(link).toHaveAttribute("href", "/archivos");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

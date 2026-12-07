@@ -11,6 +11,7 @@ const FEATURE = /^features\/([^/]+)(?:\/(.+))?$/;
 const PUBLIC_ENTRY = /^index(?:\.tsx?)?$/;
 // What an Astro page may import from a feature directly: sections and stylesheets have no TypeScript index.
 const PAGE_ASSET = /\.(?:astro|css)$/;
+const TEST_FILE = /\.test\.tsx?$/;
 const VITEST_MODULE_CALLS = new Set(["mock", "doMock", "unmock", "importActual", "importMock"]);
 
 /**
@@ -34,7 +35,10 @@ export function findViolations(files: SourceFile[]): string[] {
 
 function checkImport(importer: string, target: string): string | undefined {
   if (importer.startsWith("shared/")) {
-    return target.startsWith("shared/") ? undefined : "shared/ code may only import shared/ code";
+    if (target.startsWith("shared/")) return undefined;
+    // Test helpers are not shipped code, so shared tests may use them like any other test.
+    if (TEST_FILE.test(importer) && target.startsWith("test/")) return undefined;
+    return "shared/ code may only import shared/ code";
   }
   const feature = FEATURE.exec(target);
   if (!feature) return undefined;

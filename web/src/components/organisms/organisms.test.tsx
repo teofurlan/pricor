@@ -7,7 +7,7 @@ import { renderWithI18n } from "../../test/render";
 import { I18nProvider, useI18n } from "../../shared/i18n";
 import { ApprovePanel } from "./ApprovePanel";
 import { ColumnsTable } from "./ColumnsTable";
-import { ErrorBanner } from "./ErrorBanner";
+import { ErrorBanner } from "../../shared/ui/organisms/ErrorBanner";
 import { HeaderChoice } from "./HeaderChoice";
 import { LanguageToggle } from "../../shared/ui/organisms/LanguageToggle";
 import { PreviewTable } from "./PreviewTable";

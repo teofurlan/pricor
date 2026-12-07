@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, ApiError } from "../shared/api/client";
 import type { PriceReport } from "../shared/api/types";
-import { ErrorBanner } from "../components/organisms/ErrorBanner";
+import { ErrorBanner } from "../shared/ui/organisms/ErrorBanner";
 import { PriceReportView } from "../components/organisms/PriceReportView";
 import { useI18n } from "../shared/i18n";
 import { useCsvDelimiter } from "../shared/lib/csvDelimiter";

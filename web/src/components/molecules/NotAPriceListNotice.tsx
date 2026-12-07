@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ApiError } from "../../shared/api/client";
 import { useI18n } from "../../shared/i18n";
 import { describeNotAPriceList } from "../../shared/i18n/serverText";
-import { SupportedFilesLink } from "../../features/files";
+import { SupportedFilesLink } from "../../shared/ui/molecules/SupportedFilesLink";
 import { Button } from "../../shared/ui/atoms/Button";
 
 interface Props {

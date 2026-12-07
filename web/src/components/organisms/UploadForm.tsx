@@ -4,7 +4,7 @@ import { ApiError } from "../../shared/api/client";
 import { useI18n } from "../../shared/i18n";
 import { supplierFromFileName } from "../../shared/lib/supplierName";
 import { describeError } from "../../shared/i18n/serverText";
-import { isFileProblem, SupportedFilesLink } from "../../features/files";
+import { isFileProblem, SupportedFilesLink } from "../../shared/ui/molecules/SupportedFilesLink";
 import { Button } from "../../shared/ui/atoms/Button";
 import { FileMark } from "../../shared/ui/atoms/FileMark";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";

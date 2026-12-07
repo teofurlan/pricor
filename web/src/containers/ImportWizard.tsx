@@ -13,7 +13,7 @@ import { SaveNoteOffer } from "../components/molecules/RememberSuggestion";
 import { SignInNudge } from "../components/molecules/SignInNudge";
 import { SheetPreview } from "../components/organisms/ApprovePanel";
 import { ColumnsTable } from "../components/organisms/ColumnsTable";
-import { ErrorBanner } from "../components/organisms/ErrorBanner";
+import { ErrorBanner } from "../shared/ui/organisms/ErrorBanner";
 import { FxPanel } from "../components/organisms/FxPanel";
 import { HeaderChoice } from "../components/organisms/HeaderChoice";
 import { PreviewTable } from "../components/organisms/PreviewTable";
