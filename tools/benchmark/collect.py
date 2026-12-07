@@ -5,10 +5,10 @@ import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from pricor.adapters.gemma_classifier import GemmaColumnClassifier
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.laya_classifier import LayaColumnClassifier, resolve_device
-from pricor.adapters.laya_state import QUESTIONS
+from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
+from pricor.importing.adapters.laya_classifier import LayaColumnClassifier, resolve_device
+from pricor.importing.adapters.laya_state import QUESTIONS
 from pricor.adapters.ollama_client import OllamaClient
 from pricor.domain.roles import ColumnRole
 from pricor.ports.column_classifier import ColumnClassification, ColumnClassifier

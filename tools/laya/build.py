@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.ports.spreadsheet import SpreadsheetReader
 
 from .dataset import (

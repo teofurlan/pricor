@@ -30,8 +30,8 @@ from typing import Any
 
 from openpyxl import Workbook
 
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.parsing import CellError, parse_number
 from pricor.domain.profile import ColumnProfile, RowClass, profile_sheet
 from pricor.domain.roles import ColumnRole

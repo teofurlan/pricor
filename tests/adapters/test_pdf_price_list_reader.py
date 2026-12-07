@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.pdf_price_list_reader import PdfPriceListReader
+from pricor.importing.adapters.pdf_price_list_reader import PdfPriceListReader
 from pricor.ports.chat_client import ChatReply
 from pricor.ports.model_errors import ModelTimeoutError, ModelUnavailableError
 from pricor.ports.spreadsheet import (

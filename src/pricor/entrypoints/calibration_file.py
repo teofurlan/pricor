@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from pricor.application.cascade import UNCALIBRATED_THRESHOLD
+from pricor.importing.application.cascade import UNCALIBRATED_THRESHOLD
 
 DEFAULT_CALIBRATION_PATH = Path(__file__).with_name("thresholds.json")
 

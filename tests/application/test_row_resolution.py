@@ -1,9 +1,9 @@
 import pytest
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.application.export_import import ExportImport
-from pricor.application.import_first_time import ClassifierStage, ImportFirstTime
+from pricor.importing.application.import_first_time import ClassifierStage, ImportFirstTime
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import SessionStatus
 

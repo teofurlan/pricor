@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.application.ask_about_question import AskAboutQuestion
-from pricor.application.cascade import ClassifierStage
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.application.ask_about_question import AskAboutQuestion
+from pricor.importing.application.cascade import ClassifierStage
 from pricor.application.errors import InvalidInputError, QuestionNotFoundError
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.model_errors import ModelUnavailableError
 from pricor.ports.plan_advisor import ParameterId
-from pricor.ports.question_helper import QuestionReply, QuestionTurn
+from pricor.importing.ports.question_helper import QuestionReply, QuestionTurn
 
 from .fakes import FakeClassifier, FakeReader
 

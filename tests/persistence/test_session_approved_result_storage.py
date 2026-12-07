@@ -7,7 +7,7 @@ from itertools import count
 
 import pytest
 
-from pricor.adapters import session_codec
+from pricor.importing.adapters import session_codec
 from pricor.adapters.sqlite_store import MIGRATIONS, SqliteDatabase
 
 from .sessions import Flow

@@ -2,10 +2,10 @@ import logging
 
 from fastapi.testclient import TestClient
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.application.cascade import ClassifierStage
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.roles import ColumnRole as R
 from pricor.entrypoints.api import ApiDependencies, create_app
 

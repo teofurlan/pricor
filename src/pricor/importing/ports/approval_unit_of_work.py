@@ -8,8 +8,8 @@ transaction and writes through the repositories it hands out.
 from contextlib import AbstractContextManager
 from typing import Protocol
 
-from pricor.ports.import_session_repository import ImportSessionRepository
-from pricor.ports.plan_repository import PlanRepository
+from pricor.importing.ports.import_session_repository import ImportSessionRepository
+from pricor.importing.ports.plan_repository import PlanRepository
 from pricor.ports.price_history import PriceHistory
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier, normalize_header
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier, normalize_header
 from pricor.domain.profile import profile_sheet
 from pricor.ports.column_classifier import ColumnClassification, ColumnRole
 

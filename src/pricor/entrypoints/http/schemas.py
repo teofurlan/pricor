@@ -11,7 +11,7 @@ from pricor.ports.assistant import (
     MAX_REPLY_LENGTH as ASSISTANT_MAX_REPLY_LENGTH,
     AssistantScreen,
 )
-from pricor.ports.question_helper import MAX_HISTORY_TURNS, MAX_MESSAGE_LENGTH, MAX_REPLY_LENGTH
+from pricor.importing.ports.question_helper import MAX_HISTORY_TURNS, MAX_MESSAGE_LENGTH, MAX_REPLY_LENGTH
 
 
 class OutputMappingBody(BaseModel):

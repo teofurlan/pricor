@@ -12,7 +12,7 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 from pricor.adapters.csv_exporter import CsvExporter
 from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.manage_output_format import ManageOutputFormat

@@ -3,13 +3,13 @@ from fastapi.testclient import TestClient
 
 from pricor.adapters.gemma_assistant import GemmaAssistant
 from pricor.adapters.ollama_client import ChatReply
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.cascade import ClassifierStage
+from pricor.importing.application.cascade import ClassifierStage
 from pricor.application.manage_memory import ManageMemory
 from pricor.application.report_price_changes import ReportPriceChanges
-from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.entrypoints.rate_limit import classify_request
 from pricor.entrypoints.workspaces import WORKSPACE_PREFIXES

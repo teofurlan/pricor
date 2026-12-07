@@ -22,8 +22,8 @@ from typing import Any
 import pdfplumber
 import pypdfium2
 
-from pricor.adapters.gemma_prompts import defang
-from pricor.adapters.model_output import expect_list, expect_object, fail
+from pricor.shared.adapters.prompt_safety import defang
+from pricor.shared.adapters.model_output import expect_list, expect_object, fail
 from pricor.ports.chat_client import VisionChatClient
 from pricor.domain.price_list_check import Verdict, assess_price_list_text, has_meaningful_text
 from pricor.ports.model_errors import ModelError

@@ -1,14 +1,14 @@
 from pathlib import Path
 
-from pricor.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.adapters.pdf_price_list_reader import PdfPriceListReader
-from pricor.adapters.session_codec import decode, encode
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.pdf_price_list_reader import PdfPriceListReader
+from pricor.importing.adapters.session_codec import decode, encode
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.cascade import ClassifierStage
-from pricor.application.import_first_time import ImportFirstTime
-from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.import_first_time import ImportFirstTime
+from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole
 from pricor.ports.chat_client import ChatReply
 

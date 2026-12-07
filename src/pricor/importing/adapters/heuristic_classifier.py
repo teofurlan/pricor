@@ -19,10 +19,9 @@ whose best score stays under `MIN_SCORE` is `ignore` with a low score.
 """
 
 import re
-import unicodedata
 from decimal import Decimal
 
-from pricor.domain.parsing import CellError, parse_number
+from pricor.domain.parsing import CellError, normalize_header, parse_number
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
 from pricor.ports.column_classifier import ColumnClassification, ColumnRole
 
@@ -87,14 +86,6 @@ _RETAIL_MODIFIERS = frozenset(
 )
 _UNIT_PRICE_MODIFIERS = frozenset({"unitario", "unitaria", "unit", "unid", "unidad"})
 _PLAIN_PRICE = {R.COST_PRICE: 0.5, R.RETAIL_PRICE: 0.3}
-
-
-def normalize_header(raw: str) -> str:
-    """Lower-case, strip accents and punctuation, collapse whitespace."""
-    decomposed = unicodedata.normalize("NFKD", raw)
-    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    spaced = re.sub(r"(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])", " ", stripped.casefold())
-    return " ".join(re.sub(r"[^a-z0-9$]+", " ", spaced).split())
 
 
 def _token_matches(pattern: str, token: str) -> bool:

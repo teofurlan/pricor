@@ -233,7 +233,7 @@ def test_the_real_corpus_builds_a_leak_free_training_set():
 
 
 def test_every_example_keeps_the_profile_its_state_was_built_from():
-    from pricor.adapters.laya_state import state_for_column
+    from pricor.importing.adapters.laya_state import state_for_column
 
     real = examples_from_sheet(sheet_rows(), 0, labeled(*ROLES), resamples=2, seed=1)
     whole = inference_examples(sheet_rows(), 0, labeled(*ROLES))

@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.parsing import is_quantity_discount
 from pricor.domain.profile import RowClass, profile_sheet
 from pricor.samples import SAMPLES, SAMPLES_DIR

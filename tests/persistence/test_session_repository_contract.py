@@ -8,11 +8,11 @@ import dataclasses
 
 import pytest
 
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import SessionStatus
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.plan_advisor import ParameterId
 
 from .sessions import Flow

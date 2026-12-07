@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.manual_rate_provider import ManualRateProvider
-from pricor.ports.fx_rates import FxInvalidRateError
+from pricor.importing.adapters.manual_rate_provider import ManualRateProvider
+from pricor.importing.ports.fx_rates import FxInvalidRateError
 
 NOW = datetime(2026, 10, 14, 15, 30, tzinfo=UTC)
 

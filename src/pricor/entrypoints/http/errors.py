@@ -18,7 +18,7 @@ from pricor.application.errors import (
     QuestionNotFoundError,
 )
 from pricor.application.manage_memory import InvalidMemoryTextError
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.memory import MemoryNotFoundError
 from pricor.ports.model_errors import ModelError
 from pricor.ports.output_format import OutputFormatNotFoundError

@@ -24,9 +24,9 @@ from pricor.ports.assistant import (
 )
 from pricor.ports.chat_client import ChatClient
 
-from .gemma_advisor import LANGUAGES
-from .gemma_prompts import DATA_BEGIN, DATA_END, UNTRUSTED_RULES, defang
-from .model_output import expect_choice, expect_list, expect_object, fail
+from pricor.shared.adapters.prompt_safety import LANGUAGES
+from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END, UNTRUSTED_RULES, defang
+from pricor.shared.adapters.model_output import expect_choice, expect_list, expect_object, fail
 
 _MAX_FACT_STRING_LENGTH = 500
 _MAX_FACT_LIST_ITEMS = 25

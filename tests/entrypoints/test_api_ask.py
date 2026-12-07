@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
-from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.application.cascade import ClassifierStage
-from pricor.application.import_first_time import ImportFirstTime
+from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
+from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
+from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.ports.model_errors import ModelInvalidJsonError, ModelTimeoutError, ModelUnavailableError
 
@@ -126,7 +126,7 @@ def test_unconfigured_model_helper_uses_503_envelope(api):
     class Imports:
         def get(self, session_id):
             from types import SimpleNamespace
-            from pricor.application.questions import question_for
+            from pricor.importing.application.questions import question_for
             from pricor.ports.plan_advisor import ParameterId
             return SimpleNamespace(questions=(question_for(ParameterId.CURRENCY),), answers={})
     client = TestClient(create_app(ApiDependencies(Imports())), raise_server_exceptions=False)

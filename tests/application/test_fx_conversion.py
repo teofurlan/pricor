@@ -7,13 +7,13 @@ from itertools import count
 import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.cascade import ClassifierStage
+from pricor.importing.application.cascade import ClassifierStage
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.application.report_price_changes import ReportPriceChanges
-from pricor.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.fx_rates import FxUnavailableError
+from pricor.importing.ports.fx_rates import FxUnavailableError
 from pricor.ports.import_session import SessionStatus
 
 from .fakes import FakeClassifier, FakeReader

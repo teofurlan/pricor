@@ -3,7 +3,7 @@ import json
 import pytest
 
 from pricor.adapters.gemma_assistant import GemmaAssistant
-from pricor.adapters.gemma_prompts import DATA_BEGIN, DATA_END
+from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.ports.assistant import (
     ALLOWED_INTENTS,
     AssistantCitation,

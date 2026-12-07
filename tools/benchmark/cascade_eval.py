@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from pricor.application.cascade import ClassifierStage, run_cascade
+from pricor.importing.application.cascade import ClassifierStage, run_cascade
 
 from .calibrate import AGREEMENT_MEMBERS, AGREEMENT_STAGE, STAGE_OF, agreement_answers
 from .datasets import SheetCase

@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, File, Form, UploadFile
 
-from pricor.application.ask_about_question import AskAboutQuestion
+from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.application.manage_memory import MAX_MEMORY_TEXT_LENGTH
 from pricor.entrypoints.http.dependencies import ApiDependencies
@@ -22,7 +22,7 @@ from pricor.entrypoints.http.schemas import (
     RolesBody,
 )
 from pricor.entrypoints.http.uploads import _store_upload
-from pricor.ports.question_helper import QuestionTurn
+from pricor.importing.ports.question_helper import QuestionTurn
 from pricor.ports.spreadsheet import SpreadsheetReader
 
 events_logger = logging.getLogger("pricor.events")

@@ -30,7 +30,7 @@ Training on an RTX 4060 Laptop (8 GB) uses micro-batch 4, gradient accumulation 
 
 ## State text
 
-A column is serialized by `src/pricor/adapters/laya_state.py`, the module the runtime adapter uses too:
+A column is serialized by `src/pricor/importing/adapters/laya_state.py`, the module the runtime adapter uses too:
 
 ```text
 Column header: <header or "(no header)">

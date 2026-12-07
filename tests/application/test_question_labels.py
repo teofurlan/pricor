@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from pricor.application.questions import option_groups, question_for
+from pricor.importing.application.questions import option_groups, question_for
 from pricor.ports.plan_advisor import ParameterId
 from pricor.ports.question_model import Suggestion
 

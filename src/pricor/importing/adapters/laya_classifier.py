@@ -20,7 +20,7 @@ from pricor.domain.roles import ColumnRole
 from pricor.ports.column_classifier import ColumnClassification
 from pricor.ports.model_errors import ModelNotInstalledError, ModelSchemaError
 
-from .laya_state import QUESTION_ID, QUESTIONS, state_for_column
+from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS, state_for_column
 
 logger = logging.getLogger(__name__)
 

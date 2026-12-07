@@ -22,8 +22,9 @@ from pricor.ports.plan_advisor import (
     parse_value,
 )
 
-from .gemma_prompts import UNTRUSTED_RULES, render_data_block
-from .model_output import (
+from pricor.importing.adapters.gemma_prompts import UNTRUSTED_RULES, render_data_block
+from pricor.shared.adapters.prompt_safety import LANGUAGES
+from pricor.shared.adapters.model_output import (
     expect_index,
     expect_list,
     expect_object,
@@ -32,7 +33,6 @@ from .model_output import (
     fail,
 )
 
-LANGUAGES = {"en": "English", "es": "Spanish (neutral, professional)"}
 _IDS = [parameter.value for parameter in ParameterId]
 _MAX_OPTIONS = 6
 _MAX_EVIDENCE = 5

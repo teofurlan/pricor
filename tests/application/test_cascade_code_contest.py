@@ -1,4 +1,4 @@
-from pricor.application.cascade import ClassifierStage, run_cascade
+from pricor.importing.application.cascade import ClassifierStage, run_cascade
 from pricor.domain.profile import profile_sheet
 from pricor.domain.roles import ColumnRole
 

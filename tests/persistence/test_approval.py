@@ -102,7 +102,7 @@ def test_a_failure_while_storing_the_plan_leaves_nothing_behind(database):
 
 def test_a_failed_approval_does_not_freeze_a_live_in_memory_session(database):
     # The use case may be handed repositories that return live objects.
-    from pricor.adapters.memory_session_repository import InMemoryImportSessionRepository
+    from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 
     memory = InMemoryImportSessionRepository()
     flow = Flow(memory, approvals=database, clock=lambda: NOW)

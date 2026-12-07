@@ -4,12 +4,12 @@ import threading
 
 import pytest
 
-from pricor.adapters.laya_classifier import (
+from pricor.importing.adapters.laya_classifier import (
     LayaColumnClassifier,
     laya_unavailable_reason,
     resolve_device,
 )
-from pricor.adapters.laya_state import QUESTION_ID, QUESTIONS, state_for_column
+from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS, state_for_column
 from pricor.domain.profile import profile_sheet
 from pricor.domain.roles import ColumnRole
 from pricor.ports.model_errors import ModelNotInstalledError, ModelSchemaError
@@ -195,7 +195,7 @@ def test_the_stage_is_available_with_the_extra_and_the_weights(tmp_path):
 
 def test_importing_the_adapter_does_not_import_laya_or_torch():
     code = (
-        "import sys, pricor.adapters.laya_classifier;"
+        "import sys, pricor.importing.adapters.laya_classifier;"
         "assert 'laya' not in sys.modules and 'torch' not in sys.modules"
     )
 

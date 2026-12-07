@@ -10,7 +10,7 @@ from pricor.application.errors import MemoryUnavailableError
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import memory_body
 from pricor.entrypoints.http.schemas import AcceptedSuggestionMemoryBody, EditMemoryBody, MemoryNoteBody
-from pricor.ports.plan_repository import PlanRepository
+from pricor.importing.ports.plan_repository import PlanRepository
 
 
 def build_router(dependencies: ApiDependencies, plans: PlanRepository | None) -> APIRouter:

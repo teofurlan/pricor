@@ -1,7 +1,7 @@
 """In-memory `ImportSessionRepository` (sessions live as long as the process)."""
 
 from pricor.ports.import_session import ImportSession
-from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError
 
 
 class InMemoryImportSessionRepository:

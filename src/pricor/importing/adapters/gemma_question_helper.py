@@ -4,16 +4,16 @@ from collections.abc import Sequence
 from typing import Any
 
 from pricor.ports.chat_client import ChatClient
-from pricor.ports.question_helper import (
+from pricor.importing.ports.question_helper import (
     MAX_REPLY_LENGTH,
     QuestionContext,
     QuestionReply,
     QuestionTurn,
 )
 
-from .gemma_advisor import LANGUAGES
-from .gemma_prompts import UNTRUSTED_RULES, render_question_data_block
-from .model_output import expect_choice, expect_object, fail
+from pricor.shared.adapters.prompt_safety import LANGUAGES
+from pricor.importing.adapters.gemma_prompts import UNTRUSTED_RULES, render_question_data_block
+from pricor.shared.adapters.model_output import expect_choice, expect_object, fail
 
 
 def helper_system(language: str) -> str:

@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.dolarapi_provider import DolarApiProvider
+from pricor.importing.adapters.dolarapi_provider import DolarApiProvider
 from pricor.entrypoints.wiring import dependencies_from_env
 
 

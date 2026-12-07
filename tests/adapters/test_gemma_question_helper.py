@@ -3,12 +3,12 @@ from dataclasses import replace
 
 import pytest
 
-from pricor.adapters.gemma_prompts import DATA_BEGIN, DATA_END
-from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
+from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
+from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.domain.profile import profile_sheet
 from pricor.ports.model_errors import ModelSchemaError, ModelUnavailableError
 from pricor.ports.plan_advisor import ParameterId
-from pricor.ports.question_helper import QuestionContext, QuestionTurn
+from pricor.importing.ports.question_helper import QuestionContext, QuestionTurn
 from pricor.ports.question_model import LocalizedText, Option, Question
 
 from .gemma_fakes import FakeClient
