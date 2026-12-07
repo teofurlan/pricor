@@ -10,10 +10,11 @@ interface Props {
   api: MemoryApiClient;
   open: boolean;
   onClose(): void;
+  highlightedId?: string | null;
   onMemoriesChange?(memories: Memory[]): void;
 }
 
-export function MemoryPanelContainer({ api, open, onClose, onMemoriesChange }: Props) {
+export function MemoryPanelContainer({ api, open, onClose, highlightedId = null, onMemoriesChange }: Props) {
   const { t, language } = useI18n();
   const describe = (failure: unknown) =>
     failure instanceof ApiError
@@ -66,6 +67,7 @@ export function MemoryPanelContainer({ api, open, onClose, onMemoriesChange }: P
         loading={loading}
         busy={busy}
         error={error}
+        highlightedId={highlightedId}
         onAdd={(text, supplierName) => void mutate(async () => [...memories, await api.createMemoryNote(text, supplierName)])}
         onEdit={(id, text) => void mutate(async () => {
           const updated = await api.editMemory(id, text);

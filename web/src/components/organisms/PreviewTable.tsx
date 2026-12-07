@@ -31,6 +31,8 @@ interface Props {
   onFilter?(next: PreviewFilter): void;
   readOnly?: boolean;
   revision?: string;
+  focusRow?: number | null;
+  onFocusRowConsumed?: () => void;
   onLoadRowContext?: (rowNumber: number) => Promise<RowContext>;
   onResolveRows?: (input: ResolveRowsInput) => Promise<ResolveRowsResult>;
 }
@@ -53,6 +55,8 @@ export function PreviewTable({
   onFilter,
   readOnly = false,
   revision = "",
+  focusRow = null,
+  onFocusRowConsumed,
   onLoadRowContext,
   onResolveRows,
 }: Props) {
@@ -91,6 +95,14 @@ export function PreviewTable({
   useEffect(() => {
     setDraftQuery(filter.query);
   }, [filter.query]);
+
+  useEffect(() => {
+    if (focusRow === null) return;
+    if (!page.items.some((item) => item.row_number === focusRow)) return;
+    setBrowsed(true);
+    setSelection({ offset: page.offset, row: focusRow });
+    onFocusRowConsumed?.();
+  }, [focusRow, page.items, page.offset, onFocusRowConsumed]);
 
   useEffect(() => () => {
     if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);

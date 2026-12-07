@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApiClient, ApiError, CombinedExportApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../api/client";
+import type { ApiClient, ApiError, AssistantApiClient, CombinedExportApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../api/client";
 import { useServerConfig } from "../api/serverConfig";
-import type { ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../api/types";
+import type { AssistantCitation, AssistantScreen, ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, PreviewFilter, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../api/types";
 import { Button } from "../components/atoms/Button";
 import { TapeLoader } from "../components/atoms/TapeLoader";
 import { CountsSummary } from "../components/molecules/CountsSummary";
@@ -38,6 +38,7 @@ import { formatDecimalText, formatFigure, formatInteger } from "../lib/decimalTe
 import { describeError, formatTypedValue } from "../i18n/serverText";
 import { useI18n, type TextKey } from "../i18n";
 import { PriceChanges } from "./PriceChanges";
+import { AssistantContainer } from "./AssistantContainer";
 import { MemoryPanelContainer } from "./MemoryPanelContainer";
 import { OutputFormatContainer } from "./OutputFormatContainer";
 import { toApiError, usePreview } from "./usePreview";
@@ -232,6 +233,10 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [globalAssistantOpen, setGlobalAssistantOpen] = useState(false);
+  const [pendingCitationFilter, setPendingCitationFilter] = useState<{ sessionId: string; filter: PreviewFilter } | null>(null);
+  const [focusPreviewRow, setFocusPreviewRow] = useState<number | null>(null);
+  const [highlightedMemoryId, setHighlightedMemoryId] = useState<string | null>(null);
   const [savedFormat, setSavedFormat] = useState<OutputFormat | null>(null);
   const [savedSuppliers, setSavedSuppliers] = useState<string[]>([]);
   const [approveTab, setApproveTab] = useState<"files" | "report">("files");
@@ -240,6 +245,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   // The question the remito's "Cambiar" sends the user back to.
   const [reopenId, setReopenId] = useState<string | null>(null);
   const [reportState, setReportState] = useState<Comparison | null>(null);
+  const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
@@ -973,15 +979,132 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     try { localStorage.setItem("pricor.sidebarCollapsed", next ? "1" : "0"); } catch { /* ignore */ }
     return next;
   });
-  const openFormatDrawer = () => { setMemoryOpen(false); setAssistantOpen(false); setFormatOpen(true); };
-  const openNotesDrawer = () => { setFormatOpen(false); setAssistantOpen(false); setMemoryOpen(true); };
+  const openFormatDrawer = () => { setMemoryOpen(false); setAssistantOpen(false); setGlobalAssistantOpen(false); setFormatOpen(true); };
+  const openNotesDrawer = () => { setFormatOpen(false); setAssistantOpen(false); setGlobalAssistantOpen(false); setHighlightedMemoryId(null); setMemoryOpen(true); };
+  const toggleGlobalAssistantDrawer = () => {
+    setGlobalAssistantOpen((currentlyOpen) => {
+      if (!currentlyOpen) {
+        setFormatOpen(false);
+        setMemoryOpen(false);
+        setAssistantOpen(false);
+      }
+      return !currentlyOpen;
+    });
+  };
   const handleAssistantOpenChange = useCallback((next: boolean) => {
     if (next) {
       setFormatOpen(false);
       setMemoryOpen(false);
+      setGlobalAssistantOpen(false);
     }
     setAssistantOpen(next);
   }, []);
+
+  const assistantScreen: AssistantScreen = useMemo(() => {
+    if (view === "home") return "home";
+    if (step === "upload") return "upload";
+    if (step === "header") return "header";
+    if (step === "columns") return "roles";
+    if (step === "questions") return session?.status === "fx_rate_required" ? "fx" : "questions";
+    if (step === "approve" || session?.approved) return "approved";
+    if (step === "preview") return "preview";
+    return "other";
+  }, [view, step, session?.status, session?.approved]);
+
+  const previewSetFilter = preview.setFilter;
+  useEffect(() => {
+    if (!pendingCitationFilter || view !== "upload" || step !== "preview") return;
+    if (session?.id !== pendingCitationFilter.sessionId) return;
+    previewSetFilter(pendingCitationFilter.filter);
+    setPendingCitationFilter(null);
+  }, [pendingCitationFilter, view, step, session?.id, previewSetFilter]);
+
+  const canOpenCitation = useCallback(
+    (citation: AssistantCitation): boolean => {
+      if (citation.kind === "memory") return memoryApi !== null;
+      if (citation.kind === "session_row") {
+        return Boolean(
+          session &&
+            citation.session_id === session.id &&
+            (session.approved || session.status === "ready_for_preview"),
+        );
+      }
+      if (citation.kind === "price_record" && citation.session_id) {
+        if (session && citation.session_id === session.id) {
+          return session.approved || session.status === "ready_for_preview";
+        }
+        // Only jump to another approved import when no unsaved import is in progress.
+        return !session || session.approved;
+      }
+      return false;
+    },
+    [memoryApi, session],
+  );
+
+  const openCitation = useCallback(
+    (citation: AssistantCitation) => {
+      if (citation.kind === "memory" && memoryApi) {
+        setFormatOpen(false);
+        setAssistantOpen(false);
+        setGlobalAssistantOpen(false);
+        setHighlightedMemoryId(citation.memory_id);
+        setMemoryOpen(true);
+        return;
+      }
+      if (
+        citation.kind === "session_row" &&
+        session &&
+        citation.session_id === session.id &&
+        (session.approved || session.status === "ready_for_preview")
+      ) {
+        const nextFilter: PreviewFilter = {
+          query: citation.supplier_code ?? "",
+          status: citation.supplier_code ? "all" : "rejected",
+        };
+        setGlobalAssistantOpen(false);
+        setView("upload");
+        setStep("preview");
+        setRowsOpen(true);
+        setFocusPreviewRow(citation.row_number);
+        setPendingCitationFilter({ sessionId: session.id, filter: nextFilter });
+        return;
+      }
+      if (citation.kind === "price_record" && citation.session_id) {
+        const wantsRow = citation.row_number !== null || Boolean(citation.supplier_code);
+        const jumpToSession = (target: SessionState) => {
+          setView("upload");
+          if (wantsRow) {
+            setStep("preview");
+            setRowsOpen(true);
+            setFocusPreviewRow(citation.row_number);
+            setPendingCitationFilter({
+              sessionId: target.id,
+              filter: { query: citation.supplier_code ?? "", status: "all" },
+            });
+          } else {
+            setStep("approve");
+            setApproveTab("report");
+          }
+        };
+
+        if (session && citation.session_id === session.id && (session.approved || session.status === "ready_for_preview")) {
+          setGlobalAssistantOpen(false);
+          jumpToSession(session);
+          return;
+        }
+        if (!session || session.approved) {
+          setGlobalAssistantOpen(false);
+          const targetId = citation.session_id;
+          void run(async () => {
+            const loaded = await api.getImport(targetId);
+            remember(loaded);
+            jumpToSession(loaded);
+          });
+        }
+      }
+    },
+    [api, memoryApi, remember, run, session],
+  );
 
   return (
     // A click on a products download link (single file) counts as a download; the link itself is untouched.
@@ -999,6 +1122,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         formatHint={sidebarFormatHint}
         onOpenNotes={memoryApi ? openNotesDrawer : undefined}
         notesCount={memories.length}
+        onOpenAssistant={assistantApi ? toggleGlobalAssistantDrawer : undefined}
+        assistantOpen={globalAssistantOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
         hosted={workspaceOn}
@@ -1018,8 +1143,22 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         <MemoryPanelContainer
           api={memoryApi}
           open={memoryOpen}
-          onClose={() => setMemoryOpen(false)}
+          highlightedId={highlightedMemoryId}
+          onClose={() => { setMemoryOpen(false); setHighlightedMemoryId(null); }}
           onMemoriesChange={setMemories}
+        />
+      )}
+      {assistantApi && dataReady && (
+        <AssistantContainer
+          api={assistantApi}
+          open={globalAssistantOpen}
+          onClose={() => setGlobalAssistantOpen(false)}
+          screen={assistantScreen}
+          sessionId={view === "home" ? null : session?.id ?? null}
+          supplierName={view === "home" ? null : session?.supplier_name ?? null}
+          fileName={view === "home" ? null : session?.file_name ?? null}
+          canOpenCitation={canOpenCitation}
+          onOpenCitation={openCitation}
         />
       )}
       <div className="main">
@@ -1316,6 +1455,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                   onFilter={preview.setFilter}
                   readOnly={session?.approved}
                   revision={planRevision}
+                  focusRow={focusPreviewRow}
+                  onFocusRowConsumed={() => setFocusPreviewRow(null)}
                   onLoadRowContext={api.getRowContext && session ? loadRowContext : undefined}
                   onResolveRows={!session?.approved && api.resolveRows ? handleResolveRows : undefined}
                 />
