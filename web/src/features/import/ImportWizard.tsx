@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApiClient, ApiError, AssistantApiClient, CombinedExportApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../../shared/api/client";
+import type { ApiClient, AssistantApiClient, EventsApiClient, ExportFile, ExportSheet, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../../shared/api/client";
 import { useServerConfig } from "../../shared/api/serverConfig";
 import type { AssistantCitation, AssistantScreen, ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, PreviewFilter, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
@@ -28,44 +28,24 @@ import { Stepper, type StepId, type StepItem } from "../../shared/ui/organisms/S
 import { WorkspacePanel } from "../../components/organisms/WorkspacePanel";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
 import { UploadForm } from "./UploadForm";
-import type { QueueDraft } from "./UploadForm";
-import { UploadQueueTray, QueueSummary, type QueueItem } from "./UploadQueueTray";
+import { UploadQueueTray, QueueSummary } from "./UploadQueueTray";
 import { captureGroup, storedGroup } from "../../shared/lib/group";
-import { clearHandoffParam, handoffExpected, saveHandoff, takeHandoff, type Handoff } from "../../lib/handoff";
+import { handoffExpected } from "../../lib/handoff";
 import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "../../lib/signInNudge";
 import { formatDate } from "../../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
-import { describeError, formatTypedValue } from "../../shared/i18n/serverText";
-import { useI18n, type TextKey } from "../../shared/i18n";
+import { formatTypedValue } from "../../shared/i18n/serverText";
+import { useI18n } from "../../shared/i18n";
 import { PriceChanges } from "../../containers/PriceChanges";
 import { AssistantContainer } from "../../containers/AssistantContainer";
 import { MemoryPanelContainer } from "../../containers/MemoryPanelContainer";
 import { OutputFormatContainer } from "../../containers/OutputFormatContainer";
 import { toApiError, usePreview } from "../../shared/lib/usePreview";
-
-// Steps that change the plan; the server refuses them once the import is approved.
-const PLAN_STEPS: StepId[] = ["header", "columns", "questions"];
-
-const TITLES: Record<StepId, { title: TextKey; lede: TextKey }> = {
-  upload: { title: "title.upload", lede: "lede.upload" },
-  header: { title: "title.header", lede: "lede.header" },
-  columns: { title: "title.columns", lede: "lede.columns" },
-  questions: { title: "title.questions", lede: "lede.questions" },
-  preview: { title: "title.preview", lede: "lede.preview" },
-  format: { title: "title.format", lede: "lede.format" },
-  approve: { title: "title.approve", lede: "lede.approve" },
-};
-
-/** Where a fresh import starts: the technical steps only when something in them needs the user. */
-function firstStep(session: SessionState): StepId {
-  if (session.mode === "reuse" && session.changes.length > 0) return "columns";
-  return stepAfterColumns(session);
-}
-
-function stepAfterColumns(session: SessionState): StepId {
-  if (session.status === "role_confirmation_required") return "columns";
-  return session.status === "questions_pending" || session.status === "fx_rate_required" ? "questions" : "preview";
-}
+import { firstStep, PLAN_STEPS, stepAfterColumns, TITLES } from "./steps";
+import { useAnswerQueue } from "./useAnswerQueue";
+import { useHandoff } from "./useHandoff";
+import { useImportSession } from "./useImportSession";
+import { useUploadQueue } from "./useUploadQueue";
 
 // React renders a mounting component twice in development; the second pass must still see the token.
 let pendingLinkToken: string | null = null;
@@ -80,8 +60,6 @@ function takeLinkToken(): string | null {
   return pendingLinkToken;
 }
 
-/** How long starting an import may take before the generic wait line gives way to the note that the model is getting ready. */
-const SLOW_START_MS = 5000;
 const PRODUCTS_DOWNLOAD = /\/imports\/[^/?#]+\/export(?:[?#]|$)/;
 
 /** Owns the import session and the calls to the API; the steps themselves are presentational. */
@@ -198,10 +176,16 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     dismissExportSignInNudge();
     setExportNudgeVisible(false);
   };
-  const [session, setSession] = useState<SessionState | null>(null);
-  const [step, setStep] = useState<StepId>("upload");
-  const stepRef = useRef<StepId>(step);
-  stepRef.current = step;
+  const {
+    session, setSession, sessionRef,
+    step, setStep, stepRef,
+    mountedRef, busyCountRef, creatingImportRef,
+    busy, setBusy,
+    starting, setStarting, slowStart,
+    error, setError,
+    generationRef,
+    run,
+  } = useImportSession();
   const [headerNeeded, setHeaderNeeded] = useState(false);
   // The columns step is hidden unless it needs the user; once shown it stays in the route back.
   const [columnsOpened, setColumnsOpened] = useState(false);
@@ -211,26 +195,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   // True once the server has stored an answer given in this import.
   const [answerSaved, setAnswerSaved] = useState(false);
   const [expectsHandoff] = useState(handoffExpected);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
-  const busyCountRef = useRef(0);
-  const creatingImportRef = useRef(false);
-  const [busy, setBusy] = useState(false);
-  // True while an import is being created; after a few seconds the wait gets an honest note (cold model start).
-  const [starting, setStarting] = useState(false);
-  const [slowStart, setSlowStart] = useState(false);
-  useEffect(() => {
-    if (!starting) return;
-    const timer = setTimeout(() => setSlowStart(true), SLOW_START_MS);
-    return () => {
-      clearTimeout(timer);
-      setSlowStart(false);
-    };
-  }, [starting]);
-  const [error, setError] = useState<ApiError | null>(null);
   // The server only lists open questions; answered ones are remembered here so they stay changeable.
   const [askedQuestions, setAskedQuestions] = useState<Question[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -270,14 +234,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     return () => { active = false; };
   }, [formatApi, dataReady]);
 
-  // Optimistic answers & serialized request queue
-  const [localAnswers, setLocalAnswers] = useState<Record<string, string>>({});
-  const answerQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const pendingAnswersRef = useRef<Record<string, string>>({});
-  const [answeringCount, setAnsweringCount] = useState(0);
-  // Bumped for every new import, so a late reply about the previous one is ignored.
-  const generationRef = useRef(0);
-  const sessionRef = useRef<SessionState | null>(null);
   const [sample, setSample] = useState<SampleData | null>(null);
   const [sheets, setSheets] = useState<Partial<Record<ExportFile, ExportSheet>>>({});
   // A rate changed on the preview step reloads it; say so, since the figures move under the user.
@@ -344,11 +300,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     }
   }, [session?.id, session?.header?.row_index]);
 
-  const effectiveAnswers = useMemo(
-    () => ({ ...(session?.answers ?? {}), ...localAnswers }),
-    [session?.answers, localAnswers],
-  );
-
   const remember = (next: SessionState) => {
     sessionRef.current = next;
     setSession(next);
@@ -358,6 +309,9 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       return [...updated, ...fresh];
     });
   };
+  const { effectiveAnswers, answeringCount, answerQueueRef, forgetLocalAnswers, resetAnswerQueue, answer } = useAnswerQueue({
+    api, session, generationRef, stepRef, remember, setStep, setError, setAnswerSaved,
+  });
   const visibleQuestions = session
     ? askedQuestions.filter(
         (item) => session.questions.some((open) => open.id === item.id) || item.id in effectiveAnswers,
@@ -437,36 +391,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         )
     : undefined;
 
-  async function run(action: () => Promise<void>): Promise<boolean> {
-    busyCountRef.current += 1;
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      return true;
-    } catch (failure) {
-      setError(toApiError(failure));
-      return false;
-    } finally {
-      busyCountRef.current = Math.max(0, busyCountRef.current - 1);
-      if (busyCountRef.current === 0) setBusy(false);
-    }
-  }
-
-  /** Drop answers not yet confirmed; the server's answers are the truth from now on. */
-  function forgetLocalAnswers() {
-    setLocalAnswers({});
-    pendingAnswersRef.current = {};
-  }
-
-  /** Start over: no answer still in flight may touch the next import. */
-  function resetAnswerQueue() {
-    generationRef.current += 1;
-    answerQueueRef.current = Promise.resolve();
-    setAnsweringCount(0);
-    forgetLocalAnswers();
-  }
-
   /** Take a freshly created import as the one under review. */
   const open = (created: SessionState) => {
     citationJumpRef.current += 1;
@@ -489,7 +413,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   };
 
   // The last single-file attempt, kept so "it is a price list, continue anyway" can resend exactly the same options.
-  const lastInputRef = useRef<CreateImportInput | null>(null);
   const upload = (input: CreateImportInput) => {
     if (creatingImportRef.current) return Promise.resolve(false);
     creatingImportRef.current = true;
@@ -510,191 +433,31 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
   };
 
-  // A file or sample chosen on the landing page: taken once when entered via `/app?handoff`, then imported.
-  const [handoffReading, setHandoffReading] = useState<{ fileName: string; supplierName: string } | null>(null);
-  const [failedHandoff, setFailedHandoff] = useState<Handoff | null>(null);
-  const deferredHandoffRef = useRef<Handoff | null>(null);
-  const handoffTried = useRef(false);
-  const startHandoffRef = useRef<(handoff: Handoff) => Promise<void>>(async () => undefined);
-  startHandoffRef.current = async (handoff) => {
-    if (creatingImportRef.current || sessionRef.current !== null) {
-      void saveHandoff(handoff).catch(() => undefined);
-      return;
-    }
-    creatingImportRef.current = true;
-    clearHandoffParam();
-    setFailedHandoff(null);
-    resetQueue();
-    setView("upload");
-    // The reading state shows in the dropzone from the first moment, sample download included.
-    setHandoffReading({ fileName: handoff.file?.name ?? "", supplierName: handoff.supplierName });
-    let resolvedFile = handoff.file;
-    try {
-      const ok = await run(async () => {
-        if (!resolvedFile) {
-          const sampleId = handoff.sampleId;
-          if (!sampleApi || !sampleId) throw new Error(`Unknown sample ${sampleId ?? ""}`);
-          const listing = (await sampleApi.listSamples()).find((item) => item.id === sampleId);
-          if (!listing) throw new Error(`Unknown sample ${sampleId}`);
-          setHandoffReading({ fileName: listing.title[language] || listing.file_name, supplierName: handoff.supplierName });
-          resolvedFile = await sampleApi.downloadSample(listing);
-        }
-        resetAnswerQueue();
-        setStarting(true);
-        try {
-          const input: CreateImportInput = { file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) };
-          lastInputRef.current = input;
-          open(await api.createImport(input));
-        } finally {
-          setStarting(false);
-        }
-      });
-      if (!ok) {
-        setFailedHandoff(resolvedFile ? { ...handoff, file: resolvedFile } : handoff);
-      }
-    } finally {
-      creatingImportRef.current = false;
-      setHandoffReading(null);
-    }
-  };
-  useEffect(() => {
-    if (!expectsHandoff || !dataReady || handoffTried.current) return;
-    handoffTried.current = true;
-    void takeHandoff().then((handoff) => {
-      if (!handoff) {
-        clearHandoffParam();
-        return;
-      }
-      // Never start a second import over one the user already submitted or is reviewing.
-      // Keep `?handoff` intact when restoring so a reload can still recover if the manual import fails.
-      if (!mountedRef.current || creatingImportRef.current || sessionRef.current !== null) {
-        void saveHandoff(handoff).catch(() => undefined);
-        return;
-      }
-      // Another non-import operation (such as Google sign-in) is in flight: resume once it settles.
-      if (busyCountRef.current > 0 || googleConflictRef.current !== null) {
-        deferredHandoffRef.current = handoff;
-        return;
-      }
-      return startHandoffRef.current(handoff);
-    });
-  }, [expectsHandoff, dataReady]);
-
-  useEffect(() => {
-    if (busy || googleConflict !== null || !deferredHandoffRef.current) return;
-    const pending = deferredHandoffRef.current;
-    deferredHandoffRef.current = null;
-    if (creatingImportRef.current || sessionRef.current !== null) {
-      void saveHandoff(pending).catch(() => undefined);
-      return;
-    }
-    void startHandoffRef.current(pending);
-  }, [busy, googleConflict]);
-
-  // Several files: each one stays its own import; the queue only lives here in the client.
   const [csvDelimiter] = useCsvDelimiter();
-  const combinedApi = typeof (api as Partial<CombinedExportApiClient>).downloadCombined === "function" ? (api as ApiClient & CombinedExportApiClient) : null;
-  const [queue, setQueue] = useState<QueueItem[] | null>(null);
-  const [queueIndex, setQueueIndex] = useState(0);
-  const [queueDone, setQueueDone] = useState(false);
-  const hasActiveQueue = queue !== null && !queueDone;
-  const hasActiveQueueRef = useRef(hasActiveQueue);
-  hasActiveQueueRef.current = hasActiveQueue;
-
-  /** Import the first pending file from `from` on; a file that cannot be read is marked failed and the next one is tried. */
-  const importFrom = (items: QueueItem[], from: number) => {
-    if (creatingImportRef.current) return Promise.resolve(false);
-    creatingImportRef.current = true;
-    setFailedHandoff(null);
-    return run(async () => {
-      try {
-        let list = items;
-        for (let index = from; index < list.length; index += 1) {
-          if (list[index].status !== "pending") continue;
-          list = list.map((item, position) => (position === index ? { ...item, status: "reviewing" } : item));
-          setQueue(list);
-          setQueueIndex(index);
-          resetAnswerQueue();
-          // Starting over bumps the generation: an answer that arrives after that belongs to a discarded queue.
-          const generation = generationRef.current;
-          setStarting(true);
-          try {
-            const created = await api.createImport({
-              file: list[index].file,
-              supplierName: list[index].supplierName,
-              sheet: list[index].sheet,
-              language: list[index].language ?? language,
-              ...(list[index].forceFirstImport && { forceFirstImport: true }),
-              ...(list[index].continueAnyway && { continueAnyway: true }),
-            });
-            if (generation === generationRef.current) open(created);
-            return;
-          } catch (failure) {
-            if (generation !== generationRef.current) return;
-            const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
-            const rejection = (failure as ApiError | null)?.code === "not_a_price_list" ? ((failure as ApiError).details ?? {}) : null;
-            list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason, rejection } : item));
-          } finally {
-            setStarting(false);
-          }
-        }
-        setQueue(list);
-        sessionRef.current = null;
-        setSession(null);
-        setHeaderNeeded(false);
-        setSample(null);
-        hideExportNudge();
-        setQueueDone(true);
-      } finally {
-        creatingImportRef.current = false;
-      }
-    });
-  };
-
-  const startQueue = (drafts: QueueDraft[]) =>
-    void importFrom(drafts.map((draft) => ({ ...draft, sessionId: null, accepted: 0, status: "pending", error: null })), 0);
-
-  /** "It is a price list": resend only that failed file, with its own options, once no other file is under review. */
-  const continueQueueFileAnyway = (index: number) => {
-    if (!queue || queue[index]?.status !== "failed") return;
-    setQueueDone(false);
-    void importFrom(queue.map((item, position) => (position === index ? { ...item, status: "pending", error: null, rejection: null, continueAnyway: true } : item)), index);
-  };
-
-  const markCurrent = (change: Partial<QueueItem>) =>
-    setQueue((items) => items && items.map((item, position) => (position === queueIndex ? { ...item, ...change } : item)));
-  const skipCurrent = () => {
-    if (!queue) return;
-    void importFrom(queue.map((item, position) => (position === queueIndex ? { ...item, status: "skipped" } : item)), queueIndex + 1);
-  };
-
-  const downloadCombined = (format: "csv" | "xlsx", kind: ExportFile) =>
-    run(async () => {
-      if (!combinedApi || !queue) return;
-      const nudgeScope = exportNudgeScopeRef.current;
-      const ids = queue.filter((item) => item.status === "approved" && item.sessionId).map((item) => item.sessionId as string);
-      const { blob, fileName } = await (format === "csv" && csvDelimiter === "semicolon"
-        ? combinedApi.downloadCombined(ids, format, kind, csvDelimiter)
-        : combinedApi.downloadCombined(ids, format, kind));
-      if (kind === "products") {
-        track("downloaded");
-        triggerExportNudge(nudgeScope);
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    });
-
-  function resetQueue() {
-    setQueue(null);
-    setQueueIndex(0);
-    setQueueDone(false);
-  }
+  // Home needs the activity endpoint; without it the app is the upload flow, as before.
+  const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
+  const lastInputRef = useRef<CreateImportInput | null>(null);
+  const { handoffReading, failedHandoff, setFailedHandoff, startHandoffRef } = useHandoff({
+    api, language, expectsHandoff, dataReady, busy, googleConflict, googleConflictRef, sampleApi,
+    mountedRef, busyCountRef, creatingImportRef, sessionRef, lastInputRef,
+    run, resetQueue: () => resetQueue(), resetAnswerQueue, setView, setStarting, open,
+  });
+  const {
+    combinedApi, queue, queueIndex, queueDone, hasActiveQueue, hasActiveQueueRef,
+    importFrom, startQueue, continueQueueFileAnyway, markCurrent, skipCurrent, downloadCombined, resetQueue,
+  } = useUploadQueue({
+    api, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef,
+    run, open, resetAnswerQueue, setStarting,
+    clearFailedHandoff: () => setFailedHandoff(null),
+    clearSession: () => {
+      sessionRef.current = null;
+      setSession(null);
+      setHeaderNeeded(false);
+      setSample(null);
+      hideExportNudge();
+    },
+    track, triggerExportNudge,
+  });
 
   const chooseHeader = (rowIndex: number | null) =>
     run(async () => {
@@ -714,49 +477,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
       if (next !== session) forgetLocalAnswers();
       setStep(stepAfterColumns(next));
     });
-
-  const answer = (questionId: string, option: string) => {
-    if (!session) return;
-    const sessionId = session.id;
-    const generation = generationRef.current;
-    // Show the selection immediately
-    setLocalAnswers((prev) => ({ ...prev, [questionId]: option }));
-    pendingAnswersRef.current[questionId] = option;
-    setAnsweringCount((count) => count + 1);
-
-    // Chain onto the queue to send answers to the server in order
-    answerQueueRef.current = answerQueueRef.current
-      .then(async () => {
-        if (generation !== generationRef.current) return; // a new import started meanwhile
-        try {
-          const next = await api.answer(sessionId, questionId, option);
-          if (generation !== generationRef.current) return;
-          if (pendingAnswersRef.current[questionId] === option) {
-            delete pendingAnswersRef.current[questionId];
-          }
-          remember(next);
-          setAnswerSaved(true);
-          setLocalAnswers(() => ({ ...next.answers, ...pendingAnswersRef.current }));
-          if (
-            Object.keys(pendingAnswersRef.current).length === 0 &&
-            next.status === "ready_for_preview" &&
-            stepRef.current === "questions"
-          ) {
-            setStep("preview");
-          }
-        } catch (failure) {
-          if (generation !== generationRef.current) return;
-          // A refused answer must not stay on screen as chosen; fall back to the server's answer.
-          if (pendingAnswersRef.current[questionId] === option) {
-            delete pendingAnswersRef.current[questionId];
-            setLocalAnswers(({ [questionId]: _refused, ...rest }) => rest);
-          }
-          setError(toApiError(failure));
-        } finally {
-          if (generation === generationRef.current) setAnsweringCount((count) => Math.max(0, count - 1));
-        }
-      });
-  };
 
   const changeRate = (call: (sessionId: string) => Promise<SessionState>) =>
     run(async () => {
@@ -883,8 +603,6 @@ export function ImportWizard({ api }: { api: ApiClient }) {
     });
   }
 
-  // Home needs the activity endpoint; without it the app is the upload flow, as before.
-  const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
   function navigate(target: ShellView) {
     citationJumpRef.current += 1;
     if (target === "home" && api.activity) {
