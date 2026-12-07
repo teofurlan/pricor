@@ -78,10 +78,11 @@ COOKIE_NAME = "pricor_workspace"
 COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 DEFAULT_MAX_OPEN = 16
 # First path segments that hold a visitor's data; everything else is public.
-WORKSPACE_PREFIXES = frozenset({"imports", "memories", "output-format", "sheets", "suppliers"})
+WORKSPACE_PREFIXES = frozenset({"assistant", "imports", "memories", "output-format", "sheets", "suppliers"})
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
+_READ_ONLY_PATHS = frozenset({"/assistant/ask"})
 _RESOLUTIONS = ("auto", "use_account", "link_current")
 
 
@@ -1239,7 +1240,7 @@ class WorkspaceDispatcher:
         if lease is None:
             await _workspace_required()(scope, receive, send)
             return
-        changes = scope["method"] not in _READS
+        changes = scope["method"] not in _READS and scope["path"] not in _READ_ONLY_PATHS
         state: dict[str, Any] = {"status": 0, "saved": False}
 
         async def relay(message: Message) -> None:

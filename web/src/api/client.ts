@@ -1,4 +1,5 @@
 import type { CsvDelimiter } from "../lib/csvDelimiter";
+import { createAskAssistant, type AssistantApiClient } from "../shared/api/assistant";
 import { parseCsv } from "./csv";
 import type {
   OutputColumnDefinition,
@@ -30,6 +31,8 @@ import type {
   WorkspaceInfo,
 } from "./types";
 import { requestWarmUp } from "./warmUp";
+
+export type { AskAssistantInput, AssistantApiClient, AssistantReply } from "../shared/api/assistant";
 
 /** A failed API call, normalized from the server's `{"error": {code, message}}` envelope. */
 export class ApiError extends Error {
@@ -69,7 +72,13 @@ export interface ApiClient {
   setManualRate(id: string, rate: string): Promise<SessionState>;
   /** Ask the live source for the plan's rate again. */
   refreshRate(id: string): Promise<SessionState>;
-  preview(id: string, offset: number, limit: number, filter?: Partial<PreviewFilter>): Promise<PreviewPage>;
+  preview(
+    id: string,
+    offset: number,
+    limit: number,
+    filter?: Partial<PreviewFilter>,
+    rowNumber?: number | null,
+  ): Promise<PreviewPage>;
   getRowContext?(id: string, rowNumber: number, radius?: number): Promise<RowContext>;
   resolveRows?(id: string, input: ResolveRowsInput): Promise<ResolveRowsResult>;
   approve(id: string): Promise<SessionState>;
@@ -186,7 +195,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -231,11 +240,12 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call(`${base(id)}/answers`, json("POST", { question_id: questionId, option })),
     setManualRate: (id, rate) => call(`${base(id)}/fx`, json("PUT", { rate })),
     refreshRate: (id) => call(`${base(id)}/fx/refresh`, { method: "POST" }),
-    preview: (id, offset, limit, filter) => {
+    preview: (id, offset, limit, filter, rowNumber) => {
       const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
       const query = filter?.query?.trim();
       if (query) params.set("q", query);
       if (filter?.status && filter.status !== "all") params.set("status", filter.status);
+      if (rowNumber != null) params.set("row_number", String(rowNumber));
       return call(`${base(id)}/preview?${params.toString()}`);
     },
     getRowContext: (id, rowNumber, radius = 2) =>
@@ -267,6 +277,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     setOutputStyle: (fileStyle) => call<OutputFormat>("/output-format/style", json("PUT", { file_style: fileStyle })),
     askQuestion: (id, questionId, message, history) =>
       call<AskReply>(`${base(id)}/questions/${encodeURIComponent(questionId)}/ask`, json("POST", { message, history })),
+    askAssistant: createAskAssistant(call),
     async exportSheet(id, file, limit = 10) {
       let response: Response;
       try {

@@ -1,0 +1,56 @@
+# In-app assistant evaluation (Issue #43)
+
+This document records the evaluation corpus and local latency measurements for Pricor's read-only in-app assistant (`POST /assistant/ask`).
+
+## Corpus
+
+`tools/benchmark/assistant_eval.py` builds a self-contained SQLite store for a small hardware store:
+
+- **Bulonera Sur**: two approved imports (January and February) plus an active `ready_for_preview` March list with accepted rows, one rejected row (row 4, price `"consultar"`), a +25% increase on `T-80` (+50% vs. January), a -10% decrease on `A-10`, one new product (`N-01`), and one discontinued product (`C-05`).
+- **Pinturería Norte**: one approved import (`P-20`, *Látex interior 20L*, `45000.00 ARS`).
+- **Distribuidora Oeste**: one active session paused at `questions_pending`.
+- **Saved memories**: two supplier notes (cash discount for Bulonera Sur; VAT-included pricing for Pinturería Norte).
+
+Ten Spanish merchant questions (`E01`–`E10`) cover all four v1 capabilities plus an out-of-data honesty check (`E10`, asking about a nonexistent code `ZZZ-999`).
+
+## How to run
+
+```bash
+# Deterministic CI check (no LLM required): fact gathering, citation kinds,
+# exact numeric/code anchors, Spanish citation localization, read-only invariant.
+uv run pytest tests/application/test_assistant_eval.py
+
+# Live evaluation against local Ollama (requires Ollama with gemma4:e4b):
+uv run python -m tools.benchmark.assistant_eval
+uv run pytest -m live tests/application/test_assistant_eval.py
+```
+
+## Measured results — local `gemma4:e4b`
+
+Measured on 2026-12-06 against local Ollama (`gemma4:e4b`, `think: false`, `OLLAMA_FLASH_ATTENTION=0`, warm model):
+
+| Case | Question focus | Intent | Cited | Grounded | Plan (s) | Answer (s) | Total (s) | Cited kinds |
+|------|----------------|--------|-------|----------|----------|------------|-----------|-------------|
+| E01 | Step guidance (`questions_pending`) | OK (`guide_step`) | OK | OK | 3.56 | 4.63 | 8.20 | `screen_guide` |
+| E02 | Specific rejected row (row 4) | OK (`session_rows`) | OK | OK | 3.41 | 4.46 | 7.88 | `session_row` |
+| E03 | Rejected rows summary | OK (`session_rows`) | OK | OK | 3.56 | 4.82 | 8.39 | `screen_guide`, `session_row` |
+| E04 | Active list product net cost (`T-80`) | OK (`product_history`) | OK | OK | 3.55 | 4.33 | 7.89 | `session_row` |
+| E05 | Product price history (`T-80`) | OK (`product_history`) | OK | OK | 3.51 | 4.83 | 8.35 | `price_record` ×2 |
+| E06 | Cross-supplier lookup (`Látex 20L`) | OK (`product_history`) | OK | OK | 3.51 | 4.47 | 7.98 | `price_record` |
+| E07 | Price changes vs. previous list | OK (`price_changes`) | OK | OK | 3.55 | 8.18 | 11.74 | `price_record` |
+| E08 | Saved memory note (discounts) | OK (`plan_or_memory`) | OK | OK | 3.54 | 3.99 | 7.54 | `memory` |
+| E09 | Suppliers with saved plans | OK (`plan_or_memory`) | OK | OK | 3.38 | 4.45 | 7.84 | `plan` ×2 |
+| E10 | Nonexistent product (`ZZZ-999`) | OK (`product_history`) | OK | OK | 3.60 | 3.81 | 7.40 | *(none)* |
+
+### Summary
+
+- **Intent accuracy:** 10/10 (100%)
+- **Citation accuracy:** 10/10 (100%, 0 hallucinated citations)
+- **Factual grounding:** 10/10 (100%)
+- **Errors / state mutations:** 0
+- **Latency (warm local GPU):** `plan` p50 **3.55 s**, `answer` p50 **4.46 s**, total p50 **7.94 s** (max **11.74 s** on `E07`)
+
+## Takeaways
+
+- The 2-call hybrid deterministic pipeline (`plan` + deterministic port queries + grounded `answer`) hits 10/10 on a compact 4B local model without embedding spreadsheet rows into a vector store and without delegating any arithmetic to the LLM.
+- Total p50 (~8 s) is consistent with `gemma4:e4b` structured JSON decoding on an 8 GB local GPU; if lower latency is desired later for the built-in quick-starter prompts, a deterministic intent shortcut can skip the first `plan` call (~3.5 s) without changing the contract.

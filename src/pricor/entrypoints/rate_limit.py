@@ -27,7 +27,7 @@ DEFAULT_MAX_KEYS = 10_000
 Bucket = Literal["heavy", "general"]
 
 _RATE_LIMITED_PREFIXES = frozenset(
-    {"imports", "output-format", "sheets", "memories", "workspace", "events", "warm-up"}
+    {"assistant", "imports", "output-format", "sheets", "memories", "workspace", "events", "warm-up"}
 )
 # `warm-up` stays in the general bucket: the model load runs once per process and the request
 # waits without a worker, so a landing visit never spends the allowance imports depend on.
@@ -78,6 +78,7 @@ def classify_request(method: str, path: str) -> Bucket | None:
         if first in _HEAVY_POST_ROOTS and len(segments) == 1:
             return "heavy"
         if segments in (
+            ["assistant", "ask"],
             ["workspace", "claim"],
             ["workspace", "google"],
             ["workspace", "sign-up"],

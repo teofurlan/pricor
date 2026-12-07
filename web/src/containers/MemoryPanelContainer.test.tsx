@@ -98,4 +98,147 @@ describe("MemoryPanelContainer", () => {
     renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Saved notes are temporarily unavailable.");
   });
+
+  it("clears loading if closed mid-citation refresh so reopening normally shows existing notes", async () => {
+    let resolveRefresh!: (items: Memory[]) => void;
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockResolvedValueOnce([memory])
+        .mockImplementationOnce(() => new Promise<Memory[]>((resolve) => { resolveRefresh = resolve; })),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open={false} onClose={vi.fn()} />);
+    await waitFor(() => expect(api.listMemories).toHaveBeenCalledTimes(1));
+
+    // Open with a missing citation ID to start a refresh, then close before it completes.
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-missing" onClose={vi.fn()} />);
+    await waitFor(() => expect(api.listMemories).toHaveBeenCalledTimes(2));
+
+    rerender(<MemoryPanelContainer api={api} open={false} highlightedId={null} onClose={vi.fn()} />);
+    // Reopen normally from sidebar (highlightedId=null): existing notes must be visible, not stuck loading.
+    rerender(<MemoryPanelContainer api={api} open highlightedId={null} onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+
+    // Late refresh resolves after cancellation -> must be ignored without breaking state.
+    resolveRefresh([]);
+    await waitFor(() => expect(screen.getByText("Prices include VAT")).toBeInTheDocument());
+  });
+
+  it("reconciles existing notes and clears loading when adding a note during initial load", async () => {
+    let resolveInitial!: (items: Memory[]) => void;
+    const createdNote: Memory = { ...memory, id: "m2", text: "New note" };
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise<Memory[]>((resolve) => { resolveInitial = resolve; }))
+        .mockResolvedValueOnce([memory, createdNote]),
+      createMemoryNote: vi.fn().mockResolvedValue(createdNote),
+    });
+
+    renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Note"), "New note");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+    expect(screen.getByText("New note")).toBeInTheDocument();
+
+    // Even if initial request resolves late, it cannot overwrite the reconciled list.
+    resolveInitial([]);
+    await waitFor(() => expect(screen.getByText("New note")).toBeInTheDocument());
+  });
+
+  it("clears loading if adding a note fails while initial load is still pending", async () => {
+    const api = fakeApi({
+      listMemories: vi.fn().mockImplementation(() => new Promise<Memory[]>(() => {})),
+      createMemoryNote: vi.fn().mockRejectedValue(new ApiError(503, "memory_unavailable", "down")),
+    });
+
+    renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Note"), "Broken note");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saved notes are temporarily unavailable.");
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
+
+  it("keeps a confirmed creation visible when a missing citation opens while creation is in flight", async () => {
+    let resolveCreate!: (item: Memory) => void;
+    const createdNote: Memory = { ...memory, id: "m2", text: "Created during citation" };
+    const citedNote: Memory = { ...memory, id: "m-cited", text: "Cited from assistant" };
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockResolvedValueOnce([memory])
+        .mockResolvedValueOnce([memory, createdNote, citedNote]),
+      createMemoryNote: vi.fn().mockImplementation(
+        () => new Promise<Memory>((resolve) => { resolveCreate = resolve; }),
+      ),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+
+    // Start creating a note (in flight).
+    await userEvent.type(screen.getByLabelText("Note"), "Created during citation");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(api.createMemoryNote).toHaveBeenCalledTimes(1);
+
+    // While creation is pending, a missing citation opens Notes: must defer refresh until creation settles.
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-cited" onClose={vi.fn()} />);
+    expect(api.listMemories).toHaveBeenCalledTimes(1);
+
+    // Confirm creation: both the newly created note and the cited note must be visible.
+    resolveCreate(createdNote);
+    expect(await screen.findByText("Created during citation")).toBeInTheDocument();
+    expect(await screen.findByText("Cited from assistant")).toBeInTheDocument();
+    expect(api.listMemories).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs a deferred citation refresh even if the in-flight write fails while keeping the write error", async () => {
+    let rejectCreate!: (reason: unknown) => void;
+    const citedNote: Memory = { ...memory, id: "m-cited", text: "Cited after failed write" };
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockResolvedValueOnce([memory])
+        .mockResolvedValueOnce([memory, citedNote]),
+      createMemoryNote: vi.fn().mockImplementation(
+        () => new Promise<Memory>((_resolve, reject) => { rejectCreate = reject; }),
+      ),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Note"), "Will fail");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-cited" onClose={vi.fn()} />);
+    expect(api.listMemories).toHaveBeenCalledTimes(1);
+
+    rejectCreate(new ApiError(503, "memory_unavailable", "down"));
+    expect(await screen.findByText("Cited after failed write")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Saved notes are temporarily unavailable.");
+    expect(api.listMemories).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads notes on ordinary reopen if a cancelled citation refresh superseded an unfinished initial load", async () => {
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise<Memory[]>(() => {}))
+        .mockImplementationOnce(() => new Promise<Memory[]>(() => {}))
+        .mockResolvedValueOnce([memory]),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open={false} onClose={vi.fn()} />);
+    // Supersede initial load with a missing citation refresh, then close before either completes.
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-missing" onClose={vi.fn()} />);
+    rerender(<MemoryPanelContainer api={api} open={false} highlightedId={null} onClose={vi.fn()} />);
+
+    // Reopening normally must recover by loading the list rather than staying empty.
+    rerender(<MemoryPanelContainer api={api} open highlightedId={null} onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+  });
 });

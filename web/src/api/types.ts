@@ -245,6 +245,15 @@ export interface AskReply {
   suggested_option: string | null;
 }
 
+export type {
+  AskAssistantInput,
+  AssistantCitation,
+  AssistantCitationKind,
+  AssistantReply,
+  AssistantRowStatus,
+  AssistantScreen,
+} from "../shared/api/assistant";
+
 export interface Question {
   id: string;
   text: LocalizedText;
