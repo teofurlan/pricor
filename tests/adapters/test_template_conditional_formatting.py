@@ -18,6 +18,7 @@ from pricor.ports.price_history import ImportedRecord
 from pricor.ports.template_style import MAX_RULES, conditional_rule_from_data, template_style_from_data
 
 from .exports import FULL, sample
+from .test_template_table_theme import parts
 from .template_rules import (
     above_average,
     cell_is,
@@ -302,8 +303,9 @@ def test_standard_option_and_csv_are_unchanged(manager_for):
     standard = manager.set_file_style("standard")
     template = manager.set_file_style("template")
     assert CsvExporter().export_formatted(many(3), template) == CsvExporter().export_formatted(many(3), standard)
-    assert XlsxExporter().export_formatted(many(3), replace(template, template_style=None)) == \
-        XlsxExporter().export_formatted(many(3), replace(standard, template_style=None))
+    # Whole files differ only in docProps/core.xml, which stamps the save time (#91).
+    assert parts(XlsxExporter().export_formatted(many(3), replace(template, template_style=None))) == \
+        parts(XlsxExporter().export_formatted(many(3), replace(standard, template_style=None)))
 
 
 def test_export_without_data_rows_has_no_rules(manager_for):
