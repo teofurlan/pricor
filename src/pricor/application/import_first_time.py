@@ -275,6 +275,7 @@ class ImportFirstTime:
         limit: int = 50,
         query: str = "",
         status: str = "all",
+        row_number: int | None = None,
     ) -> PreviewPage:
         if offset < 0:
             raise InvalidInputError("offset must be zero or positive")
@@ -282,6 +283,8 @@ class ImportFirstTime:
             raise InvalidInputError(f"limit must be between 1 and {MAX_PREVIEW_LIMIT}")
         if status not in ("all", "accepted", "rejected"):
             raise InvalidInputError("status must be one of: all, accepted, rejected")
+        if row_number is not None and row_number < 1:
+            raise InvalidInputError("row_number must be positive")
         needle = _fold(query)
         if len(needle) > 200:
             raise InvalidInputError("search query must be at most 200 characters")
@@ -295,6 +298,13 @@ class ImportFirstTime:
             items = [row for row in items if row.status == status]
         if needle:
             items = [row for row in items if _row_matches(row, needle)]
+        if row_number is not None:
+            position = next(
+                (idx for idx, row in enumerate(items) if row.row_number == row_number),
+                None,
+            )
+            if position is not None:
+                offset = (position // limit) * limit
         page = tuple(items[offset : offset + limit])
         return PreviewPage(offset, limit, len(items), page, self._totals(session))
 

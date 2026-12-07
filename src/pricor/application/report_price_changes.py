@@ -75,6 +75,15 @@ class ReportPriceChanges:
         self, session_id: str, threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD
     ) -> ImportComparison:
         session = self._get_session(session_id)
+        return self.compare_session(session, threshold)
+
+    def compare_session(
+        self,
+        session: ImportSession,
+        threshold: Decimal = DEFAULT_ANOMALY_THRESHOLD,
+        *,
+        result: ImportResult | None = None,
+    ) -> ImportComparison:
         if session.approved:
             imports = self._history.imports_for(session.supplier_name)
             position = next(
@@ -105,17 +114,17 @@ class ReportPriceChanges:
                 f"{session.supplier_name} has no earlier approved import to compare with"
             )
         previous = imports[-1]
-        result = _session_result(session)
+        effective_result = result if result is not None else _session_result(session)
         current = ImportSummary(
             import_id=session.id,
             supplier_key=previous.supplier_key,
             supplier_name=session.supplier_name,
             imported_at=self._clock(),
-            record_count=len(result.accepted),
+            record_count=len(effective_result.accepted),
         )
         report = compare_price_lists(
             [item.record for item in self._history.records_of(previous.import_id)],
-            [item.record for item in result.accepted],
+            [item.record for item in effective_result.accepted],
             threshold,
         )
         return ImportComparison(current, previous, report)

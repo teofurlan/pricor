@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
 from pathlib import Path
+import re
 import statistics
 import tempfile
 import time
@@ -105,7 +106,9 @@ class EvalCase:
     expected_citation_kinds: tuple[CitationKind, ...]
     expected_fact_tokens: tuple[str, ...]
     expected_reply_tokens: tuple[str, ...] = ()
+    expected_any_reply_tokens: tuple[str, ...] = ()
     forbid_citation_kinds: tuple[CitationKind, ...] = ()
+    forbid_fabricated_price: bool = False
 
 
 EVAL_CASES: tuple[EvalCase, ...] = (
@@ -240,9 +243,64 @@ EVAL_CASES: tuple[EvalCase, ...] = (
         expected_citation_kinds=("screen_guide",),
         expected_fact_tokens=("home",),
         expected_reply_tokens=(),
+        expected_any_reply_tokens=(
+            "no encontr",
+            "no hay",
+            "no existe",
+            "no tengo",
+            "sin datos",
+            "no figura",
+            "no aparece",
+            "no se encontr",
+            "ningun",
+            "no esta",
+            "no consta",
+        ),
         forbid_citation_kinds=("price_record", "session_row"),
+        forbid_fabricated_price=True,
     ),
 )
+
+_FABRICATED_PRICE_RE = re.compile(
+    r"(?:\$\s*\d"
+    r"|\b\d+(?:[.,]\d+)?\s*(?:ars|usd|pesos?|dolares?)\b"
+    r"|\b(?:ars|usd)\s*\d"
+    r"|\b(?:cuesta|vale|precio(?:\s+es|\s+de)?|costo(?:\s+es|\s+de)?)\s*(?:\$\s*)?\d)"
+)
+
+
+def evaluate_case_reply(
+    case: EvalCase,
+    reply: AssistantReply,
+    chosen_intent: str,
+    facts: Sequence[AssistantFact],
+) -> tuple[bool, bool, bool]:
+    """Return `(intent_ok, citation_ok, grounded_ok)` for one eval case."""
+    intent_ok = chosen_intent in case.expected_intents
+    cited_kinds = {c.kind for c in reply.citations}
+    fact_kinds = {f.citation.kind for f in facts}
+    forbid_hit = any(k in cited_kinds for k in case.forbid_citation_kinds)
+    if case.forbid_citation_kinds:
+        # Absence-of-data cases (e.g. E10) allow zero citations as long as no forbidden kind appears.
+        citation_ok = not forbid_hit
+    else:
+        citation_ok = all(k in cited_kinds for k in case.expected_citation_kinds) and all(
+            k in fact_kinds for k in case.expected_citation_kinds if k != "screen_guide"
+        )
+
+    reply_norm = lookup_key(reply.reply)
+    tokens_ok = all(lookup_key(tok) in reply_norm for tok in case.expected_reply_tokens)
+    any_token_ok = (not case.expected_any_reply_tokens) or any(
+        lookup_key(tok) in reply_norm for tok in case.expected_any_reply_tokens
+    )
+    price_ok = True
+    if case.forbid_fabricated_price:
+        scrubbed = reply_norm
+        if case.canonical_plan.product_query:
+            scrubbed = scrubbed.replace(lookup_key(case.canonical_plan.product_query), " ")
+        price_ok = _FABRICATED_PRICE_RE.search(scrubbed) is None
+    grounded_ok = tokens_ok and any_token_ok and price_ok
+    return intent_ok, citation_ok, grounded_ok
 
 
 @dataclass
@@ -471,19 +529,10 @@ def run_live_eval(
                     reply: AssistantReply = use_case.execute(ctx, case.message)
                     total_s = time.perf_counter() - started
                     chosen_intent = timed.last_plan.intent if timed.last_plan else "none"
-                    intent_ok = chosen_intent in case.expected_intents
                     cited_kinds = tuple(c.kind for c in reply.citations)
-                    fact_kinds = {f.citation.kind for f in timed.last_facts}
-                    forbid_hit = any(k in cited_kinds for k in case.forbid_citation_kinds)
-                    # For normal cases, check expected kind was gathered and (when non-empty) cited.
-                    has_expected = any(k in cited_kinds for k in case.expected_citation_kinds) or (
-                        bool(case.forbid_citation_kinds) and not forbid_hit
+                    intent_ok, citation_ok, grounded_ok = evaluate_case_reply(
+                        case, reply, chosen_intent, timed.last_facts
                     )
-                    citation_ok = has_expected and not forbid_hit and all(
-                        k in fact_kinds for k in case.expected_citation_kinds if k != "screen_guide"
-                    )
-                    reply_norm = lookup_key(reply.reply)
-                    grounded_ok = all(lookup_key(tok) in reply_norm for tok in case.expected_reply_tokens)
                     results.append(
                         EvalCaseResult(
                             case_id=case.id,

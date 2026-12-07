@@ -70,6 +70,8 @@ CitationKind = Literal[
     "memory",
 ]
 
+RowStatus = Literal["accepted", "rejected", "ignored", "raw"]
+
 
 @dataclass(frozen=True)
 class AssistantTurn:
@@ -105,6 +107,7 @@ class AssistantCitation:
     file_name: str | None = None
     sheet_name: str | None = None
     row_number: int | None = None
+    row_status: RowStatus | None = None
     supplier_code: str | None = None
     plan_version: int | None = None
     memory_id: str | None = None

@@ -210,3 +210,77 @@ def test_unconfigured_assistant_returns_503(tmp_path):
 def test_assistant_route_is_workspace_scoped_and_heavy_rate_limited():
     assert "assistant" in WORKSPACE_PREFIXES
     assert classify_request("POST", "/assistant/ask") == "heavy"
+
+
+def _ready_session(client, rows: list[str]) -> dict:
+    csv_bytes = ("\n".join(rows) + "\n").encode("utf-8")
+    created = client.post(
+        "/imports",
+        data={"supplier_name": "Acme", "language": "es"},
+        files={"file": ("rows.csv", csv_bytes, "text/csv")},
+    )
+    assert created.status_code == 201
+    state = created.json()
+    if state["status"] == "header_choice_required":
+        state = client.put(f"/imports/{state['id']}/header", json={"row_index": 0}).json()
+    while state["questions"]:
+        q = state["questions"][0]
+        token = {"price_includes_vat": "no", "currency": "ARS", "number_format": "decimal_point"}.get(
+            q["id"], q["options"][0]["token"]
+        )
+        state = answer(client, state["id"], q["id"], token).json()
+    assert state["status"] == "ready_for_preview"
+    return state
+
+
+def test_preview_resolves_page_containing_row_number_under_filter(assistant_api):
+    client, _, _ = assistant_api
+    rows = ["Codigo,Descripcion,Precio lista,IVA"]
+    for i in range(1, 56):
+        rows.append(f"R{i},Broken {i},not_a_price,21%")
+    rows.append("A1,Good Bolt,100,21%")
+    state = _ready_session(client, rows)
+    session_id = state["id"]
+
+    # Row 53 is the 52nd rejected row (0-based index 51 in filtered rejected rows -> offset 50 with limit 50).
+    res = client.get(f"/imports/{session_id}/preview?limit=50&status=rejected&row_number=53")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["offset"] == 50
+    assert any(item["row_number"] == 53 for item in body["items"])
+
+    # Invalid row_number is rejected cleanly.
+    bad = client.get(f"/imports/{session_id}/preview?row_number=0")
+    assert bad.status_code == 422
+
+
+def test_post_assistant_ask_serializes_row_status_on_session_row_citations(assistant_api):
+    client, chat, _ = assistant_api
+    state = _ready_session(
+        client,
+        [
+            "Codigo,Descripcion,Precio lista,IVA",
+            "A1,Bolt,100,21%",
+            "A2,Broken,consultar,21%",
+        ],
+    )
+
+    chat.responses = [
+        {
+            "intent": "session_rows",
+            "product_query": None,
+            "supplier_query": None,
+            "row_number": 3,
+            "only_rejected": True,
+        },
+        {"reply": "La fila 3 fue rechazada.", "cited_ids": ["C2"]},
+    ]
+    response = client.post(
+        "/assistant/ask",
+        json={"message": "¿Por qué falló la fila 3?", "screen": "preview", "language": "es", "session_id": state["id"]},
+    )
+    assert response.status_code == 200
+    citation = response.json()["citations"][0]
+    assert citation["kind"] == "session_row"
+    assert citation["row_number"] == 3
+    assert citation["row_status"] == "rejected"

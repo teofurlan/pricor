@@ -20,6 +20,7 @@ def _assistant_citation_body(citation: AssistantCitation) -> dict[str, Any]:
         "file_name": citation.file_name,
         "sheet_name": citation.sheet_name,
         "row_number": citation.row_number,
+        "row_status": citation.row_status,
         "supplier_code": citation.supplier_code,
         "plan_version": citation.plan_version,
         "memory_id": citation.memory_id,

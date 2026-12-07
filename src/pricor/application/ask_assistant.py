@@ -63,6 +63,7 @@ from pricor.ports.assistant import (
     AssistantRequestContext,
     AssistantTurn,
     CitationKind,
+    RowStatus,
 )
 from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.memory import Memory
@@ -198,6 +199,7 @@ class _EvidenceCollector:
         file_name: str | None = None,
         sheet_name: str | None = None,
         row_number: int | None = None,
+        row_status: RowStatus | None = None,
         supplier_code: str | None = None,
         plan_version: int | None = None,
         memory_id: str | None = None,
@@ -216,6 +218,7 @@ class _EvidenceCollector:
             file_name=file_name,
             sheet_name=sheet_name,
             row_number=row_number,
+            row_status=row_status,
             supplier_code=supplier_code,
             plan_version=plan_version,
             memory_id=memory_id,
@@ -294,7 +297,7 @@ class AskAssistant:
         elif plan.intent == "product_history":
             self._add_product_history_facts(collector, context, session, result, plan, message)
         elif plan.intent == "price_changes":
-            self._add_price_change_facts(collector, context, session, plan)
+            self._add_price_change_facts(collector, context, session, result, plan)
         elif plan.intent == "plan_or_memory":
             self._add_plan_facts(collector, context, plan, session, max_items=5)
             self._add_memory_facts(collector, context, plan, message, max_items=self._memory_top_k)
@@ -492,6 +495,7 @@ class AskAssistant:
             file_name=session.file_name,
             sheet_name=session.sheet_name,
             row_number=row.row_number,
+            row_status="accepted",
             supplier_code=rec.supplier_code,
         )
 
@@ -521,6 +525,7 @@ class AskAssistant:
             file_name=session.file_name,
             sheet_name=session.sheet_name,
             row_number=row.row_number,
+            row_status="rejected",
         )
 
     def _add_raw_row_fact(
@@ -532,6 +537,7 @@ class AskAssistant:
         lang: str,
     ) -> None:
         row_word = "Fila" if lang == "es" else "Row"
+        raw_status: RowStatus = "ignored" if row_number in session.ignored_rows else "raw"
         preview = " | ".join(str(cell) for cell in cells[:5] if cell is not None and str(cell).strip())
         collector.add(
             ("session_row", session.id, row_number),
@@ -539,7 +545,7 @@ class AskAssistant:
             label=f"{session.file_name} · {row_word} {row_number}",
             detail=preview or f"{row_word} {row_number}",
             data={
-                "status": "ignored" if row_number in session.ignored_rows else "raw",
+                "status": raw_status,
                 "row_number": row_number,
                 "file_name": session.file_name,
                 "sheet_name": session.sheet_name,
@@ -550,6 +556,7 @@ class AskAssistant:
             file_name=session.file_name,
             sheet_name=session.sheet_name,
             row_number=row_number,
+            row_status=raw_status,
         )
 
     def _add_product_history_facts(
@@ -587,11 +594,22 @@ class AskAssistant:
         elif not scoped_imports:
             matches = _search_history(self._history, all_imports, query, fallback_tokens)
 
-        # Group by (supplier_key, code_key) so we can attach exact previous-import deltas.
+        # Expand matched (supplier_key, code_key) pairs to their full approved history
+        # before computing deltas, so description edits between imports never skip points.
+        matched_keys = {
+            (summary.supplier_key, lookup_key(imported.record.supplier_code))
+            for summary, imported in matches
+        }
+        matched_suppliers = {supplier_key for supplier_key, _ in matched_keys}
         grouped: dict[tuple[str, str], list[tuple[ImportSummary, ImportedRecord]]] = {}
-        for summary, imported in matches:
-            key = (summary.supplier_key, lookup_key(imported.record.supplier_code))
-            grouped.setdefault(key, []).append((summary, imported))
+        if matched_keys:
+            for summary in all_imports:
+                if summary.supplier_key not in matched_suppliers:
+                    continue
+                for imported in self._history.records_of(summary.import_id):
+                    key = (summary.supplier_key, lookup_key(imported.record.supplier_code))
+                    if key in matched_keys:
+                        grouped.setdefault(key, []).append((summary, imported))
 
         # Order product series by most recent import first, newest entries first within each series.
         series_list = sorted(
@@ -602,11 +620,13 @@ class AskAssistant:
         row_word = "Fila" if lang == "es" else "Row"
         for series in series_list[:6]:
             # `series` is oldest -> newest because `all_imports` / `imports_for` are oldest first.
+            counts_by_import = Counter(summary.import_id for summary, _ in series)
             enriched: list[tuple[ImportSummary, ImportedRecord, dict[str, Any]]] = []
             prev_cost: Decimal | None = None
             prev_currency: str | None = None
             for summary, imported in series:
                 rec = imported.record
+                ambiguous = counts_by_import[summary.import_id] > 1
                 entry: dict[str, Any] = {
                     "supplier_name": summary.supplier_name,
                     "import_id": summary.import_id,
@@ -614,14 +634,22 @@ class AskAssistant:
                     "row_number": imported.row_number,
                     "record": _record_dict(rec),
                 }
-                if prev_cost is not None and prev_currency == rec.currency.strip().upper():
-                    diff = rec.unit_cost_net - prev_cost
-                    entry["previous_cost"] = str(prev_cost)
-                    entry["change"] = str(diff)
-                    if prev_cost != 0:
-                        entry["change_pct"] = percent_text(diff / abs(prev_cost))
-                prev_cost = rec.unit_cost_net
-                prev_currency = rec.currency.strip().upper()
+                if ambiguous:
+                    entry["ambiguous_in_import"] = True
+                    # Multiple rows share this code inside one import: never compute a delta
+                    # within the same import or across an ambiguous boundary.
+                    prev_cost = None
+                    prev_currency = None
+                else:
+                    currency = rec.currency.strip().upper()
+                    if prev_cost is not None and prev_currency == currency:
+                        diff = rec.unit_cost_net - prev_cost
+                        entry["previous_cost"] = str(prev_cost)
+                        entry["change"] = str(diff)
+                        if prev_cost != 0:
+                            entry["change_pct"] = percent_text(diff / abs(prev_cost))
+                    prev_cost = rec.unit_cost_net
+                    prev_currency = currency
                 enriched.append((summary, imported, entry))
 
             # Emit newest points first (up to 4 per product series).
@@ -645,6 +673,7 @@ class AskAssistant:
         collector: _EvidenceCollector,
         context: AssistantRequestContext,
         session: ImportSession | None,
+        result: ImportResult | None,
         plan: AssistantQueryPlan,
     ) -> None:
         lang = context.language
@@ -652,9 +681,14 @@ class AskAssistant:
         current_summary: ImportSummary | None = None
         previous_summary: ImportSummary | None = None
 
-        if session is not None and self._reports is not None:
+        explicit_supplier = (plan.supplier_query or "").strip()
+        override_session = session is not None and _supplier_overrides_session(
+            explicit_supplier, session.supplier_name, self._history
+        )
+
+        if session is not None and self._reports is not None and not override_session:
             try:
-                comparison = self._reports.compare(session.id)
+                comparison = self._reports.compare_session(session, result=result)
                 comparison_report = comparison.report
                 current_summary = comparison.current
                 previous_summary = comparison.previous
@@ -672,14 +706,45 @@ class AskAssistant:
                 )
                 return
         elif self._history is not None:
-            supplier = (plan.supplier_query or context.supplier_name or "").strip()
+            supplier = (
+                explicit_supplier
+                if override_session
+                else (explicit_supplier or context.supplier_name or "").strip()
+            )
             imports = _resolve_imports(self._history, supplier) if supplier else self._history.all_imports()
+            by_supplier: dict[str, list[ImportSummary]] = {}
+            for item in imports:
+                by_supplier.setdefault(item.supplier_key, []).append(item)
+
+            if supplier and len(by_supplier) > 1:
+                matching_names = [group[-1].supplier_name for group in by_supplier.values()]
+                detail = (
+                    f"Varios proveedores coinciden con {supplier!r}: {', '.join(matching_names)}"
+                    if lang == "es"
+                    else f"Multiple suppliers match {supplier!r}: {', '.join(matching_names)}"
+                )
+                collector.add(
+                    ("price_changes_ambiguous_supplier", lookup_key(supplier)),
+                    kind="screen_guide",
+                    label="Proveedor ambiguo" if lang == "es" else "Ambiguous supplier",
+                    detail=detail,
+                    data={
+                        "price_changes_status": "ambiguous_supplier",
+                        "supplier_query": supplier,
+                        "matching_suppliers": matching_names,
+                    },
+                )
+                return
+
+            supplier_imports: list[ImportSummary] = []
             if not supplier and imports:
                 # Pick the supplier of the most recent approved import when none was named.
-                latest_supplier = imports[-1].supplier_key
-                imports = tuple(item for item in imports if item.supplier_key == latest_supplier)
-            if len(imports) >= 2:
-                previous_summary, current_summary = imports[-2], imports[-1]
+                supplier_imports = by_supplier[imports[-1].supplier_key]
+            elif len(by_supplier) == 1:
+                supplier_imports = next(iter(by_supplier.values()))
+
+            if len(supplier_imports) >= 2:
+                previous_summary, current_summary = supplier_imports[-2], supplier_imports[-1]
                 comparison_report = compare_price_lists(
                     [item.record for item in self._history.records_of(previous_summary.import_id)],
                     [item.record for item in self._history.records_of(current_summary.import_id)],
@@ -763,9 +828,16 @@ class AskAssistant:
                 supplier_code=change.supplier_code,
             )
 
-        for product in comparison_report.new_products[:3]:
-            if query and not _change_matches(product.supplier_code, product.description, query):
-                continue
+        new_products = (
+            [
+                product
+                for product in comparison_report.new_products
+                if _change_matches(product.supplier_code, product.description, query)
+            ]
+            if query
+            else list(comparison_report.new_products)
+        )
+        for product in new_products[:3]:
             new_prefix = "Nuevo" if lang == "es" else "New"
             collector.add(
                 ("price_change_new", current_summary.import_id, product.supplier_code),
@@ -784,9 +856,16 @@ class AskAssistant:
                 supplier_code=product.supplier_code,
             )
 
-        for product in comparison_report.discontinued[:3]:
-            if query and not _change_matches(product.supplier_code, product.description, query):
-                continue
+        discontinued_products = (
+            [
+                product
+                for product in comparison_report.discontinued
+                if _change_matches(product.supplier_code, product.description, query)
+            ]
+            if query
+            else list(comparison_report.discontinued)
+        )
+        for product in discontinued_products[:3]:
             disc_prefix = "Discontinuado" if lang == "es" else "Discontinued"
             collector.add(
                 ("price_change_disc", previous_summary.import_id, product.supplier_code),
@@ -1053,6 +1132,20 @@ def _change_matches(code: str, description: str, query: str) -> bool:
     needle = lookup_key(query)
     haystack = lookup_key(f"{code} {description}")
     return needle in haystack
+
+
+def _supplier_overrides_session(
+    explicit_supplier: str, session_supplier: str, history: PriceHistory | None
+) -> bool:
+    needle = lookup_key(explicit_supplier)
+    if not needle:
+        return False
+    session_key = lookup_key(session_supplier)
+    if needle == session_key:
+        return False
+    if history is not None and history.imports_for(explicit_supplier):
+        return True
+    return needle not in session_key
 
 
 def _resolve_imports(history: PriceHistory, supplier: str) -> tuple[ImportSummary, ...]:

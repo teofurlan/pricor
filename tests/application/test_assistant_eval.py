@@ -5,12 +5,19 @@ import pytest
 
 from pricor.adapters.ollama_client import OllamaClient
 from pricor.domain.parsing import lookup_key
-from pricor.ports.assistant import AssistantDraft, AssistantRequestContext
+from pricor.ports.assistant import (
+    AssistantCitation,
+    AssistantDraft,
+    AssistantFact,
+    AssistantReply,
+    AssistantRequestContext,
+)
 
 from tools.benchmark.assistant_eval import (
     EVAL_CASES,
     EvalCase,
     build_eval_workspace,
+    evaluate_case_reply,
     run_live_eval,
     summarize_results,
 )
@@ -95,3 +102,42 @@ def test_live_ollama_assistant_eval():
     assert summary["intent_accuracy"] >= 0.8, f"Low intent accuracy: {summary}"
     assert summary["citation_accuracy"] >= 0.8, f"Low citation accuracy: {summary}"
     assert summary["grounding_accuracy"] >= 0.8, f"Low grounding accuracy: {summary}"
+
+
+def test_evaluate_case_reply_requires_all_expected_citation_kinds_for_e03():
+    e03 = next(c for c in EVAL_CASES if c.id == "E03")
+    screen_c = AssistantCitation(id="C1", kind="screen_guide", label="Guia", detail="preview")
+    row_c = AssistantCitation(id="C2", kind="session_row", label="Fila 4", detail="precio", row_number=4, row_status="rejected")
+    facts = (AssistantFact(screen_c, {}), AssistantFact(row_c, {}))
+
+    # Citing only screen_guide (missing session_row) must fail citation_ok even though session_row was gathered.
+    partial_reply = AssistantReply(reply="Hay 1 fila rechazada.", citations=(screen_c,))
+    intent_ok, citation_ok, grounded_ok = evaluate_case_reply(e03, partial_reply, "session_rows", facts)
+    assert intent_ok is True
+    assert citation_ok is False
+    assert grounded_ok is True
+
+    # Citing both screen_guide and session_row passes.
+    full_reply = AssistantReply(reply="Hay 1 fila rechazada (fila 4).", citations=(screen_c, row_c))
+    intent_ok, citation_ok, grounded_ok = evaluate_case_reply(e03, full_reply, "session_rows", facts)
+    assert (intent_ok, citation_ok, grounded_ok) == (True, True, True)
+
+
+def test_evaluate_case_reply_checks_honest_absence_and_rejects_fabricated_price_for_e10():
+    e10 = next(c for c in EVAL_CASES if c.id == "E10")
+    screen_c = AssistantCitation(id="C1", kind="screen_guide", label="Inicio", detail="home")
+    facts = (AssistantFact(screen_c, {}),)
+
+    # Fabricated price with empty citations must fail grounded_ok.
+    hallucinated = AssistantReply(reply="ZZZ-999 cuesta 999 ARS.", citations=())
+    intent_ok, citation_ok, grounded_ok = evaluate_case_reply(e10, hallucinated, "product_history", facts)
+    assert intent_ok is True
+    assert citation_ok is True
+    assert grounded_ok is False
+
+    # Honest absence-of-data reply with no citations passes all three metrics.
+    honest = AssistantReply(
+        reply="No encontré el producto ZZZ-999 en ninguna lista cargada.",
+        citations=(),
+    )
+    assert evaluate_case_reply(e10, honest, "product_history", facts) == (True, True, True)
