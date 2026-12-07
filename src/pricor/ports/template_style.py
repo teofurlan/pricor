@@ -85,6 +85,12 @@ BORDER_SIDES = ("left", "right", "top", "bottom")
 _HEX = re.compile(r"(?:[0-9A-Fa-f]{2})?[0-9A-Fa-f]{6}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
+MAX_TITLE_ROWS = 10  # a header further down than this has no title block
+MAX_TITLE_CELLS = 400
+MAX_TITLE_TEXT = 500
+MAX_TITLE_MERGES = 50
+_TITLE_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")  # a title may break lines (\n) and tab (\t)
+
 
 @dataclass(frozen=True)
 class BorderSide:
@@ -221,12 +227,53 @@ class ConditionalRule:
 
 
 @dataclass(frozen=True)
+class TitleCell:
+    """One cell of the title block (1-based `row` inside the block, 1-based `column`).
+
+    `value` is plain text or a number, never a formula: text is always written as a text cell.
+    """
+
+    row: int
+    column: int
+    value: str | int | float | None = None
+    style: CellStyle | None = None
+
+
+@dataclass(frozen=True)
+class MergedRange:
+    """A merged range inside the title block, 1-based and inclusive."""
+
+    first_row: int
+    first_column: int
+    last_row: int
+    last_column: int
+
+    def overlaps(self, other: "MergedRange") -> bool:
+        return not (
+            self.last_row < other.first_row or other.last_row < self.first_row
+            or self.last_column < other.first_column or other.last_column < self.first_column
+        )
+
+
+@dataclass(frozen=True)
+class TitleBlock:
+    """The template rows above its header (a store name, a title, a date line), copied verbatim
+    above the exported table. `heights` has one entry per row (None: the default height)."""
+
+    rows: int
+    cells: tuple[TitleCell, ...] = ()
+    merges: tuple[MergedRange, ...] = ()
+    heights: tuple[float | None, ...] = ()
+
+
+@dataclass(frozen=True)
 class TemplateStyle:
     columns: tuple[ColumnStyle, ...] = ()
     header_height: float | None = None
     table: TableStyle | None = None
     theme: str | None = None  # base64 of the template's theme XML (JSON-safe)
     rules: tuple[ConditionalRule, ...] = ()  # in the template's priority order
+    title: TitleBlock | None = None
 
     def column(self, index: int) -> ColumnStyle | None:
         return next((column for column in self.columns if column.index == index), None)
@@ -530,6 +577,82 @@ def theme_from_data(theme: Any) -> str | None:
     return None if raw is None else base64.b64encode(raw).decode("ascii")
 
 
+def _position(value: Any, high: int) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= high:
+        return None
+    return value
+
+
+def _title_value(value: Any) -> str | int | float | None:
+    if isinstance(value, str):
+        return value if 1 <= len(value) <= MAX_TITLE_TEXT and not _TITLE_CONTROL.search(value) else None
+    if _is_number(value) and abs(value) < MAX_CONSTANT:  # NaN and infinities fail one test or the other
+        return value
+    return None
+
+
+def _title_cells(raw: Any, rows: int) -> tuple[TitleCell, ...]:
+    if not isinstance(raw, Sequence) or isinstance(raw, str):
+        return ()
+    cells: dict[tuple[int, int], TitleCell] = {}
+    for item in raw[:MAX_TITLE_CELLS]:
+        if not isinstance(item, Mapping):
+            continue
+        row, column = _position(item.get("row"), rows), _position(item.get("column"), MAX_STYLED_COLUMNS)
+        if row is None or column is None:
+            continue
+        value, style = _title_value(item.get("value")), cell_style_from_data(item.get("style"))
+        style = None if style == CellStyle() else style
+        if value is not None or style is not None:
+            cells.setdefault((row, column), TitleCell(row, column, value, style))
+    return tuple(cells.values())
+
+
+def _merge(item: Any, rows: int) -> MergedRange | None:
+    if not isinstance(item, Mapping):
+        return None
+    first_row, last_row = _position(item.get("first_row"), rows), _position(item.get("last_row"), rows)
+    first_column = _position(item.get("first_column"), MAX_STYLED_COLUMNS)
+    last_column = _position(item.get("last_column"), MAX_STYLED_COLUMNS)
+    if None in (first_row, last_row, first_column, last_column):
+        return None
+    if first_row > last_row or first_column > last_column:  # type: ignore[operator]
+        return None
+    if (first_row, first_column) == (last_row, last_column):
+        return None  # a single cell is not a merge
+    return MergedRange(first_row, first_column, last_row, last_column)  # type: ignore[arg-type]
+
+
+def _merges(raw: Any, rows: int) -> tuple[MergedRange, ...]:
+    """Valid merges in order; one that overlaps an earlier merge is dropped (Excel would repair it)."""
+    if not isinstance(raw, Sequence) or isinstance(raw, str):
+        return ()
+    merges: list[MergedRange] = []
+    for item in raw:
+        merge = _merge(item, rows)
+        if merge is not None and not any(merge.overlaps(kept) for kept in merges):
+            merges.append(merge)
+            if len(merges) == MAX_TITLE_MERGES:
+                break
+    return tuple(merges)
+
+
+def title_block_from_data(data: Any) -> TitleBlock | None:
+    """Build a title block from untrusted data; None unless it has rows with something in them."""
+    if not isinstance(data, Mapping):
+        return None
+    rows = _position(data.get("rows"), MAX_TITLE_ROWS)
+    if rows is None:
+        return None
+    cells, merges = _title_cells(data.get("cells"), rows), _merges(data.get("merges"), rows)
+    if not cells and not merges:
+        return None
+    raw = data.get("heights")
+    raw = raw if isinstance(raw, Sequence) and not isinstance(raw, str) else ()
+    heights = tuple(_bounded(raw[index], 0, MAX_ROW_HEIGHT) if index < len(raw) else None for index in range(rows))
+    return TitleBlock(rows, cells, merges, heights)
+
+
 def template_style_from_data(data: Any) -> TemplateStyle | None:
     """Build a template style from untrusted data (a workbook capture or a stored row)."""
     if not isinstance(data, Mapping):
@@ -550,4 +673,5 @@ def template_style_from_data(data: Any) -> TemplateStyle | None:
         table_style_from_data(data.get("table")),
         theme_from_data(data.get("theme")),
         _rules_from_data(data.get("rules")),
+        title_block_from_data(data.get("title")),
     )

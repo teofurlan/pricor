@@ -6,8 +6,9 @@ because column widths are invisible to a read-only load. Colours are kept only w
 resolve deterministically: RGB, indexed and theme colours (the theme is read from the
 workbook with the stdlib XML parser) with their tint applied by Excel's HLS rule; automatic
 colours and anything malformed are left unset. An Excel table over the header (a built-in style, or a custom style with its definition) and the workbook theme are kept
-as declarative data, and so are allow-listed conditional formatting rules (see `_rules`). Merged
-cells and images are not captured. Everything is passed through the port's validators, nothing is evaluated.
+as declarative data, and so are allow-listed conditional formatting rules (see `_rules`) and the
+title block above the header (see `_title`). Images are not captured. Everything is passed through
+the port's validators, nothing is evaluated.
 """
 
 import colorsys
@@ -28,6 +29,9 @@ from pricor.ports.template_style import (
     MAX_RULE_SCAN,
     MAX_STYLED_COLUMNS,
     MAX_TABLE_ELEMENTS,
+    MAX_TITLE_CELLS,
+    MAX_TITLE_MERGES,
+    MAX_TITLE_ROWS,
     TemplateStyle,
     cell_style_from_data,
     template_style_from_data,
@@ -326,6 +330,45 @@ def _rules(worksheet: Any, palette: dict[int, str], header_row: int, columns: in
     return [data for _, data in found[:MAX_RULE_SCAN]]
 
 
+def _title(worksheet: Any, palette: dict[int, str], header_row: int) -> dict[str, Any] | None:
+    """The rows above the header as raw data: cell values (text and numbers; formulas and dates
+    are not values the export can copy), styles, merged ranges inside those rows and row heights.
+
+    Best effort: anything openpyxl cannot make sense of leaves the template without a title block.
+    """
+    rows = header_row - 1
+    if not 1 <= rows <= MAX_TITLE_ROWS:
+        return None
+    try:
+        cells: list[dict[str, Any]] = []
+        width = min(worksheet.max_column, MAX_STYLED_COLUMNS)
+        for line in worksheet.iter_rows(min_row=1, max_row=rows, max_col=width):
+            for cell in line:
+                if cell.value is None and not cell.has_style:
+                    continue
+                cells.append({
+                    "row": cell.row, "column": cell.column,
+                    "value": None if cell.data_type == "f" else cell.value,
+                    "style": _cell_data(cell, palette) if cell.has_style else None,
+                })
+                if len(cells) == MAX_TITLE_CELLS:
+                    break
+            if len(cells) == MAX_TITLE_CELLS:
+                break
+        merges = [
+            {"first_row": merged.min_row, "first_column": merged.min_col, "last_row": merged.max_row, "last_column": merged.max_col}
+            for merged in worksheet.merged_cells.ranges
+            if merged.max_row <= rows
+        ]
+        heights = [
+            worksheet.row_dimensions[number].height if number in worksheet.row_dimensions else None
+            for number in range(1, rows + 1)
+        ]
+    except Exception:  # noqa: BLE001 - untrusted workbook: the title block must not fail the upload
+        return None
+    return {"rows": rows, "cells": cells, "merges": merges[:MAX_TITLE_MERGES], "heights": heights}
+
+
 class OpenpyxlTemplateStyleReader:
     def read(self, path: Path, sheet: str, header_row: int, columns: int) -> TemplateStyle | None:
         columns = min(columns, MAX_STYLED_COLUMNS)
@@ -352,6 +395,7 @@ class OpenpyxlTemplateStyleReader:
                 "columns": raw_columns, "header_height": height,
                 "table": _table(worksheet, workbook, palette, header_row, columns), "theme": workbook.loaded_theme,
                 "rules": _rules(worksheet, palette, header_row, columns),
+                "title": _title(worksheet, palette, header_row),
             })
         finally:
             workbook.close()

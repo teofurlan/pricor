@@ -1,8 +1,9 @@
 """Styled template workbooks for the template-style tests."""
 
+from datetime import datetime
 from pathlib import Path
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.styles.colors import Color
 
@@ -38,5 +39,30 @@ def styled_template(path: Path, *, leading_blank_rows: int = 0) -> Path:
     sheet.column_dimensions["A"].width = 30
     sheet.column_dimensions["B"].width = 18.5
     sheet.row_dimensions[top].height = 33
+    book.save(path)
+    return path
+
+
+def titled_template(path: Path, *, values: bool = True) -> Path:
+    """`styled_template` with its header on row 4 under a title block.
+
+    Row 1: store name merged over A1:D1 (bold 16, yellow fill, 30 high, thick right edge on D1).
+    Row 2: a subtitle and, with `values`, a number, a formula and a date. Row 3: an empty spacer.
+    """
+    styled_template(path, leading_blank_rows=3)
+    book = load_workbook(path)
+    sheet = book["Lista"]
+    sheet["A1"] = "Ferreteria Ejemplo"
+    sheet["A1"].font = Font(bold=True, size=16)
+    sheet["A1"].fill = PatternFill("solid", start_color="FFFFFF00", end_color="FFFFFF00")
+    sheet.merge_cells("A1:D1")
+    sheet["D1"].border = Border(right=Side(style="thick"))
+    sheet.row_dimensions[1].height = 30
+    sheet["A2"] = "Lista de precios\nDiciembre"
+    sheet["A2"].font = Font(italic=True)
+    if values:
+        sheet["B2"] = 2026
+        sheet["C2"] = "=TODAY()"
+        sheet["D2"] = datetime(2026, 12, 1)
     book.save(path)
     return path

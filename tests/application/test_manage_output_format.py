@@ -228,3 +228,36 @@ def test_model_barcode_needs_ean_gtin_samples(tmp_path, samples):
     rows = [["Identificador"], *[[sample] for sample in samples]]
     proposals = upload_with_model(tmp_path, rows, ("field:barcode", 0.8))
     assert proposals == [("empty", "gemma")]
+
+
+def rows_template(tmp_path, rows, suffix="xlsx"):
+    path = tmp_path / f"titled.{suffix}"
+    book = Workbook()
+    for row in rows:
+        book.active.append(row)
+    book.save(path)
+    return path
+
+
+@pytest.mark.parametrize("suffix", ["csv", "xlsx"])
+def test_one_cell_title_rows_above_the_header_are_skipped(manager, tmp_path, suffix):
+    rows = [["Ferreteria Ejemplo"], [None, "Lista de precios"], [], ["SKU", "Price"], ["001", 10]]
+    if suffix == "csv":
+        path = tmp_path / "titled.csv"
+        path.write_text("Ferreteria Ejemplo,\n,Lista de precios\n,\nSKU,Price\n001,10\n", encoding="utf-8")
+    else:
+        path = rows_template(tmp_path, rows)
+    uploaded = manager.upload(path)
+    assert [column.name for column in uploaded.columns] == ["SKU", "Price"]
+    assert uploaded.columns[0].samples == ("001",)
+
+
+def test_single_column_template_keeps_its_first_row_as_header(manager, tmp_path):
+    uploaded = manager.upload(rows_template(tmp_path, [["Productos"], ["Tornillo"], ["Tuerca"]]))
+    assert [column.name for column in uploaded.columns] == ["Productos"]
+
+
+def test_wide_row_too_far_down_keeps_the_first_row_as_header(manager, tmp_path):
+    rows = [["Ferreteria Ejemplo"], *([["nota"]] * 10), ["SKU", "Price"]]
+    uploaded = manager.upload(rows_template(tmp_path, rows))
+    assert uploaded.columns[0].name == "Ferreteria Ejemplo"

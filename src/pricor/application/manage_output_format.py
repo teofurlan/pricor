@@ -29,6 +29,7 @@ from pricor.ports.template_style import (
     FILE_STYLE_STANDARD,
     FILE_STYLE_TEMPLATE,
     FILE_STYLES,
+    MAX_TITLE_ROWS,
     TemplateStyle,
     TemplateStyleReader,
 )
@@ -49,6 +50,22 @@ def _checked(column: TemplateColumn, proposal: OutputProposal) -> OutputProposal
     if all(classify_cell(sample).barcode_like for sample in samples):
         return proposal
     return OutputProposal("empty", proposal.proposed_by, 0.0)
+
+
+def _header_index(rows: Sequence[Sequence[object]]) -> int | None:
+    """The template's header row: the first non-empty row, past one-cell title rows above it.
+
+    A row with a single filled cell (a store name, "Lista de precios") is a title when a row with
+    two or more filled cells comes next, close enough to fit in a title block. Otherwise the first
+    non-empty row is the header, as in a single-column template.
+    """
+    first = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
+    if first is None:
+        return None
+    for index in range(first, min(len(rows), MAX_TITLE_ROWS + 1)):
+        if sum(not is_blank(cell) for cell in rows[index]) >= 2:
+            return index
+    return first
 
 
 class ManageOutputFormat:
@@ -84,7 +101,7 @@ class ManageOutputFormat:
             read = self._reader.read_sheet(path, sheet)
             rows = read.rows
             read_sheet = read.name
-        header_index = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
+        header_index = _header_index(rows)
         if header_index is None:
             raise SpreadsheetError("the template has no non-empty row")
         samples = rows[header_index + 1:header_index + 6]
