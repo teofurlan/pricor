@@ -1,0 +1,12 @@
+/* Supported-files page (/archivos): the landing's Sereno world, one calm column of short facts. */
+
+.files { max-width: 760px; }
+.files .section-body { max-width: 52ch; }
+.files__section { margin-top: clamp(40px, 5vw, 56px); }
+.files__heading { font-size: clamp(1.375rem, 2.2vw, 1.625rem); line-height: 1.2; letter-spacing: -0.012em; font-weight: 700; }
+.files__subtitle { margin-top: 20px; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
+.files__list { margin: 12px 0 0; padding: 0; list-style: none; }
+.files__list li { padding: 14px 0; border-top: 1px solid var(--rule); font-size: 1.0625rem; line-height: 1.5; max-width: 62ch; }
+.files__list li:last-child { border-bottom: 1px solid var(--rule); }
+.files__subtitle + .files__list { margin-top: 8px; }
+.files__cta { margin-top: clamp(40px, 6vw, 64px); }

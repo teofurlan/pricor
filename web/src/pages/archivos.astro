@@ -1,0 +1,54 @@
+---
+import { FilesIsland } from "../features/files";
+import TopBar from "../features/landing/TopBar.astro";
+import { tStatic } from "../i18n/static";
+import Page from "../layouts/Page.astro";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/files/files.css";
+---
+
+<Page title={tStatic("files.meta.title")} description={tStatic("files.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band files">
+      <h1 class="section-title">{tStatic("files.title")}</h1>
+      <p class="section-body">{tStatic("files.lede")}</p>
+
+      <section class="files__section" aria-labelledby="files-limits">
+        <h2 id="files-limits" class="files__heading">{tStatic("files.limits.title")}</h2>
+        <FilesIsland client:load />
+      </section>
+
+      <section class="files__section" aria-labelledby="files-need">
+        <h2 id="files-need" class="files__heading">{tStatic("files.need.title")}</h2>
+        <ul class="files__list">
+          <li>{tStatic("files.need.rows")}</li>
+          <li>{tStatic("files.need.codes")}</li>
+          <li>{tStatic("files.need.sheets")}</li>
+          <li>{tStatic("files.need.sheetChoice")}</li>
+          <li>{tStatic("files.need.doubt")}</li>
+        </ul>
+      </section>
+
+      <section class="files__section" aria-labelledby="files-pdf">
+        <h2 id="files-pdf" class="files__heading">{tStatic("files.pdf.title")}</h2>
+        <ul class="files__list">
+          <li>{tStatic("files.pdf.digital")}</li>
+          <li>{tStatic("files.pdf.scanned")}</li>
+          <li>{tStatic("files.pdf.check")}</li>
+        </ul>
+      </section>
+
+      <section class="files__section" aria-labelledby="files-cannot">
+        <h2 id="files-cannot" class="files__heading">{tStatic("files.cannot.title")}</h2>
+        <ul class="files__list">
+          <li>{tStatic("files.cannot.noPrices")}</li>
+          <li>{tStatic("files.cannot.otherTypes")}</li>
+        </ul>
+      </section>
+
+      <p class="files__cta"><a class="cta cta--large" href="/app">{tStatic("files.cta")}</a></p>
+    </main>
+  </div>
+</Page>

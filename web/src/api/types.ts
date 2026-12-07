@@ -15,12 +15,23 @@ export interface SampleListing {
 /** What `POST /events` records about a tester's group: it arrived, loaded a list, approved, downloaded. */
 export type FunnelEvent = "visit" | "import_started" | "approved" | "downloaded";
 
+/** What the server accepts for an upload; the supported-files page shows these instead of copies. */
+export interface UploadLimits {
+  extensions: string[];
+  max_upload_bytes: number;
+  /** Rows per sheet, shared by spreadsheets and PDFs. */
+  max_rows: number;
+  /** Pages a scanned PDF may have, since it is read page by page with a vision model. */
+  max_vision_pages: number;
+}
+
 export interface ServerConfig {
   model_provider: "ollama" | "gemini";
   demo: boolean;
   /** True when each visitor gets a private workspace (`GET /workspace`). */
   workspaces?: boolean;
   google_client_id?: string;
+  upload_limits?: UploadLimits;
 }
 
 export interface WorkspaceAccount {

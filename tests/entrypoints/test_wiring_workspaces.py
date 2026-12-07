@@ -30,7 +30,9 @@ def test_open_workspaces_default_to_sixteen_and_must_be_positive():
 def test_local_mode_is_unchanged_one_database_and_no_workspace_needed(tmp_path):
     client = TestClient(app_for_env(base_env(tmp_path)), raise_server_exceptions=False)
 
-    assert client.get("/config").json() == {"model_provider": "ollama", "demo": False, "workspaces": False}
+    config = client.get("/config").json()
+    config.pop("upload_limits")
+    assert config == {"model_provider": "ollama", "demo": False, "workspaces": False}
     missing = client.get("/imports/nope")
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] != "workspace_required"
