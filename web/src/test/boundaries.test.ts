@@ -112,6 +112,21 @@ describe("findViolations", () => {
     expect(findViolations(files)).toEqual([]);
   });
 
+  it("checks expressions in script attributes such as define:vars", () => {
+    const tag = '<script define:vars={{ title: (await import("../landing/text")).t("x") }}>';
+    const files = [file("features/files/Panel.astro", `---\n---\n${tag}\n  console.log(title);\n</script>`)];
+    expect(findViolations(files)).toEqual([
+      "features/files/Panel.astro imports features/landing/text: import features/landing only through its index.ts",
+    ]);
+  });
+
+  it("rejects relative imports that leave src", () => {
+    const files = [file("app/App.tsx", 'import { FilesLimits } from "../../src/features/files/FilesLimits";')];
+    expect(findViolations(files)).toEqual([
+      "app/App.tsx imports ../src/features/files/FilesLimits: relative imports may not leave src/",
+    ]);
+  });
+
   it("rejects Vite glob imports, whose targets the check cannot resolve", () => {
     const files = [
       file("app/App.tsx", 'const parts = import.meta.glob("../**/FilesLimits.tsx");'),

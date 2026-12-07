@@ -40,6 +40,8 @@ export function findViolations(files: SourceFile[]): string[] {
 }
 
 function checkImport(importer: string, target: string): string | undefined {
+  // A path that climbs out of src and back in would hide which folder it really reaches.
+  if (target === ".." || target.startsWith("../")) return "relative imports may not leave src/";
   if (importer.startsWith("shared/")) {
     if (target.startsWith("shared/")) return undefined;
     // Test helpers are not shipped code, so shared tests may use them like any other test.
@@ -78,12 +80,16 @@ function astroChunks(source: string): { text: string; kind: ts.ScriptKind }[] {
   const template = frontmatter ? source.slice(frontmatter[0].length) : source;
   // Walk the template in order: whichever opens first wins, so an HTML comment hides what it
   // wraps, and a script keeps its own text even when its strings contain `<!--` or `-->`.
+  // The script's opening tag stays in the markup, so attribute expressions like `define:vars` are checked.
   const markup: string[] = [];
-  const token = /<!--[\s\S]*?(?:-->|$)|<script\b[^>]*>([\s\S]*?)(?:<\/script>|$)/g;
+  const token = /<!--[\s\S]*?(?:-->|$)|(<script\b[^>]*>)([\s\S]*?)(?:<\/script>|$)/g;
   let last = 0;
   for (const match of template.matchAll(token)) {
     markup.push(template.slice(last, match.index));
-    if (match[1] !== undefined) chunks.push({ text: match[1], kind: ts.ScriptKind.TS });
+    if (match[1] !== undefined) {
+      markup.push(`${match[1]}</script>`);
+      chunks.push({ text: match[2], kind: ts.ScriptKind.TS });
+    }
     last = match.index + match[0].length;
   }
   markup.push(template.slice(last));
