@@ -6,8 +6,10 @@ import type {
   OutputFormat,
   OutputPricing,
   OutputSource,
+  AskAssistantInput,
   AskReply,
   AskTurn,
+  AssistantReply,
   AuthWorkspaceReply,
   CreateImportInput,
   NotAPriceListDetails,
@@ -85,6 +87,11 @@ export interface ApiClient {
   rejectedUrl(id: string, format: ExportFormat, delimiter?: CsvDelimiter): string;
   reportUrl(id: string, threshold?: string, format?: ExportFormat, delimiter?: CsvDelimiter): string;
   config(): Promise<ServerConfig>;
+}
+
+/** Read-only in-app assistant (`POST /assistant/ask`). */
+export interface AssistantApiClient {
+  askAssistant(input: AskAssistantInput): Promise<AssistantReply>;
 }
 
 /** The synthetic sample lists a visitor can try (`/samples`). */
@@ -186,7 +193,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -267,6 +274,11 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     setOutputStyle: (fileStyle) => call<OutputFormat>("/output-format/style", json("PUT", { file_style: fileStyle })),
     askQuestion: (id, questionId, message, history) =>
       call<AskReply>(`${base(id)}/questions/${encodeURIComponent(questionId)}/ask`, json("POST", { message, history })),
+    askAssistant: ({ message, screen, language, session_id = null, supplier_name = null, history = [] }) =>
+      call<AssistantReply>(
+        "/assistant/ask",
+        json("POST", { message, screen, language, session_id, supplier_name, history }),
+      ),
     async exportSheet(id, file, limit = 10) {
       let response: Response;
       try {

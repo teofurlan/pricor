@@ -231,4 +231,32 @@ describe("api client", () => {
       ["/workspace/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "cred-1", resolution: "auto", password: "secret-123" }) }],
     ]);
   });
+
+  it("posts screen context and history to POST /assistant/ask", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ reply: "Ok", citations: [] }));
+    const api = createApiClient(fetchMock);
+
+    const reply = await api.askAssistant({
+      message: "¿Qué paso sigue?",
+      screen: "questions",
+      language: "es",
+      session_id: "s1",
+      supplier_name: "Acme",
+      history: [{ role: "user", text: "Hola" }],
+    });
+
+    expect(reply).toEqual({ reply: "Ok", citations: [] });
+    expect(fetchMock).toHaveBeenCalledWith("/assistant/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "¿Qué paso sigue?",
+        screen: "questions",
+        language: "es",
+        session_id: "s1",
+        supplier_name: "Acme",
+        history: [{ role: "user", text: "Hola" }],
+      }),
+    });
+  });
 });
