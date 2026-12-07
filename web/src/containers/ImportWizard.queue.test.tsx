@@ -163,6 +163,94 @@ describe("ImportWizard with several files", () => {
     expect(await screen.findByRole("heading", { name: "Everything is ready to sign" })).toBeInTheDocument();
   });
 
+  const notPriceList = () =>
+    new ApiError(422, "not_a_price_list", "the file does not look like a price list", { verdict: "not_price_list", reasons: ["no_prices", "no_codes"] });
+
+  it("shows what was detected for a rejected queue file and offers continue anyway only when no file is under review", async () => {
+    const createImport = vi.fn().mockRejectedValueOnce(notPriceList()).mockResolvedValueOnce(ready("s2", "acme"));
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    await pick();
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+
+    const failed = within(screen.getByRole("list", { name: "Files" })).getByText(/Ferreteria_lista/).closest("li") as HTMLElement;
+    expect(failed).toHaveTextContent("Failed");
+    expect(failed).toHaveTextContent(/We found no/);
+    // Another file is under review: resending would replace it, so the action waits for the summary.
+    expect(within(failed).queryByRole("button", { name: "It is a price list, continue anyway" })).toBeNull();
+  });
+
+  it("resends only the rejected file with its own options and continue anyway, leaving the rest untouched", async () => {
+    const createImport = vi.fn()
+      .mockRejectedValueOnce(notPriceList())
+      .mockResolvedValueOnce(ready("s2", "acme"))
+      .mockResolvedValueOnce(ready("s1", "Ferreteria"));
+    const approve = vi.fn()
+      .mockResolvedValueOnce(approvedOf("s2", "acme"))
+      .mockResolvedValueOnce(approvedOf("s1", "Ferreteria"));
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    await pick();
+    await userEvent.selectOptions(screen.getByLabelText("Language of the questions"), "es");
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await reviewAndApprove();
+    await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
+    expect(screen.getByText(/1 of 2 files approved/)).toBeInTheDocument();
+
+    const tray = within(screen.getByRole("list", { name: "Files" }));
+    await userEvent.click(tray.getByRole("button", { name: "It is a price list, continue anyway" }));
+
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(3));
+    expect(createImport.mock.calls[2][0]).toMatchObject({ supplierName: "Ferreteria", language: "es", continueAnyway: true });
+    expect((createImport.mock.calls[2][0] as { file: File }).file.name).toBe("Ferreteria_lista.csv");
+    expect(createImport.mock.calls[1][0]).not.toHaveProperty("continueAnyway");
+    expect(tray.getByText(/acme-semana/).closest("li")).toHaveTextContent("Approved");
+
+    await reviewAndApprove();
+    await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
+    expect(screen.getByText(/2 of 2 files approved/)).toBeInTheDocument();
+    expect(createImport).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the rejected file failed with its action when the resend fails again", async () => {
+    const createImport = vi.fn().mockRejectedValue(notPriceList());
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
+    await pick();
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
+    const [first] = await screen.findAllByRole("button", { name: "It is a price list, continue anyway" });
+    await userEvent.click(first);
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(3));
+    expect(createImport.mock.calls[2][0]).toMatchObject({ supplierName: "Ferreteria", continueAnyway: true });
+    expect(await screen.findAllByRole("button", { name: "It is a price list, continue anyway" })).toHaveLength(2);
+  });
+
+  it("drops a resend that answers after the user started over", async () => {
+    let answerResend: (value: ReturnType<typeof ready>) => void = () => undefined;
+    const createImport = vi.fn()
+      .mockRejectedValueOnce(notPriceList())
+      .mockResolvedValueOnce(ready("s2", "acme"))
+      .mockReturnValueOnce(new Promise((resolve) => { answerResend = resolve; }));
+    const approve = vi.fn().mockResolvedValueOnce(approvedOf("s2", "acme"));
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    await pick();
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await reviewAndApprove();
+    await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
+    await userEvent.click(within(screen.getByRole("list", { name: "Files" })).getByRole("button", { name: "It is a price list, continue anyway" }));
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(3));
+
+    // While the resend is pending, the user goes back to the first step and starts over.
+    await userEvent.click(within(screen.getByRole("navigation", { name: /^Step / })).getByRole("button", { name: "Choose file" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, start over" }));
+    answerResend(ready("s1", "Ferreteria"));
+
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Files" })).toBeNull());
+    expect(screen.queryByRole("heading", { name: "Everything is ready to sign" })).toBeNull();
+    expect(screen.getByLabelText("Price list file")).toBeInTheDocument();
+  });
+
   it("skips the file under review and shows the summary when nothing is left", async () => {
     const createImport = vi.fn().mockResolvedValueOnce(ready("s1", "Ferreteria")).mockResolvedValueOnce(ready("s2", "acme"));
     renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
