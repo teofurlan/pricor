@@ -4,31 +4,26 @@ import { useServerConfig } from "../../shared/api/serverConfig";
 import type { AssistantCitation, AssistantScreen, ColumnRole, CreateImportInput, PriceReport, FunnelEvent, GoogleResolution, Memory, OutputFormat, PreviewFilter, Question, ResolveRowsInput, ResolveRowsResult, SessionState, WorkspaceAccount } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
-import { CountsSummary } from "./CountsSummary";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
-import { DownloadList } from "../../components/molecules/DownloadList";
 import { NoticeList } from "../../shared/ui/molecules/NoticeList";
 import { type SampleData } from "./SamplePreview";
-import { SaveNoteOffer } from "../../components/molecules/RememberSuggestion";
-import { SignInNudge } from "../../components/molecules/SignInNudge";
-import { SheetPreview } from "./ApprovePanel";
-import { ColumnsTable } from "./ColumnsTable";
+import { ApproveStep } from "./ApproveStep";
+import { ApprovedStep } from "./ApprovedStep";
+import { ColumnsStep } from "./ColumnsStep";
 import { ErrorBanner } from "../../shared/ui/organisms/ErrorBanner";
-import { FxPanel } from "./FxPanel";
-import { HeaderChoice } from "./HeaderChoice";
-import { PreviewTable, type PreviewFocusTarget } from "./PreviewTable";
-import { QuestionsPanel } from "./QuestionsPanel";
-import { ReuseBanner } from "./ReuseBanner";
-import { RemitoSummary, type Assumption, type Comparison } from "./RemitoSummary";
-import { RejectedList } from "./RejectedList";
+import { HeaderStep } from "./HeaderStep";
+import { PreviewReport, PreviewStep } from "./PreviewStep";
+import type { PreviewFocusTarget } from "./PreviewTable";
+import { QuestionsStep } from "./QuestionsStep";
+import type { Assumption, Comparison } from "./RemitoSummary";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { HomeContainer } from "../../containers/HomeContainer";
 import { Sidebar, type ShellView } from "../../shared/ui/organisms/Sidebar";
 import { Stepper, type StepId, type StepItem } from "../../shared/ui/organisms/Stepper";
 import { WorkspacePanel } from "../../components/organisms/WorkspacePanel";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
-import { UploadForm } from "./UploadForm";
-import { UploadQueueTray, QueueSummary } from "./UploadQueueTray";
+import { UploadStep } from "./UploadStep";
+import { UploadQueueTray } from "./UploadQueueTray";
 import { captureGroup, storedGroup } from "../../shared/lib/group";
 import { handoffExpected } from "../../lib/handoff";
 import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "../../lib/signInNudge";
@@ -36,7 +31,6 @@ import { formatDate } from "../../lib/home";
 import { formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
 import { formatTypedValue } from "../../shared/i18n/serverText";
 import { useI18n } from "../../shared/i18n";
-import { PriceChanges } from "../../containers/PriceChanges";
 import { AssistantContainer } from "../../containers/AssistantContainer";
 import { MemoryPanelContainer } from "../../containers/MemoryPanelContainer";
 import { OutputFormatContainer } from "../../containers/OutputFormatContainer";
@@ -1140,32 +1134,24 @@ export function ImportWizard({ api }: { api: ApiClient }) {
               onUnlinkGoogle={() => void handleUnlinkGoogle()}
             />
           )}
-          {queueDone && queue && (
-            <>
-              <QueueSummary
-                items={queue}
-                busy={busy}
-                onDownload={combinedApi ? downloadCombined : undefined}
-                onRestart={() => select("upload")}
-              />
-              {anonymousHosted && exportNudgeVisible && <SignInNudge onDismiss={dismissExportNudge} />}
-            </>
-          )}
-          {step === "upload" && !queueDone && (
-            <div className="upload-step">
-              <UploadForm
-                busy={busy}
-                {...(handoffReading && { reading: { ...handoffReading, wait: t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working") } })}
-                onSubmit={upload}
-                {...(combinedApi && { onSubmitMany: startQueue })}
-                onInspectSheets={(file) => api.listSheets(file)}
-                savedSuppliers={savedSuppliers}
-                {...(sampleApi && {
-                  onListSamples: () => sampleApi.listSamples(),
-                  onLoadSample: (sample) => sampleApi.downloadSample(sample),
-                })}
-              />
-            </div>
+          {(step === "upload" || queueDone) && (
+            <UploadStep
+              active={step === "upload"}
+              busy={busy}
+              queue={queue}
+              queueDone={queueDone}
+              showSignInNudge={anonymousHosted && exportNudgeVisible}
+              onDismissSignInNudge={dismissExportNudge}
+              onDownloadCombined={combinedApi ? downloadCombined : undefined}
+              onRestart={() => select("upload")}
+              handoffReading={handoffReading}
+              readingWait={t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working")}
+              savedSuppliers={savedSuppliers}
+              sampleApi={sampleApi}
+              onSubmit={upload}
+              onSubmitMany={combinedApi ? startQueue : undefined}
+              onInspectSheets={(file) => api.listSheets(file)}
+            />
           )}
           {session?.mode === "reuse" && (step === "header" || step === "columns" || step === "questions") && (
             <p className="recognized">
@@ -1178,196 +1164,108 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             </p>
           )}
           {step === "header" && session && (
-            <HeaderChoice candidates={session.header.candidates} busy={busy} onChoose={chooseHeader} />
-          )}
-          {step === "columns" && session?.mode === "reuse" && session.based_on_plan_version !== null && (
-            <ReuseBanner
-              version={session.based_on_plan_version}
-              supplier={session.supplier_name}
-              changes={session.changes}
-            />
-          )}
-          {step === "columns" && session && headerNeeded && (
-            <div className="actions">
-              <Button variant="quiet" disabled={busy} onClick={() => setStep("header")}>{t("flow.changeHeader")}</Button>
-            </div>
+            <HeaderStep session={session} busy={busy} onChoose={chooseHeader} />
           )}
           {step === "columns" && session && (
-            <ColumnsTable
-              key={session.columns.map((item) => `${item.role}:${item.decided_by}`).join(",")}
-              columns={session.columns}
-              issues={session.role_issues}
+            <ColumnsStep
+              session={session}
+              headerNeeded={headerNeeded}
               busy={busy}
               sample={sample}
+              onChangeHeader={() => setStep("header")}
               onConfirm={confirmColumns}
             />
           )}
           {step === "questions" && session && (
-            <>
-              <QuestionsPanel
-                questions={visibleQuestions}
-                answers={effectiveAnswers}
-                busy={busy || answeringCount > 0}
-                blocked={session.status === "fx_rate_required"}
-                onAnswer={answer}
-                onContinue={async () => {
-                  await answerQueueRef.current;
-                  // The last answer may have reopened something; go where the server says.
-                  const latest = sessionRef.current;
-                  if (latest) setStep(stepAfterColumns(latest));
-                }}
-                memories={memories}
-                note={session?.note}
-                onRemember={memoryApi ? rememberSuggestion : undefined}
-                onAsk={(questionId, message, history) => api.askQuestion(session.id, questionId, message, history)}
-                sample={sample}
-                columns={session.columns}
-                finalCosts={finalCosts}
-                initialReopened={reopenId}
-                assistantOpen={assistantOpen}
-                onAssistantOpenChange={handleAssistantOpenChange}
-              />
-              {session.fx && (
-                <FxPanel fx={session.fx} busy={busy} onManual={setManualRate} onRefresh={refreshRate} />
-              )}
-              <div className="stage-tools">
-                <Button variant="quiet" onClick={() => setStep("columns")}>{t("flow.detail")}</Button>
-                <span className="saved" aria-live="polite">{answerSaved && answeringCount === 0 ? t("flow.saved") : ""}</span>
-              </div>
-            </>
+            <QuestionsStep
+              session={session}
+              questions={visibleQuestions}
+              answers={effectiveAnswers}
+              busy={busy}
+              answering={answeringCount > 0}
+              saved={answerSaved && answeringCount === 0}
+              memories={memories}
+              sample={sample}
+              finalCosts={finalCosts}
+              reopenId={reopenId}
+              assistantOpen={assistantOpen}
+              onAssistantOpenChange={handleAssistantOpenChange}
+              onAnswer={answer}
+              onContinue={async () => {
+                await answerQueueRef.current;
+                // The last answer may have reopened something; go where the server says.
+                const latest = sessionRef.current;
+                if (latest) setStep(stepAfterColumns(latest));
+              }}
+              onRemember={memoryApi ? rememberSuggestion : undefined}
+              onAsk={(questionId, message, history) => api.askQuestion(session.id, questionId, message, history)}
+              onManualRate={setManualRate}
+              onRefreshRate={refreshRate}
+              onShowDetail={() => setStep("columns")}
+            />
           )}
-          {showRemito &&
-            session &&
-            (preview.page ? (
-              <RemitoSummary
-                totals={preview.page.totals}
-                supplier={session.supplier_name}
-                comparison={comparison}
-                assumptions={assumptions}
-                signed={false}
-                busy={busy}
-                formatSummary={formatApi ? approveFormatSummary : undefined}
-                onOpenFormat={formatApi ? openFormatDrawer : undefined}
-                onChange={changeAssumption}
-                onRows={openRows}
-                onBack={previousStep ? () => select(previousStep.id) : undefined}
-                onSign={approve}
-              />
-            ) : (
-              loadingPreview
-            ))}
-          {showDetail &&
-            (preview.page ? (
-              <div className="stack">
-                <CountsSummary
-                  totals={preview.page.totals}
-                  onRestoreIgnored={!session?.approved && api.resolveRows ? () => void handleRestoreIgnored() : undefined}
-                  busy={restoringIgnored}
-                />
-                {session?.fx && (
-                  <FxPanel fx={session.fx} busy={busy} onManual={setManualRate} onRefresh={refreshRate} readOnly={session.approved} />
-                )}
-                {rateChanged && !preview.loading && (
-                  <p role="status" className="fx__updated">{t("preview.rateUpdated")}</p>
-                )}
-                {resolutionNotice && !preview.loading && (
-                  <p role="status" className="fx__updated">{resolutionNotice}</p>
-                )}
-                <PreviewTable
-                  page={preview.page}
-                  busy={preview.loading}
-                  onPage={(offset) => void preview.load(offset)}
-                  fx={session?.fx ?? null}
-                  filter={preview.filter}
-                  onFilter={preview.setFilter}
-                  readOnly={session?.approved}
-                  revision={planRevision}
-                  pageIdentity={preview.pageIdentity}
-                  focusTarget={focusPreviewTarget}
-                  onFocusRowConsumed={() => setFocusPreviewTarget(null)}
-                  onLoadRowContext={api.getRowContext && session ? loadRowContext : undefined}
-                  onResolveRows={!session?.approved && api.resolveRows ? handleResolveRows : undefined}
-                />
-                <section className="stack">
-                  <h2 className="subtitle">{t("rejected.title", { count: preview.page.totals.rejected })}</h2>
-                  <RejectedList rows={preview.page.totals.rejected_rows} />
-                </section>
-                <div className="actions">
-                  <Button variant="primary" onClick={() => (session?.approved ? setStep("approve") : setRowsOpen(false))}>
-                    {t("remito.rowsBack")}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              loadingPreview
-            ))}
+          {showRemito && session && (
+            <ApproveStep
+              page={preview.page}
+              loading={loadingPreview}
+              supplier={session.supplier_name}
+              comparison={comparison}
+              assumptions={assumptions}
+              busy={busy}
+              formatSummary={formatApi ? approveFormatSummary : undefined}
+              onOpenFormat={formatApi ? openFormatDrawer : undefined}
+              onChange={changeAssumption}
+              onRows={openRows}
+              onBack={previousStep ? () => select(previousStep.id) : undefined}
+              onSign={approve}
+            />
+          )}
+          {showDetail && session && (
+            <PreviewStep
+              api={api}
+              session={session}
+              preview={preview}
+              loading={loadingPreview}
+              busy={busy}
+              restoringIgnored={restoringIgnored}
+              rateChanged={rateChanged}
+              resolutionNotice={resolutionNotice}
+              planRevision={planRevision}
+              focusTarget={focusPreviewTarget}
+              onFocusRowConsumed={() => setFocusPreviewTarget(null)}
+              onManualRate={setManualRate}
+              onRefreshRate={refreshRate}
+              onRestoreIgnored={() => void handleRestoreIgnored()}
+              onLoadRowContext={loadRowContext}
+              onResolveRows={handleResolveRows}
+              onBack={() => (session.approved ? setStep("approve") : setRowsOpen(false))}
+            />
+          )}
           {showPreviewReport && session && (
-            <div className="stack">
-              <PriceChanges key={session.id} api={api} sessionId={session.id} supplierName={session.supplier_name} />
-              <div className="actions">
-                <Button variant="primary" onClick={() => setReportOpen(false)}>
-                  {t("remito.rowsBack")}
-                </Button>
-              </div>
-            </div>
+            <PreviewReport api={api} session={session} onBack={() => setReportOpen(false)} />
           )}
-          {showSigned &&
-            session &&
-            (preview.page ? (
-              <div className="stack">
-                <section className="remito__done" aria-label={t("remito.downloads")}>
-                  <DownloadList links={links(session.id)} />
-                  {memoryApi && session.note?.trim() && <SaveNoteOffer key={session.id} supplier={session.supplier_name} onSave={saveNote} />}
-                  {anonymousHosted && exportNudgeVisible && <SignInNudge embedded onDismiss={dismissExportNudge} />}
-                  <div className="actions">
-                    {queue &&
-                      (queue.some((item) => item.status === "pending") ? (
-                        <Button variant="primary" disabled={busy} onClick={() => void importFrom(queue, queueIndex + 1)}>
-                          {t("queue.next", { next: queue.findIndex((item, position) => position > queueIndex && item.status === "pending") + 1, total: queue.length })}
-                        </Button>
-                      ) : (
-                        <Button variant="primary" onClick={() => importFrom(queue, queue.length)}>{t("queue.summaryButton")}</Button>
-                      ))}
-                    <Button variant={queue ? "quiet" : "primary"} onClick={() => navigate("home")}>{t("remito.home")}</Button>
-                  </div>
-                </section>
-                <RemitoSummary
-                  totals={preview.page.totals}
-                  supplier={session.supplier_name}
-                  comparison={comparison}
-                  assumptions={assumptions}
-                  signed
-                  onReport={() => setApproveTab("report")}
-                />
-                <div className="approve-tabs" role="tablist" aria-label={t("approve.tabs")}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={approveTab === "files"}
-                    className={`button approve-tab${approveTab === "files" ? " approve-tab--active" : ""}`}
-                    onClick={() => setApproveTab("files")}
-                  >
-                    {t("approve.tab.files")}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={approveTab === "report"}
-                    className={`button approve-tab${approveTab === "report" ? " approve-tab--active" : ""}`}
-                    onClick={() => setApproveTab("report")}
-                  >
-                    {t("approve.tab.report")}
-                  </button>
-                </div>
-                {approveTab === "files" && sheets.products && sheets.products.header.length > 0 && <SheetPreview sheet={sheets.products} file="products" />}
-                {approveTab === "files" && sheets.rejected && sheets.rejected.header.length > 0 && <SheetPreview sheet={sheets.rejected} file="rejected" />}
-                <div role="tabpanel" hidden={approveTab !== "report"}>
-                  <PriceChanges key={session.id} api={api} sessionId={session.id} supplierName={session.supplier_name} />
-                </div>
-              </div>
-            ) : (
-              loadingPreview
-            ))}
+          {showSigned && session && (
+            <ApprovedStep
+              api={api}
+              session={session}
+              page={preview.page}
+              loading={loadingPreview}
+              busy={busy}
+              links={links(session.id)}
+              onSaveNote={memoryApi ? saveNote : undefined}
+              showSignInNudge={anonymousHosted && exportNudgeVisible}
+              onDismissSignInNudge={dismissExportNudge}
+              queue={queue}
+              queueIndex={queueIndex}
+              onImportFrom={importFrom}
+              onHome={() => navigate("home")}
+              comparison={comparison}
+              assumptions={assumptions}
+              tab={approveTab}
+              onTabChange={setApproveTab}
+              sheets={sheets}
+            />
+          )}
           {previousStep && !showRemito && (
             <div className="step-nav">
               <Button variant="quiet" disabled={busy} onClick={() => select(previousStep.id)}>
