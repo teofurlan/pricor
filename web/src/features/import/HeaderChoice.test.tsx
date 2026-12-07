@@ -1,9 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { previewPage } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ApprovePanel } from "./ApprovePanel";
 import { HeaderChoice } from "./HeaderChoice";
 
 describe("HeaderChoice", () => {
@@ -56,13 +54,5 @@ describe("waiting keys", () => {
     const busyKeys = screen.getAllByRole("button").filter((key) => key.getAttribute("aria-busy") === "true");
     expect(busyKeys).toHaveLength(1);
     expect(busyKeys[0].textContent).toBe(noHeader.textContent);
-  });
-
-  it("animates the signature key while the import is being approved", async () => {
-    const links = { products: { csv: "", xlsx: "" }, rejected: { csv: "", xlsx: "" } };
-    const { rerender } = renderWithI18n(<ApprovePanel totals={previewPage().totals} approved={false} busy={false} links={links} onApprove={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Approve and generate file" }));
-    rerender(<ApprovePanel totals={previewPage().totals} approved={false} busy links={links} onApprove={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Approve and generate file" })).toHaveAttribute("aria-busy", "true");
   });
 });

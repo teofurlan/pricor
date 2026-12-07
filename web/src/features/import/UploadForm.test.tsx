@@ -347,12 +347,12 @@ describe("UploadForm", () => {
     await userEvent.selectOptions(getSelect(), "es");
     expect(getSelect()).toHaveValue("es");
 
-    // UI switches to English -> select keeps user's manual choice
-    await userEvent.click(screen.getByRole("button", { name: "set-en" }));
-    expect(getSelect()).toHaveValue("es");
-
     // UI switches to Spanish -> select keeps user's manual choice
     await userEvent.click(screen.getByRole("button", { name: "set-es" }));
+    expect(getSelect()).toHaveValue("es");
+
+    // UI really switches to English -> select still keeps user's manual choice
+    await userEvent.click(screen.getByRole("button", { name: "set-en" }));
     expect(getSelect()).toHaveValue("es");
   });
 

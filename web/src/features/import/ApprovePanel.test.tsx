@@ -69,3 +69,13 @@ describe("ApprovePanel", () => {
     expect(screen.getByText("No rows were rejected.")).toBeInTheDocument();
   });
 });
+
+describe("ApprovePanel waiting key", () => {
+  it("animates the signature key while the import is being approved", async () => {
+    const links = { products: { csv: "", xlsx: "" }, rejected: { csv: "", xlsx: "" } };
+    const { rerender } = renderWithI18n(<ApprovePanel totals={previewPage().totals} approved={false} busy={false} links={links} onApprove={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Approve and generate file" }));
+    rerender(<ApprovePanel totals={previewPage().totals} approved={false} busy links={links} onApprove={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Approve and generate file" })).toHaveAttribute("aria-busy", "true");
+  });
+});
