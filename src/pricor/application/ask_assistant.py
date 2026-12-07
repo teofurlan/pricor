@@ -715,14 +715,20 @@ class AskAssistant:
             if lang == "es"
             else f"{current_summary.supplier_name} · Price changes"
         )
+        summary_detail = (
+            f"+{summary.increases} / -{summary.decreases}, "
+            f"{summary.anomalies} anomalías, {summary.new_products} nuevos, {summary.discontinued} discontinuados"
+            if lang == "es"
+            else (
+                f"+{summary.increases} / -{summary.decreases}, "
+                f"{summary.anomalies} anomalies, {summary.new_products} new, {summary.discontinued} discontinued"
+            )
+        )
         collector.add(
             ("price_report_summary", current_summary.import_id, previous_summary.import_id),
             kind="price_record",
             label=report_label,
-            detail=(
-                f"+{summary.increases} / -{summary.decreases}, "
-                f"{summary.anomalies} anomalies, {summary.new_products} new, {summary.discontinued} discontinued"
-            ),
+            detail=summary_detail,
             data=summary_data,
             supplier_name=current_summary.supplier_name,
             session_id=current_summary.import_id,
@@ -760,11 +766,12 @@ class AskAssistant:
         for product in comparison_report.new_products[:3]:
             if query and not _change_matches(product.supplier_code, product.description, query):
                 continue
+            new_prefix = "Nuevo" if lang == "es" else "New"
             collector.add(
                 ("price_change_new", current_summary.import_id, product.supplier_code),
                 kind="price_record",
                 label=f"{current_summary.supplier_name} · {product.supplier_code}",
-                detail=f"New: {product.description} ({product.unit_cost_net} {product.currency})",
+                detail=f"{new_prefix}: {product.description} ({product.unit_cost_net} {product.currency})",
                 data={
                     "kind": "new_product",
                     "supplier_code": product.supplier_code,
@@ -780,11 +787,12 @@ class AskAssistant:
         for product in comparison_report.discontinued[:3]:
             if query and not _change_matches(product.supplier_code, product.description, query):
                 continue
+            disc_prefix = "Discontinuado" if lang == "es" else "Discontinued"
             collector.add(
                 ("price_change_disc", previous_summary.import_id, product.supplier_code),
                 kind="price_record",
                 label=f"{current_summary.supplier_name} · {product.supplier_code}",
-                detail=f"Discontinued: {product.description} ({product.unit_cost_net} {product.currency})",
+                detail=f"{disc_prefix}: {product.description} ({product.unit_cost_net} {product.currency})",
                 data={
                     "kind": "discontinued",
                     "supplier_code": product.supplier_code,
@@ -815,11 +823,18 @@ class AskAssistant:
         ).strip()
         stored_plans = _resolve_plans(self._plans, supplier, limit=max_items)
         for stored, total_versions in stored_plans:
+            date_iso = stored.created_at.date().isoformat()
+            if context.language == "es":
+                v_word = "versión" if total_versions == 1 else "versiones"
+                plan_detail = f"Aprobado el {date_iso} ({total_versions} {v_word})"
+            else:
+                v_word = "version" if total_versions == 1 else "versions"
+                plan_detail = f"Approved {date_iso} ({total_versions} {v_word})"
             collector.add(
                 ("plan", stored.supplier_key, stored.version),
                 kind="plan",
                 label=f"Plan · {stored.supplier_name} v{stored.version}",
-                detail=f"Approved {stored.created_at.date().isoformat()} ({total_versions} version(s))",
+                detail=plan_detail,
                 data={
                     "supplier_name": stored.supplier_name,
                     "version": stored.version,
@@ -887,11 +902,16 @@ class AskAssistant:
         if self._history is not None:
             recent = self._history.all_imports()[-4:]
             for item in reversed(recent):
+                prod_label = (
+                    f"{item.record_count} producto" if item.record_count == 1 else f"{item.record_count} productos"
+                ) if context.language == "es" else (
+                    f"{item.record_count} product" if item.record_count == 1 else f"{item.record_count} products"
+                )
                 collector.add(
                     ("recent_import", item.import_id),
                     kind="price_record",
                     label=f"{item.supplier_name} · {item.imported_at.date().isoformat()}",
-                    detail=f"{item.record_count} products",
+                    detail=prod_label,
                     data={
                         "supplier_name": item.supplier_name,
                         "import_id": item.import_id,
