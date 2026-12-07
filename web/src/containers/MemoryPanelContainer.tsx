@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, type MemoryApiClient } from "../api/client";
 import type { Memory } from "../api/types";
 import { MemoryPanel } from "../components/organisms/MemoryPanel";
@@ -21,34 +21,61 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
       ? failure.status === 503 ? t("memory.unavailable") : describeError(failure, language)
       : failure instanceof Error ? failure.message : String(failure);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const memoriesRef = useRef<Memory[]>([]);
+  const loadIdRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function publish(next: Memory[]) {
+    memoriesRef.current = next;
     setMemories(next);
     onMemoriesChange?.(next);
   }
 
   useEffect(() => {
     let active = true;
+    const requestId = ++loadIdRef.current;
     api.listMemories()
       .then((items) => {
-        if (active) publish(items);
+        if (active && requestId === loadIdRef.current) publish(items);
       })
       .catch((failure: unknown) => {
-        if (!active) return;
+        if (!active || requestId !== loadIdRef.current) return;
         setError(describe(failure));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && requestId === loadIdRef.current) setLoading(false);
       });
     return () => { active = false; };
-    // The API instance is stable for the app lifetime; memory is intentionally loaded once.
+    // The API instance is stable for the app lifetime; memory is loaded on mount and refreshed on missing citations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
+  useEffect(() => {
+    if (!open || !highlightedId) return;
+    if (memoriesRef.current.some((item) => item.id === highlightedId)) return;
+    let active = true;
+    const requestId = ++loadIdRef.current;
+    setLoading(true);
+    setError(null);
+    api.listMemories()
+      .then((items) => {
+        if (active && requestId === loadIdRef.current) publish(items);
+      })
+      .catch((failure: unknown) => {
+        if (!active || requestId !== loadIdRef.current) return;
+        setError(describe(failure));
+      })
+      .finally(() => {
+        if (active && requestId === loadIdRef.current) setLoading(false);
+      });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, open, highlightedId]);
+
   async function mutate(action: () => Promise<Memory[]>) {
+    loadIdRef.current += 1;
     setBusy(true);
     setError(null);
     try {

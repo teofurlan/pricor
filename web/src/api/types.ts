@@ -245,54 +245,14 @@ export interface AskReply {
   suggested_option: string | null;
 }
 
-export type AssistantScreen =
-  | "home"
-  | "upload"
-  | "header"
-  | "roles"
-  | "questions"
-  | "fx"
-  | "preview"
-  | "approved"
-  | "memory"
-  | "output_format"
-  | "other";
-
-export type AssistantCitationKind =
-  | "screen_guide"
-  | "session_row"
-  | "price_record"
-  | "plan"
-  | "memory";
-
-export interface AssistantCitation {
-  id: string;
-  kind: AssistantCitationKind;
-  label: string;
-  detail: string;
-  supplier_name: string | null;
-  session_id: string | null;
-  file_name: string | null;
-  sheet_name: string | null;
-  row_number: number | null;
-  supplier_code: string | null;
-  plan_version: number | null;
-  memory_id: string | null;
-}
-
-export interface AskAssistantInput {
-  message: string;
-  screen: AssistantScreen;
-  language: Language;
-  session_id?: string | null;
-  supplier_name?: string | null;
-  history?: AskTurn[];
-}
-
-export interface AssistantReply {
-  reply: string;
-  citations: AssistantCitation[];
-}
+export type {
+  AskAssistantInput,
+  AssistantCitation,
+  AssistantCitationKind,
+  AssistantReply,
+  AssistantRowStatus,
+  AssistantScreen,
+} from "../shared/api/assistant";
 
 export interface Question {
   id: string;

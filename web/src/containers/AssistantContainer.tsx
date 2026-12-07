@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type AssistantApiClient } from "../api/client";
 import type { AssistantCitation, AssistantScreen } from "../api/types";
 import { AssistantPanel, type AssistantMessage } from "../components/organisms/AssistantPanel";
@@ -39,6 +39,10 @@ export function AssistantContainer({
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generationRef = useRef(0);
+
+  useEffect(() => () => {
+    generationRef.current += 1;
+  }, []);
 
   const handleClear = useCallback(() => {
     generationRef.current += 1;

@@ -107,6 +107,9 @@ describe("api client", () => {
 
     await client.preview("s1", 0, 50, { query: "   ", status: "all" });
     expect(fetchMock.mock.calls[1][0]).toBe("/imports/s1/preview?offset=0&limit=50");
+
+    await client.preview("s1", 0, 50, { query: "", status: "rejected" }, 53);
+    expect(fetchMock.mock.calls[2][0]).toBe("/imports/s1/preview?offset=0&limit=50&status=rejected&row_number=53");
   });
 
   it("builds download links for both formats", () => {

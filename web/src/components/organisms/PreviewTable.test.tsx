@@ -223,4 +223,75 @@ describe("PreviewTable contextual error preview and resolution", () => {
     expect(screen.queryByRole("button", { name: /Ignorar/ })).toBeNull();
     expect(screen.queryByLabelText(/Corregir/)).toBeNull();
   });
+
+  it("cancels a pending debounced search when filter changes externally", async () => {
+    const onFilter = vi.fn();
+    const { rerender } = renderWithI18n(
+      <PreviewTable
+        page={page()}
+        busy={false}
+        onPage={vi.fn()}
+        filter={{ query: "", status: "all" }}
+        onFilter={onFilter}
+      />,
+      "es",
+    );
+
+    const search = screen.getByRole("searchbox", { name: "Buscar filas por código o descripción" });
+    await userEvent.type(search, "tor");
+    // External filter change (e.g. from an assistant citation) arrives before the 200ms debounce fires.
+    rerender(
+      <PreviewTable
+        page={page()}
+        busy={false}
+        onPage={vi.fn()}
+        filter={{ query: "", status: "rejected" }}
+        onFilter={onFilter}
+      />,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    expect(onFilter).not.toHaveBeenCalled();
+    expect(search).toHaveValue("");
+  });
+
+  it("consumes focusTarget only when pageIdentity matches session and filter", () => {
+    const onFocusRowConsumed = vi.fn();
+    const target = {
+      sessionId: "hist-9",
+      filter: { query: "B2", status: "all" as const },
+      rowNumber: 4,
+    };
+
+    const { rerender } = renderWithI18n(
+      <PreviewTable
+        page={page()}
+        busy={true}
+        onPage={vi.fn()}
+        pageIdentity={{ sessionId: "old-session", filter: { query: "", status: "all" } }}
+        focusTarget={target}
+        onFocusRowConsumed={onFocusRowConsumed}
+      />,
+      "es",
+    );
+
+    // Stale page from old session also contains row 4, but focus must NOT be consumed yet.
+    expect(onFocusRowConsumed).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Fila 3" })).toHaveAttribute("aria-pressed", "true");
+
+    // Once the matching session + filter page arrives, row 4 is selected and focus is consumed.
+    rerender(
+      <PreviewTable
+        page={page()}
+        busy={false}
+        onPage={vi.fn()}
+        pageIdentity={{ sessionId: "hist-9", filter: { query: "B2", status: "all" } }}
+        focusTarget={target}
+        onFocusRowConsumed={onFocusRowConsumed}
+      />,
+    );
+
+    expect(onFocusRowConsumed).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Fila 4" })).toHaveAttribute("aria-pressed", "true");
+  });
 });
