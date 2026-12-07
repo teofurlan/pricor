@@ -13,9 +13,9 @@ from pricor.application.errors import (
     QuestionNotFoundError,
 )
 from pricor.importing.application.questions import decorate, question_for
-from pricor.ports.embedder import Embedder
+from pricor.memory.ports.embedder import Embedder
 from pricor.ports.import_session import ImportSession
-from pricor.ports.memory import Memory, MemorySource, MemoryStore
+from pricor.memory.ports.memory import Memory, MemorySource, MemoryStore
 from pricor.ports.model_errors import ModelError, ModelSchemaError
 from pricor.ports.plan_advisor import ParameterId
 

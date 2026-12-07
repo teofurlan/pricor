@@ -3,7 +3,7 @@ import urllib.error
 
 import pytest
 
-from pricor.adapters.gemini_embedder import (
+from pricor.memory.adapters.gemini_embedder import (
     DEFAULT_BASE_URL,
     DEFAULT_DIMENSIONALITY,
     DEFAULT_MODEL,

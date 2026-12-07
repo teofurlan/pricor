@@ -24,7 +24,7 @@ from pricor.application.errors import (
     NoPreviousImportError,
 )
 from pricor.importing.application.import_first_time import ImportFirstTime
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.domain.contract import ContractRecord
 from pricor.domain.engine import AcceptedRow, ImportResult, RejectedRow, execute_numbered_rows
@@ -66,7 +66,7 @@ from pricor.ports.assistant import (
     RowStatus,
 )
 from pricor.ports.import_session import ImportSession, SessionStatus
-from pricor.ports.memory import Memory
+from pricor.memory.ports.memory import Memory
 from pricor.ports.model_errors import ModelError, ModelUnavailableError
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
 from pricor.ports.price_history import ImportedRecord, ImportSummary, PriceHistory

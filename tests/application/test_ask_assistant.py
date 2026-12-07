@@ -4,12 +4,12 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
+from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.ask_assistant import AskAssistant
 from pricor.application.errors import EmbedderUnavailableError, InvalidInputError
 from pricor.importing.application.import_first_time import ImportFirstTime
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.importing.application.cascade import ClassifierStage

@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from pricor.export.application.export_import import ExportedFile
 from pricor.importing.application.questions import Question, option_groups
 from pricor.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
-from pricor.ports.memory import Memory
+from pricor.memory.ports.memory import Memory
 from pricor.ports.output_format import OUTPUT_FIELDS, SELLING_PRICE_SOURCE, OutputFormat, check_fit
 from pricor.ports.question_model import Option
 

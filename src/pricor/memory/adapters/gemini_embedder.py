@@ -8,7 +8,7 @@ from urllib.parse import quote
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from pricor.ports.embedder import Embedder
+from pricor.memory.ports.embedder import Embedder
 from pricor.ports.model_errors import (
     ModelInvalidJsonError,
     ModelSchemaError,

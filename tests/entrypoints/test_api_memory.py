@@ -3,10 +3,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.entrypoints.api import ApiDependencies, _question, create_app
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.memory import MemoryNotFoundError
+from pricor.memory.ports.memory import MemoryNotFoundError
 from pricor.ports.model_errors import ModelUnavailableError
 from pricor.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
 from pricor.ports.question_model import LocalizedText, Option, Question, Suggestion

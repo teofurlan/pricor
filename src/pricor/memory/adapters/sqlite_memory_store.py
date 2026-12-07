@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlite3 import Connection
 from typing import Protocol
 
-from pricor.ports.memory import Memory, MemoryNotFoundError
+from pricor.memory.ports.memory import Memory, MemoryNotFoundError
 
 
 class _Database(Protocol):

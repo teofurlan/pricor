@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.application.import_first_time import ClassifierStage, ImportFirstTime
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.ports.model_errors import ModelUnavailableError
 from pricor.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
 

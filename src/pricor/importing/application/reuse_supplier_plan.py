@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pricor.importing.application.cascade import Stage, run_cascade
 from pricor.importing.application.import_first_time import ImportFirstTime
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.domain.fingerprint import FingerprintComparison, compare_fingerprint
 from pricor.domain.plan_roles import column_roles
 from pricor.domain.roles import ColumnRole
