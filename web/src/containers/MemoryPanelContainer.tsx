@@ -153,41 +153,52 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
       const apply = await runWrite();
       confirmed = true;
       if (mountedRef.current) {
-        const updated = apply(memoriesRef.current);
-        publish(updated);
-        const missingHighlighted = Boolean(
-          openRef.current &&
-            highlightedIdRef.current &&
-            !updated.some((item) => item.id === highlightedIdRef.current),
-        );
-        if (!loadedOnceRef.current || needsRefreshAfterWriteRef.current || missingHighlighted) {
-          needsRefreshAfterWriteRef.current = false;
-          const reconcileSeq = ++readSeqRef.current;
-          const reconcileEpoch = ++writeEpochRef.current;
-          readInFlightRef.current = true;
-          try {
-            const reconciled = await api.listMemories();
-            if (
-              mountedRef.current &&
-              reconcileSeq === readSeqRef.current &&
-              reconcileEpoch === writeEpochRef.current
-            ) {
-              loadedOnceRef.current = true;
-              publish(reconciled);
-            }
-          } catch {
-            // Keep the already-published write result if reconciliation fails.
-          } finally {
-            if (reconcileSeq === readSeqRef.current) {
-              readInFlightRef.current = false;
-            }
-          }
-        }
+        publish(apply(memoriesRef.current));
       }
     } catch (failure) {
       if (!confirmed && mountedRef.current) setError(describe(failure));
     } finally {
       pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+      const deferredRefresh = needsRefreshAfterWriteRef.current;
+      const missingHighlighted = Boolean(
+        openRef.current &&
+          highlightedIdRef.current &&
+          !memoriesRef.current.some((item) => item.id === highlightedIdRef.current),
+      );
+      const shouldReconcile =
+        mountedRef.current &&
+        pendingWritesRef.current === 0 &&
+        ((deferredRefresh && openRef.current) ||
+          (confirmed && (!loadedOnceRef.current || missingHighlighted)));
+
+      if (deferredRefresh && pendingWritesRef.current === 0) {
+        needsRefreshAfterWriteRef.current = false;
+      }
+
+      if (shouldReconcile) {
+        const reconcileSeq = ++readSeqRef.current;
+        const reconcileEpoch = writeEpochRef.current;
+        readInFlightRef.current = true;
+        try {
+          const reconciled = await api.listMemories();
+          if (
+            mountedRef.current &&
+            reconcileSeq === readSeqRef.current &&
+            reconcileEpoch === writeEpochRef.current &&
+            pendingWritesRef.current === 0
+          ) {
+            loadedOnceRef.current = true;
+            publish(reconciled);
+          }
+        } catch {
+          // Keep the already-published state and any write error if reconciliation fails.
+        } finally {
+          if (reconcileSeq === readSeqRef.current) {
+            readInFlightRef.current = false;
+          }
+        }
+      }
+
       if (mountedRef.current) {
         setBusy(pendingWritesRef.current > 0);
         if (!readInFlightRef.current) setLoading(false);

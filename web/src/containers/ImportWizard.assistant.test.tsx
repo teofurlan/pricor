@@ -617,4 +617,91 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       delete (window as unknown as { __pricorGooglePrompt?: unknown }).__pricorGooglePrompt;
     }
   });
+
+  it("discards a pending historical getImport if Google link allocates a new workspace link", async () => {
+    const TOKEN_A = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const TOKEN_C = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC";
+    let resolveHistory!: (value: ReturnType<typeof session>) => void;
+    let resolveGoogle!: (value: { status: "linked"; link: string; account: { email: string } }) => void;
+    (window as unknown as { __pricorGooglePrompt?: (cb: (cred: string) => void) => void }).__pricorGooglePrompt = (cb) => {
+      cb("cred-link");
+    };
+    const api: ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & WorkspaceApiClient = {
+      ...fakeApi(),
+      config: vi.fn().mockResolvedValue({
+        model_provider: "gemini",
+        demo: false,
+        workspaces: true,
+        google_client_id: "gid-1",
+      }),
+      workspace: vi.fn().mockResolvedValue({ link: `https://pricor.test/app#w=${TOKEN_A}`, account: null }),
+      currentWorkspace: vi.fn().mockResolvedValue({ link: `https://pricor.test/app#w=${TOKEN_A}`, account: null }),
+      claimWorkspace: vi.fn().mockResolvedValue({ link: `https://pricor.test/app#w=${TOKEN_A}`, account: null }),
+      googleSignIn: vi.fn().mockImplementation(
+        () => new Promise((resolve) => { resolveGoogle = resolve; }),
+      ),
+      getImport: vi.fn().mockImplementation(
+        () => new Promise((resolve) => { resolveHistory = resolve; }),
+      ),
+      askAssistant: vi.fn().mockResolvedValue({
+        reply: "Bulonera Sur vende A100.",
+        citations: [
+          {
+            id: "C1",
+            kind: "price_record",
+            label: "Bulonera Sur · 2026-12-05 · Fila 14",
+            detail: "A100 — Tornillo: 125 ARS",
+            supplier_name: "Bulonera Sur",
+            session_id: "hist-old-ws",
+            file_name: null,
+            sheet_name: null,
+            row_number: 14,
+            supplier_code: "A100",
+            plan_version: null,
+            memory_id: null,
+          },
+        ],
+      }),
+    };
+
+    try {
+      render(
+        <I18nProvider>
+          <ServerConfigProvider api={api}>
+            <ImportWizard api={api} />
+          </ServerConfigProvider>
+        </I18nProvider>,
+      );
+
+      const googleBtn = await screen.findByRole("button", { name: "Continuar con Google" });
+      const sidebar = screen.getByRole("navigation", { name: "Principal" });
+      await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
+
+      const drawer = await screen.findByRole("complementary", { name: "Asistente de Pricor" });
+      await userEvent.type(within(drawer).getByLabelText("Consultar al asistente de Pricor"), "¿Cuánto sale A100?");
+      await userEvent.click(within(drawer).getByRole("button", { name: "Consultar" }));
+
+      // Start Google sign-in and historical citation fetch concurrently.
+      await userEvent.click(googleBtn);
+      await userEvent.click(await within(drawer).findByRole("button", { name: /Ir a la fuente: Bulonera Sur/ }));
+      expect(api.getImport).toHaveBeenCalledWith("hist-old-ws");
+
+      // Google finishes with status "linked" on a newly allocated workspace token C.
+      resolveGoogle({
+        status: "linked",
+        link: `https://pricor.test/app#w=${TOKEN_C}`,
+        account: { email: "ana@example.com" },
+      });
+      await screen.findByText(/ana@example\.com/);
+
+      // Historical import from old workspace resolves late -> must be discarded.
+      resolveHistory(
+        session({ id: "hist-old-ws", supplier_name: "Bulonera Sur", status: "approved", approved: true, questions: [] }),
+      );
+      await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+      expect(screen.getByLabelText("Archivo de la lista de precios")).toBeInTheDocument();
+    } finally {
+      delete (window as unknown as { __pricorGooglePrompt?: unknown }).__pricorGooglePrompt;
+    }
+  });
 });

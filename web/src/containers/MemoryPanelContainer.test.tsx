@@ -184,13 +184,43 @@ describe("MemoryPanelContainer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(api.createMemoryNote).toHaveBeenCalledTimes(1);
 
-    // While creation is pending, a missing citation opens Notes.
+    // While creation is pending, a missing citation opens Notes: must defer refresh until creation settles.
     rerender(<MemoryPanelContainer api={api} open highlightedId="m-cited" onClose={vi.fn()} />);
+    expect(api.listMemories).toHaveBeenCalledTimes(1);
 
     // Confirm creation: both the newly created note and the cited note must be visible.
     resolveCreate(createdNote);
     expect(await screen.findByText("Created during citation")).toBeInTheDocument();
     expect(await screen.findByText("Cited from assistant")).toBeInTheDocument();
+    expect(api.listMemories).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs a deferred citation refresh even if the in-flight write fails while keeping the write error", async () => {
+    let rejectCreate!: (reason: unknown) => void;
+    const citedNote: Memory = { ...memory, id: "m-cited", text: "Cited after failed write" };
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockResolvedValueOnce([memory])
+        .mockResolvedValueOnce([memory, citedNote]),
+      createMemoryNote: vi.fn().mockImplementation(
+        () => new Promise<Memory>((_resolve, reject) => { rejectCreate = reject; }),
+      ),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Note"), "Will fail");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-cited" onClose={vi.fn()} />);
+    expect(api.listMemories).toHaveBeenCalledTimes(1);
+
+    rejectCreate(new ApiError(503, "memory_unavailable", "down"));
+    expect(await screen.findByText("Cited after failed write")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Saved notes are temporarily unavailable.");
+    expect(api.listMemories).toHaveBeenCalledTimes(2);
   });
 
   it("reloads notes on ordinary reopen if a cancelled citation refresh superseded an unfinished initial load", async () => {

@@ -109,6 +109,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const workspaceApi = typeof (api as Partial<WorkspaceApiClient>).workspace === "function" ? (api as ApiClient & WorkspaceApiClient) : null;
   const workspaceOn = config?.workspaces === true;
   const [workspaceLink, setWorkspaceLink] = useState<string | null>(null);
+  const workspaceLinkRef = useRef<string | null>(null);
+  workspaceLinkRef.current = workspaceLink;
   const [workspaceAccount, setWorkspaceAccount] = useState<WorkspaceAccount | null>(null);
   const [workspaceSettled, setWorkspaceSettled] = useState(false);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
@@ -849,6 +851,11 @@ export function ImportWizard({ api }: { api: ApiClient }) {
         return;
       }
       updateGoogleConflict(null);
+      const workspaceChanged = Boolean(reply.link && reply.link !== workspaceLinkRef.current);
+      if (workspaceChanged) {
+        citationJumpRef.current += 1;
+        setGlobalAssistantOpen(false);
+      }
       if (reply.link) setWorkspaceLink(reply.link);
       setWorkspaceAccount(reply.account ?? null);
       if (reply.status === "switched") {
@@ -1073,6 +1080,8 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   }, [pendingCitationFilter, view, step, session?.id, previewSetFilter]);
 
   const workspaceIdentityKey = `${workspaceLink ?? "local"}:${workspaceEpoch}`;
+  const workspaceIdentityKeyRef = useRef(workspaceIdentityKey);
+  workspaceIdentityKeyRef.current = workspaceIdentityKey;
 
   const canOpenCitation = useCallback(
     (citation: AssistantCitation): boolean => {
@@ -1181,11 +1190,13 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           setGlobalAssistantOpen(false);
           const targetId = citation.session_id;
           const jumpId = ++citationJumpRef.current;
+          const workspaceAtStart = workspaceIdentityKeyRef.current;
           void run(async () => {
             const loaded = await api.getImport(targetId);
             if (
               !mountedRef.current ||
               jumpId !== citationJumpRef.current ||
+              workspaceAtStart !== workspaceIdentityKeyRef.current ||
               creatingImportRef.current ||
               hasActiveQueueRef.current ||
               (sessionRef.current !== null && !sessionRef.current.approved) ||
