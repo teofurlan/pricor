@@ -9,7 +9,7 @@ import pytest
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.application.errors import InvalidInputError, InvalidOperationError
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.roles import ColumnRole as R

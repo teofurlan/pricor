@@ -25,7 +25,7 @@ from pricor.domain.profile import RowClass, section_categories
 from pricor.ports.exporter import DEFAULT_DELIMITER
 from pricor.ports.import_session import ImportSession, SessionStatus
 from pricor.ports.price_history import ImportSummary, PriceHistory
-from pricor.ports.report_exporter import ReportExporter
+from pricor.price_report.ports.report_exporter import ReportExporter
 
 _ID_CHARS = 8
 

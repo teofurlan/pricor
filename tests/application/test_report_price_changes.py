@@ -8,7 +8,7 @@ from pricor.application.errors import (
     InvalidOperationError,
     NoPreviousImportError,
 )
-from pricor.application.report_price_changes import ReportPriceChanges, parse_threshold
+from pricor.price_report.application.report_price_changes import ReportPriceChanges, parse_threshold
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD
 
 from .test_reuse_supplier_plan import FIRST, SECOND, Harness

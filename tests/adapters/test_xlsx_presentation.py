@@ -5,7 +5,8 @@ from decimal import Decimal
 
 from openpyxl import load_workbook
 
-from pricor.export.adapters.xlsx_exporter import MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
+from pricor.shared.adapters.xlsx_writing import MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH
 from pricor.domain.contract import ContractRecord
 from pricor.ports.exporter import ImportExport, RejectedEntry
 from pricor.ports.price_history import ImportedRecord

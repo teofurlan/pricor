@@ -296,7 +296,7 @@ def test_borderless_pdf_omits_two_column_section_rows_and_carries_category(tmp_p
     assert [item.record["category"] for item in accepted] == ["01 - AUTOMOVIL", "02 - HOGAR"]
 
     # The pre-sign price report recomputes the same rows, categories included.
-    from pricor.application.report_price_changes import _session_result
+    from pricor.price_report.application.report_price_changes import _session_result
 
     stored = use_case.get(session.id)
     stored.result = None  # as loaded from SQLite, where the result cache is not stored

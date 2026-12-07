@@ -35,7 +35,7 @@ from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.ask_assistant import AskAssistant
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.parsing import lookup_key
 from pricor.domain.roles import ColumnRole as R

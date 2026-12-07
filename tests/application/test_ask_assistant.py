@@ -10,7 +10,7 @@ from pricor.application.ask_assistant import AskAssistant
 from pricor.application.errors import EmbedderUnavailableError, InvalidInputError
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader

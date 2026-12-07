@@ -102,9 +102,9 @@ from pricor.adapters.ollama_client import (
 from pricor.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
 from pricor.adapters.ollama_embedder import OllamaEmbedder
 from pricor.export.adapters.csv_exporter import CsvExporter
-from pricor.adapters.report_csv_exporter import ReportCsvExporter
+from pricor.price_report.adapters.report_csv_exporter import ReportCsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
+from pricor.price_report.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
@@ -120,8 +120,8 @@ from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
-from pricor.application.recent_activity import RecentActivity
-from pricor.application.report_price_changes import ReportPriceChanges
+from pricor.price_report.application.recent_activity import RecentActivity
+from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app

@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from openpyxl import Workbook
 
-from pricor.export.adapters.xlsx_exporter import workbook_bytes, write_table
+from pricor.shared.adapters.xlsx_writing import workbook_bytes, write_table
 from pricor.domain.price_report import (
     AmbiguousCode,
     CurrencyChange,

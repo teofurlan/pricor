@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from openpyxl import load_workbook
 
-from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
+from pricor.price_report.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.domain.price_report import compare_price_lists
 
