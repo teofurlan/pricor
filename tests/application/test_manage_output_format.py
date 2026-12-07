@@ -274,6 +274,7 @@ def test_one_cell_row_stays_the_header_when_the_wider_row_is_not_all_labels(mana
     [
         [["Code"], ["Bolt", "steel"]],  # nothing below to tell labels from data
         [["Code"], ["Bolt", "steel"], ["Nut", "brass"]],  # the wider row looks like the rows below it
+        [["Code"], ["Bolt", "steel"], ["Nut", None]],  # a blank cell below is not a different kind
     ],
 )
 def test_partly_blank_header_above_text_data_stays_the_header(manager, tmp_path, rows):

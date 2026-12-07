@@ -330,9 +330,20 @@ def _rules(worksheet: Any, palette: dict[int, str], header_row: int, columns: in
     return [data for _, data in found[:MAX_RULE_SCAN]]
 
 
+def _hidden_columns(worksheet: Any, columns: int) -> set[int]:
+    """1-based columns hidden in the sheet; a `<col>` entry may span several columns."""
+    hidden: set[int] = set()
+    for dimension in worksheet.column_dimensions.values():
+        if dimension.hidden:
+            first = dimension.min or openpyxl.utils.column_index_from_string(dimension.index)
+            hidden.update(range(first, min(dimension.max or first, columns) + 1))
+    return hidden
+
+
 def _title(worksheet: Any, palette: dict[int, str], header_row: int) -> dict[str, Any] | None:
     """The rows above the header as raw data: cell values (text and numbers; formulas and dates
     are not values the export can copy), styles, merged ranges inside those rows and row heights.
+    Hidden rows and columns are left out, so hidden text is neither stored nor exported.
 
     Best effort: anything openpyxl cannot make sense of leaves the template without a title block.
     """
@@ -342,8 +353,12 @@ def _title(worksheet: Any, palette: dict[int, str], header_row: int) -> dict[str
     try:
         cells: list[dict[str, Any]] = []
         width = min(worksheet.max_column, MAX_STYLED_COLUMNS)
+        hidden_rows = {n for n in range(1, rows + 1) if n in worksheet.row_dimensions and worksheet.row_dimensions[n].hidden}
+        hidden_columns = _hidden_columns(worksheet, width)
         for line in worksheet.iter_rows(min_row=1, max_row=rows, max_col=width):
             for cell in line:
+                if cell.row in hidden_rows or cell.column in hidden_columns:
+                    continue  # hidden text stays out of the stored style and the export
                 if cell.value is None and not cell.has_style:
                     continue
                 cells.append({
@@ -359,6 +374,8 @@ def _title(worksheet: Any, palette: dict[int, str], header_row: int) -> dict[str
             {"first_row": merged.min_row, "first_column": merged.min_col, "last_row": merged.max_row, "last_column": merged.max_col}
             for merged in worksheet.merged_cells.ranges
             if merged.max_row <= rows
+            and not hidden_rows.intersection(range(merged.min_row, merged.max_row + 1))
+            and not hidden_columns.intersection(range(merged.min_col, merged.max_col + 1))
         ]
         heights = [
             worksheet.row_dimensions[number].height if number in worksheet.row_dimensions else None

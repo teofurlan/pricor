@@ -227,3 +227,20 @@ def test_title_and_its_merges_survive_the_store_round_trip(tmp_path):
         assert uploaded.template_style.title.merges == (MergedRange(1, 1, 1, 4),)
     finally:
         db.close()
+
+
+def test_hidden_rows_and_columns_above_the_header_are_not_captured(tmp_path):
+    path = titled_template(tmp_path / "t.xlsx", values=False)
+    book = load_workbook(path)
+    sheet = book["Lista"]
+    sheet["A3"] = "internal note"
+    sheet.row_dimensions[3].hidden = True
+    sheet["F2"] = "secret margin"
+    sheet.column_dimensions["F"].hidden = True
+    sheet.merge_cells("B3:C3")
+    book.save(path)
+    title = read(path).title
+    values = {(c.row, c.column): c.value for c in title.cells}
+    assert (3, 1) not in values and (2, 6) not in values
+    assert values[(1, 1)] == "Ferreteria Ejemplo" and title.rows == 3
+    assert title.merges == (MergedRange(1, 1, 1, 4),)
