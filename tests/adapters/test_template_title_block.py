@@ -348,3 +348,11 @@ def test_standard_option_and_csv_ignore_the_title(titled):
     sheet = sheet_of(XlsxExporter().export_formatted(sample(), standard))
     assert rows_of(sheet, 1) == ["Code", "Price", "Hand", "Note"] and not sheet.merged_cells.ranges
     assert CsvExporter().export_formatted(sample(), titled) == CsvExporter().export_formatted(sample(), standard)
+
+
+def test_a_title_cell_without_value_keeps_its_number_format(titled):
+    cells = (TitleCell(1, 1, None, CellStyle(number_format="dd/mm/yyyy", bold=True)), TitleCell(1, 2, "Fecha"))
+    fmt = with_style(titled, title=TitleBlock(1, cells, (), (None,)))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    assert sheet["A1"].value is None and sheet["A1"].number_format == "dd/mm/yyyy" and sheet["A1"].font.b
+    assert sheet["B1"].number_format == "General"

@@ -183,7 +183,7 @@ def _write_title(sheet: Worksheet, title: TitleBlock | None) -> int:
                 cell.data_type = "s"  # assigning "=..." would otherwise make it a formula
         look = _look(item.style)
         if look is not None:
-            _apply(cell, look, number_format=item.value is not None and not isinstance(item.value, str))
+            _apply(cell, look, number_format=not isinstance(item.value, str))  # a formula's cell keeps its format
     for number, height in enumerate(title.heights, start=1):
         if height:
             sheet.row_dimensions[number].height = height
