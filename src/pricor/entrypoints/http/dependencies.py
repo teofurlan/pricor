@@ -11,7 +11,9 @@ from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
+from pricor.ports.assistant import AssistantModel
 from pricor.ports.plan_repository import PlanRepository
+from pricor.ports.price_history import PriceHistory
 from pricor.ports.question_helper import QuestionHelper
 from pricor.ports.spreadsheet import SpreadsheetReader
 
@@ -28,6 +30,8 @@ class ApiDependencies:
     memory_top_k: int = 3  # retrieval count used by the later Gemma integration
     reader: SpreadsheetReader | None = None
     question_helper: QuestionHelper | None = None  # read-only model explanations; optional
+    assistant: AssistantModel | None = None  # read-only in-app assistant model; optional
+    history: PriceHistory | None = None  # price history; falls back to reports._history
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
     model_provider: str = "ollama"
     demo: bool = False

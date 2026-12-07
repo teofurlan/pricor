@@ -22,6 +22,17 @@ const DEFAULT_FILTER: PreviewFilter = { query: "", status: "all" };
 const STATUS_OPTIONS: readonly PreviewStatusFilter[] = ["all", "accepted", "rejected"];
 const SEARCH_DEBOUNCE_MS = 200;
 
+export interface PreviewPageIdentity {
+  sessionId: string;
+  filter: PreviewFilter;
+}
+
+export interface PreviewFocusTarget {
+  sessionId: string;
+  filter: PreviewFilter;
+  rowNumber: number;
+}
+
 interface Props {
   page: PreviewPage;
   busy: boolean;
@@ -31,6 +42,9 @@ interface Props {
   onFilter?(next: PreviewFilter): void;
   readOnly?: boolean;
   revision?: string;
+  pageIdentity?: PreviewPageIdentity | null;
+  focusTarget?: PreviewFocusTarget | null;
+  onFocusRowConsumed?: () => void;
   onLoadRowContext?: (rowNumber: number) => Promise<RowContext>;
   onResolveRows?: (input: ResolveRowsInput) => Promise<ResolveRowsResult>;
 }
@@ -53,6 +67,9 @@ export function PreviewTable({
   onFilter,
   readOnly = false,
   revision = "",
+  pageIdentity = null,
+  focusTarget = null,
+  onFocusRowConsumed,
   onLoadRowContext,
   onResolveRows,
 }: Props) {
@@ -89,8 +106,27 @@ export function PreviewTable({
   );
 
   useEffect(() => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     setDraftQuery(filter.query);
-  }, [filter.query]);
+  }, [filter.query, filter.status]);
+
+  useEffect(() => {
+    if (!focusTarget || !pageIdentity) return;
+    if (
+      pageIdentity.sessionId !== focusTarget.sessionId ||
+      pageIdentity.filter.status !== focusTarget.filter.status ||
+      pageIdentity.filter.query.trim() !== focusTarget.filter.query.trim()
+    ) {
+      return;
+    }
+    if (!page.items.some((item) => item.row_number === focusTarget.rowNumber)) return;
+    setBrowsed(true);
+    setSelection({ offset: page.offset, row: focusTarget.rowNumber });
+    onFocusRowConsumed?.();
+  }, [focusTarget, pageIdentity, page.items, page.offset, onFocusRowConsumed]);
 
   useEffect(() => () => {
     if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);

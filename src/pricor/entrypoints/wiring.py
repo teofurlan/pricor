@@ -71,6 +71,7 @@ from pricor.adapters.gemini_embedder import (
     GeminiEmbedder,
 )
 from pricor.adapters.gemma_advisor import GemmaPlanAdvisor
+from pricor.adapters.gemma_assistant import GemmaAssistant
 from pricor.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.adapters.gemma_question_helper import GemmaQuestionHelper
@@ -420,6 +421,8 @@ def database_dependencies(
         memory=memory,
         memory_top_k=shared.memory_top_k,
         question_helper=GemmaQuestionHelper(client),
+        assistant=GemmaAssistant(client),
+        history=database.history,
         output_format=ManageOutputFormat(
             FileSpreadsheetReader(), database.output_format, HeuristicOutputFormat(),
             GemmaOutputFormat(client), pdf_reader=PdfTableReader(),

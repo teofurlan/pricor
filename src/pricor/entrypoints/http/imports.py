@@ -129,8 +129,13 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
         limit: int = 50,
         q: str = "",
         status: str = "all",
+        row_number: int | None = None,
     ) -> dict[str, Any]:
-        return preview_body(use_case.preview(session_id, offset, limit, query=q, status=status))
+        return preview_body(
+            use_case.preview(
+                session_id, offset, limit, query=q, status=status, row_number=row_number
+            )
+        )
 
     @router.get("/imports/{session_id}/rows/{row_number}/context")
     def row_context(session_id: str, row_number: int, radius: int = 2) -> dict[str, Any]:

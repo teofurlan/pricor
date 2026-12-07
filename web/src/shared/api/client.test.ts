@@ -107,6 +107,9 @@ describe("api client", () => {
 
     await client.preview("s1", 0, 50, { query: "   ", status: "all" });
     expect(fetchMock.mock.calls[1][0]).toBe("/imports/s1/preview?offset=0&limit=50");
+
+    await client.preview("s1", 0, 50, { query: "", status: "rejected" }, 53);
+    expect(fetchMock.mock.calls[2][0]).toBe("/imports/s1/preview?offset=0&limit=50&status=rejected&row_number=53");
   });
 
   it("builds download links for both formats", () => {
@@ -230,5 +233,33 @@ describe("api client", () => {
       ["/workspace/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "tok-reset", password: "new-secret-123" }) }],
       ["/workspace/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "cred-1", resolution: "auto", password: "secret-123" }) }],
     ]);
+  });
+
+  it("posts screen context and history to POST /assistant/ask", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ reply: "Ok", citations: [] }));
+    const api = createApiClient(fetchMock);
+
+    const reply = await api.askAssistant({
+      message: "¿Qué paso sigue?",
+      screen: "questions",
+      language: "es",
+      session_id: "s1",
+      supplier_name: "Acme",
+      history: [{ role: "user", text: "Hola" }],
+    });
+
+    expect(reply).toEqual({ reply: "Ok", citations: [] });
+    expect(fetchMock).toHaveBeenCalledWith("/assistant/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "¿Qué paso sigue?",
+        screen: "questions",
+        language: "es",
+        session_id: "s1",
+        supplier_name: "Acme",
+        history: [{ role: "user", text: "Hola" }],
+      }),
+    });
   });
 });

@@ -5,6 +5,12 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints
 
 from pricor.domain.roles import ColumnRole
+from pricor.ports.assistant import (
+    MAX_HISTORY_TURNS as ASSISTANT_MAX_HISTORY_TURNS,
+    MAX_MESSAGE_LENGTH as ASSISTANT_MAX_MESSAGE_LENGTH,
+    MAX_REPLY_LENGTH as ASSISTANT_MAX_REPLY_LENGTH,
+    AssistantScreen,
+)
 from pricor.ports.question_helper import MAX_HISTORY_TURNS, MAX_MESSAGE_LENGTH, MAX_REPLY_LENGTH
 
 
@@ -79,6 +85,40 @@ class AskQuestionBody(BaseModel):
         StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH),
     ]
     history: list[QuestionTurnBody] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+
+
+class AssistantTurnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "model"]
+    text: Annotated[str, StringConstraints(strict=True, max_length=ASSISTANT_MAX_REPLY_LENGTH)]
+
+
+class AskAssistantBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: Annotated[
+        str,
+        StringConstraints(
+            strict=True,
+            strip_whitespace=True,
+            min_length=1,
+            max_length=ASSISTANT_MAX_MESSAGE_LENGTH,
+        ),
+    ]
+    screen: AssistantScreen = "other"
+    language: Literal["en", "es"] = "es"
+    session_id: (
+        Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
+    supplier_name: (
+        Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
+    history: list[AssistantTurnBody] = Field(
+        default_factory=list, max_length=ASSISTANT_MAX_HISTORY_TURNS
+    )
 
 
 class RateBody(BaseModel):

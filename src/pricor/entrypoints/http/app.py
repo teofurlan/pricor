@@ -52,6 +52,10 @@ Endpoints:
     POST /imports/{id}/questions/{question_id}/ask
                                   {"message": "...", "history": [{"role": "user|model", "text": "..."}]}
                                   -> {"reply": "...", "suggested_option": "yes" | null}
+    POST /assistant/ask           {"message": "...", "screen": "...", "language": "es"|"en",
+                                   "session_id": "<id>"|null, "supplier_name": "..."|null,
+                                   "history": [{"role": "user|model", "text": "..."}]}
+                                  -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model)
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
@@ -129,7 +133,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from pricor.application.ask_about_question import AskAboutQuestion
-from pricor.entrypoints.http import export, imports, memory, output_format, price_report, system
+from pricor.application.ask_assistant import AskAssistant
+from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, system
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _install_error_handlers
@@ -151,13 +156,26 @@ def create_app(
     use_case = dependencies.use_case
     reader = dependencies.reader or getattr(use_case, "_reader", None)
     plans = dependencies.plans or getattr(use_case, "_plans", None)
+    history = dependencies.history or (
+        getattr(dependencies.reports, "_history", None) if dependencies.reports is not None else None
+    )
     question_help = AskAboutQuestion(use_case.get, dependencies.question_helper)
+    assistant_use_case = AskAssistant(
+        dependencies.assistant,
+        use_case.get,
+        history=history,
+        plans=plans,
+        reports=dependencies.reports,
+        memory=dependencies.memory,
+        memory_top_k=max(4, dependencies.memory_top_k),
+    )
     _install_error_handlers(app)
     # The order of these calls is the order routes are registered in; keep it.
     app.include_router(output_format.build_router(dependencies))
     app.include_router(imports.build_sheets_router(dependencies, reader))
     app.include_router(memory.build_router(dependencies, plans))
     app.include_router(imports.build_router(dependencies, question_help))
+    app.include_router(assistant.build_router(assistant_use_case))
     app.include_router(export.build_router(dependencies.exports))
     app.include_router(price_report.build_router(dependencies))
     app.include_router(system.build_router(dependencies, warm_up))

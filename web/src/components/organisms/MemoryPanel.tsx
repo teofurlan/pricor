@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Memory } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { Badge } from "../../shared/ui/atoms/Badge";
@@ -10,18 +10,27 @@ interface Props {
   loading: boolean;
   busy: boolean;
   error?: string | null;
+  highlightedId?: string | null;
   onAdd(text: string, supplierName?: string): void;
   onEdit(id: string, text: string): void;
   onDelete(id: string): void;
 }
 
-export function MemoryPanel({ memories, loading, busy, error = null, onAdd, onEdit, onDelete }: Props) {
+export function MemoryPanel({ memories, loading, busy, error = null, highlightedId = null, onAdd, onEdit, onDelete }: Props) {
   const { t, language } = useI18n();
   const [text, setText] = useState("");
   const [supplier, setSupplier] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!highlightedId || loading) return;
+    const cards = listRef.current?.querySelectorAll<HTMLElement>("[data-memory-id]");
+    const match = cards ? Array.from(cards).find((el) => el.dataset.memoryId === highlightedId) : undefined;
+    match?.scrollIntoView?.({ block: "nearest" });
+  }, [highlightedId, loading, memories.length]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -57,9 +66,14 @@ export function MemoryPanel({ memories, loading, busy, error = null, onAdd, onEd
       ) : memories.length === 0 ? (
         <p className="memory-panel__empty">{t("memory.empty")}</p>
       ) : (
-        <div className="memory-list">
+        <div className="memory-list" ref={listRef}>
           {memories.map((memory) => (
-            <article key={memory.id} className="memory-card" aria-label={memory.text}>
+            <article
+              key={memory.id}
+              data-memory-id={memory.id}
+              className={`memory-card${highlightedId === memory.id ? " memory-card--highlighted" : ""}`}
+              aria-label={memory.text}
+            >
               <div className="memory-card__meta">
                 <Badge tone={memory.source === "user_note" ? "user" : "gemma"}>
                   {t(memory.source === "user_note" ? "memory.source.note" : "memory.source.suggestion")}
