@@ -588,18 +588,22 @@ export function ImportWizard({ api }: { api: ApiClient }) {
           setQueue(list);
           setQueueIndex(index);
           resetAnswerQueue();
+          // Starting over bumps the generation: an answer that arrives after that belongs to a discarded queue.
+          const generation = generationRef.current;
           setStarting(true);
           try {
-            open(await api.createImport({
+            const created = await api.createImport({
               file: list[index].file,
               supplierName: list[index].supplierName,
               sheet: list[index].sheet,
               language: list[index].language ?? language,
               ...(list[index].forceFirstImport && { forceFirstImport: true }),
               ...(list[index].continueAnyway && { continueAnyway: true }),
-            }));
+            });
+            if (generation === generationRef.current) open(created);
             return;
           } catch (failure) {
+            if (generation !== generationRef.current) return;
             const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
             const rejection = (failure as ApiError | null)?.code === "not_a_price_list" ? ((failure as ApiError).details ?? {}) : null;
             list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason, rejection } : item));

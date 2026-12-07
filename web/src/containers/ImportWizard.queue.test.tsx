@@ -225,6 +225,32 @@ describe("ImportWizard with several files", () => {
     expect(await screen.findAllByRole("button", { name: "It is a price list, continue anyway" })).toHaveLength(2);
   });
 
+  it("drops a resend that answers after the user started over", async () => {
+    let answerResend: (value: ReturnType<typeof ready>) => void = () => undefined;
+    const createImport = vi.fn()
+      .mockRejectedValueOnce(notPriceList())
+      .mockResolvedValueOnce(ready("s2", "acme"))
+      .mockReturnValueOnce(new Promise((resolve) => { answerResend = resolve; }));
+    const approve = vi.fn().mockResolvedValueOnce(approvedOf("s2", "acme"));
+    renderWithI18n(<ImportWizard api={fakeApi({ createImport, approve })} />);
+    await pick();
+    await userEvent.click(screen.getByRole("button", { name: "Start import" }));
+    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await reviewAndApprove();
+    await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
+    await userEvent.click(within(screen.getByRole("list", { name: "Files" })).getByRole("button", { name: "It is a price list, continue anyway" }));
+    await waitFor(() => expect(createImport).toHaveBeenCalledTimes(3));
+
+    // While the resend is pending, the user goes back to the first step and starts over.
+    await userEvent.click(within(screen.getByRole("navigation", { name: /^Step / })).getByRole("button", { name: "Choose file" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, start over" }));
+    answerResend(ready("s1", "Ferreteria"));
+
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Files" })).toBeNull());
+    expect(screen.queryByRole("heading", { name: "Everything is ready to sign" })).toBeNull();
+    expect(screen.getByLabelText("Price list file")).toBeInTheDocument();
+  });
+
   it("skips the file under review and shows the summary when nothing is left", async () => {
     const createImport = vi.fn().mockResolvedValueOnce(ready("s1", "Ferreteria")).mockResolvedValueOnce(ready("s2", "acme"));
     renderWithI18n(<ImportWizard api={fakeApi({ createImport })} />);
