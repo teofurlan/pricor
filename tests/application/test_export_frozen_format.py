@@ -6,13 +6,13 @@ import json
 
 import pytest
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.importing.adapters.session_codec import decode, encode
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.export_import import ExportImport
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.export_import import ExportImport
+from pricor.export.application.manage_output_format import ManageOutputFormat
 
 from ..persistence.sessions import Flow
 

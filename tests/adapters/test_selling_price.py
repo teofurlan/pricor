@@ -7,11 +7,11 @@ from decimal import Decimal
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.gemma_output_format import GemmaOutputFormat
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.adapters.ollama_client import ChatReply
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.ports.output_format import (
     OUTPUT_FIELDS,
@@ -118,7 +118,7 @@ def test_a_selling_price_column_without_markup_is_empty():
 
 
 def test_a_row_without_cost_has_an_empty_selling_price(monkeypatch):
-    from pricor.adapters import export_common
+    from pricor.export.adapters import export_common
 
     monkeypatch.setattr(export_common, "_as_decimal", lambda value: None)
     output = fmt([("PVP", SELLING_PRICE_SOURCE, "price")], pricing("30"))

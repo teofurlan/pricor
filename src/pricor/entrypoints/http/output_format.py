@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import Response
 
 from pricor.application.errors import InvalidInputError, InvalidOperationError
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import output_format_body
 from pricor.entrypoints.http.schemas import (

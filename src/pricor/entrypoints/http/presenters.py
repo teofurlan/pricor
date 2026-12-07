@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi.responses import Response
 
-from pricor.application.export_import import ExportedFile
+from pricor.export.application.export_import import ExportedFile
 from pricor.importing.application.questions import Question, option_groups
 from pricor.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
 from pricor.ports.memory import Memory

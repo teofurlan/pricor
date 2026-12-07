@@ -4,7 +4,7 @@ import pytest
 from openpyxl.styles.colors import Color
 from openpyxl import Workbook
 
-from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader, _resolve, _theme_palette, _tinted
+from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader, _resolve, _theme_palette, _tinted
 from pricor.ports.template_style import (
     BorderSide,
     cell_style_from_data,

@@ -175,8 +175,8 @@ def test_borderless_digital_pdf_imports_without_vision_or_notice(tmp_path):
 
 def test_borderless_domitec_import_preserves_optional_unit_price_and_reuses_it(tmp_path):
     from decimal import Decimal
-    from pricor.adapters.csv_exporter import CsvExporter
-    from pricor.adapters.xlsx_exporter import XlsxExporter
+    from pricor.export.adapters.csv_exporter import CsvExporter
+    from pricor.export.adapters.xlsx_exporter import XlsxExporter
     from pricor.ports.exporter import ImportExport
     from pricor.ports.price_history import ImportedRecord
 

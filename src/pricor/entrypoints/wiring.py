@@ -73,7 +73,7 @@ from pricor.adapters.gemini_embedder import (
 from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
 from pricor.adapters.gemma_assistant import GemmaAssistant
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
-from pricor.adapters.gemma_output_format import GemmaOutputFormat
+from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.adapters.google_auth import GoogleOidcVerifier
 from pricor.adapters.password_reset_mailer import (
@@ -83,8 +83,8 @@ from pricor.adapters.password_reset_mailer import (
     SmtpTlsMode,
 )
 from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
-from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
 from pricor.importing.adapters.pdf_price_list_reader import PdfPriceListReader
 from pricor.importing.adapters.pdf_table_reader import PdfTableReader
 from pricor.importing.adapters.laya_classifier import (
@@ -101,9 +101,9 @@ from pricor.adapters.ollama_client import (
 )
 from pricor.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
 from pricor.adapters.ollama_embedder import OllamaEmbedder
-from pricor.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.adapters.report_csv_exporter import ReportCsvExporter
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
@@ -116,10 +116,10 @@ from pricor.importing.application.cascade import (
     Member,
     Stage,
 )
-from pricor.application.export_import import ExportImport
+from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan

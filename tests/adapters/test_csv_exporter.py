@@ -2,7 +2,7 @@ import csv
 import io
 from decimal import Decimal
 
-from pricor.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.domain.contract import TargetField
 from pricor.ports.exporter import CONTRACT_COLUMNS, PRODUCT_COLUMNS, RejectedEntry
 from pricor.ports.price_history import ImportedRecord

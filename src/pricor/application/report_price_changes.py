@@ -17,7 +17,7 @@ from pricor.application.errors import (
     InvalidOperationError,
     NoPreviousImportError,
 )
-from pricor.application.export_import import ExportedFile, slug, with_delimiter
+from pricor.export.application.export_import import ExportedFile, slug, with_delimiter
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists

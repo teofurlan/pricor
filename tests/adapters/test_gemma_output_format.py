@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.gemma_output_format import GemmaOutputFormat
+from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.adapters.ollama_client import ChatReply
 from pricor.ports.model_errors import ModelSchemaError, ModelUnavailableError

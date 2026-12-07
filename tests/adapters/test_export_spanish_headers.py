@@ -4,9 +4,9 @@ from decimal import Decimal
 
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.adapters.report_csv_exporter import REPORT_COLUMNS, ReportCsvExporter
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.domain.price_report import compare_price_lists
 from pricor.ports.exporter import ImportExport, RejectedEntry

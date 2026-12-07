@@ -4,10 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pricor.application.export_import import ExportImport
+from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.application.manage_memory import ManageMemory
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.application.recent_activity import RecentActivity
 from pricor.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES

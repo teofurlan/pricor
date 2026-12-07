@@ -11,13 +11,13 @@ import openpyxl.writer.excel as excel_writer
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.xlsx_exporter import XlsxExporter
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.export_import import ExportImport
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.export_import import ExportImport
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.domain.contract import ContractRecord
 from pricor.ports.output_format import OUTPUT_FIELDS
 from pricor.ports.price_history import ImportedRecord

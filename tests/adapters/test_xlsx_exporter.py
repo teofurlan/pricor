@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from openpyxl import load_workbook
 
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.ports.exporter import PRODUCT_COLUMNS, RejectedEntry
 from pricor.ports.price_history import ImportedRecord
