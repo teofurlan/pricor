@@ -99,6 +99,19 @@ describe("findViolations", () => {
     expect(findViolations(files)).toEqual([]);
   });
 
+  it("keeps script code that contains HTML comment markers in strings", () => {
+    const script = 'const open = "<!--";\nimport { t } from "../landing/text";\nconst close = "-->";';
+    const files = [file("features/files/Panel.astro", `---\n---\n<script>\n${script}\n</script>`)];
+    expect(findViolations(files)).toEqual([
+      "features/files/Panel.astro imports features/landing/text: import features/landing only through its index.ts",
+    ]);
+  });
+
+  it("ignores a script that is inside an HTML comment", () => {
+    const files = [file("features/files/Panel.astro", '---\n---\n<!-- <script>import { t } from "../landing/text";</script> -->')];
+    expect(findViolations(files)).toEqual([]);
+  });
+
   it("rejects Vite glob imports, whose targets the check cannot resolve", () => {
     const files = [
       file("app/App.tsx", 'const parts = import.meta.glob("../**/FilesLimits.tsx");'),

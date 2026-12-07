@@ -75,12 +75,19 @@ function astroChunks(source: string): { text: string; kind: ts.ScriptKind }[] {
   const chunks: { text: string; kind: ts.ScriptKind }[] = [];
   const frontmatter = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(source);
   if (frontmatter) chunks.push({ text: frontmatter[1], kind: ts.ScriptKind.TS });
-  // HTML comments are not code, even when they hold `{...}` or a `<script>`.
-  const template = (frontmatter ? source.slice(frontmatter[0].length) : source).replace(/<!--[\s\S]*?-->/g, "");
-  chunks.push({ text: template, kind: ts.ScriptKind.TSX });
-  for (const script of template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
-    chunks.push({ text: script[1], kind: ts.ScriptKind.TS });
+  const template = frontmatter ? source.slice(frontmatter[0].length) : source;
+  // Walk the template in order: whichever opens first wins, so an HTML comment hides what it
+  // wraps, and a script keeps its own text even when its strings contain `<!--` or `-->`.
+  const markup: string[] = [];
+  const token = /<!--[\s\S]*?(?:-->|$)|<script\b[^>]*>([\s\S]*?)(?:<\/script>|$)/g;
+  let last = 0;
+  for (const match of template.matchAll(token)) {
+    markup.push(template.slice(last, match.index));
+    if (match[1] !== undefined) chunks.push({ text: match[1], kind: ts.ScriptKind.TS });
+    last = match.index + match[0].length;
   }
+  markup.push(template.slice(last));
+  chunks.push({ text: markup.join(""), kind: ts.ScriptKind.TSX });
   return chunks;
 }
 
