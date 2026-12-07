@@ -2,6 +2,7 @@
 
 import csv
 import io
+from dataclasses import replace
 
 import pytest
 from openpyxl import load_workbook
@@ -16,6 +17,7 @@ from pricor.application.errors import InvalidInputError, InvalidOperationError
 from pricor.application.export_import import ExportImport
 from pricor.application.manage_output_format import ManageOutputFormat
 from pricor.ports.import_session_repository import SessionNotFoundError
+from pricor.ports.template_style import FILE_STYLE_TEMPLATE, ColumnStyle, TemplateStyle, TitleBlock, TitleCell
 
 from ..persistence.sessions import ROWS, Flow
 
@@ -158,3 +160,29 @@ def test_unknown_format_or_kind_is_invalid(world):
         exports.combined([a.id], "pdf", "products")
     with pytest.raises(InvalidInputError):
         exports.combined([a.id], "csv", "other")
+
+
+def test_combined_xlsx_keeps_a_template_title_only_when_every_import_shares_it(world):
+    approved, manager, exports, _ = world
+    manager.define([("SKU", "field:supplier_code", None)])
+
+    def titled(text):
+        title = None if text is None else TitleBlock(1, (TitleCell(1, 1, text),))
+        stored = manager.store.get()
+        manager.store.save(replace(stored, file_style=FILE_STYLE_TEMPLATE, template_style=TemplateStyle((ColumnStyle(0, width=12),), title=title)))
+
+    titled("Ferreteria Norte")
+    a, c = approved("Alfa"), approved("Gamma")
+    titled("Ferreteria Sur")
+    b = approved("Beta")
+    titled(None)
+    plain = approved("Delta")
+
+    def first_row(ids):
+        sheet = load_workbook(io.BytesIO(exports.combined(ids, "xlsx", "products").content))["Products"]
+        return [cell.value for cell in sheet[1]]
+
+    assert first_row([a.id, c.id])[0] == "Ferreteria Norte"
+    assert first_row([a.id, b.id]) == ["supplier", "SKU"]
+    assert first_row([b.id, a.id]) == ["supplier", "SKU"]
+    assert first_row([plain.id, a.id]) == ["supplier", "SKU"]

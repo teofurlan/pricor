@@ -8,7 +8,7 @@ match what the user approved.
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TypeVar, cast
 
 from pricor.application.errors import InvalidInputError, InvalidOperationError
@@ -34,6 +34,23 @@ def _signature(layout: OutputFormat | None) -> tuple[tuple[str, str | None, str 
     if layout is None:
         return None
     return tuple((column.name, column.source, column.kind) for column in layout.columns)
+
+
+def _shared_title(layouts: Sequence[OutputFormat | None]) -> OutputFormat | None:
+    """The first layout, keeping its template title only when every layout has that same title.
+
+    Each import froze the layout in force at its approval, so a template uploaded again in between
+    can bring another title (another date, another store line). One title above rows from several
+    imports must hold for all of them, and must not depend on the order the imports are given in.
+    """
+    first = layouts[0]
+    style = first.template_style if first is not None else None
+    if style is None or style.title is None:
+        return first
+    titles = (layout.template_style.title if layout and layout.template_style else None for layout in layouts)
+    if all(title == style.title for title in titles):
+        return first
+    return replace(first, template_style=replace(style, title=None))
 
 
 @dataclass(frozen=True)
@@ -115,7 +132,7 @@ class ExportImport:
                     "these files were approved with different output formats; "
                     "export them separately or approve them again with the same format"
                 )
-            content = exporter.export_combined(views, layouts[0])
+            content = exporter.export_combined(views, _shared_title(layouts))
         name = f"pricor-combined-{len(sessions)}-files-{kind}{resolved[0][0].extension}"
         return ExportedFile(name, resolved[0][0].media_type, content)
 

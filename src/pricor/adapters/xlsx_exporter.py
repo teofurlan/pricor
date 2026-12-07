@@ -26,6 +26,7 @@ from openpyxl.styles.numbers import NumberFormat
 from openpyxl.styles.table import TableStyle as WorkbookTableStyle
 from openpyxl.styles.table import TableStyleElement, TableStyleList
 from openpyxl.utils import get_column_letter
+from openpyxl.cell.cell import MergedCell
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -50,6 +51,7 @@ from pricor.ports.template_style import (
     RulePoint,
     TableStyle,
     TemplateStyle,
+    TitleBlock,
 )
 
 PRODUCTS_SHEET = "Products"
@@ -155,6 +157,50 @@ def _apply_theme(book: Workbook, output_format: OutputFormat | None) -> None:
         book.loaded_theme = base64.b64decode(style.theme)
 
 
+def _title_block(output_format: OutputFormat | None) -> TitleBlock | None:
+    style = _template_style(output_format)
+    return None if style is None else style.title
+
+
+def _write_title(sheet: Worksheet, title: TitleBlock | None) -> int:
+    """The template's title block from row 1, verbatim; returns the rows it takes (0 without one).
+
+    Ranges are merged first: merging replaces the covered cells, so styling them before would be
+    lost. Text is always a text cell and numbers keep the template's number format.
+    """
+    if title is None:
+        return 0
+    for merged in title.merges:
+        sheet.merge_cells(
+            start_row=merged.first_row, start_column=merged.first_column,
+            end_row=merged.last_row, end_column=merged.last_column,
+        )
+    for item in title.cells:
+        cell = sheet.cell(row=item.row, column=item.column)
+        if item.value is not None and not isinstance(cell, MergedCell):
+            cell.value = item.value
+            if isinstance(item.value, str):
+                cell.data_type = "s"  # assigning "=..." would otherwise make it a formula
+        look = _look(item.style)
+        if look is not None:
+            _apply(cell, look, number_format=not isinstance(item.value, str))  # a formula's cell keeps its format
+    for number, height in enumerate(title.heights, start=1):
+        if height:
+            sheet.row_dimensions[number].height = height
+    return title.rows
+
+
+def _header_row(sheet: Worksheet) -> int:
+    """The sheet's header row, read back from the panes `_header` freezes just below it."""
+    frozen = sheet.freeze_panes
+    return int(frozen[1:]) - 1 if frozen else 1
+
+
+def _table_width(sheet: Worksheet, header_row: int) -> int:
+    """Columns used from the header down: title cells further right do not widen the table."""
+    return max((column for row, column in sheet._cells if row >= header_row), default=0)
+
+
 def _table_name(book: Workbook, sheet: Worksheet) -> str:
     base = re.sub(r"\W", "_", sheet.title) or "Table"
     if not (base[0].isalpha() or base[0] == "_"):
@@ -216,10 +262,10 @@ def _add_table(book: Workbook, sheet: Worksheet, style: TableStyle) -> None:
 
     A table without data rows spans the header and one empty row, as Excel represents it.
     """
-    headers = [cell.value for cell in sheet[1]]
+    header_row = _header_row(sheet)
     table = Table(
         displayName=_table_name(book, sheet),
-        ref=f"A1:{get_column_letter(len(headers))}{max(sheet.max_row, 2)}",
+        ref=f"A{header_row}:{get_column_letter(_table_width(sheet, header_row))}{max(sheet.max_row, header_row + 1)}",
     )
     table.tableStyleInfo = TableStyleInfo(
         name=style.name, showRowStripes=style.row_stripes, showColumnStripes=style.column_stripes,
@@ -276,7 +322,7 @@ def _rule(rule: ConditionalRule) -> Rule:
     )
 
 
-def _column_ranges(columns: Sequence[int], last_row: int) -> str:
+def _column_ranges(columns: Sequence[int], first_row: int, last_row: int) -> str:
     """`A2:C9 E2:E9`: the data rows of the given sheet columns, adjacent columns merged."""
     groups: list[list[int]] = []
     for column in sorted(set(columns)):
@@ -285,7 +331,7 @@ def _column_ranges(columns: Sequence[int], last_row: int) -> str:
         else:
             groups.append([column])
     return " ".join(
-        f"{get_column_letter(group[0])}2:{get_column_letter(group[-1])}{last_row}" for group in groups
+        f"{get_column_letter(group[0])}{first_row}:{get_column_letter(group[-1])}{last_row}" for group in groups
     )
 
 
@@ -296,7 +342,8 @@ def _apply_rules(sheet: Worksheet, output_format: OutputFormat | None, offset: i
     left with none is skipped. A sheet without data rows gets none.
     """
     style = _template_style(output_format)
-    if style is None or not style.rules or output_format is None or sheet.max_row < 2:
+    first_row = _header_row(sheet) + 1
+    if style is None or not style.rules or output_format is None or sheet.max_row < first_row:
         return
     sheet_columns: dict[int, list[int]] = {}
     for position, column in enumerate(output_format.columns):
@@ -305,7 +352,7 @@ def _apply_rules(sheet: Worksheet, output_format: OutputFormat | None, offset: i
     for rule in style.rules:
         linked = [column for index in rule.columns for column in sheet_columns.get(index, ())]
         if linked:
-            sheet.conditional_formatting.add(_column_ranges(linked, sheet.max_row), _rule(rule))
+            sheet.conditional_formatting.add(_column_ranges(linked, first_row, sheet.max_row), _rule(rule))
 
 
 def _apply(cell, look: _Look, *, number_format: bool = False) -> None:
@@ -351,11 +398,11 @@ def _set_number(sheet: Worksheet, row: int, column: int, value: Decimal | int) -
 
 def _header(
     sheet: Worksheet, names: list[str], looks: Mapping[int, _ColumnLook] | None = None,
-    header_height: float | None = None, plain: bool = False,
+    header_height: float | None = None, plain: bool = False, row: int = 1,
 ) -> None:
     for column, name in enumerate(names, start=1):
-        _set_text(sheet, 1, column, name)
-        cell = sheet.cell(row=1, column=column)
+        _set_text(sheet, row, column, name)
+        cell = sheet.cell(row=row, column=column)
         look = looks.get(column) if looks else None
         if look is not None and look.header is not None:
             _apply(cell, look.header)
@@ -367,8 +414,8 @@ def _header(
         cell.border = _HEADER_BORDER
         cell.alignment = _HEADER_ALIGNMENT
     if header_height:
-        sheet.row_dimensions[1].height = header_height
-    sheet.freeze_panes = "A2"
+        sheet.row_dimensions[row].height = header_height
+    sheet.freeze_panes = f"A{row + 1}"
 
 
 def _display_length(cell) -> int:
@@ -383,17 +430,19 @@ def _display_length(cell) -> int:
 
 
 def _fit_sheet(sheet: Worksheet, fixed: Mapping[int, float] | None = None) -> None:
-    """Column widths from the content (one pass; `fixed` 1-based columns keep their width),
-    an autofilter on the header and the data."""
-    if sheet.max_column < 1:
+    """Column widths from the header and data (one pass; `fixed` 1-based columns keep their width),
+    an autofilter on the header and the data. A title block above the header is left out."""
+    header_row = _header_row(sheet)
+    columns = _table_width(sheet, header_row)
+    if columns < 1:
         return
-    widths = [0] * sheet.max_column
-    for row in sheet.iter_rows(min_row=2):
+    widths = [0] * columns
+    for row in sheet.iter_rows(min_row=header_row + 1, max_col=columns):
         for index, cell in enumerate(row):
             length = _display_length(cell)
             if length > widths[index]:
                 widths[index] = length
-    for index, cell in enumerate(sheet[1]):
+    for index, cell in enumerate(next(sheet.iter_rows(min_row=header_row, max_row=header_row, max_col=columns))):
         width = max(_display_length(cell) + _HEADER_PADDING, widths[index] + _CELL_PADDING)
         letter = get_column_letter(index + 1)
         if fixed and index + 1 in fixed:
@@ -402,17 +451,20 @@ def _fit_sheet(sheet: Worksheet, fixed: Mapping[int, float] | None = None) -> No
             width = min(max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH)
         sheet.column_dimensions[letter].width = width
     if not sheet.tables:  # a table brings its own filter
-        sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
+        sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(columns)}{sheet.max_row}"
 
 
 def _products(
     sheet: Worksheet, data: ImportExport, output_format: OutputFormat | None = None, plain_header: bool = False,
+    top: int = 0,
 ) -> None:
+    """Header on row `top + 1` (below a title block of `top` rows) and the accepted rows under it."""
     keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
     headers = keys if output_format else product_headers(keys, data.language)
     looks = _template_looks(output_format)
-    _header(sheet, list(headers), looks, _header_height(output_format) if looks else None, plain_header)
-    for row, item in enumerate(data.accepted, start=2):
+    _header(sheet, list(headers), looks, _header_height(output_format) if looks else None, plain_header, top + 1)
+    first = top + 2
+    for row, item in enumerate(data.accepted, start=first):
         values = (
             formatted_product_values(item.row_number, item.record, output_format)
             if output_format
@@ -426,7 +478,7 @@ def _products(
             else:
                 _set_number(sheet, row, column, value)
             if looks:
-                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - 2)
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - first)
 
 
 def _header_height(output_format: OutputFormat | None) -> float | None:
@@ -451,11 +503,12 @@ def _rejected(sheet: Worksheet, data: ImportExport) -> None:
 def write_table(
     sheet: Worksheet, header: list[str], rows: list[list[object]],
     looks: Mapping[int, _ColumnLook] | None = None, header_height: float | None = None,
-    plain_header: bool = False,
+    plain_header: bool = False, top: int = 0,
 ) -> None:
-    """Header and rows: strings as text cells, numbers as numeric cells."""
-    _header(sheet, header, looks, header_height, plain_header)
-    for row, values in enumerate(rows, start=2):
+    """Header on row `top + 1` and rows under it: strings as text cells, numbers as numeric cells."""
+    _header(sheet, header, looks, header_height, plain_header, top + 1)
+    first = top + 2
+    for row, values in enumerate(rows, start=first):
         for column, value in enumerate(values, start=1):
             if value is None or value == "":
                 continue
@@ -464,16 +517,17 @@ def write_table(
             else:
                 _set_number(sheet, row, column, value)
             if looks:
-                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - 2)
+                _style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - first)
 
 
 def _data_ranges(book: Workbook) -> dict[str, str]:
     """Map `xl/worksheets/sheetN.xml` to its data range (`A2:ColRow`) for sheets with data rows."""
     ranges: dict[str, str] = {}
     for index, sheet in enumerate(book.worksheets, start=1):
-        if sheet.max_row >= 2 and sheet.max_column >= 1:
-            end_col = get_column_letter(sheet.max_column)
-            ranges[f"xl/worksheets/sheet{index}.xml"] = f"A2:{end_col}{sheet.max_row}"
+        first = _header_row(sheet) + 1
+        width = _table_width(sheet, first - 1)
+        if sheet.max_row >= first and width >= 1:
+            ranges[f"xl/worksheets/sheet{index}.xml"] = f"A{first}:{get_column_letter(width)}{sheet.max_row}"
     return ranges
 
 
@@ -526,7 +580,8 @@ class XlsxExporter:
         products = book.active
         products.title = _products_sheet_name(data.language)
         table = _usable_table(output_format, [column.name for column in output_format.columns])
-        _products(products, data, output_format, plain_header=table is not None)
+        top = _write_title(products, _title_block(output_format))
+        _products(products, data, output_format, plain_header=table is not None, top=top)
         if table is not None:
             _add_table(book, products, table)
         _apply_rules(products, output_format)
@@ -549,9 +604,10 @@ class XlsxExporter:
         products.title = _products_sheet_name(language)
         looks = _template_looks(output_format, offset=1)
         table = _usable_table(output_format, header)
+        top = _write_title(products, _title_block(output_format))
         write_table(
             products, header, rows, looks, _header_height(output_format) if looks else None,
-            plain_header=table is not None,
+            plain_header=table is not None, top=top,
         )
         if table is not None:
             _add_table(book, products, table)

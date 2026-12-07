@@ -1,24 +1,33 @@
 """Title block of an XLSX template: the rows above the header, copied above the exported table."""
 
+import io
+from dataclasses import replace
+
 import pytest
 from openpyxl import load_workbook
 
+from pricor.adapters.csv_exporter import CsvExporter
 from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
+from pricor.adapters.xlsx_exporter import XlsxExporter
 from pricor.ports.template_style import (
     MAX_TITLE_CELLS,
     MAX_TITLE_MERGES,
     MAX_TITLE_ROWS,
     MAX_TITLE_TEXT,
     CellStyle,
+    ConditionalRule,
+    DxfStyle,
     MergedRange,
+    TableStyle,
     TitleBlock,
     TitleCell,
     template_style_from_data,
     title_block_from_data,
 )
 
+from .exports import sample
 from .template_styles import styled_template, titled_template
-from .test_template_table_theme import make_manager
+from .test_template_table_theme import define, make_manager, parts, sheet_of
 
 BOLD = {"bold": True, "font_size": 16}
 
@@ -244,3 +253,106 @@ def test_hidden_rows_and_columns_above_the_header_are_not_captured(tmp_path):
     assert (3, 1) not in values and (2, 6) not in values
     assert values[(1, 1)] == "Ferreteria Ejemplo" and title.rows == 3
     assert title.merges == (MergedRange(1, 1, 1, 4),)
+
+
+# --- export ----------------------------------------------------------------------------------
+
+@pytest.fixture
+def titled(tmp_path):
+    db, manager = make_manager(titled_template(tmp_path / "t.xlsx", values=False))
+    yield define(manager)
+    db.close()
+
+
+def with_style(fmt, **changes):
+    return replace(fmt, template_style=replace(fmt.template_style, **changes))
+
+
+def rows_of(sheet, row):
+    return [cell.value for cell in sheet[row]]
+
+
+def test_title_block_is_written_above_the_header(titled):
+    content = XlsxExporter().export_formatted(sample(), titled)
+    sheet = sheet_of(content)
+    assert sheet["A1"].value == "Ferreteria Ejemplo" and sheet["A1"].font.b and sheet["A1"].font.sz == 16
+    assert sheet["A1"].fill.start_color.rgb == "FFFFFF00"
+    assert [str(merged) for merged in sheet.merged_cells.ranges] == ["A1:D1"]
+    assert sheet.row_dimensions[1].height == 30
+    assert sheet["A2"].value == "Lista de precios\nDiciembre" and sheet["A2"].font.i
+    assert rows_of(sheet, 4) == ["Code", "Price", "Hand", "Note"]
+    assert sheet["A4"].font.name == "Arial" and sheet.row_dimensions[4].height == 33
+    assert sheet["A5"].value == "00123" and sheet["A5"].font.name == "Courier New"
+    assert sheet["B5"].number_format == '#,##0.00 "ARS"'
+    assert sheet.freeze_panes == "A5"
+    assert sheet.auto_filter.ref == "A4:D6"
+    xml = parts(content)["xl/worksheets/sheet1.xml"].decode()
+    assert '<ignoredError sqref="A5:D6"' in xml
+
+
+def test_rejected_sheet_keeps_its_header_on_the_first_row(titled):
+    book = load_workbook(io.BytesIO(XlsxExporter().export_formatted(sample(), titled)))
+    rejected = book["Rejected rows"]
+    assert rejected.freeze_panes == "A2" and rejected["A2"].value == 5 and not rejected.merged_cells.ranges
+
+
+def test_title_text_does_not_widen_the_columns(titled):
+    long = TitleCell(1, 3, "Una nota muy larga que ocupa toda la fila del titulo y mucho mas todavia")
+    fmt = with_style(titled, title=replace(titled.template_style.title, cells=(long,), merges=()))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    untitled = sheet_of(XlsxExporter().export_formatted(sample(), with_style(titled, title=None)))
+    assert sheet["C1"].value == long.value
+    assert sheet.column_dimensions["C"].width == untitled.column_dimensions["C"].width
+
+
+def test_title_values_are_plain_text_or_numbers(titled):
+    cells = (TitleCell(1, 1, '=HYPERLINK("http://x")'), TitleCell(1, 2, 12.5, CellStyle(number_format="0.000")))
+    fmt = with_style(titled, title=TitleBlock(1, cells, (), (None,)))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    assert sheet["A1"].data_type == "s" and sheet["A1"].value == '=HYPERLINK("http://x")'
+    assert sheet["B1"].value == 12.5 and sheet["B1"].number_format == "0.000"
+    assert rows_of(sheet, 2) == ["Code", "Price", "Hand", "Note"] and sheet.freeze_panes == "A3"
+
+
+def test_table_starts_at_the_header_below_the_title(titled):
+    fmt = with_style(titled, table=TableStyle("TableStyleMedium9"))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    assert next(iter(sheet.tables.values())).ref == "A4:D6"
+    assert not sheet.auto_filter.ref and sheet.freeze_panes == "A5"
+    assert sheet["A1"].value == "Ferreteria Ejemplo"
+
+
+def test_table_without_data_rows_spans_the_header_and_one_row(titled):
+    fmt = with_style(titled, table=TableStyle("TableStyleMedium9"))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(accepted=[], rejected=[]), fmt))
+    assert next(iter(sheet.tables.values())).ref == "A4:D5"
+
+
+def test_conditional_formatting_covers_the_data_rows_below_the_title(titled):
+    rule = ConditionalRule("cellIs", (1,), operator="greaterThan", operands=("0",), format=DxfStyle(bold=True))
+    fmt = with_style(titled, rules=(rule,))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    assert [str(formatting.sqref) for formatting in sheet.conditional_formatting] == ["B5:B6"]
+    empty = sheet_of(XlsxExporter().export_formatted(sample(accepted=[], rejected=[]), fmt))
+    assert not list(empty.conditional_formatting)
+
+
+def test_combined_export_puts_the_title_above_the_supplier_column(titled):
+    sheet = sheet_of(XlsxExporter().export_combined([sample(), sample()], titled))
+    assert sheet["A1"].value == "Ferreteria Ejemplo" and rows_of(sheet, 4)[1:] == ["Code", "Price", "Hand", "Note"]
+    assert sheet.freeze_panes == "A5" and sheet.auto_filter.ref == f"A4:E{4 + 2 * len(sample().accepted)}"
+
+
+def test_standard_option_and_csv_ignore_the_title(titled):
+    standard = replace(titled, file_style="standard")
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), standard))
+    assert rows_of(sheet, 1) == ["Code", "Price", "Hand", "Note"] and not sheet.merged_cells.ranges
+    assert CsvExporter().export_formatted(sample(), titled) == CsvExporter().export_formatted(sample(), standard)
+
+
+def test_a_title_cell_without_value_keeps_its_number_format(titled):
+    cells = (TitleCell(1, 1, None, CellStyle(number_format="dd/mm/yyyy", bold=True)), TitleCell(1, 2, "Fecha"))
+    fmt = with_style(titled, title=TitleBlock(1, cells, (), (None,)))
+    sheet = sheet_of(XlsxExporter().export_formatted(sample(), fmt))
+    assert sheet["A1"].value is None and sheet["A1"].number_format == "dd/mm/yyyy" and sheet["A1"].font.b
+    assert sheet["B1"].number_format == "General"
