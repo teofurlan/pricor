@@ -2,7 +2,7 @@ import pytest
 
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.application.errors import InvalidInputError, InvalidOperationError
-from pricor.application.export_import import ExportImport
+from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ClassifierStage, ImportFirstTime
 from pricor.domain.roles import ColumnRole as R
 from pricor.ports.import_session import SessionStatus
@@ -115,8 +115,8 @@ def test_edit_cell_and_edit_by_reason_fix_rejected_rows_through_approval_and_exp
     assert len(approved.approved_result.accepted) == 5
     assert len(approved.approved_result.rejected) == 0
 
-    from pricor.adapters.csv_exporter import CsvExporter
-    from pricor.adapters.xlsx_exporter import XlsxExporter
+    from pricor.export.adapters.csv_exporter import CsvExporter
+    from pricor.export.adapters.xlsx_exporter import XlsxExporter
 
     exported = ExportImport(use_case.get, [CsvExporter(), XlsxExporter()]).products(session.id, "csv")
     csv_text = exported.content.decode("utf-8")

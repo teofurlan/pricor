@@ -13,7 +13,7 @@ Text that a spreadsheet would run as a formula is neutralized (see `neutralize`)
 
 from collections.abc import Sequence
 
-from pricor.adapters.export_common import (
+from pricor.export.adapters.export_common import (
     combined_products,
     combined_rejected,
     csv_bytes,

@@ -11,7 +11,7 @@ are never converted.
 
 from collections.abc import Iterator
 
-from pricor.adapters.export_common import csv_bytes
+from pricor.export.adapters.export_common import csv_bytes
 from pricor.domain.price_report import PriceChange, PriceReport, percent_text
 
 REPORT_COLUMNS = (

@@ -8,13 +8,13 @@ from dataclasses import replace
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
-from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.adapters.xlsx_exporter import XlsxExporter
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.ports.template_style import (
     MAX_THEME_BYTES,
     TableStyle,

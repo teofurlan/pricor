@@ -30,7 +30,7 @@ from openpyxl.cell.cell import MergedCell
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
-from pricor.adapters.export_common import (
+from pricor.export.adapters.export_common import (
     combined_products,
     combined_rejected,
     formatted_product_values,

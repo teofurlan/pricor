@@ -6,9 +6,9 @@ from dataclasses import replace
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.ports.template_style import (
     MAX_TITLE_CELLS,
     MAX_TITLE_MERGES,

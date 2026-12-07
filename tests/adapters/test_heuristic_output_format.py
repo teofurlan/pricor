@@ -1,6 +1,6 @@
 import pytest
 
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.ports.output_format import OUTPUT_FIELDS, TemplateColumn
 
 

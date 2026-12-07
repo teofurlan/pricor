@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
-from pricor.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.entrypoints.api import ApiDependencies, create_app
 
 from ..adapters.template_styles import styled_template

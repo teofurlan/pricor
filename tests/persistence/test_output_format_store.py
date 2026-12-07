@@ -1,7 +1,7 @@
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_output_format import ManageOutputFormat
 
 
 def test_proposal_confirmation_replacement_and_deletion_survive_reopening(tmp_path):

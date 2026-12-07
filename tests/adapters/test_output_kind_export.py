@@ -7,8 +7,8 @@ from decimal import Decimal
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal
 from pricor.ports.price_history import ImportedRecord

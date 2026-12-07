@@ -7,15 +7,15 @@ from dataclasses import replace
 import pytest
 from openpyxl import load_workbook
 
-from pricor.adapters.csv_exporter import CsvExporter
-from pricor.adapters.heuristic_output_format import HeuristicOutputFormat
+from pricor.export.adapters.csv_exporter import CsvExporter
+from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.adapters.xlsx_exporter import XlsxExporter
+from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.application.errors import InvalidInputError, InvalidOperationError
-from pricor.application.export_import import ExportImport
-from pricor.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.export_import import ExportImport
+from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.ports.template_style import FILE_STYLE_TEMPLATE, ColumnStyle, TemplateStyle, TitleBlock, TitleCell
 
