@@ -1,0 +1,81 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { findViolations, type SourceFile } from "./boundaries";
+
+const file = (path: string, source: string): SourceFile => ({ path, source });
+
+describe("findViolations", () => {
+  it("allows shared code to import other shared code and packages", () => {
+    const files = [
+      file("shared/ui/atoms/Button.tsx", 'import { useState } from "react";\nimport { TapeLoader } from "./TapeLoader";'),
+      file("shared/api/client.ts", 'import { parse } from "../lib/csvDelimiter";'),
+    ];
+    expect(findViolations(files)).toEqual([]);
+  });
+
+  it("rejects shared code that imports a feature", () => {
+    const files = [file("shared/ui/organisms/Banner.tsx", 'import { SupportedFilesLink } from "../../../features/files";')];
+    expect(findViolations(files)).toEqual([
+      "shared/ui/organisms/Banner.tsx imports features/files: shared/ code may only import shared/ code",
+    ]);
+  });
+
+  it("rejects shared code that imports the app shell or legacy folders", () => {
+    const files = [
+      file("shared/lib/x.ts", 'import { App } from "../../app/App";'),
+      file("shared/lib/y.ts", 'export { a } from "../../containers/ImportWizard";'),
+    ];
+    expect(findViolations(files)).toHaveLength(2);
+  });
+
+  it("allows importing a feature through its public index", () => {
+    const files = [
+      file("app/App.tsx", 'import { AuthIsland } from "../features/auth";'),
+      file("components/organisms/ErrorBanner.tsx", 'import { isFileProblem } from "../../features/files/index";'),
+    ];
+    expect(findViolations(files)).toEqual([]);
+  });
+
+  it("rejects importing a feature's internals from outside the feature", () => {
+    const files = [file("features/import/Upload.tsx", 'import { FilesLimits } from "../files/FilesLimits";')];
+    expect(findViolations(files)).toEqual([
+      "features/import/Upload.tsx imports features/files/FilesLimits: import features/files only through its index.ts",
+    ]);
+  });
+
+  it("checks dynamic imports and vi.mock paths too", () => {
+    const files = [
+      file("app/App.tsx", 'const m = await import("../features/files/FilesLimits");'),
+      file("app/App.test.tsx", 'vi.mock("../features/files/FilesContainer", () => ({}));'),
+    ];
+    expect(findViolations(files)).toHaveLength(2);
+  });
+
+  it("lets a feature import its own internals", () => {
+    const files = [file("features/files/FilesContainer.tsx", 'import { FilesLimits } from "./FilesLimits";')];
+    expect(findViolations(files)).toEqual([]);
+  });
+
+  it("lets Astro pages compose a feature's sections and stylesheets", () => {
+    const files = [file("pages/index.astro", 'import Hero from "../features/landing/Hero.astro";\nimport "../features/landing/landing.css";')];
+    expect(findViolations(files)).toEqual([]);
+  });
+});
+
+describe("web/src boundaries", () => {
+  it("has no import that crosses a feature or shared boundary", () => {
+    const root = join(process.cwd(), "src");
+    // This file holds deliberate violations as fixtures, so it is not part of the real tree.
+    const sources = readSources(root, root).filter((source) => source.path !== "test/boundaries.test.ts");
+    expect(findViolations(sources)).toEqual([]);
+  });
+});
+
+function readSources(root: string, dir: string): SourceFile[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return readSources(root, full);
+    if (!/\.(ts|tsx|astro)$/.test(entry.name)) return [];
+    return [file(relative(root, full).split(sep).join("/"), readFileSync(full, "utf8"))];
+  });
+}
