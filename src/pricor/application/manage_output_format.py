@@ -56,19 +56,32 @@ def _header_index(rows: Sequence[Sequence[object]]) -> int | None:
     """The template's header row: the first non-empty row, past one-cell title rows above it.
 
     Rows with a single filled cell (a store name, "Lista de precios") are a title when the next
-    row with two or more filled cells reads as column labels (every filled cell is plain text)
-    and is close enough to fit in a title block. Otherwise the first non-empty row is the header,
-    as in a single-column template or a header with blank labels above its data.
+    row with two or more filled cells reads as column labels and is close enough to fit in a
+    title block. Labels are plain text, and the next non-empty row has a different shape (kinds
+    of cell per column), as data under a header does. Otherwise the first non-empty row is the
+    header, as in a single-column template or a header with blank labels above its data.
     """
     first = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
     if first is None:
         return None
     for index in range(first, min(len(rows), MAX_TITLE_ROWS + 1)):
-        filled = [cell for cell in rows[index] if not is_blank(cell)]
-        if len(filled) >= 2:
-            labels = all(classify_cell(display(cell)).kind == CellKind.TEXT for cell in filled)
-            return index if index == first or labels else first
+        shape = _shape(rows[index])
+        if sum(kind is not None for kind in shape) < 2:
+            continue
+        if index == first:
+            return index
+        below = next((row for row in rows[index + 1:] if any(not is_blank(c) for c in row)), None)
+        labels = all(kind in (None, CellKind.TEXT) for kind in shape)
+        return index if labels and below is not None and _shape(below) != shape else first
     return first
+
+
+def _shape(row: Sequence[object]) -> tuple[CellKind | None, ...]:
+    """The kind of each cell in the row (None when blank), without trailing blanks."""
+    kinds = [None if is_blank(cell) else classify_cell(display(cell)).kind for cell in row]
+    while kinds and kinds[-1] is None:
+        kinds.pop()
+    return tuple(kinds)
 
 
 class ManageOutputFormat:

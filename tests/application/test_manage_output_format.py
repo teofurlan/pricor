@@ -267,3 +267,16 @@ def test_wide_row_too_far_down_keeps_the_first_row_as_header(manager, tmp_path):
 def test_one_cell_row_stays_the_header_when_the_wider_row_is_not_all_labels(manager, tmp_path, wide):
     uploaded = manager.upload(rows_template(tmp_path, [["Code"], wide]))
     assert uploaded.columns[0].name == "Code"
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [["Code"], ["Bolt", "steel"]],  # nothing below to tell labels from data
+        [["Code"], ["Bolt", "steel"], ["Nut", "brass"]],  # the wider row looks like the rows below it
+    ],
+)
+def test_partly_blank_header_above_text_data_stays_the_header(manager, tmp_path, rows):
+    uploaded = manager.upload(rows_template(tmp_path, rows))
+    assert [column.name for column in uploaded.columns] == ["Code", "Column 2"]
+    assert uploaded.columns[0].samples[0] == "Bolt"
