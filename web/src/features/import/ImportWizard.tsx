@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiClient, AssistantApiClient, EventsApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient, WorkspaceApiClient } from "../../shared/api/client";
 import { useServerConfig } from "../../shared/api/serverConfig";
-import type { AssistantScreen, ColumnRole, CreateImportInput, FunnelEvent, GoogleResolution, Memory, OutputFormat, PreviewFilter, Question, SessionState, WorkspaceAccount } from "../../shared/api/types";
+import type { AssistantScreen, ColumnRole, CreateImportInput, FunnelEvent, GoogleResolution, Memory, OutputFormat, Question, SessionState, WorkspaceAccount } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
@@ -32,6 +32,7 @@ import { MemoryPanelContainer } from "../../containers/MemoryPanelContainer";
 import { OutputFormatContainer } from "../../containers/OutputFormatContainer";
 import { firstStep, stepAfterColumns, TITLES } from "./steps";
 import { useAnswerQueue } from "./useAnswerQueue";
+import type { PendingCitationFilter } from "./types";
 import { useCitations } from "./useCitations";
 import { useHandoff } from "./useHandoff";
 import { useImportSession } from "./useImportSession";
@@ -195,11 +196,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
   const [formatOpen, setFormatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [globalAssistantOpen, setGlobalAssistantOpen] = useState(false);
-  const [pendingCitationFilter, setPendingCitationFilter] = useState<{
-    sessionId: string;
-    filter: PreviewFilter;
-    rowNumber: number | null;
-  } | null>(null);
+  const [pendingCitationFilter, setPendingCitationFilter] = useState<PendingCitationFilter | null>(null);
   const [focusPreviewTarget, setFocusPreviewTarget] = useState<PreviewFocusTarget | null>(null);
   const citationJumpRef = useRef(0);
   const [highlightedMemoryId, setHighlightedMemoryId] = useState<string | null>(null);
