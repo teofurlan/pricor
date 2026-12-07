@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from pricor.application.errors import InvalidInputError
-from pricor.domain.cells import classify_cell, display, is_blank
+from pricor.domain.cells import CellKind, classify_cell, display, is_blank
 from pricor.ports.model_errors import ModelError
 from pricor.ports.output_format import (
     OutputColumn,
@@ -55,16 +55,19 @@ def _checked(column: TemplateColumn, proposal: OutputProposal) -> OutputProposal
 def _header_index(rows: Sequence[Sequence[object]]) -> int | None:
     """The template's header row: the first non-empty row, past one-cell title rows above it.
 
-    A row with a single filled cell (a store name, "Lista de precios") is a title when a row with
-    two or more filled cells comes next, close enough to fit in a title block. Otherwise the first
-    non-empty row is the header, as in a single-column template.
+    Rows with a single filled cell (a store name, "Lista de precios") are a title when the next
+    row with two or more filled cells reads as column labels (every filled cell is plain text)
+    and is close enough to fit in a title block. Otherwise the first non-empty row is the header,
+    as in a single-column template or a header with blank labels above its data.
     """
     first = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
     if first is None:
         return None
     for index in range(first, min(len(rows), MAX_TITLE_ROWS + 1)):
-        if sum(not is_blank(cell) for cell in rows[index]) >= 2:
-            return index
+        filled = [cell for cell in rows[index] if not is_blank(cell)]
+        if len(filled) >= 2:
+            labels = all(classify_cell(display(cell)).kind == CellKind.TEXT for cell in filled)
+            return index if index == first or labels else first
     return first
 
 
