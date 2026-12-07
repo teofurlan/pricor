@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from pricor.application.errors import InvalidInputError
-from pricor.domain.cells import classify_cell, display, is_blank
+from pricor.domain.cells import CellKind, classify_cell, display, is_blank
 from pricor.ports.model_errors import ModelError
 from pricor.ports.output_format import (
     OutputColumn,
@@ -29,6 +29,7 @@ from pricor.ports.template_style import (
     FILE_STYLE_STANDARD,
     FILE_STYLE_TEMPLATE,
     FILE_STYLES,
+    MAX_TITLE_ROWS,
     TemplateStyle,
     TemplateStyleReader,
 )
@@ -49,6 +50,43 @@ def _checked(column: TemplateColumn, proposal: OutputProposal) -> OutputProposal
     if all(classify_cell(sample).barcode_like for sample in samples):
         return proposal
     return OutputProposal("empty", proposal.proposed_by, 0.0)
+
+
+def _header_index(rows: Sequence[Sequence[object]]) -> int | None:
+    """The template's header row: the first non-empty row, past one-cell title rows above it.
+
+    Rows with a single filled cell (a store name, "Lista de precios") are a title when the next
+    row with two or more filled cells reads as column labels and is close enough to fit in a
+    title block. Labels are plain text, and some column filled in both it and the next non-empty
+    row holds a different kind of cell, as data under a header does. Otherwise the first non-empty row is the
+    header, as in a single-column template or a header with blank labels above its data.
+    """
+    first = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
+    if first is None:
+        return None
+    for index in range(first, min(len(rows), MAX_TITLE_ROWS + 1)):
+        shape = _shape(rows[index])
+        if sum(kind is not None for kind in shape) < 2:
+            continue
+        if index == first:
+            return index
+        below = next((row for row in rows[index + 1:] if any(not is_blank(c) for c in row)), None)
+        labels = all(kind in (None, CellKind.TEXT) for kind in shape)
+        return index if labels and below is not None and _differs(shape, _shape(below)) else first
+    return first
+
+
+def _shape(row: Sequence[object]) -> tuple[CellKind | None, ...]:
+    """The kind of each cell in the row (None when blank)."""
+    return tuple(None if is_blank(cell) else classify_cell(display(cell)).kind for cell in row)
+
+
+def _differs(upper: Sequence[CellKind | None], lower: Sequence[CellKind | None]) -> bool:
+    """True when a column filled in both rows holds a different kind of cell in each.
+
+    A blank cell says nothing about its column, so it never counts as a difference.
+    """
+    return any(a is not None and b is not None and a != b for a, b in zip(upper, lower))
 
 
 class ManageOutputFormat:
@@ -84,7 +122,7 @@ class ManageOutputFormat:
             read = self._reader.read_sheet(path, sheet)
             rows = read.rows
             read_sheet = read.name
-        header_index = next((i for i, row in enumerate(rows) if any(not is_blank(c) for c in row)), None)
+        header_index = _header_index(rows)
         if header_index is None:
             raise SpreadsheetError("the template has no non-empty row")
         samples = rows[header_index + 1:header_index + 6]
