@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import ts from "typescript";
 
 /** A source file under `web/src`, with its path relative to `src` using forward slashes. */
 export interface SourceFile {
@@ -6,12 +7,11 @@ export interface SourceFile {
   source: string;
 }
 
-// Relative specifiers in static and side-effect imports, re-exports, dynamic imports and Vitest mocks.
-const SPECIFIER =
-  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bvi\.mock\(\s*|\bimportActual(?:<[^>]*>)?\(\s*)(["'])(\.{1,2}\/[^"']*)\1/g;
-
 const FEATURE = /^features\/([^/]+)(?:\/(.+))?$/;
 const PUBLIC_ENTRY = /^index(?:\.tsx?)?$/;
+// What an Astro page may import from a feature directly: sections and stylesheets have no TypeScript index.
+const PAGE_ASSET = /\.(?:astro|css)$/;
+const VITEST_MODULE_CALLS = new Set(["mock", "doMock", "unmock", "importActual", "importMock"]);
 
 /**
  * Returns one message per import that breaks the frontend architecture rules in CONTRIBUTING.md:
@@ -22,8 +22,9 @@ const PUBLIC_ENTRY = /^index(?:\.tsx?)?$/;
 export function findViolations(files: SourceFile[]): string[] {
   const violations: string[] = [];
   for (const file of files) {
-    for (const match of file.source.matchAll(SPECIFIER)) {
-      const target = posix.normalize(posix.join(posix.dirname(file.path), match[2]));
+    for (const specifier of moduleSpecifiers(file)) {
+      if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue;
+      const target = posix.normalize(posix.join(posix.dirname(file.path), specifier));
       const message = checkImport(file.path, target);
       if (message) violations.push(`${file.path} imports ${target}: ${message}`);
     }
@@ -38,7 +39,53 @@ function checkImport(importer: string, target: string): string | undefined {
   const feature = FEATURE.exec(target);
   if (!feature) return undefined;
   const [, name, rest] = feature;
-  if (importer.startsWith(`features/${name}/`) || importer.startsWith("pages/")) return undefined;
+  if (importer.startsWith(`features/${name}/`)) return undefined;
   if (rest === undefined || PUBLIC_ENTRY.test(rest)) return undefined;
+  if (importer.startsWith("pages/") && PAGE_ASSET.test(rest)) return undefined;
   return `import features/${name} only through its index.ts`;
+}
+
+/** Module specifiers the file really imports, found by the TypeScript parser so comments and strings never count. */
+function moduleSpecifiers(file: SourceFile): string[] {
+  const chunks = file.path.endsWith(".astro") ? astroScripts(file.source) : [file.source];
+  const kind = file.path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const found: string[] = [];
+  for (const chunk of chunks) {
+    const tree = ts.createSourceFile(file.path, chunk, ts.ScriptTarget.Latest, false, kind);
+    collect(tree, found);
+  }
+  return found;
+}
+
+/** The frontmatter and `<script>` bodies of an Astro file, the only places it can import from. */
+function astroScripts(source: string): string[] {
+  const chunks: string[] = [];
+  const frontmatter = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(source);
+  if (frontmatter) chunks.push(frontmatter[1]);
+  for (const script of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) chunks.push(script[1]);
+  return chunks;
+}
+
+function collect(node: ts.Node, found: string[]): void {
+  if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+    if (ts.isStringLiteral(node.moduleSpecifier)) found.push(node.moduleSpecifier.text);
+  } else if (ts.isImportTypeNode(node)) {
+    const argument = node.argument;
+    if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) found.push(argument.literal.text);
+  } else if (ts.isCallExpression(node) && loadsModule(node.expression)) {
+    const [first] = node.arguments;
+    if (first && ts.isStringLiteralLike(first)) found.push(first.text);
+  }
+  ts.forEachChild(node, (child) => collect(child, found));
+}
+
+/** `import("...")` and Vitest's `vi.mock("...")`-style calls, whose first argument is a module path. */
+function loadsModule(callee: ts.Expression): boolean {
+  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === "vi" &&
+    VITEST_MODULE_CALLS.has(callee.name.text)
+  );
 }

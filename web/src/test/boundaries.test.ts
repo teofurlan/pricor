@@ -57,7 +57,35 @@ describe("findViolations", () => {
   });
 
   it("lets Astro pages compose a feature's sections and stylesheets", () => {
-    const files = [file("pages/index.astro", 'import Hero from "../features/landing/Hero.astro";\nimport "../features/landing/landing.css";')];
+    const files = [
+      file("pages/index.astro", '---\nimport Hero from "../features/landing/Hero.astro";\nimport "../features/landing/landing.css";\n---\n<Hero />'),
+    ];
+    expect(findViolations(files)).toEqual([]);
+  });
+
+  it("makes Astro pages import a feature's TypeScript modules through its index", () => {
+    const files = [
+      file("pages/index.astro", '---\nimport { t } from "../features/landing/text";\n---\n<p>{t("x")}</p>'),
+      file("pages/other.astro", '---\n---\n<script>\n  import { preloadApp } from "../features/landing/preload";\n</script>'),
+    ];
+    expect(findViolations(files)).toEqual([
+      "pages/index.astro imports features/landing/text: import features/landing only through its index.ts",
+      "pages/other.astro imports features/landing/preload: import features/landing only through its index.ts",
+    ]);
+  });
+
+  it("detects an import with a comment between its tokens", () => {
+    const files = [file("features/import/Upload.tsx", 'import { FilesLimits } from /* why */ "../files/FilesLimits";')];
+    expect(findViolations(files)).toHaveLength(1);
+  });
+
+  it("ignores imports that only appear in comments or strings", () => {
+    const files = [
+      file(
+        "features/import/Upload.tsx",
+        '// import { FilesLimits } from "../files/FilesLimits";\n/* export * from "../files/FilesContainer"; */\nconst hint = \'import x from "../files/FilesLimits"\';',
+      ),
+    ];
     expect(findViolations(files)).toEqual([]);
   });
 });
@@ -65,9 +93,7 @@ describe("findViolations", () => {
 describe("web/src boundaries", () => {
   it("has no import that crosses a feature or shared boundary", () => {
     const root = join(process.cwd(), "src");
-    // This file holds deliberate violations as fixtures, so it is not part of the real tree.
-    const sources = readSources(root, root).filter((source) => source.path !== "test/boundaries.test.ts");
-    expect(findViolations(sources)).toEqual([]);
+    expect(findViolations(readSources(root, root))).toEqual([]);
   });
 });
 

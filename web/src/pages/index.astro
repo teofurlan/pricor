@@ -8,7 +8,7 @@ import Show from "../features/landing/Show.astro";
 import Texture from "../features/landing/Texture.astro";
 import TopBar from "../features/landing/TopBar.astro";
 import WhyNotChat from "../features/landing/WhyNotChat.astro";
-import { t } from "../features/landing/text";
+import { t } from "../features/landing";
 import Page from "../layouts/Page.astro";
 import "../tokens.css";
 import "../features/landing/landing.css";
@@ -40,6 +40,6 @@ import "../features/landing/landing.css";
 </Page>
 
 <script>
-  import { preloadApp } from "../features/landing/preload";
+  import { preloadApp } from "../features/landing";
   preloadApp();
 </script>
