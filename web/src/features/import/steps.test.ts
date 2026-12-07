@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SessionState } from "../../shared/api/types";
+import { change, session } from "../../test/fixtures";
 import { firstStep, PLAN_STEPS, stepAfterColumns } from "./steps";
-
-const session = (patch: Partial<SessionState>) => ({ mode: "new", status: "ready_for_preview", changes: [], ...patch }) as unknown as SessionState;
 
 describe("import steps", () => {
   it("sends role confirmation to the columns step", () => {
@@ -15,12 +13,12 @@ describe("import steps", () => {
   });
 
   it("goes straight to the preview when nothing needs the user", () => {
-    expect(stepAfterColumns(session({}))).toBe("preview");
+    expect(stepAfterColumns(session({ status: "ready_for_preview" }))).toBe("preview");
   });
 
   it("opens the columns step first for a reused import that has changes", () => {
-    expect(firstStep(session({ mode: "reuse", changes: [{}] as never }))).toBe("columns");
-    expect(firstStep(session({ mode: "reuse" }))).toBe("preview");
+    expect(firstStep(session({ status: "ready_for_preview", mode: "reuse", changes: [change()] }))).toBe("columns");
+    expect(firstStep(session({ status: "ready_for_preview", mode: "reuse" }))).toBe("preview");
   });
 
   it("locks only the plan steps after approval", () => {
