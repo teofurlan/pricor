@@ -161,4 +161,54 @@ describe("MemoryPanelContainer", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Saved notes are temporarily unavailable.");
     expect(screen.queryByText(/Loading/)).toBeNull();
   });
+
+  it("keeps a confirmed creation visible when a missing citation opens while creation is in flight", async () => {
+    let resolveCreate!: (item: Memory) => void;
+    const createdNote: Memory = { ...memory, id: "m2", text: "Created during citation" };
+    const citedNote: Memory = { ...memory, id: "m-cited", text: "Cited from assistant" };
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockResolvedValueOnce([memory])
+        .mockResolvedValueOnce([memory, createdNote, citedNote]),
+      createMemoryNote: vi.fn().mockImplementation(
+        () => new Promise<Memory>((resolve) => { resolveCreate = resolve; }),
+      ),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+
+    // Start creating a note (in flight).
+    await userEvent.type(screen.getByLabelText("Note"), "Created during citation");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(api.createMemoryNote).toHaveBeenCalledTimes(1);
+
+    // While creation is pending, a missing citation opens Notes.
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-cited" onClose={vi.fn()} />);
+
+    // Confirm creation: both the newly created note and the cited note must be visible.
+    resolveCreate(createdNote);
+    expect(await screen.findByText("Created during citation")).toBeInTheDocument();
+    expect(await screen.findByText("Cited from assistant")).toBeInTheDocument();
+  });
+
+  it("reloads notes on ordinary reopen if a cancelled citation refresh superseded an unfinished initial load", async () => {
+    const api = fakeApi({
+      listMemories: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise<Memory[]>(() => {}))
+        .mockImplementationOnce(() => new Promise<Memory[]>(() => {}))
+        .mockResolvedValueOnce([memory]),
+    });
+
+    const { rerender } = renderWithI18n(<MemoryPanelContainer api={api} open={false} onClose={vi.fn()} />);
+    // Supersede initial load with a missing citation refresh, then close before either completes.
+    rerender(<MemoryPanelContainer api={api} open highlightedId="m-missing" onClose={vi.fn()} />);
+    rerender(<MemoryPanelContainer api={api} open={false} highlightedId={null} onClose={vi.fn()} />);
+
+    // Reopening normally must recover by loading the list rather than staying empty.
+    rerender(<MemoryPanelContainer api={api} open highlightedId={null} onClose={vi.fn()} />);
+    expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
+  });
 });

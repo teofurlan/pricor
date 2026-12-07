@@ -22,9 +22,17 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
       : failure instanceof Error ? failure.message : String(failure);
   const [memories, setMemories] = useState<Memory[]>([]);
   const memoriesRef = useRef<Memory[]>([]);
-  const loadIdRef = useRef(0);
+  const readSeqRef = useRef(0);
+  const writeEpochRef = useRef(0);
+  const pendingWritesRef = useRef(0);
+  const readInFlightRef = useRef(false);
+  const needsRefreshAfterWriteRef = useRef(false);
   const loadedOnceRef = useRef(false);
   const mountedRef = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const highlightedIdRef = useRef(highlightedId);
+  highlightedIdRef.current = highlightedId;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,87 +50,147 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
 
   useEffect(() => {
     let active = true;
-    const requestId = ++loadIdRef.current;
+    const seq = ++readSeqRef.current;
+    const epochAtStart = writeEpochRef.current;
     loadedOnceRef.current = false;
+    readInFlightRef.current = true;
     setLoading(true);
     api.listMemories()
       .then((items) => {
-        if (active && requestId === loadIdRef.current) {
+        if (
+          active &&
+          seq === readSeqRef.current &&
+          epochAtStart === writeEpochRef.current &&
+          pendingWritesRef.current === 0
+        ) {
           loadedOnceRef.current = true;
           publish(items);
         }
       })
       .catch((failure: unknown) => {
-        if (!active || requestId !== loadIdRef.current) return;
+        if (!active || seq !== readSeqRef.current || epochAtStart !== writeEpochRef.current) return;
         setError(describe(failure));
       })
       .finally(() => {
-        if (active && requestId === loadIdRef.current) setLoading(false);
+        if (seq === readSeqRef.current) {
+          readInFlightRef.current = false;
+          if (active) setLoading(false);
+        }
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (seq === readSeqRef.current) {
+        readSeqRef.current += 1;
+        readInFlightRef.current = false;
+      }
+    };
     // The API instance is stable for the app lifetime; memory is loaded on mount and refreshed on missing citations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
   useEffect(() => {
-    if (!open || !highlightedId) return;
-    if (memoriesRef.current.some((item) => item.id === highlightedId)) return;
+    if (!open) return;
+    const needsCitationLoad = Boolean(
+      highlightedId && !memoriesRef.current.some((item) => item.id === highlightedId),
+    );
+    const needsRecoveryLoad = !loadedOnceRef.current && !readInFlightRef.current;
+    if (!needsCitationLoad && !needsRecoveryLoad) return;
+
+    if (pendingWritesRef.current > 0) {
+      // Never race an in-flight write; reconcile as soon as the write settles.
+      needsRefreshAfterWriteRef.current = true;
+      return;
+    }
+
     let active = true;
-    const requestId = ++loadIdRef.current;
+    const seq = ++readSeqRef.current;
+    const epochAtStart = writeEpochRef.current;
+    readInFlightRef.current = true;
     setLoading(true);
     setError(null);
     api.listMemories()
       .then((items) => {
-        if (active && requestId === loadIdRef.current) {
+        if (
+          active &&
+          seq === readSeqRef.current &&
+          epochAtStart === writeEpochRef.current &&
+          pendingWritesRef.current === 0
+        ) {
           loadedOnceRef.current = true;
           publish(items);
         }
       })
       .catch((failure: unknown) => {
-        if (!active || requestId !== loadIdRef.current) return;
+        if (!active || seq !== readSeqRef.current || epochAtStart !== writeEpochRef.current) return;
         setError(describe(failure));
       })
       .finally(() => {
-        if (active && requestId === loadIdRef.current) setLoading(false);
+        if (seq === readSeqRef.current) {
+          readInFlightRef.current = false;
+          if (active) setLoading(false);
+        }
       });
     return () => {
       active = false;
-      if (requestId === loadIdRef.current) {
-        loadIdRef.current += 1;
+      if (seq === readSeqRef.current) {
+        readSeqRef.current += 1;
+        readInFlightRef.current = false;
         if (mountedRef.current) setLoading(false);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, open, highlightedId]);
 
-  async function mutate(action: () => Promise<Memory[]>) {
-    const needReconcile = !loadedOnceRef.current;
-    const requestId = ++loadIdRef.current;
+  async function mutate(runWrite: () => Promise<(current: Memory[]) => Memory[]>) {
+    pendingWritesRef.current += 1;
+    writeEpochRef.current += 1;
+    readSeqRef.current += 1;
+    readInFlightRef.current = false;
     setBusy(true);
     setError(null);
+    let confirmed = false;
     try {
-      const next = await action();
-      if (needReconcile) {
-        try {
-          const reconciled = await api.listMemories();
-          if (mountedRef.current && requestId === loadIdRef.current) {
-            loadedOnceRef.current = true;
-            publish(reconciled);
-          }
-        } catch {
-          if (mountedRef.current && requestId === loadIdRef.current) {
-            publish(next);
+      const apply = await runWrite();
+      confirmed = true;
+      if (mountedRef.current) {
+        const updated = apply(memoriesRef.current);
+        publish(updated);
+        const missingHighlighted = Boolean(
+          openRef.current &&
+            highlightedIdRef.current &&
+            !updated.some((item) => item.id === highlightedIdRef.current),
+        );
+        if (!loadedOnceRef.current || needsRefreshAfterWriteRef.current || missingHighlighted) {
+          needsRefreshAfterWriteRef.current = false;
+          const reconcileSeq = ++readSeqRef.current;
+          const reconcileEpoch = ++writeEpochRef.current;
+          readInFlightRef.current = true;
+          try {
+            const reconciled = await api.listMemories();
+            if (
+              mountedRef.current &&
+              reconcileSeq === readSeqRef.current &&
+              reconcileEpoch === writeEpochRef.current
+            ) {
+              loadedOnceRef.current = true;
+              publish(reconciled);
+            }
+          } catch {
+            // Keep the already-published write result if reconciliation fails.
+          } finally {
+            if (reconcileSeq === readSeqRef.current) {
+              readInFlightRef.current = false;
+            }
           }
         }
-      } else if (mountedRef.current && requestId === loadIdRef.current) {
-        publish(next);
       }
     } catch (failure) {
-      if (mountedRef.current) setError(describe(failure));
+      if (!confirmed && mountedRef.current) setError(describe(failure));
     } finally {
+      pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
       if (mountedRef.current) {
-        setBusy(false);
-        if (requestId === loadIdRef.current) setLoading(false);
+        setBusy(pendingWritesRef.current > 0);
+        if (!readInFlightRef.current) setLoading(false);
       }
     }
   }
@@ -135,14 +203,17 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
         busy={busy}
         error={error}
         highlightedId={highlightedId}
-        onAdd={(text, supplierName) => void mutate(async () => [...memories, await api.createMemoryNote(text, supplierName)])}
+        onAdd={(text, supplierName) => void mutate(async () => {
+          const created = await api.createMemoryNote(text, supplierName);
+          return (current) => (current.some((item) => item.id === created.id) ? current : [...current, created]);
+        })}
         onEdit={(id, text) => void mutate(async () => {
           const updated = await api.editMemory(id, text);
-          return memories.map((item) => item.id === id ? updated : item);
+          return (current) => current.map((item) => (item.id === id ? updated : item));
         })}
         onDelete={(id) => void mutate(async () => {
           await api.deleteMemory(id);
-          return memories.filter((item) => item.id !== id);
+          return (current) => current.filter((item) => item.id !== id);
         })}
       />
     </SideDrawer>
