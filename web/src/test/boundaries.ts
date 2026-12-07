@@ -51,22 +51,29 @@ function checkImport(importer: string, target: string): string | undefined {
 
 /** Module specifiers the file really imports, found by the TypeScript parser so comments and strings never count. */
 function moduleSpecifiers(file: SourceFile): string[] {
-  const chunks = file.path.endsWith(".astro") ? astroScripts(file.source) : [file.source];
-  const kind = file.path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const chunks = file.path.endsWith(".astro")
+    ? astroChunks(file.source)
+    : [{ text: file.source, kind: file.path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS }];
   const found: string[] = [];
   for (const chunk of chunks) {
-    const tree = ts.createSourceFile(file.path, chunk, ts.ScriptTarget.Latest, false, kind);
-    collect(tree, found);
+    collect(ts.createSourceFile(file.path, chunk.text, ts.ScriptTarget.Latest, false, chunk.kind), found);
   }
   return found;
 }
 
-/** The frontmatter and `<script>` bodies of an Astro file, the only places it can import from. */
-function astroScripts(source: string): string[] {
-  const chunks: string[] = [];
+/**
+ * The parts of an Astro file that can import: the frontmatter, each `<script>` body, and the
+ * template, whose `{...}` expressions are JavaScript (parsed as TSX, so plain text never counts).
+ */
+function astroChunks(source: string): { text: string; kind: ts.ScriptKind }[] {
+  const chunks: { text: string; kind: ts.ScriptKind }[] = [];
   const frontmatter = /^\s*---\r?\n([\s\S]*?)\r?\n---/.exec(source);
-  if (frontmatter) chunks.push(frontmatter[1]);
-  for (const script of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) chunks.push(script[1]);
+  if (frontmatter) chunks.push({ text: frontmatter[1], kind: ts.ScriptKind.TS });
+  const template = frontmatter ? source.slice(frontmatter[0].length) : source;
+  chunks.push({ text: template, kind: ts.ScriptKind.TSX });
+  for (const script of template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+    chunks.push({ text: script[1], kind: ts.ScriptKind.TS });
+  }
   return chunks;
 }
 
@@ -79,6 +86,13 @@ function collect(node: ts.Node, found: string[]): void {
   } else if (ts.isCallExpression(node) && loadsModule(node.expression)) {
     const [first] = node.arguments;
     if (first && ts.isStringLiteralLike(first)) found.push(first.text);
+  } else if (ts.isCallExpression(node) && isViteGlob(node.expression)) {
+    // Vite turns every file a pattern matches into an import, so each pattern is checked as a path.
+    const [first] = node.arguments;
+    const patterns = first && ts.isArrayLiteralExpression(first) ? [...first.elements] : first ? [first] : [];
+    for (const pattern of patterns) {
+      if (ts.isStringLiteralLike(pattern) && !pattern.text.startsWith("!")) found.push(pattern.text);
+    }
   }
   ts.forEachChild(node, (child) => collect(child, found));
 }
@@ -91,5 +105,15 @@ function loadsModule(callee: ts.Expression): boolean {
     ts.isIdentifier(callee.expression) &&
     callee.expression.text === "vi" &&
     VITEST_MODULE_CALLS.has(callee.name.text)
+  );
+}
+
+/** `import.meta.glob(...)`. */
+function isViteGlob(callee: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isMetaProperty(callee.expression) &&
+    callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    callee.name.text === "glob"
   );
 }

@@ -84,6 +84,28 @@ describe("findViolations", () => {
     ]);
   });
 
+  it("checks dynamic imports in Astro template expressions", () => {
+    const files = [
+      file("features/files/Panel.astro", '---\n---\n<h1>{(await import("../landing/text")).t("x")}</h1>'),
+      file("features/files/Other.astro", '---\n---\n<h1>{(await import("../landing")).t("x")}</h1>'),
+    ];
+    expect(findViolations(files)).toEqual([
+      "features/files/Panel.astro imports features/landing/text: import features/landing only through its index.ts",
+    ]);
+  });
+
+  it("checks the patterns of Vite glob imports", () => {
+    const files = [
+      file("shared/lib/all.ts", 'const pages = import.meta.glob("../../features/*/index.ts");'),
+      file("app/App.tsx", 'const parts = import.meta.glob(["../features/files/*.tsx", "!../features/files/*.test.tsx"]);'),
+      file("app/Routes.tsx", 'const entries = import.meta.glob("../features/*/index.ts");'),
+    ];
+    expect(findViolations(files)).toEqual([
+      "shared/lib/all.ts imports features/*/index.ts: shared/ code may only import shared/ code",
+      "app/App.tsx imports features/files/*.tsx: import features/files only through its index.ts",
+    ]);
+  });
+
   it("detects an import with a comment between its tokens", () => {
     const files = [file("features/import/Upload.tsx", 'import { FilesLimits } from /* why */ "../files/FilesLimits";')];
     expect(findViolations(files)).toHaveLength(1);
