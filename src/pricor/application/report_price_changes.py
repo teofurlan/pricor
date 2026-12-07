@@ -109,11 +109,21 @@ class ReportPriceChanges:
             )
 
         imports = self._history.imports_for(session.supplier_name)
-        if not imports:
-            raise NoPreviousImportError(
-                f"{session.supplier_name} has no earlier approved import to compare with"
-            )
-        previous = imports[-1]
+        position = next(
+            (index for index, item in enumerate(imports) if item.import_id == session.id), None
+        )
+        if position is not None:
+            if position == 0:
+                raise NoPreviousImportError(
+                    f"{session.supplier_name} has no earlier approved import to compare with"
+                )
+            previous = imports[position - 1]
+        else:
+            if not imports:
+                raise NoPreviousImportError(
+                    f"{session.supplier_name} has no earlier approved import to compare with"
+                )
+            previous = imports[-1]
         effective_result = result if result is not None else _session_result(session)
         current = ImportSummary(
             import_id=session.id,

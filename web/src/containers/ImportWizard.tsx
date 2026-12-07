@@ -1574,7 +1574,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
             ))}
           {showPreviewReport && session && (
             <div className="stack">
-              <PriceChanges api={api} sessionId={session.id} supplierName={session.supplier_name} />
+              <PriceChanges key={session.id} api={api} sessionId={session.id} supplierName={session.supplier_name} />
               <div className="actions">
                 <Button variant="primary" onClick={() => setReportOpen(false)}>
                   {t("remito.rowsBack")}
@@ -1633,7 +1633,7 @@ export function ImportWizard({ api }: { api: ApiClient }) {
                 {approveTab === "files" && sheets.products && sheets.products.header.length > 0 && <SheetPreview sheet={sheets.products} file="products" />}
                 {approveTab === "files" && sheets.rejected && sheets.rejected.header.length > 0 && <SheetPreview sheet={sheets.rejected} file="rejected" />}
                 <div role="tabpanel" hidden={approveTab !== "report"}>
-                  <PriceChanges api={api} sessionId={session.id} supplierName={session.supplier_name} />
+                  <PriceChanges key={session.id} api={api} sessionId={session.id} supplierName={session.supplier_name} />
                 </div>
               </div>
             ) : (

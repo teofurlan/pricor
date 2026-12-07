@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { previewItem, previewPage } from "../../test/fixtures";
@@ -224,35 +224,42 @@ describe("PreviewTable contextual error preview and resolution", () => {
     expect(screen.queryByLabelText(/Corregir/)).toBeNull();
   });
 
-  it("cancels a pending debounced search when filter changes externally", async () => {
-    const onFilter = vi.fn();
-    const { rerender } = renderWithI18n(
-      <PreviewTable
-        page={page()}
-        busy={false}
-        onPage={vi.fn()}
-        filter={{ query: "", status: "all" }}
-        onFilter={onFilter}
-      />,
-      "es",
-    );
+  it("cancels a pending debounced search when filter changes externally", () => {
+    vi.useFakeTimers();
+    try {
+      const onFilter = vi.fn();
+      const { rerender } = renderWithI18n(
+        <PreviewTable
+          page={page()}
+          busy={false}
+          onPage={vi.fn()}
+          filter={{ query: "", status: "all" }}
+          onFilter={onFilter}
+        />,
+        "es",
+      );
 
-    const search = screen.getByRole("searchbox", { name: "Buscar filas por código o descripción" });
-    await userEvent.type(search, "tor");
-    // External filter change (e.g. from an assistant citation) arrives before the 200ms debounce fires.
-    rerender(
-      <PreviewTable
-        page={page()}
-        busy={false}
-        onPage={vi.fn()}
-        filter={{ query: "", status: "rejected" }}
-        onFilter={onFilter}
-      />,
-    );
+      const search = screen.getByRole("searchbox", { name: "Buscar filas por código o descripción" });
+      fireEvent.change(search, { target: { value: "tor" } });
+      // External filter change (e.g. from an assistant citation) arrives before the 200ms debounce fires.
+      rerender(
+        <PreviewTable
+          page={page()}
+          busy={false}
+          onPage={vi.fn()}
+          filter={{ query: "", status: "rejected" }}
+          onFilter={onFilter}
+        />,
+      );
 
-    await new Promise((resolve) => setTimeout(resolve, 260));
-    expect(onFilter).not.toHaveBeenCalled();
-    expect(search).toHaveValue("");
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(onFilter).not.toHaveBeenCalled();
+      expect(search).toHaveValue("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("consumes focusTarget only when pageIdentity matches session and filter", () => {

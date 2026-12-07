@@ -23,9 +23,16 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
   const [memories, setMemories] = useState<Memory[]>([]);
   const memoriesRef = useRef<Memory[]>([]);
   const loadIdRef = useRef(0);
+  const loadedOnceRef = useRef(false);
+  const mountedRef = useRef(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   function publish(next: Memory[]) {
     memoriesRef.current = next;
@@ -36,9 +43,14 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
   useEffect(() => {
     let active = true;
     const requestId = ++loadIdRef.current;
+    loadedOnceRef.current = false;
+    setLoading(true);
     api.listMemories()
       .then((items) => {
-        if (active && requestId === loadIdRef.current) publish(items);
+        if (active && requestId === loadIdRef.current) {
+          loadedOnceRef.current = true;
+          publish(items);
+        }
       })
       .catch((failure: unknown) => {
         if (!active || requestId !== loadIdRef.current) return;
@@ -61,7 +73,10 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
     setError(null);
     api.listMemories()
       .then((items) => {
-        if (active && requestId === loadIdRef.current) publish(items);
+        if (active && requestId === loadIdRef.current) {
+          loadedOnceRef.current = true;
+          publish(items);
+        }
       })
       .catch((failure: unknown) => {
         if (!active || requestId !== loadIdRef.current) return;
@@ -70,20 +85,45 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
       .finally(() => {
         if (active && requestId === loadIdRef.current) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (requestId === loadIdRef.current) {
+        loadIdRef.current += 1;
+        if (mountedRef.current) setLoading(false);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, open, highlightedId]);
 
   async function mutate(action: () => Promise<Memory[]>) {
-    loadIdRef.current += 1;
+    const needReconcile = !loadedOnceRef.current;
+    const requestId = ++loadIdRef.current;
     setBusy(true);
     setError(null);
     try {
-      publish(await action());
+      const next = await action();
+      if (needReconcile) {
+        try {
+          const reconciled = await api.listMemories();
+          if (mountedRef.current && requestId === loadIdRef.current) {
+            loadedOnceRef.current = true;
+            publish(reconciled);
+          }
+        } catch {
+          if (mountedRef.current && requestId === loadIdRef.current) {
+            publish(next);
+          }
+        }
+      } else if (mountedRef.current && requestId === loadIdRef.current) {
+        publish(next);
+      }
     } catch (failure) {
-      setError(describe(failure));
+      if (mountedRef.current) setError(describe(failure));
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+        if (requestId === loadIdRef.current) setLoading(false);
+      }
     }
   }
 

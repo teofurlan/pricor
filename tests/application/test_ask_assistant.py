@@ -468,6 +468,38 @@ def test_price_changes_uses_same_session_snapshot_across_facts_and_comparison(tm
     assert report_summary.data["discontinued"] == 0
 
 
+def test_price_changes_does_not_compare_session_against_its_own_concurrent_approval(tmp_path):
+    db, imports, reports, memory = _setup_workspace(tmp_path)
+    v1 = _write_csv(tmp_path, "acme_v1.csv", ["Code,Description,Price", "A1,Bolt,100"])
+    s1 = _complete_import(imports, v1, "Acme")
+    imports.approve(s1.id)
+
+    v2 = _write_csv(tmp_path, "acme_v2.csv", ["Code,Description,Price", "A1,Bolt,120"])
+    s2 = _complete_import(imports, v2, "Acme")
+
+    # Simulate another tab approving s2 while `plan()` is in flight.
+    class ApprovingDuringPlanModel(StubAssistantModel):
+        def plan(self, context, message, history=()):
+            imports.approve(s2.id)
+            return super().plan(context, message, history)
+
+    model = ApprovingDuringPlanModel(
+        AssistantQueryPlan(intent="price_changes"),
+        AssistantDraft("A1 subió un 20%.", ("C2", "C3")),
+    )
+    use_case = AskAssistant(model, imports.get, history=db.history, plans=db.plans, reports=reports, memory=memory)
+    use_case.execute(
+        AssistantRequestContext(screen="preview", language="es", session_id=s2.id),
+        "¿Qué cambió respecto de la lista anterior?",
+    )
+
+    facts = model.answer_calls[0][2]
+    report_summary = next(f for f in facts if "increases" in f.data)
+    assert report_summary.data["previous_import_id"] == s1.id
+    assert report_summary.data["increases"] == 1
+    assert report_summary.data["unchanged"] == 0
+
+
 def test_price_changes_never_compares_imports_across_different_suppliers(tmp_path):
     db, imports, reports, memory = _setup_workspace(tmp_path)
     db.history.record_import(
