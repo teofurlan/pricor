@@ -365,11 +365,8 @@ describe("AuthContainer (/ingresar)", () => {
     const { onNavigate } = mountAuth(api);
 
     await screen.findByRole("heading", { name: "Iniciá sesión" });
-    const firstScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    expect(firstScript).not.toBeNull();
-    firstScript!.dispatchEvent(new Event("error"));
+    const firstScript = await gisScript();
+    firstScript.dispatchEvent(new Event("error"));
     await waitFor(() =>
       expect(document.querySelector('script[src="https://accounts.google.com/gsi/client"]')).toBeNull(),
     );
@@ -445,10 +442,7 @@ describe("AuthContainer (/ingresar)", () => {
     mountAuth(api);
 
     await screen.findByRole("heading", { name: "Iniciá sesión" });
-    const firstScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    expect(firstScript).not.toBeNull();
+    const firstScript = await gisScript();
 
     // Leave sign-in before the script finishes loading -> pending script is removed
     await userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
@@ -458,10 +452,7 @@ describe("AuthContainer (/ingresar)", () => {
     // Returning to sign-in creates a fresh script and succeeds when it loads
     await userEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
     await screen.findByRole("heading", { name: "Iniciá sesión" });
-    const secondScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    expect(secondScript).not.toBeNull();
+    const secondScript = await gisScript();
     expect(secondScript).not.toBe(firstScript);
 
     const renderButton = vi.fn();
@@ -475,11 +466,20 @@ describe("AuthContainer (/ingresar)", () => {
       },
     };
     try {
-      secondScript!.dispatchEvent(new Event("load"));
+      secondScript.dispatchEvent(new Event("load"));
       await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(1));
-      expect(secondScript!.dataset.loaded).toBe("true");
+      expect(secondScript.dataset.loaded).toBe("true");
     } finally {
       delete (window as Window & { google?: unknown }).google;
     }
   });
 });
+
+/** The GIS script is added by an effect after the sign-in view renders, so wait for it instead of assuming it is there. */
+async function gisScript(): Promise<HTMLScriptElement> {
+  return waitFor(() => {
+    const script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    expect(script).not.toBeNull();
+    return script!;
+  });
+}
