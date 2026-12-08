@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from pricor.price_report.adapters.report_csv_exporter import ReportCsvExporter
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges

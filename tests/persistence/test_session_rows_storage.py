@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from pricor.importing.adapters import session_codec
-from pricor.adapters.sqlite_store import MIGRATIONS, SqliteDatabase
+from pricor.importing.adapters.sqlite_store import MIGRATIONS, SqliteDatabase
 from pricor.domain.roles import ColumnRole as R
 
 from .sessions import Flow

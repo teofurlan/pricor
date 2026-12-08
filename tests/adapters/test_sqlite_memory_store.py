@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.memory.ports.memory import Memory, MemoryNotFoundError
 
 NOW = datetime(2026, 10, 18, 12, tzinfo=UTC)

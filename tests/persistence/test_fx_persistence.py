@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.contract import ContractRecord
 from pricor.domain.fx import FxSnapshot
 from pricor.importing.ports.fx_rates import CachedQuote
