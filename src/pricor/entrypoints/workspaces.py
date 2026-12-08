@@ -49,9 +49,9 @@ from pricor.entrypoints.workspace_accounts import (
     is_valid_email,
     normalize_email,
 )
-from pricor.ports.google_auth import GoogleTokenVerifier, InvalidGoogleTokenError
-from pricor.ports.password_reset_mailer import PasswordResetDeliveryError, PasswordResetMailer
-from pricor.ports.workspace_backup import WorkspaceBackup
+from pricor.workspaces.ports.google_auth import GoogleTokenVerifier, InvalidGoogleTokenError
+from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError, PasswordResetMailer
+from pricor.workspaces.ports.workspace_backup import WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 

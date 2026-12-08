@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 from typing import Any
 
-from pricor.ports.workspace_backup import WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 

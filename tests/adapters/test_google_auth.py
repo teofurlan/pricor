@@ -2,8 +2,8 @@
 
 import pytest
 
-from pricor.adapters.google_auth import GoogleOidcVerifier
-from pricor.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
+from pricor.workspaces.adapters.google_auth import GoogleOidcVerifier
+from pricor.workspaces.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
 
 
 def test_verifier_requires_non_empty_client_id():

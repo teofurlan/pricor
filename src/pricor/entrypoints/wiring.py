@@ -75,8 +75,8 @@ from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
-from pricor.adapters.google_auth import GoogleOidcVerifier
-from pricor.adapters.password_reset_mailer import (
+from pricor.workspaces.adapters.google_auth import GoogleOidcVerifier
+from pricor.workspaces.adapters.password_reset_mailer import (
     LogPasswordResetMailer,
     SmtpConfig,
     SmtpPasswordResetMailer,
@@ -143,7 +143,7 @@ from pricor.entrypoints.workspaces import (
 )
 from pricor.shared.ports.chat_client import ChatClient
 from pricor.memory.ports.embedder import Embedder
-from pricor.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 
 def ollama_client_from_env(env: Mapping[str, str]) -> OllamaClient:
@@ -464,7 +464,7 @@ def workspaces_max_open_from_env(env: Mapping[str, str]) -> int:
 def workspace_backup_from_env(env: Mapping[str, str]) -> WorkspaceBackup:
     bucket = env.get("PRICOR_WORKSPACES_BUCKET", "").strip()
     if bucket:
-        from pricor.adapters.gcs_workspace_backup import GcsWorkspaceBackup
+        from pricor.workspaces.adapters.gcs_workspace_backup import GcsWorkspaceBackup
         return GcsWorkspaceBackup(bucket)
     return NoWorkspaceBackup()
 

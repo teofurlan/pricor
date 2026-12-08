@@ -6,7 +6,7 @@ from typing import Any
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 
-from pricor.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
+from pricor.workspaces.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
 
 _VALID_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
