@@ -21,6 +21,8 @@ const API_PATHS = [
 ];
 
 export default defineConfig({
+  // Public origin, used for absolute link-preview URLs (og:image, og:url).
+  site: "https://pricor.com.ar",
   integrations: [react()],
   // FastAPI serves this folder: `/` -> index.html, `/app` -> app/index.html (see web_app.py).
   outDir: "../src/pricor/web_dist",
