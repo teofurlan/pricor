@@ -1,9 +1,10 @@
 ---
 import { AppIsland } from "../app/AppIsland";
 import Page from "../layouts/Page.astro";
+import { tStatic } from "../shared/i18n/static";
 import "../styles.css";
 ---
 
-<Page title="Pricor">
+<Page title="Pricor" description={tStatic("landing.meta.description")}>
   <AppIsland client:only="react" />
 </Page>
