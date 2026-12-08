@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.profile import ColumnProfile, SheetProfile, profile_sheet
-from pricor.ports.spreadsheet import SpreadsheetReader
+from pricor.shared.ports.spreadsheet import SpreadsheetReader
 from tools.laya.build import build_datasets
 from tools.laya.dataset import Example, find_snapshot_file
 from tools.laya.labels import load_labels

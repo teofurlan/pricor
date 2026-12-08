@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from pricor.importing.application.questions import option_groups, question_for
-from pricor.ports.plan_advisor import ParameterId
-from pricor.ports.question_model import Suggestion
+from pricor.shared.ports.plan_advisor import ParameterId
+from pricor.shared.ports.question_model import Suggestion
 
 
 def test_spanish_option_labels_use_a_decimal_comma_and_a_spaced_percent():

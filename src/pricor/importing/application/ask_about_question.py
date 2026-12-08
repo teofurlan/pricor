@@ -4,13 +4,13 @@ from collections.abc import Callable, Sequence
 from copy import deepcopy
 from dataclasses import replace
 
-from pricor.application.errors import InvalidInputError, QuestionNotFoundError
+from pricor.shared.application.errors import InvalidInputError, QuestionNotFoundError
 from pricor.importing.application.questions import build_questions, decorate, question_for
 from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_plan
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session import ImportSession
-from pricor.ports.model_errors import ModelUnavailableError
-from pricor.ports.plan_advisor import ParameterId, parse_value, with_answer
+from pricor.shared.ports.import_session import ImportSession
+from pricor.shared.ports.model_errors import ModelUnavailableError
+from pricor.shared.ports.plan_advisor import ParameterId, parse_value, with_answer
 from pricor.importing.ports.question_helper import (
     MAX_HISTORY_TURNS,
     MAX_MESSAGE_LENGTH,
@@ -20,7 +20,7 @@ from pricor.importing.ports.question_helper import (
     QuestionReply,
     QuestionTurn,
 )
-from pricor.ports.question_model import Question
+from pricor.shared.ports.question_model import Question
 
 _RELEVANT_ROLES = {
     ParameterId.NUMBER_FORMAT: {R.COST_PRICE},

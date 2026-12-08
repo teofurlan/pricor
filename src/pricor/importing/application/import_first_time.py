@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from pricor.importing.application.cascade import UNCALIBRATED_THRESHOLD, ClassifierStage, Stage, run_cascade
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoAcceptedRowsError,
@@ -41,9 +41,9 @@ from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_pla
 from pricor.domain.price_list_check import Verdict, assess_price_list
 from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet, section_categories
 from pricor.domain.roles import ColumnRole
-from pricor.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.column_classifier import ColumnClassification
 from pricor.importing.ports.fx_rates import FxError, FxRateProvider
-from pricor.ports.import_session import (
+from pricor.shared.ports.import_session import (
     ColumnDecision,
     HeaderCandidate,
     ImportSession,
@@ -55,12 +55,12 @@ from pricor.ports.import_session import (
 )
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
-from pricor.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
-from pricor.ports.output_format import OutputFormatStore
-from pricor.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
-from pricor.ports.price_history import ImportedRecord
-from pricor.ports.question_model import Suggestion
-from pricor.ports.spreadsheet import NotAPriceListError, SpreadsheetReader
+from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
+from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
+from pricor.shared.ports.price_history import ImportedRecord
+from pricor.shared.ports.question_model import Suggestion
+from pricor.shared.ports.spreadsheet import NotAPriceListError, SpreadsheetReader
 
 __all__ = ["UNCALIBRATED_THRESHOLD", "ClassifierStage", "ImportFirstTime"]
 

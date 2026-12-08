@@ -1,7 +1,7 @@
 import json
 
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal
+from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal
 
 
 def test_a_format_stored_without_kind_reads_as_legacy_none():

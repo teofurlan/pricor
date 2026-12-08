@@ -9,9 +9,9 @@ the whole proposal fail with `ModelSchemaError`. Nothing is guessed or repaired.
 from typing import Any
 
 from pricor.domain.profile import SheetProfile
-from pricor.ports.chat_client import ChatClient
-from pricor.ports.column_classifier import ColumnClassification
-from pricor.ports.plan_advisor import (
+from pricor.shared.ports.chat_client import ChatClient
+from pricor.shared.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.plan_advisor import (
     VALUE_TOKENS,
     Evidence,
     ParameterHypothesis,

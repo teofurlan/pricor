@@ -28,7 +28,7 @@ import time
 from typing import Any
 
 from pricor.adapters.gemma_assistant import GemmaAssistant
-from pricor.adapters.ollama_client import DEFAULT_BASE_URL, DEFAULT_MODEL, OllamaClient
+from pricor.shared.adapters.ollama_client import DEFAULT_BASE_URL, DEFAULT_MODEL, OllamaClient
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
@@ -51,7 +51,7 @@ from pricor.ports.assistant import (
     AssistantTurn,
     CitationKind,
 )
-from pricor.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.column_classifier import ColumnClassification
 
 
 class _HeaderTableClassifier:

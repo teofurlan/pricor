@@ -5,8 +5,8 @@ import urllib.error
 
 import pytest
 
-from pricor.adapters.ollama_client import OllamaClient
-from pricor.ports.model_errors import (
+from pricor.shared.adapters.ollama_client import OllamaClient
+from pricor.shared.ports.model_errors import (
     ModelError,
     ModelInvalidJsonError,
     ModelTimeoutError,

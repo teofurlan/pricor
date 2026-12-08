@@ -6,7 +6,7 @@ from typing import Any
 from pricor.price_report.application.recent_activity import Activity
 from pricor.price_report.application.report_price_changes import ImportComparison
 from pricor.domain.price_report import PriceChange, ProductPrice, percent_text
-from pricor.ports.price_history import ImportSummary
+from pricor.shared.ports.price_history import ImportSummary
 
 
 def _money(value: Decimal) -> str:

@@ -10,8 +10,8 @@ model call that produced the classification (shared by every column of a sheet).
 from typing import Any, Protocol
 
 from pricor.domain.profile import ColumnProfile, SheetProfile
-from pricor.ports.chat_client import ChatClient, ChatReply
-from pricor.ports.column_classifier import ColumnClassification, ColumnRole
+from pricor.shared.ports.chat_client import ChatClient, ChatReply
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnRole
 
 from pricor.importing.adapters.gemma_prompts import classifier_system, render_data_block
 from pricor.shared.adapters.model_output import (

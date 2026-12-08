@@ -9,9 +9,9 @@ from pricor.price_report.adapters.report_csv_exporter import REPORT_COLUMNS, Rep
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.domain.price_report import compare_price_lists
-from pricor.ports.exporter import ImportExport, RejectedEntry
-from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.exporter import ImportExport, RejectedEntry
+from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal
+from pricor.shared.ports.price_history import ImportedRecord
 
 
 def _csv_rows(raw: bytes) -> list[list[str]]:

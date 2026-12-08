@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.application.errors import InvalidInputError, InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.export.application.export_import import ExportImport
 from pricor.domain.cells import display
 from pricor.importing.ports.import_session_repository import SessionNotFoundError

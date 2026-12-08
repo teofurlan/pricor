@@ -8,7 +8,7 @@ import xlwt
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.engine import execute_plan
 from pricor.domain.plan import parse_plan
-from pricor.ports.spreadsheet import (
+from pricor.shared.ports.spreadsheet import (
     FileTooLargeError,
     SheetNotFoundError,
     SpreadsheetError,

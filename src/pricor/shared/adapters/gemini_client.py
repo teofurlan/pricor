@@ -15,8 +15,8 @@ from urllib.parse import quote
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from pricor.ports.chat_client import ChatClient, ChatReply
-from pricor.ports.model_errors import (
+from pricor.shared.ports.chat_client import ChatClient, ChatReply
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelTimeoutError,
     ModelUnavailableError,

@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from pricor.memory.ports.embedder import Embedder
-from pricor.ports.model_errors import (
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelSchemaError,
     ModelTimeoutError,

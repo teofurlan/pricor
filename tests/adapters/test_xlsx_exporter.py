@@ -6,8 +6,8 @@ from openpyxl import load_workbook
 
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
-from pricor.ports.exporter import PRODUCT_COLUMNS, RejectedEntry
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.exporter import PRODUCT_COLUMNS, RejectedEntry
+from pricor.shared.ports.price_history import ImportedRecord
 
 from .exports import sample
 

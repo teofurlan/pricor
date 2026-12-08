@@ -1,7 +1,7 @@
 from pricor.domain.profile import profile_sheet
 from pricor.domain.roles import ColumnRole
-from pricor.ports.column_classifier import ColumnClassification
-from pricor.ports.model_errors import ModelSchemaError
+from pricor.shared.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.model_errors import ModelSchemaError
 from tests.application.fakes import FakeClassifier
 from tools.benchmark.collect import collect_held_out, collect_validation
 from tools.benchmark.datasets import SheetCase

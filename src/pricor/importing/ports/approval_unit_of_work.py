@@ -10,7 +10,7 @@ from typing import Protocol
 
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
 from pricor.importing.ports.plan_repository import PlanRepository
-from pricor.ports.price_history import PriceHistory
+from pricor.shared.ports.price_history import PriceHistory
 
 
 class ApprovalTransaction(Protocol):

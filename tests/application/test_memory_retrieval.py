@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.application.import_first_time import ClassifierStage, ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
-from pricor.ports.model_errors import ModelUnavailableError
-from pricor.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
+from pricor.shared.ports.model_errors import ModelUnavailableError
+from pricor.shared.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
 
 from .fakes import FakeAdvisor, FakeClassifier, FakeReader
 from .test_import_first_time import HEADER, ROLES, ROWS

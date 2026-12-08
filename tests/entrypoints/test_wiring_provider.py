@@ -1,8 +1,8 @@
 import pytest
 
-from pricor.adapters.gemini_client import GeminiChatClient
+from pricor.shared.adapters.gemini_client import GeminiChatClient
 from pricor.memory.adapters.gemini_embedder import GeminiEmbedder
-from pricor.adapters.ollama_client import OllamaClient
+from pricor.shared.adapters.ollama_client import OllamaClient
 from pricor.memory.adapters.ollama_embedder import OllamaEmbedder
 from pricor.importing.application.cascade import UNCALIBRATED_THRESHOLD
 from pricor.entrypoints.wiring import (

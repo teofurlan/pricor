@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.ports.template_style import MAX_TABLE_ELEMENTS, TableStyle, table_style_from_data
+from pricor.shared.ports.template_style import MAX_TABLE_ELEMENTS, TableStyle, table_style_from_data
 
 from .exports import sample
 from .template_tables import custom_table_template, custom_theme, table_template

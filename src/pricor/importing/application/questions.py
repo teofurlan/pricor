@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
 
-from pricor.application.errors import InvalidInputError
+from pricor.shared.application.errors import InvalidInputError
 from pricor.domain.fx import MANUAL, MARKET_RATE_TYPES, SIDES
 from pricor.domain.plan_builder import (
     ColumnSource,
@@ -20,7 +20,7 @@ from pricor.domain.plan_builder import (
     KeepOriginalCurrency,
     UnresolvedParameter,
 )
-from pricor.ports.plan_advisor import (
+from pricor.shared.ports.plan_advisor import (
     CURRENCY_MAP_PREFIX,
     ParameterId,
     ParameterValue,
@@ -29,7 +29,7 @@ from pricor.ports.plan_advisor import (
     currency_map_token,
     parse_value,
 )
-from pricor.ports.question_model import LocalizedText, Option, Question, Suggestion
+from pricor.shared.ports.question_model import LocalizedText, Option, Question, Suggestion
 
 
 def _text(en: str, es: str) -> LocalizedText:

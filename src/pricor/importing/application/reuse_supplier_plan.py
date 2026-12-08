@@ -18,12 +18,12 @@ from pricor.domain.plan_roles import column_roles
 from pricor.domain.roles import ColumnRole
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.fx_rates import FxRateProvider
-from pricor.ports.import_session import ColumnDecision, ImportSession, PlanChange
+from pricor.shared.ports.import_session import ColumnDecision, ImportSession, PlanChange
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
-from pricor.ports.output_format import OutputFormatStore
-from pricor.ports.plan_advisor import ParameterId, PlanAdvisor
+from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
-from pricor.ports.spreadsheet import SpreadsheetReader
+from pricor.shared.ports.spreadsheet import SpreadsheetReader
 
 SAVED_PLAN = "saved_plan"  # `decided_by` of a column whose role came from the saved plan
 FIRST_IMPORT = "first_import"

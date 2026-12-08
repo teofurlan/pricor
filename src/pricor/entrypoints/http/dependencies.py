@@ -13,9 +13,9 @@ from pricor.price_report.application.report_price_changes import ReportPriceChan
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
 from pricor.ports.assistant import AssistantModel
 from pricor.importing.ports.plan_repository import PlanRepository
-from pricor.ports.price_history import PriceHistory
+from pricor.shared.ports.price_history import PriceHistory
 from pricor.importing.ports.question_helper import QuestionHelper
-from pricor.ports.spreadsheet import SpreadsheetReader
+from pricor.shared.ports.spreadsheet import SpreadsheetReader
 
 
 @dataclass(frozen=True)

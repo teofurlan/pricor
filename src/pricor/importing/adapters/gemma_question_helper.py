@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from pricor.ports.chat_client import ChatClient
+from pricor.shared.ports.chat_client import ChatClient
 from pricor.importing.ports.question_helper import (
     MAX_REPLY_LENGTH,
     QuestionContext,

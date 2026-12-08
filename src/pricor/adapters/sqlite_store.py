@@ -31,12 +31,12 @@ from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
 from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
 from pricor.importing.ports.fx_rates import CachedQuote
-from pricor.ports.import_session import ImportSession
-from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
-from pricor.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
+from pricor.shared.ports.import_session import ImportSession
+from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
+from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint, StoredPlan
-from pricor.ports.price_history import (
+from pricor.shared.ports.price_history import (
     DuplicateImportError,
     ImportedRecord,
     ImportNotFoundError,

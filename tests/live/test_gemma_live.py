@@ -20,10 +20,10 @@ import pytest
 from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
-from pricor.adapters.ollama_client import DEFAULT_BASE_URL, OllamaClient
+from pricor.shared.adapters.ollama_client import DEFAULT_BASE_URL, OllamaClient
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.profile import profile_sheet
-from pricor.ports.model_errors import ModelError
+from pricor.shared.ports.model_errors import ModelError
 
 pytestmark = pytest.mark.live
 

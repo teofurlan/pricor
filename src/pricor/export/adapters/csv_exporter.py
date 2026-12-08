@@ -23,8 +23,8 @@ from pricor.export.adapters.export_common import (
     rejected_header,
     rejected_width,
 )
-from pricor.ports.exporter import ImportExport
-from pricor.ports.output_format import OutputFormat
+from pricor.shared.ports.exporter import ImportExport
+from pricor.shared.ports.output_format import OutputFormat
 from pricor.shared.adapters.csv_writing import csv_bytes
 
 

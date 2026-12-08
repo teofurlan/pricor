@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoAcceptedRowsError,
@@ -16,10 +16,10 @@ from pricor.importing.application.import_first_time import (
 )
 from pricor.domain.plan_builder import ConstantSource
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session import SessionStatus
+from pricor.shared.ports.import_session import SessionStatus
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.model_errors import ModelSchemaError, ModelTimeoutError, ModelUnavailableError
-from pricor.ports.plan_advisor import (
+from pricor.shared.ports.model_errors import ModelSchemaError, ModelTimeoutError, ModelUnavailableError
+from pricor.shared.ports.plan_advisor import (
     Evidence,
     ParameterHypothesis,
     ParameterId,
@@ -494,7 +494,7 @@ NOT_A_LIST = [
 
 def test_a_sheet_without_prices_is_rejected_before_profiling(monkeypatch):
     from pricor.importing.application import import_first_time as module
-    from pricor.ports.spreadsheet import NotAPriceListError
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
 
     def exploding_profile(rows):
         raise AssertionError("profile_sheet must not run")

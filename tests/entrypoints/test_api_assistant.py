@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pricor.adapters.gemma_assistant import GemmaAssistant
-from pricor.adapters.ollama_client import ChatReply
+from pricor.shared.adapters.ollama_client import ChatReply
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
@@ -13,7 +13,7 @@ from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.entrypoints.rate_limit import classify_request
 from pricor.entrypoints.workspaces import WORKSPACE_PREFIXES
-from pricor.ports.model_errors import ModelInvalidJsonError, ModelTimeoutError, ModelUnavailableError
+from pricor.shared.ports.model_errors import ModelInvalidJsonError, ModelTimeoutError, ModelUnavailableError
 
 from ..application.fakes import FakeClassifier
 from ..application.test_manage_memory import FakeEmbedder

@@ -5,10 +5,10 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
-from pricor.application.errors import InvalidInputError
+from pricor.shared.application.errors import InvalidInputError
 from pricor.domain.cells import CellKind, classify_cell, display, is_blank
-from pricor.ports.model_errors import ModelError
-from pricor.ports.output_format import (
+from pricor.shared.ports.model_errors import ModelError
+from pricor.shared.ports.output_format import (
     OutputColumn,
     OutputFormat,
     OutputFormatNotFoundError,
@@ -24,8 +24,8 @@ from pricor.ports.output_format import (
     validate_pricing,
     validate_source,
 )
-from pricor.ports.spreadsheet import SpreadsheetError, SpreadsheetReader, UnsupportedFormatError
-from pricor.ports.template_style import (
+from pricor.shared.ports.spreadsheet import SpreadsheetError, SpreadsheetReader, UnsupportedFormatError
+from pricor.shared.ports.template_style import (
     FILE_STYLE_STANDARD,
     FILE_STYLE_TEMPLATE,
     FILE_STYLES,

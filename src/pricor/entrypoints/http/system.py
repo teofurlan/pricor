@@ -13,7 +13,7 @@ from fastapi.responses import Response
 
 from pricor.importing.adapters.pdf_price_list_reader import MAX_VISION_PAGES
 from pricor.importing.adapters.spreadsheet_reader import MAX_ROWS
-from pricor.application.errors import InvalidInputError, InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _error
 from pricor.entrypoints.http.report_presenters import activity_body

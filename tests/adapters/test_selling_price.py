@@ -10,10 +10,10 @@ from openpyxl import load_workbook
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
-from pricor.adapters.ollama_client import ChatReply
+from pricor.shared.adapters.ollama_client import ChatReply
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
-from pricor.ports.output_format import (
+from pricor.shared.ports.output_format import (
     OUTPUT_FIELDS,
     SELLING_PRICE_SOURCE,
     OutputColumn,
@@ -25,7 +25,7 @@ from pricor.ports.output_format import (
     validate_pricing,
     validate_source,
 )
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.price_history import ImportedRecord
 
 from .exports import sample
 

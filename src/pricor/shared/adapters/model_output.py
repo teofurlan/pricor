@@ -7,7 +7,7 @@ coerced: a wrong type, an extra key or an out-of-range number is rejected.
 from collections.abc import Collection
 from typing import Any
 
-from pricor.ports.model_errors import ModelSchemaError
+from pricor.shared.ports.model_errors import ModelSchemaError
 
 MAX_TEXT_LENGTH = 400
 

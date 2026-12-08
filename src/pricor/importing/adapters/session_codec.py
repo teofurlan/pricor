@@ -21,13 +21,24 @@ from typing import Any
 
 _ALLOWED_PREFIX = "pricor."
 
+# The vertical-slice refactor (#38) moved these modules from `pricor.ports` into
+# `pricor.shared.ports`. Their types keep the stored names that earlier releases wrote,
+# so the stored format does not change: sessions saved before the move still load, and
+# a release rolled back over the same database can still read sessions saved after it.
+_STORED_MODULES = {
+    f"pricor.shared.ports.{name}": f"pricor.ports.{name}"
+    for name in ("import_session", "output_format", "plan_advisor", "question_model", "template_style")
+}
+_CURRENT_MODULES = {stored: current for current, stored in _STORED_MODULES.items()}
+
 
 class SessionCodecError(Exception):
     """The stored document is not something this codec wrote."""
 
 
 def _qualified_name(cls: type) -> str:
-    return f"{cls.__module__}.{cls.__qualname__}"
+    module = _STORED_MODULES.get(cls.__module__, cls.__module__)
+    return f"{module}.{cls.__qualname__}"
 
 
 def _is_dataclass_instance(value: Any) -> bool:
@@ -124,6 +135,7 @@ def _load_type(name: str, kind: type) -> type:
     so the cache only ever holds checked `pricor.` types.
     """
     module_name, _, attribute = name.rpartition(".")
+    module_name = _CURRENT_MODULES.get(module_name, module_name)
     try:
         cls = getattr(importlib.import_module(module_name), attribute)
     except (ImportError, AttributeError) as error:

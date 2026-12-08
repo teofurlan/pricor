@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from pricor.domain.roles import ColumnRole
-from pricor.ports.column_classifier import ColumnClassification
-from pricor.ports.spreadsheet import Sheet
+from pricor.shared.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.spreadsheet import Sheet
 
 
 class FakeReader:

@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 from fastapi.responses import Response
 
-from pricor.application.errors import InvalidOperationError
+from pricor.shared.application.errors import InvalidOperationError
 from pricor.export.application.export_import import ExportImport
 from pricor.entrypoints.http.presenters import _download
 from pricor.entrypoints.http.schemas import CombinedExportBody

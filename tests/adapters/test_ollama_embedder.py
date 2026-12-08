@@ -4,7 +4,7 @@ import urllib.error
 import pytest
 
 from pricor.memory.adapters.ollama_embedder import OllamaEmbedder
-from pricor.ports.model_errors import (
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelSchemaError,
     ModelTimeoutError,

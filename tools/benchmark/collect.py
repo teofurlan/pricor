@@ -9,10 +9,10 @@ from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
 from pricor.importing.adapters.laya_classifier import LayaColumnClassifier, resolve_device
 from pricor.importing.adapters.laya_state import QUESTIONS
-from pricor.adapters.ollama_client import OllamaClient
+from pricor.shared.adapters.ollama_client import OllamaClient
 from pricor.domain.roles import ColumnRole
-from pricor.ports.column_classifier import ColumnClassification, ColumnClassifier
-from pricor.ports.model_errors import ModelError
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnClassifier
+from pricor.shared.ports.model_errors import ModelError
 from tools.laya.dataset import Example
 from tools.laya.evaluate import ZERO_SHOT_REPO, ZERO_SHOT_SUBFOLDER
 

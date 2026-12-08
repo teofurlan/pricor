@@ -13,7 +13,7 @@ from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.reuse_supplier_plan import SAVED_PLAN, ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session import SessionStatus
+from pricor.shared.ports.import_session import SessionStatus
 
 from .fakes import FakeClassifier, FakeReader
 
@@ -384,7 +384,7 @@ NOT_A_LIST = [
 
 
 def test_a_file_that_is_not_a_price_list_is_rejected_even_for_a_known_supplier(harness):
-    from pricor.ports.spreadsheet import NotAPriceListError
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
 
     harness.first_import()
 

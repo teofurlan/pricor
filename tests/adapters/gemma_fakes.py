@@ -1,4 +1,4 @@
-from pricor.adapters.ollama_client import ChatReply
+from pricor.shared.adapters.ollama_client import ChatReply
 
 
 class FakeClient:

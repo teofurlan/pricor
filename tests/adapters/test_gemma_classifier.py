@@ -3,8 +3,8 @@ import pytest
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.domain.profile import profile_sheet
-from pricor.ports.column_classifier import ColumnRole
-from pricor.ports.model_errors import (
+from pricor.shared.ports.column_classifier import ColumnRole
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelSchemaError,
     ModelTimeoutError,

@@ -7,17 +7,17 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     AcceptedSuggestionConflictError,
     EmbedderUnavailableError,
     QuestionNotFoundError,
 )
 from pricor.importing.application.questions import decorate, question_for
 from pricor.memory.ports.embedder import Embedder
-from pricor.ports.import_session import ImportSession
+from pricor.shared.ports.import_session import ImportSession
 from pricor.memory.ports.memory import Memory, MemorySource, MemoryStore
-from pricor.ports.model_errors import ModelError, ModelSchemaError
-from pricor.ports.plan_advisor import ParameterId
+from pricor.shared.ports.model_errors import ModelError, ModelSchemaError
+from pricor.shared.ports.plan_advisor import ParameterId
 
 MAX_MEMORY_TEXT_LENGTH = 1_000
 

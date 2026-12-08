@@ -61,7 +61,7 @@ from starlette.types import ASGIApp
 
 from pricor.importing.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
 from pricor.importing.adapters.dolarapi_provider import DolarApiProvider
-from pricor.adapters.gemini_client import (
+from pricor.shared.adapters.gemini_client import (
     DEFAULT_MODEL as DEFAULT_GEMINI_MODEL,
     DEFAULT_TIMEOUT_SECONDS as DEFAULT_GEMINI_TIMEOUT_SECONDS,
     GeminiChatClient,
@@ -93,7 +93,7 @@ from pricor.importing.adapters.laya_classifier import (
     LayaColumnClassifier,
     laya_unavailable_reason,
 )
-from pricor.adapters.ollama_client import (
+from pricor.shared.adapters.ollama_client import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
     DEFAULT_TIMEOUT_SECONDS,
@@ -141,7 +141,7 @@ from pricor.entrypoints.workspaces import (
     WorkspaceRegistry,
     create_workspace_app,
 )
-from pricor.ports.chat_client import ChatClient
+from pricor.shared.ports.chat_client import ChatClient
 from pricor.memory.ports.embedder import Embedder
 from pricor.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 

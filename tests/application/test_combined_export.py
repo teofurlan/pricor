@@ -13,11 +13,11 @@ from pricor.importing.adapters.memory_session_repository import InMemoryImportSe
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.application.errors import InvalidInputError, InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.export.application.export_import import ExportImport
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.template_style import FILE_STYLE_TEMPLATE, ColumnStyle, TemplateStyle, TitleBlock, TitleCell
+from pricor.shared.ports.template_style import FILE_STYLE_TEMPLATE, ColumnStyle, TemplateStyle, TitleBlock, TitleCell
 
 from ..persistence.sessions import ROWS, Flow
 

@@ -4,13 +4,13 @@ import urllib.error
 
 import pytest
 
-from pricor.adapters.gemini_client import (
+from pricor.shared.adapters.gemini_client import (
     DEFAULT_BASE_URL,
     DEFAULT_MODEL,
     DEFAULT_TIMEOUT_SECONDS,
     GeminiChatClient,
 )
-from pricor.ports.model_errors import (
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelTimeoutError,
     ModelUnavailableError,

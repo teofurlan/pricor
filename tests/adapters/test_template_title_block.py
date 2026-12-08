@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.openpyxl_template_style import OpenpyxlTemplateStyleReader
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.ports.template_style import (
+from pricor.shared.ports.template_style import (
     MAX_TITLE_CELLS,
     MAX_TITLE_MERGES,
     MAX_TITLE_ROWS,

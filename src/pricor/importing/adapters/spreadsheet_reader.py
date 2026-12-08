@@ -22,7 +22,7 @@ import openpyxl
 import xlrd
 
 from pricor.importing.adapters.pdf_price_list_reader import PdfPriceListReader
-from pricor.ports.spreadsheet import (
+from pricor.shared.ports.spreadsheet import (
     Cell,
     FileTooLargeError,
     Row,

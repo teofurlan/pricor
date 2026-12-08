@@ -14,8 +14,8 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.export.application.manage_output_format import ManageOutputFormat
-from pricor.ports.price_history import ImportedRecord
-from pricor.ports.template_style import MAX_RULES, conditional_rule_from_data, template_style_from_data
+from pricor.shared.ports.price_history import ImportedRecord
+from pricor.shared.ports.template_style import MAX_RULES, conditional_rule_from_data, template_style_from_data
 
 from .exports import FULL, sample
 from .test_template_table_theme import parts

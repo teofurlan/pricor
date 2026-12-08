@@ -2,7 +2,7 @@ import dataclasses
 import json
 
 from pricor.importing.adapters.session_codec import decode, encode
-from pricor.ports.question_model import Suggestion
+from pricor.shared.ports.question_model import Suggestion
 
 
 def test_old_suggestion_without_memory_ids_loads_with_an_empty_list():
@@ -16,7 +16,7 @@ def test_old_suggestion_without_memory_ids_loads_with_an_empty_list():
 
 def _session(**extra):
     from pricor.domain.profile import profile_sheet
-    from pricor.ports.import_session import ImportSession
+    from pricor.shared.ports.import_session import ImportSession
 
     rows = (("code", "price"), ("A1", "10"))
     return ImportSession(
@@ -66,7 +66,7 @@ def test_a_column_is_left_out_only_when_every_item_holds_the_default():
 
 
 def test_a_sequence_whose_items_all_hold_their_defaults_keeps_its_length():
-    from pricor.ports.import_session import ImportSession
+    from pricor.shared.ports.import_session import ImportSession
 
     blank = (Suggestion("yes", 0.8), Suggestion("yes", 0.8))
     assert decode(encode(blank)) == blank
@@ -78,7 +78,7 @@ def test_a_sequence_whose_items_all_hold_their_defaults_keeps_its_length():
 
     Band.__module__ = ImportSession.__module__  # only pricor classes are decoded
     Band.__qualname__ = "Band"
-    import pricor.ports.import_session as module
+    import pricor.shared.ports.import_session as module
 
     module.Band = Band
     try:

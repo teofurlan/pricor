@@ -10,7 +10,7 @@ from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole
-from pricor.ports.chat_client import ChatReply
+from pricor.shared.ports.chat_client import ChatReply
 
 from ..adapters.pdf_fixtures import borderless_pdf_bytes, pdf_bytes
 
@@ -177,8 +177,8 @@ def test_borderless_domitec_import_preserves_optional_unit_price_and_reuses_it(t
     from decimal import Decimal
     from pricor.export.adapters.csv_exporter import CsvExporter
     from pricor.export.adapters.xlsx_exporter import XlsxExporter
-    from pricor.ports.exporter import ImportExport
-    from pricor.ports.price_history import ImportedRecord
+    from pricor.shared.ports.exporter import ImportExport
+    from pricor.shared.ports.price_history import ImportedRecord
 
     pdf = tmp_path / "domitec.pdf"
     pdf.write_bytes(

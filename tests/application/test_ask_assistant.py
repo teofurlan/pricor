@@ -7,7 +7,7 @@ import pytest
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.application.ask_assistant import AskAssistant
-from pricor.application.errors import EmbedderUnavailableError, InvalidInputError
+from pricor.shared.application.errors import EmbedderUnavailableError, InvalidInputError
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -22,8 +22,8 @@ from pricor.ports.assistant import (
     AssistantTurn,
 )
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.model_errors import ModelUnavailableError
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.model_errors import ModelUnavailableError
+from pricor.shared.ports.price_history import ImportedRecord
 
 from .fakes import FakeClassifier
 from .test_manage_memory import FakeEmbedder

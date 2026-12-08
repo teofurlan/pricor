@@ -9,7 +9,7 @@ from pricor.memory.adapters.gemini_embedder import (
     DEFAULT_MODEL,
     GeminiEmbedder,
 )
-from pricor.ports.model_errors import (
+from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelSchemaError,
     ModelTimeoutError,

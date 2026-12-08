@@ -97,10 +97,46 @@ def test_a_refused_type_stays_refused_after_valid_types_were_loaded():
             decode('{"$t": "enum", "c": "pricor.ports.question_model.Suggestion", "v": "x"}')
 
 
+# Every module a stored session names. These are stored names, not import paths: a stored
+# type that moves to another module keeps its old name in `session_codec`, or sessions
+# saved by earlier releases stop loading.
+STORED_MODULES = {
+    "pricor.domain.cells",
+    "pricor.domain.contract",
+    "pricor.domain.engine",
+    "pricor.domain.fx",
+    "pricor.domain.plan",
+    "pricor.domain.plan_builder",
+    "pricor.domain.profile",
+    "pricor.domain.roles",
+    "pricor.ports.import_session",
+    "pricor.ports.output_format",
+    "pricor.ports.plan_advisor",
+    "pricor.ports.question_model",
+    "pricor.ports.template_style",
+}
+
+
+@pytest.mark.parametrize("stage", ["header_choice_required", "questions_pending", "ready_for_preview", "approved"])
+def test_sessions_keep_the_stored_type_names_of_earlier_releases(stage):
+    names = _stored_type_names(json.loads(encode(stages()[stage])), set())
+
+    assert "pricor.ports.import_session.ImportSession" in names
+    assert {name.rpartition(".")[0] for name in names} <= STORED_MODULES
+
+
+def test_a_session_naming_the_current_module_paths_also_loads():
+    session = Flow().approved()
+    text = encode(session).replace('"pricor.ports.', '"pricor.shared.ports.')
+
+    assert '"pricor.shared.ports.import_session.ImportSession"' in text
+    assert decode(text) == session
+
+
 def test_a_reuse_session_round_trips_with_its_change_list():
     from dataclasses import replace
 
-    from pricor.ports.import_session import PlanChange
+    from pricor.shared.ports.import_session import PlanChange
 
     session = replace(
         Flow().start(),
