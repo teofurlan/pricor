@@ -28,7 +28,7 @@ from pricor.application.errors import (
     InvalidOperationError,
     NoAcceptedRowsError,
 )
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.importing.application.questions import build_questions, decorate, parse_answer, question_for
 from pricor.domain.cells import display
 from pricor.domain.contract import ContractRecord

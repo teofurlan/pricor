@@ -66,7 +66,7 @@ from pricor.adapters.gemini_client import (
     DEFAULT_TIMEOUT_SECONDS as DEFAULT_GEMINI_TIMEOUT_SECONDS,
     GeminiChatClient,
 )
-from pricor.adapters.gemini_embedder import (
+from pricor.memory.adapters.gemini_embedder import (
     DEFAULT_MODEL as DEFAULT_GEMINI_EMBED_MODEL,
     GeminiEmbedder,
 )
@@ -99,14 +99,14 @@ from pricor.adapters.ollama_client import (
     DEFAULT_TIMEOUT_SECONDS,
     OllamaClient,
 )
-from pricor.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
-from pricor.adapters.ollama_embedder import OllamaEmbedder
+from pricor.memory.adapters.ollama_embedder import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
+from pricor.memory.adapters.ollama_embedder import OllamaEmbedder
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.price_report.adapters.report_csv_exporter import ReportCsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.price_report.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
+from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.application.cascade import (
@@ -118,7 +118,7 @@ from pricor.importing.application.cascade import (
 )
 from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -142,7 +142,7 @@ from pricor.entrypoints.workspaces import (
     create_workspace_app,
 )
 from pricor.ports.chat_client import ChatClient
-from pricor.ports.embedder import Embedder
+from pricor.memory.ports.embedder import Embedder
 from pricor.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 

@@ -1,8 +1,8 @@
 import pytest
 
-from pricor.adapters.ollama_embedder import OllamaEmbedder
-from pricor.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.application.manage_memory import ManageMemory
+from pricor.memory.adapters.ollama_embedder import OllamaEmbedder
+from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
+from pricor.memory.application.manage_memory import ManageMemory
 from pricor.entrypoints.wiring import dependencies_from_env
 
 

@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.application.errors import InvalidInputError, InvalidOperationError
-from pricor.application.manage_memory import MAX_MEMORY_TEXT_LENGTH
+from pricor.memory.application.manage_memory import MAX_MEMORY_TEXT_LENGTH
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import preview_body, session_state
 from pricor.entrypoints.http.schemas import (
