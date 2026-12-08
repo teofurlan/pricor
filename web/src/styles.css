@@ -908,8 +908,6 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 /* The template picker reuses the price-list drop zone, shorter for the narrow column. */
 .output-format .dropzone { aspect-ratio: auto; min-height: 112px; }
 
-.format-step__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 14px; border-block: 1px solid var(--rule); }
-.format-step__line { font-weight: 600; }
 .output-format { max-width: 640px; }
 
 /* Several files: the draft list before starting and the tray of states. */
