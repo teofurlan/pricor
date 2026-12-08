@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from pricor.adapters.gemma_assistant import GemmaAssistant
+from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.shared.adapters.ollama_client import ChatReply
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore

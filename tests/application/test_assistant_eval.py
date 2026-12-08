@@ -5,7 +5,7 @@ import pytest
 
 from pricor.shared.adapters.ollama_client import OllamaClient
 from pricor.domain.parsing import lookup_key
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     AssistantCitation,
     AssistantDraft,
     AssistantFact,

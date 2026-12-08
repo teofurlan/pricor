@@ -133,7 +133,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
-from pricor.application.ask_assistant import AskAssistant
+from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, system
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies

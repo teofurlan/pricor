@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from pricor.adapters.gemma_assistant import GemmaAssistant
+from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     ALLOWED_INTENTS,
     AssistantCitation,
     AssistantFact,

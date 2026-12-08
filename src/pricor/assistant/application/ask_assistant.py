@@ -49,7 +49,7 @@ from pricor.domain.price_report import (
     percent_text,
 )
 from pricor.domain.profile import RowClass, section_categories
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     ALLOWED_SCREENS,
     MAX_FACTS,
     MAX_HISTORY_TURNS,

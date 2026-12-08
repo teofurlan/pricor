@@ -10,7 +10,7 @@ from collections.abc import Sequence
 import json
 from typing import Any
 
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     ALLOWED_INTENTS,
     MAX_FACTS,
     MAX_MESSAGE_LENGTH,

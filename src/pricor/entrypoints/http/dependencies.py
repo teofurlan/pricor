@@ -11,7 +11,7 @@ from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
-from pricor.ports.assistant import AssistantModel
+from pricor.assistant.ports.assistant import AssistantModel
 from pricor.importing.ports.plan_repository import PlanRepository
 from pricor.shared.ports.price_history import PriceHistory
 from pricor.importing.ports.question_helper import QuestionHelper
