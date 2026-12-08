@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from pricor.adapters.password_reset_mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
+from pricor.workspaces.adapters.password_reset_mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from pricor.entrypoints.rate_limit import RateLimitMiddleware
 from pricor.entrypoints.wiring import (
     app_for_env,
@@ -26,8 +26,8 @@ from pricor.entrypoints.workspaces import (
     _dispatch_within,
     create_workspace_app,
 )
-from pricor.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
-from pricor.ports.password_reset_mailer import PasswordResetDeliveryError
+from pricor.workspaces.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
+from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError
 
 from .test_api import upload
 from .test_workspaces import (
@@ -289,14 +289,14 @@ def test_password_reset_logs_link_without_smtp_and_is_single_use_and_expiring(
     )
 
     # Unknown email returns the same 200 status and logs no link
-    with caplog.at_level(logging.INFO, logger="pricor.adapters.password_reset_mailer"):
+    with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
         unknown = client.post("/workspace/password-reset", json={"email": "nobody@example.com"})
     assert unknown.status_code == 200
     assert unknown.json() == {"status": "sent"}
     assert not caplog.records
 
     # Known email logs the reset link and returns 200
-    with caplog.at_level(logging.INFO, logger="pricor.adapters.password_reset_mailer"):
+    with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
         requested = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
     assert requested.status_code == 200
     assert requested.json() == {"status": "sent"}
@@ -337,7 +337,7 @@ def test_password_reset_logs_link_without_smtp_and_is_single_use_and_expiring(
 
     # Expired token is rejected
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger="pricor.adapters.password_reset_mailer"):
+    with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
         assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
     expiring_token = RESET_LINK_RE.search(caplog.records[0].getMessage()).group(1)
     clock.advance(hours=2)

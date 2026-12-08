@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from pricor.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Literal
 
-from pricor.ports.password_reset_mailer import PasswordResetDeliveryError
+from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError
 
 logger = logging.getLogger(__name__)
 

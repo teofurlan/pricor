@@ -5,9 +5,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from pricor.adapters.gcs_workspace_backup import GcsWorkspaceBackup
+from pricor.workspaces.adapters.gcs_workspace_backup import GcsWorkspaceBackup
 from pricor.entrypoints.wiring import workspace_backup_from_env
-from pricor.ports.workspace_backup import NoWorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup
 
 
 def _write_valid_sqlite(path: Path) -> bytes:

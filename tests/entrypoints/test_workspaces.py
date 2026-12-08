@@ -584,7 +584,7 @@ class FakeGoogleVerifier:
         self.tokens = dict(tokens or {})
 
     def verify(self, credential: str):
-        from pricor.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
+        from pricor.workspaces.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
 
         item = self.tokens.get(credential)
         if item is None:

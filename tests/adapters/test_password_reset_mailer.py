@@ -5,12 +5,12 @@ import smtplib
 
 import pytest
 
-from pricor.adapters.password_reset_mailer import (
+from pricor.workspaces.adapters.password_reset_mailer import (
     LogPasswordResetMailer,
     SmtpConfig,
     SmtpPasswordResetMailer,
 )
-from pricor.ports.password_reset_mailer import PasswordResetDeliveryError
+from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError
 
 
 class FakeSmtpConnection:
@@ -45,7 +45,7 @@ class FakeSmtpConnection:
 
 def test_log_mailer_writes_reset_link_to_logs_without_failing(caplog):
     mailer = LogPasswordResetMailer()
-    with caplog.at_level(logging.INFO, logger="pricor.adapters.password_reset_mailer"):
+    with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
         mailer.send_password_reset("ada@example.com", "http://localhost:8000/ingresar?reset=tok123")
 
     assert any(
@@ -171,7 +171,7 @@ def test_smtp_mailer_rejects_header_injection_and_never_logs_secret_on_error(cap
     with pytest.raises(PasswordResetDeliveryError):
         mailer.send_password_reset("ada@example.com;evil@example.com", secret_url)
 
-    with caplog.at_level(logging.DEBUG, logger="pricor.adapters.password_reset_mailer"):
+    with caplog.at_level(logging.DEBUG, logger="pricor.workspaces.adapters.password_reset_mailer"):
         with pytest.raises(PasswordResetDeliveryError):
             mailer.send_password_reset("ada@example.com", secret_url)
 
