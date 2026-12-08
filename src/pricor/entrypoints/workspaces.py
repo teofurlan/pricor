@@ -20,7 +20,7 @@ import sqlite3
 import tempfile
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -612,7 +612,13 @@ def _dispatch_finished(task: asyncio.Future[None]) -> None:
         logger.warning("password reset dispatch failed (%s)", type(task.exception()).__name__)
 
 
-async def _dispatch_within(window: float, dispatch: Callable[[], None]) -> None:
+async def _dispatch_within(
+    window: float,
+    dispatch: Callable[[], None],
+    *,
+    clock: Callable[[], float] | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
     """Run `dispatch` while the request is open, and return `window` seconds after starting.
 
     Cloud Run with request-based CPU only runs code while a request is open, so the email has to
@@ -621,15 +627,15 @@ async def _dispatch_within(window: float, dispatch: Callable[[], None]) -> None:
     not reveal which emails have accounts. A delivery slower than the window keeps running after
     the response, without the CPU guarantee.
     """
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + window
+    clock = clock or asyncio.get_running_loop().time
+    deadline = clock() + window
     task = asyncio.ensure_future(run_in_threadpool(dispatch))
     _late_dispatches.add(task)
     task.add_done_callback(_dispatch_finished)
     await asyncio.wait({task}, timeout=window)
-    remaining = deadline - loop.time()
+    remaining = deadline - clock()
     if remaining > 0:
-        await asyncio.sleep(remaining)
+        await sleep(remaining)
 
 
 def _confirm_reset_and_rotate(
