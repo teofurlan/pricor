@@ -4,9 +4,9 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from pricor.application.ask_assistant import AskAssistant
+from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.entrypoints.http.schemas import AskAssistantBody
-from pricor.ports.assistant import AssistantCitation, AssistantRequestContext, AssistantTurn
+from pricor.assistant.ports.assistant import AssistantCitation, AssistantRequestContext, AssistantTurn
 
 
 def _assistant_citation_body(citation: AssistantCitation) -> dict[str, Any]:

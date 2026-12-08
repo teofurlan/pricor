@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints
 
 from pricor.domain.roles import ColumnRole
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     MAX_HISTORY_TURNS as ASSISTANT_MAX_HISTORY_TURNS,
     MAX_MESSAGE_LENGTH as ASSISTANT_MAX_MESSAGE_LENGTH,
     MAX_REPLY_LENGTH as ASSISTANT_MAX_REPLY_LENGTH,

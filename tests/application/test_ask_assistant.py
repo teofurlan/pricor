@@ -6,7 +6,7 @@ import pytest
 
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.application.ask_assistant import AskAssistant
+from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.shared.application.errors import EmbedderUnavailableError, InvalidInputError
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
@@ -15,7 +15,7 @@ from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.contract import ContractRecord
-from pricor.ports.assistant import (
+from pricor.assistant.ports.assistant import (
     AssistantDraft,
     AssistantQueryPlan,
     AssistantRequestContext,

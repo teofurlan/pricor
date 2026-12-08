@@ -71,7 +71,7 @@ from pricor.memory.adapters.gemini_embedder import (
     GeminiEmbedder,
 )
 from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
-from pricor.adapters.gemma_assistant import GemmaAssistant
+from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
 from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
