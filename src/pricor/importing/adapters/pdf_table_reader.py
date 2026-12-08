@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pdfplumber
 
-from pricor.ports.spreadsheet import Row, Sheet, SpreadsheetError
+from pricor.shared.ports.spreadsheet import Row, Sheet, SpreadsheetError
 
 MIN_COLUMNS = 2
 # A template's headers sit near the start; scanning an untrusted long PDF page by page is slow.

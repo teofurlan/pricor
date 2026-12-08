@@ -10,7 +10,7 @@ from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.entrypoints.api import ApiDependencies, create_app
 from pricor.entrypoints.wiring import dependencies_from_env
-from pricor.ports.output_format import OUTPUT_FIELDS
+from pricor.shared.ports.output_format import OUTPUT_FIELDS
 
 from ..persistence.sessions import Flow
 

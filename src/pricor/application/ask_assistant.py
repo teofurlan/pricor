@@ -16,7 +16,7 @@ from decimal import Decimal
 import re
 from typing import Any
 
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     EmbedderUnavailableError,
     InvalidInputError,
     InvalidOperationError,
@@ -65,11 +65,11 @@ from pricor.ports.assistant import (
     CitationKind,
     RowStatus,
 )
-from pricor.ports.import_session import ImportSession, SessionStatus
+from pricor.shared.ports.import_session import ImportSession, SessionStatus
 from pricor.memory.ports.memory import Memory
-from pricor.ports.model_errors import ModelError, ModelUnavailableError
+from pricor.shared.ports.model_errors import ModelError, ModelUnavailableError
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
-from pricor.ports.price_history import ImportedRecord, ImportSummary, PriceHistory
+from pricor.shared.ports.price_history import ImportedRecord, ImportSummary, PriceHistory
 
 SUPPORTED_LANGUAGES = frozenset({"en", "es"})
 

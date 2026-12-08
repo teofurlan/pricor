@@ -11,7 +11,7 @@ from pricor.ports.assistant import (
     AssistantRequestContext,
     AssistantTurn,
 )
-from pricor.ports.model_errors import ModelSchemaError, ModelUnavailableError
+from pricor.shared.ports.model_errors import ModelSchemaError, ModelUnavailableError
 
 from .gemma_fakes import FakeClient
 

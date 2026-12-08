@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Protocol
 
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.price_history import ImportedRecord
 
 if TYPE_CHECKING:
-    from pricor.ports.output_format import OutputFormat
+    from pricor.shared.ports.output_format import OutputFormat
 
 # Fixed order of the exported product columns: the target contract fields in
 # declaration order, then traceability.

@@ -4,7 +4,7 @@ from itertools import count
 import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
-from pricor.ports.import_session import SessionStatus
+from pricor.shared.ports.import_session import SessionStatus
 
 from .sessions import Flow
 

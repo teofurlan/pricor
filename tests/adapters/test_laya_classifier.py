@@ -12,7 +12,7 @@ from pricor.importing.adapters.laya_classifier import (
 from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS, state_for_column
 from pricor.domain.profile import profile_sheet
 from pricor.domain.roles import ColumnRole
-from pricor.ports.model_errors import ModelNotInstalledError, ModelSchemaError
+from pricor.shared.ports.model_errors import ModelNotInstalledError, ModelSchemaError
 
 ROWS = [
     ["Código", "Precio"],

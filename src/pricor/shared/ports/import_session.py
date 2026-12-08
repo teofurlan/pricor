@@ -5,14 +5,14 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from pricor.ports.question_model import Question
+from pricor.shared.ports.question_model import Question
 from pricor.domain.engine import ImportResult
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.plan import ConvertCurrency, ImportPlan
 from pricor.domain.profile import SheetProfile
 from pricor.domain.roles import ColumnRole
-from pricor.ports.output_format import OutputFormat
-from pricor.ports.plan_advisor import ParameterId, PlanProposal
+from pricor.shared.ports.output_format import OutputFormat
+from pricor.shared.ports.plan_advisor import ParameterId, PlanProposal
 
 
 class SessionStatus(StrEnum):

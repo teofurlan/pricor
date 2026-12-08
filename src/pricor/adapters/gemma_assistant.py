@@ -22,7 +22,7 @@ from pricor.ports.assistant import (
     AssistantRequestContext,
     AssistantTurn,
 )
-from pricor.ports.chat_client import ChatClient
+from pricor.shared.ports.chat_client import ChatClient
 
 from pricor.shared.adapters.prompt_safety import LANGUAGES
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END, UNTRUSTED_RULES, defang

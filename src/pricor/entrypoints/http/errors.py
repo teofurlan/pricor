@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     AcceptedSuggestionConflictError,
     ApplicationError,
     EmbedderUnavailableError,
@@ -20,9 +20,9 @@ from pricor.application.errors import (
 from pricor.memory.application.manage_memory import InvalidMemoryTextError
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.memory.ports.memory import MemoryNotFoundError
-from pricor.ports.model_errors import ModelError
-from pricor.ports.output_format import OutputFormatNotFoundError
-from pricor.ports.spreadsheet import (
+from pricor.shared.ports.model_errors import ModelError
+from pricor.shared.ports.output_format import OutputFormatNotFoundError
+from pricor.shared.ports.spreadsheet import (
     FileTooLargeError,
     NotAPriceListError,
     SpreadsheetError,

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Protocol
 
-from pricor.ports.exporter import (
+from pricor.shared.ports.exporter import (
     CATEGORY_COLUMNS,
     CONTRACT_COLUMNS,
     CONVERTED_COLUMNS,
@@ -20,7 +20,7 @@ from pricor.ports.exporter import (
     Exporter,
     ImportExport,
 )
-from pricor.ports.template_style import FILE_STYLE_STANDARD, TemplateStyle
+from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, TemplateStyle
 
 OUTPUT_FIELDS = (
     CONTRACT_COLUMNS

@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import Response
 
-from pricor.application.errors import InvalidOperationError
+from pricor.shared.application.errors import InvalidOperationError
 from pricor.price_report.application.report_price_changes import ReportPriceChanges, parse_threshold
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import _download

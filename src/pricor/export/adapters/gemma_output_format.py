@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from pricor.shared.adapters.model_output import (
     expect_index, expect_list, expect_object, expect_unit_interval, fail,
 )
-from pricor.ports.chat_client import ChatClient
-from pricor.ports.output_format import (
+from pricor.shared.ports.chat_client import ChatClient
+from pricor.shared.ports.output_format import (
     OUTPUT_FIELDS,
     SELLING_PRICE_SOURCE,
     OutputProposal,

@@ -8,10 +8,10 @@ import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
-from pricor.application.errors import InvalidInputError
+from pricor.shared.application.errors import InvalidInputError
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session import SessionStatus
+from pricor.shared.ports.import_session import SessionStatus
 
 from .fakes import FakeClassifier, FakeReader
 
@@ -131,7 +131,7 @@ def test_an_unrecognized_value_gets_a_question_without_a_suggestion(harness):
 
 def test_a_model_hypothesis_does_not_replace_the_detected_suggestion(harness):
     from pricor.domain.plan_builder import ConstantSource
-    from pricor.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
+    from pricor.shared.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
 
     from .fakes import FakeAdvisor
 

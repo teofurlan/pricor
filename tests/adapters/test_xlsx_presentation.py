@@ -8,8 +8,8 @@ from openpyxl import load_workbook
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.shared.adapters.xlsx_writing import MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH
 from pricor.domain.contract import ContractRecord
-from pricor.ports.exporter import ImportExport, RejectedEntry
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.exporter import ImportExport, RejectedEntry
+from pricor.shared.ports.price_history import ImportedRecord
 
 LONG = "Descripcion muy larga " * 20
 

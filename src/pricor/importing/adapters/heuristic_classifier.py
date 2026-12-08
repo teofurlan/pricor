@@ -23,7 +23,7 @@ from decimal import Decimal
 
 from pricor.domain.parsing import CellError, normalize_header, parse_number
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
-from pricor.ports.column_classifier import ColumnClassification, ColumnRole
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnRole
 
 R = ColumnRole
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoPreviousImportError,
@@ -22,9 +22,9 @@ from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.price_report import DEFAULT_ANOMALY_THRESHOLD, PriceReport, compare_price_lists
 from pricor.domain.profile import RowClass, section_categories
-from pricor.ports.exporter import DEFAULT_DELIMITER
-from pricor.ports.import_session import ImportSession, SessionStatus
-from pricor.ports.price_history import ImportSummary, PriceHistory
+from pricor.shared.ports.exporter import DEFAULT_DELIMITER
+from pricor.shared.ports.import_session import ImportSession, SessionStatus
+from pricor.shared.ports.price_history import ImportSummary, PriceHistory
 from pricor.price_report.ports.report_exporter import ReportExporter
 
 _ID_CHARS = 8

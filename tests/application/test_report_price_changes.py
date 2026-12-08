@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.application.errors import (
+from pricor.shared.application.errors import (
     InvalidInputError,
     InvalidOperationError,
     NoPreviousImportError,

@@ -11,18 +11,18 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TypeVar, cast
 
-from pricor.application.errors import InvalidInputError, InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.domain.cells import display
-from pricor.ports.exporter import (
+from pricor.shared.ports.exporter import (
     CSV_DELIMITERS,
     DEFAULT_DELIMITER,
     Exporter,
     ImportExport,
     RejectedEntry,
 )
-from pricor.ports.import_session import ImportSession
-from pricor.ports.output_format import OutputFormat, OutputFormatExporter, OutputFormatStore
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.import_session import ImportSession
+from pricor.shared.ports.output_format import OutputFormat, OutputFormatExporter, OutputFormatStore
+from pricor.shared.ports.price_history import ImportedRecord
 
 _SLUG_CHARS = re.compile(r"[^a-z0-9]+")
 _SLUG_MAX = 40

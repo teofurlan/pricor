@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
-from pricor.ports.exporter import ImportExport, RejectedEntry
+from pricor.shared.ports.exporter import ImportExport, RejectedEntry
 
 
 def part(supplier, headers, entries):

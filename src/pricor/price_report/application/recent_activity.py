@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from pricor.domain.price_report import PriceChange, compare_price_lists
-from pricor.ports.price_history import ImportSummary, PriceHistory
+from pricor.shared.ports.price_history import ImportSummary, PriceHistory
 
 TOP_INCREASES = 5
 

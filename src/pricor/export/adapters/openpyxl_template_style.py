@@ -23,7 +23,7 @@ from openpyxl.styles.colors import COLOR_INDEX, Color
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.cell import range_boundaries
 
-from pricor.ports.template_style import (
+from pricor.shared.ports.template_style import (
     BORDER_SIDES,
     MAX_BAND_LENGTH,
     MAX_RULE_SCAN,

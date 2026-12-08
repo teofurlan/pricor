@@ -17,8 +17,8 @@ from typing import Any, Protocol
 
 from pricor.domain.profile import ColumnProfile, SheetProfile
 from pricor.domain.roles import ColumnRole
-from pricor.ports.column_classifier import ColumnClassification
-from pricor.ports.model_errors import ModelNotInstalledError, ModelSchemaError
+from pricor.shared.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.model_errors import ModelNotInstalledError, ModelSchemaError
 
 from pricor.importing.adapters.laya_state import QUESTION_ID, QUESTIONS, state_for_column
 

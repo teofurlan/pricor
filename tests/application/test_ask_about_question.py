@@ -7,12 +7,12 @@ import pytest
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.importing.application.cascade import ClassifierStage
-from pricor.application.errors import InvalidInputError, QuestionNotFoundError
+from pricor.shared.application.errors import InvalidInputError, QuestionNotFoundError
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.domain.roles import ColumnRole as R
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.model_errors import ModelUnavailableError
-from pricor.ports.plan_advisor import ParameterId
+from pricor.shared.ports.model_errors import ModelUnavailableError
+from pricor.shared.ports.plan_advisor import ParameterId
 from pricor.importing.ports.question_helper import QuestionReply, QuestionTurn
 
 from .fakes import FakeClassifier, FakeReader
@@ -113,7 +113,7 @@ def test_unconfigured_helper_preserves_question_answerability(setup):
 
 def test_context_is_detached_from_mutable_question_suggestion(setup):
     _, session, helper, use_case = setup
-    from pricor.ports.question_model import Suggestion
+    from pricor.shared.ports.question_model import Suggestion
     session.questions = tuple(replace(q, suggestion=Suggestion("no", 0.5, memory_ids=["memory-1"])) for q in session.questions)
     use_case.execute(session.id, "currency", "Explain")
     helper.calls[0][0].question.suggestion.memory_ids.append("not-stored")

@@ -15,9 +15,9 @@ from dataclasses import dataclass, replace
 
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile
 from pricor.domain.roles import ColumnRole, is_unit_price_header
-from pricor.ports.column_classifier import ColumnClassifier
-from pricor.ports.import_session import ColumnDecision, Notice, StageProposal
-from pricor.ports.model_errors import (
+from pricor.shared.ports.column_classifier import ColumnClassifier
+from pricor.shared.ports.import_session import ColumnDecision, Notice, StageProposal
+from pricor.shared.ports.model_errors import (
     ModelError,
     ModelNotInstalledError,
     ModelTimeoutError,

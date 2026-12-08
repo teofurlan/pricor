@@ -10,9 +10,9 @@ from openpyxl import load_workbook
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
-from pricor.ports.exporter import ImportExport
-from pricor.ports.output_format import OutputColumn, OutputFormat, OutputProposal
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.exporter import ImportExport
+from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal
+from pricor.shared.ports.price_history import ImportedRecord
 
 CORE = ["supplier_code", "description", "unit_cost_net", "currency"]
 OPTIONAL = ["vat_rate", "units_per_pack", "barcode", "suggested_retail_price"]

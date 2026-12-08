@@ -15,7 +15,7 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.export.application.manage_output_format import ManageOutputFormat
-from pricor.ports.template_style import (
+from pricor.shared.ports.template_style import (
     MAX_THEME_BYTES,
     TableStyle,
     template_style_from_data,

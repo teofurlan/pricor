@@ -3,11 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from pricor.application.errors import AcceptedSuggestionConflictError, QuestionNotFoundError
+from pricor.shared.application.errors import AcceptedSuggestionConflictError, QuestionNotFoundError
 from pricor.memory.application.manage_memory import InvalidMemoryTextError, ManageMemory
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
-from pricor.ports.question_model import LocalizedText, Option, Question, Suggestion
+from pricor.shared.ports.plan_advisor import ParameterHypothesis, ParameterId, PlanProposal
+from pricor.shared.ports.question_model import LocalizedText, Option, Question, Suggestion
 from pricor.memory.ports.memory import MemoryNotFoundError
 
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from pricor.memory.application.manage_memory import ManageMemory
-from pricor.application.errors import MemoryUnavailableError
+from pricor.shared.application.errors import MemoryUnavailableError
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import memory_body
 from pricor.entrypoints.http.schemas import AcceptedSuggestionMemoryBody, EditMemoryBody, MemoryNoteBody

@@ -38,7 +38,7 @@ def test_proposal_confirmation_replacement_and_deletion_survive_reopening(tmp_pa
 def test_pricing_round_trips_and_is_removed_with_the_format():
     from decimal import Decimal
 
-    from pricor.ports.output_format import OutputFormat, Pricing
+    from pricor.shared.ports.output_format import OutputFormat, Pricing
 
     db = SqliteDatabase(":memory:")
     db.output_format.save(OutputFormat("t", "proposed", (), Pricing(Decimal("12.5"), 50)))
@@ -53,7 +53,7 @@ def test_pricing_round_trips_and_is_removed_with_the_format():
 def test_a_row_saved_before_pricing_existed_reads_as_unset():
     import json
 
-    from pricor.ports.output_format import Pricing
+    from pricor.shared.ports.output_format import Pricing
 
     db = SqliteDatabase(":memory:")
     legacy = {"name": "old", "state": "confirmed", "columns": [{

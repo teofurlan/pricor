@@ -10,7 +10,7 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.entrypoints.api import ApiDependencies, create_app
-from pricor.ports.output_format import OutputProposal
+from pricor.shared.ports.output_format import OutputProposal
 
 from ..adapters.pdf_fixtures import pdf_bytes
 from ..persistence.sessions import Flow

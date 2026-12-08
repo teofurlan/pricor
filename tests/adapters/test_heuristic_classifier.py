@@ -2,7 +2,7 @@ import pytest
 
 from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier, normalize_header
 from pricor.domain.profile import profile_sheet
-from pricor.ports.column_classifier import ColumnClassification, ColumnRole
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnRole
 
 CODES = ["A-1001", "A-1002", "B-2210", "C-0042", "C-0043", "D-7"]
 DESCRIPTIONS = [

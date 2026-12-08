@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from pricor.domain.profile import ColumnProfile
-from pricor.ports.question_model import Question
+from pricor.shared.ports.question_model import Question
 
 MAX_MESSAGE_LENGTH = 500
 MAX_REPLY_LENGTH = 1_200

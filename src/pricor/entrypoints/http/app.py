@@ -95,7 +95,7 @@ strings and `*_pct` fields are percentages rounded to two decimals for display.
 Both downloads are attachments (`Content-Disposition`) and exist only for approved
 sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the
 rejected rows as a second sheet. Column order and text/number rules are in
-`pricor.ports.exporter` and the exporter modules.
+`pricor.shared.ports.exporter` and the exporter modules.
 
 `GET /samples` lists the synthetic sample price lists shipped with the package (`id`,
 `file_name`, `supplier_name`, `week`, and `title`/`description` keyed by language `en`/`es`);

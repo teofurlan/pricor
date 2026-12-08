@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import UploadFile
 
-from pricor.ports.spreadsheet import FileTooLargeError, UnsupportedFormatError
+from pricor.shared.ports.spreadsheet import FileTooLargeError, UnsupportedFormatError
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = frozenset({".csv", ".xlsx", ".xlsm", ".xls", ".pdf"})

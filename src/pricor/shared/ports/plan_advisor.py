@@ -26,7 +26,7 @@ from pricor.domain.plan_builder import (
 )
 from pricor.domain.parsing import lookup_key
 from pricor.domain.profile import SheetProfile
-from pricor.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.column_classifier import ColumnClassification
 
 
 class ParameterId(StrEnum):

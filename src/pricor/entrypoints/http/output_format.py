@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import Response
 
-from pricor.application.errors import InvalidInputError, InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import output_format_body
@@ -19,7 +19,7 @@ from pricor.entrypoints.http.schemas import (
     OutputStyleBody,
 )
 from pricor.entrypoints.http.uploads import TEMPLATE_EXTENSIONS, _store_upload
-from pricor.ports.output_format import parse_decimal_text
+from pricor.shared.ports.output_format import parse_decimal_text
 
 
 def build_router(dependencies: ApiDependencies) -> APIRouter:

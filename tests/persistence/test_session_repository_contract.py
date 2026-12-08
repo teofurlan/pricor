@@ -11,9 +11,9 @@ import pytest
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.roles import ColumnRole as R
-from pricor.ports.import_session import SessionStatus
+from pricor.shared.ports.import_session import SessionStatus
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
-from pricor.ports.plan_advisor import ParameterId
+from pricor.shared.ports.plan_advisor import ParameterId
 
 from .sessions import Flow
 

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from pricor.domain.plan_builder import ColumnSource, ConstantSource, PlanParameters
-from pricor.ports.plan_advisor import (
+from pricor.shared.ports.plan_advisor import (
     ParameterId,
     SeparatorChoice,
     parse_value,

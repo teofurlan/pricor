@@ -1,6 +1,6 @@
 from pricor.importing.application.cascade import ClassifierStage, run_cascade
 from pricor.domain.profile import ColumnProfile, SheetProfile, profile_sheet
-from pricor.ports.column_classifier import ColumnClassification, ColumnRole
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnRole
 
 
 class _PlainClassifier:

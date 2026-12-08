@@ -7,8 +7,8 @@ from openpyxl import load_workbook
 from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
-from pricor.ports.exporter import CONTRACT_COLUMNS, CONVERTED_COLUMNS
-from pricor.ports.price_history import ImportedRecord
+from pricor.shared.ports.exporter import CONTRACT_COLUMNS, CONVERTED_COLUMNS
+from pricor.shared.ports.price_history import ImportedRecord
 
 from .exports import BARE, sample
 

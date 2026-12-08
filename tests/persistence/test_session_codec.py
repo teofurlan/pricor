@@ -94,13 +94,13 @@ def test_a_refused_type_stays_refused_after_valid_types_were_loaded():
         with pytest.raises(SessionCodecError):
             decode('{"$t": "dc", "c": "pricor.domain.plan.Nope", "f": []}')
         with pytest.raises(SessionCodecError):
-            decode('{"$t": "enum", "c": "pricor.ports.question_model.Suggestion", "v": "x"}')
+            decode('{"$t": "enum", "c": "pricor.shared.ports.question_model.Suggestion", "v": "x"}')
 
 
 def test_a_reuse_session_round_trips_with_its_change_list():
     from dataclasses import replace
 
-    from pricor.ports.import_session import PlanChange
+    from pricor.shared.ports.import_session import PlanChange
 
     session = replace(
         Flow().start(),

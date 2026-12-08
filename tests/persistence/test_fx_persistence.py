@@ -8,7 +8,7 @@ from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.contract import ContractRecord
 from pricor.domain.fx import FxSnapshot
 from pricor.importing.ports.fx_rates import CachedQuote
-from pricor.ports.price_history import ImportedRecord, ImportNotFoundError
+from pricor.shared.ports.price_history import ImportedRecord, ImportNotFoundError
 
 T0 = datetime(2026, 10, 15, 9, 0, tzinfo=UTC)
 QUOTED = datetime(2026, 10, 14, 10, 0, tzinfo=UTC)

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from pricor.domain.parsing import normalize_header
-from pricor.ports.output_format import OUTPUT_FIELDS, OutputProposal, TemplateColumn
+from pricor.shared.ports.output_format import OUTPUT_FIELDS, OutputProposal, TemplateColumn
 
 _ALIASES = {
     "supplier_code": ("sku", "code", "codigo", "codigo proveedor", "cod prov"),

@@ -2,9 +2,9 @@ import pytest
 
 from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
-from pricor.adapters.ollama_client import ChatReply
-from pricor.ports.model_errors import ModelSchemaError, ModelUnavailableError
-from pricor.ports.output_format import OUTPUT_FIELDS, TemplateColumn
+from pricor.shared.adapters.ollama_client import ChatReply
+from pricor.shared.ports.model_errors import ModelSchemaError, ModelUnavailableError
+from pricor.shared.ports.output_format import OUTPUT_FIELDS, TemplateColumn
 
 
 class Chat:

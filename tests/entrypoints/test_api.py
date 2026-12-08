@@ -16,8 +16,8 @@ from pricor.entrypoints.wiring import (
     dependencies_from_env,
     ollama_client_from_env,
 )
-from pricor.ports.model_errors import ModelUnavailableError
-from pricor.ports.plan_advisor import (
+from pricor.shared.ports.model_errors import ModelUnavailableError
+from pricor.shared.ports.plan_advisor import (
     Evidence,
     ParameterHypothesis,
     ParameterId,

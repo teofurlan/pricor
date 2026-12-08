@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from pricor.domain.contract import ContractRecord
-from pricor.ports.exporter import (
+from pricor.shared.ports.exporter import (
     CATEGORY_COLUMNS,
     CONVERTED_COLUMNS,
     REJECTED_COLUMNS,
@@ -14,7 +14,7 @@ from pricor.ports.exporter import (
     ImportExport,
 )
 
-from pricor.ports.output_format import (
+from pricor.shared.ports.output_format import (
     SELLING_PRICE_SOURCE,
     OutputFormat,
     parse_decimal_text,

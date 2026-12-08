@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pricor.domain.profile import ColumnProfile
-from pricor.ports.column_classifier import ColumnClassification, ColumnRole
+from pricor.shared.ports.column_classifier import ColumnClassification, ColumnRole
 from pricor.importing.ports.question_helper import (
     MAX_MESSAGE_LENGTH,
     MAX_REPLY_LENGTH,

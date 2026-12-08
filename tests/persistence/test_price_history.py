@@ -5,7 +5,7 @@ import pytest
 
 from pricor.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.contract import ContractRecord
-from pricor.ports.price_history import DuplicateImportError, ImportedRecord, ImportNotFoundError
+from pricor.shared.ports.price_history import DuplicateImportError, ImportedRecord, ImportNotFoundError
 
 T0 = datetime(2026, 10, 15, 9, 0, tzinfo=UTC)
 
