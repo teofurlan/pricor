@@ -61,13 +61,15 @@ jobs:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'pricor' }}
-        # --no-cpu-throttling keeps CPU allocated while an instance is alive, not only during
-        # requests, so the background Laya preload (PRICOR_PRELOAD_MODELS) finishes at startup
-        # instead of stalling until enough requests arrive (#83). The service still scales to zero.
+        # --cpu-throttling (request-based billing) only bills while a request is in flight, so an
+        # idle instance costs nothing (#109). The background Laya preload gets CPU from the web
+        # app's `POST /warm-up`, which it sends again while the server still answers `loading`
+        # (#83). The flag is explicit because `gcloud run deploy` keeps the service's current
+        # setting when it is omitted, and #84 had turned throttling off.
         run: |
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --source . \
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT_ID" \
-            --no-cpu-throttling \
+            --cpu-throttling \
             --quiet
