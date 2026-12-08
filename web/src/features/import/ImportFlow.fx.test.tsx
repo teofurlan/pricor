@@ -5,7 +5,7 @@ import type { ApiClient } from "../../shared/api/client";
 import { ApiError } from "../../shared/api/client";
 import { fxState, previewItem, previewPage, question, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -76,7 +76,7 @@ describe("ImportWizard: currency conversion", () => {
         }),
       ),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     expect(await screen.findByText("YOUR DEFAULT")).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe("ImportWizard: currency conversion", () => {
 
   it("goes straight to the questions step when a new file already needs a rate", async () => {
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(needsRate) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await startImport();
 
@@ -116,7 +116,7 @@ describe("ImportWizard: currency conversion", () => {
       refreshRate: vi.fn().mockResolvedValue(live),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     await userEvent.click(await screen.findByRole("button", { name: "Get the live rate again" }));
@@ -135,7 +135,7 @@ describe("ImportWizard: currency conversion", () => {
       setManualRate: vi.fn().mockResolvedValue(retyped),
       preview: vi.fn().mockResolvedValueOnce(page("3551.25")).mockResolvedValue(page("3750.00")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport(); // a ready import goes straight to the remito
     await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     expect(await screen.findByText("3,551.25 ARS")).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe("ImportWizard: currency conversion", () => {
       refreshRate: vi.fn().mockResolvedValue(session({ ...ready, fx: fxState() })),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     await userEvent.click(await screen.findByRole("button", { name: "Get the live rate again" }));

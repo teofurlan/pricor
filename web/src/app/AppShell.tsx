@@ -1,0 +1,186 @@
+import { useRef, useState } from "react";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient } from "../shared/api/client";
+import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
+import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
+import { HomeContainer } from "../containers/HomeContainer";
+import { handoffExpected } from "../lib/handoff";
+import { useI18n } from "../shared/i18n";
+import { AccountAlerts, AccountDialogs } from "./AccountNotices";
+import { ShellDrawers } from "./ShellDrawers";
+import { useDrawers, useSidebarCollapsed } from "./useDrawers";
+import { useExportNudge } from "./useExportNudge";
+import { useFunnel } from "./useFunnel";
+import { useAccountDialogFocus, useGoogleAccount, useGoogleNotices } from "./useGoogleAccount";
+import { useOutputFormat } from "./useOutputFormat";
+import { useWorkspaceLink } from "./useWorkspaceLink";
+
+const PRODUCTS_DOWNLOAD = /\/imports\/[^/?#]+\/export(?:[?#]|$)/;
+
+/** The app around the import flow: sidebar, drawers, home, the workspace and Google account, and the funnel events. */
+export function AppShell({ api }: { api: ApiClient }) {
+  const { t } = useI18n();
+  const citationJumpRef = useRef(0);
+  const track = useFunnel(api);
+  const workspace = useWorkspaceLink({ api, citationJumpRef });
+  const nudge = useExportNudge(workspace.anonymousHosted);
+  const { dataReady } = workspace;
+  const [expectsHandoff] = useState(handoffExpected);
+  // Home needs the activity endpoint; without it the app is the upload flow, as before.
+  const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
+  const drawers = useDrawers();
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
+  const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
+  const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
+  const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
+  const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
+  const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
+  const { setSavedFormat, sidebarFormatHint, approveFormatSummary } = useOutputFormat({ formatApi, dataReady });
+  const notices = useGoogleNotices();
+
+  const port: ImportShellPort = {
+    dataReady,
+    workspaceLink: workspace.workspaceLink,
+    workspaceIdentityKeyRef: workspace.workspaceIdentityKeyRef,
+    view, setView, expectsHandoff, track, citationJumpRef,
+    suspendShortcuts: drawers.globalAssistantOpen,
+    exportNudge: {
+      scopeRef: nudge.scopeRef,
+      showSignIn: workspace.anonymousHosted && nudge.visible,
+      hide: nudge.hide,
+      trigger: nudge.trigger,
+      dismiss: nudge.dismiss,
+    },
+    account: {
+      conflict: notices.googleConflict,
+      conflictRef: notices.googleConflictRef,
+      resetNotices: () => {
+        notices.setGoogleError(false);
+        notices.setGooglePasswordEmail(null);
+      },
+    },
+    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi },
+    memories: drawers.memories,
+    setMemories: drawers.setMemories,
+    drawers: {
+      assistantOpen: drawers.assistantOpen,
+      onAssistantOpenChange: drawers.handleAssistantOpenChange,
+      setAssistantOpen: drawers.setAssistantOpen,
+      setFormatOpen: drawers.setFormatOpen,
+      setMemoryOpen: drawers.setMemoryOpen,
+      setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,
+      setHighlightedMemoryId: drawers.setHighlightedMemoryId,
+    },
+    format: {
+      summary: formatApi ? approveFormatSummary : undefined,
+      open: formatApi ? drawers.openFormatDrawer : undefined,
+    },
+  };
+  const flow = useImportFlow({ api, port });
+  const google = useGoogleAccount({
+    workspaceApi: workspace.workspaceApi, formatApi, flow, notices, citationJumpRef,
+    workspaceLinkRef: workspace.workspaceLinkRef,
+    setWorkspaceLink: workspace.setWorkspaceLink,
+    setWorkspaceAccount: workspace.setWorkspaceAccount,
+    setWorkspaceEpoch: workspace.setWorkspaceEpoch,
+    setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,
+    setSavedFormat,
+  });
+  const { switchDialogRef, googleConflictDialogRef } = useAccountDialogFocus(workspace.switchPrompt, notices.googleConflict);
+
+  function navigate(target: ShellView) {
+    citationJumpRef.current += 1;
+    if (target === "home" && api.activity) {
+      nudge.hide();
+      flow.leaveForHome();
+      drawers.setAssistantOpen(false);
+      setView("home");
+      return;
+    }
+    setView("upload");
+    flow.select("upload");
+  }
+
+  const keepWorkspace = () => { workspace.setSwitchPrompt(false); workspace.continueWithWorkspace(); };
+
+  return (
+    // A click on a products download link (single file) counts as a download; the link itself is untouched.
+    <div className={`shell${sidebarCollapsed ? " shell--collapsed" : ""}`} onClick={(event) => {
+      const link = (event.target as HTMLElement).closest?.("a[href]");
+      if (link && PRODUCTS_DOWNLOAD.test(link.getAttribute("href") ?? "")) {
+        track("downloaded");
+        nudge.trigger();
+      }
+    }}>
+      <Sidebar
+        view={view}
+        onNavigate={navigate}
+        onOpenFormat={formatApi ? drawers.openFormatDrawer : undefined}
+        formatHint={sidebarFormatHint}
+        onOpenNotes={memoryApi ? drawers.openNotesDrawer : undefined}
+        notesCount={drawers.memories.length}
+        onOpenAssistant={assistantApi ? drawers.toggleGlobalAssistantDrawer : undefined}
+        assistantOpen={drawers.globalAssistantOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebar}
+        hosted={workspace.workspaceOn}
+      />
+      <ShellDrawers
+        drawers={drawers}
+        dataReady={dataReady}
+        workspaceIdentityKey={workspace.workspaceIdentityKey}
+        formatApi={formatApi}
+        memoryApi={memoryApi}
+        assistantApi={assistantApi}
+        onFormatChange={setSavedFormat}
+        view={view}
+        step={flow.step}
+        session={flow.session}
+        canOpenCitation={flow.canOpenCitation}
+        onOpenCitation={flow.openCitation}
+      />
+      <div className="main">
+        {workspace.anonymousHosted && (
+          <header className="app-topbar">
+            <p className="app-topbar__note">{t("nudge.anonymousLine")}</p>
+            <a className="app-topbar__signin" href="/ingresar">{t("nudge.signIn")}</a>
+          </header>
+        )}
+        {view === "home" ? (
+          <HomeContainer
+            api={api}
+            onUpload={() => navigate("upload")}
+            onOpenFormat={formatApi ? drawers.openFormatDrawer : undefined}
+            formatHint={sidebarFormatHint}
+          />
+        ) : (
+          <ImportFlow
+            flow={flow}
+            onHome={() => navigate("home")}
+            slots={{
+              afterErrors: <AccountAlerts googleError={notices.googleError} googlePasswordEmail={notices.googlePasswordEmail} />,
+              beforeUpload: (
+                <AccountDialogs
+                  busy={flow.busy}
+                  onUpload={flow.step === "upload"}
+                  switchPrompt={workspace.switchPrompt}
+                  switchDialogRef={switchDialogRef}
+                  onKeepWorkspace={keepWorkspace}
+                  onSwitchWorkspace={() => { workspace.setSwitchPrompt(false); void workspace.claimThenContinue(); }}
+                  googleConflict={notices.googleConflict}
+                  googleConflictDialogRef={googleConflictDialogRef}
+                  onResolveConflict={(resolution) => void google.handleGoogleCredential(notices.googleConflict!.credential, resolution)}
+                  onCancelConflict={() => notices.updateGoogleConflict(null)}
+                  workspaceLink={workspace.workspaceLink}
+                  workspaceAccount={workspace.workspaceAccount}
+                  googleClientId={workspace.googleClientId}
+                  onGoogleCredential={(credential) => void google.handleGoogleCredential(credential, "auto")}
+                  onUnlinkGoogle={() => void google.handleUnlinkGoogle()}
+                />
+              ),
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

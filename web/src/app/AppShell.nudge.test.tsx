@@ -6,13 +6,13 @@ import {
   type ApiClient,
   type CombinedExportApiClient,
   type WorkspaceApiClient,
-} from "../../shared/api/client";
-import { ServerConfigProvider } from "../../shared/api/serverConfig";
-import type { ServerConfig } from "../../shared/api/types";
-import { EXPORT_NUDGE_DISMISSED_KEY } from "../../lib/signInNudge";
-import { previewPage, session } from "../../test/fixtures";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+} from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { ServerConfig } from "../shared/api/types";
+import { EXPORT_NUDGE_DISMISSED_KEY } from "../lib/signInNudge";
+import { previewPage, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 type FullApi = ApiClient & CombinedExportApiClient & WorkspaceApiClient;
 
@@ -55,7 +55,7 @@ function fakeApi(config: ServerConfig, overrides: Partial<FullApi> = {}): FullAp
 function mount(api: ApiClient, language: "es" | "en" = "es") {
   return renderWithI18n(
     <ServerConfigProvider api={api}>
-      <ImportWizard api={api} />
+      <AppShell api={api} />
     </ServerConfigProvider>,
     language,
   );

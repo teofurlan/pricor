@@ -1,13 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type SampleApiClient } from "../../shared/api/client";
-import { ServerConfigProvider } from "../../shared/api/serverConfig";
-import type { SampleListing } from "../../shared/api/types";
-import type { Handoff } from "../../lib/handoff";
-import { previewPage, session } from "../../test/fixtures";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { ApiError, type ApiClient, type SampleApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { SampleListing } from "../shared/api/types";
+import type { Handoff } from "../lib/handoff";
+import { previewPage, session } from "../test/fixtures";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 const taken = vi.hoisted(() => ({
   queue: [] as (Handoff | null)[],
@@ -15,8 +15,8 @@ const taken = vi.hoisted(() => ({
   calls: 0,
   takeImpl: null as (() => Promise<Handoff | null>) | null,
 }));
-vi.mock("../../lib/handoff", async (original) => ({
-  ...(await original<typeof import("../../lib/handoff")>()),
+vi.mock("../lib/handoff", async (original) => ({
+  ...(await original<typeof import("../lib/handoff")>()),
   takeHandoff: vi.fn(async () => {
     taken.calls += 1;
     if (taken.takeImpl) return taken.takeImpl();
@@ -53,7 +53,7 @@ function api(overrides: Partial<ApiClient & SampleApiClient> = {}): ApiClient & 
 
 function render(client: ApiClient & SampleApiClient, { handoff = true }: { handoff?: boolean } = {}) {
   window.history.replaceState(null, "", handoff ? "/app?handoff" : "/app");
-  return renderWithI18n(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>);
+  return renderWithI18n(<ServerConfigProvider api={client}><AppShell api={client} /></ServerConfigProvider>);
 }
 
 beforeEach(() => {
@@ -293,7 +293,7 @@ describe("ImportWizard hand-off", () => {
     const { rerender } = render(client);
     await waitFor(() => expect(client.createImport).toHaveBeenCalledTimes(1));
 
-    rerender(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>);
+    rerender(<ServerConfigProvider api={client}><AppShell api={client} /></ServerConfigProvider>);
     taken.queue = [{ file: new File(["b"], "otra.csv"), supplierName: "Otro", createdAt: Date.now() }];
     await new Promise((resolve) => setTimeout(resolve, 20));
 

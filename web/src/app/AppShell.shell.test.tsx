@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient, MemoryApiClient, OutputFormatApiClient } from "../../shared/api/client";
-import { I18nProvider } from "../../shared/i18n";
-import { question, session } from "../../test/fixtures";
-import { ImportWizard } from "./ImportWizard";
+import type { ApiClient, MemoryApiClient, OutputFormatApiClient } from "../shared/api/client";
+import { I18nProvider } from "../shared/i18n";
+import { question, session } from "../test/fixtures";
+import { AppShell } from "./AppShell";
 
 function fakeApi(): ApiClient & MemoryApiClient & OutputFormatApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -35,7 +35,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
 
   it("is Spanish even when the browser stored English, and renders no language toggle", async () => {
     localStorage.setItem("pricor.language", "en");
-    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     expect(await screen.findByLabelText("Archivo de la lista de precios")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("es");
     expect(screen.queryByRole("group", { name: /Idioma|Language/ })).toBeNull();
@@ -45,7 +45,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
   });
 
   it("offers the sidebar items, the privacy note, and opens the format and notes drawers", async () => {
-    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
     expect(within(sidebar).getByText("Pricor")).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
   });
 
   it("closes the open right drawer when the other drawer is opened", async () => {
-    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
 
@@ -84,7 +84,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
   });
 
   it("collapses and expands the left sidebar into icon-only mode", async () => {
-    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const toggle = within(sidebar).getByRole("button", { name: "Ocultar barra lateral" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -97,7 +97,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
   });
 
   it("leads both Inicio and Cargar lista to the upload step", async () => {
-    render(<I18nProvider><ImportWizard api={fakeApi()} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     for (const name of ["Inicio", "Cargar lista"]) {
       await userEvent.click(within(sidebar).getByRole("button", { name }));
@@ -107,7 +107,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
 
   it("hides the format and notes items when the server offers neither", async () => {
     const { listMemories: _a, createMemoryNote: _b, rememberSuggestion: _c, editMemory: _d, deleteMemory: _e, getOutputFormat: _f, uploadOutputFormat: _g, confirmOutputFormat: _h, defineOutputFormat: _i, deleteOutputFormat: _j, ...plain } = fakeApi();
-    render(<I18nProvider><ImportWizard api={plain} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={plain} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
     expect(within(navList).getAllByRole("button").map((button) => button.textContent)).toEqual(["Inicio", "Cargar lista"]);
@@ -118,7 +118,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     api.createImport = vi.fn().mockResolvedValue(session({ questions: [question()] }));
     api.askQuestion = vi.fn().mockResolvedValue({ reply: "En listas locales suele ser pesos argentinos.", suggested_option: "ARS" });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");

@@ -8,11 +8,11 @@ import {
   type MemoryApiClient,
   type OutputFormatApiClient,
   type WorkspaceApiClient,
-} from "../../shared/api/client";
-import { ServerConfigProvider } from "../../shared/api/serverConfig";
-import { I18nProvider } from "../../shared/i18n";
-import { previewItem, previewPage, priceReport, question, session } from "../../test/fixtures";
-import { ImportWizard } from "./ImportWizard";
+} from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import { I18nProvider } from "../shared/i18n";
+import { previewItem, previewPage, priceReport, question, session } from "../test/fixtures";
+import { AppShell } from "./AppShell";
 
 function fakeApi(): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -100,7 +100,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
 
@@ -182,7 +182,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
 
@@ -202,7 +202,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       .mockRejectedValueOnce(new ApiError(503, "model_unavailable", "Ollama offline"))
       .mockResolvedValueOnce({ reply: "Ya volvió el modelo.", citations: [] });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
 
@@ -242,7 +242,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
@@ -270,7 +270,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     const api = fakeApi();
     api.createImport = vi.fn().mockResolvedValue(session({ questions: [question()] }));
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
@@ -298,7 +298,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     api.createImport = vi.fn().mockResolvedValue(ready);
     api.approve = vi.fn().mockResolvedValue({ ...ready, approved: true, status: "approved" });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
@@ -389,7 +389,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
@@ -440,7 +440,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
@@ -487,7 +487,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
     const drawer = await screen.findByRole("complementary", { name: "Asistente de Pricor" });
@@ -539,7 +539,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       ],
     });
 
-    render(<I18nProvider><ImportWizard api={api} /></I18nProvider>);
+    render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await waitFor(() => expect(api.listMemories).toHaveBeenCalledTimes(1));
 
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
@@ -585,7 +585,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       render(
         <I18nProvider>
           <ServerConfigProvider api={api}>
-            <ImportWizard api={api} />
+            <AppShell api={api} />
           </ServerConfigProvider>
         </I18nProvider>,
       );
@@ -668,7 +668,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
       render(
         <I18nProvider>
           <ServerConfigProvider api={api}>
-            <ImportWizard api={api} />
+            <AppShell api={api} />
           </ServerConfigProvider>
         </I18nProvider>,
       );

@@ -1,11 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type MemoryApiClient, type WorkspaceApiClient } from "../../shared/api/client";
-import { ServerConfigProvider } from "../../shared/api/serverConfig";
-import type { ServerConfig } from "../../shared/api/types";
-import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { ApiError, type ApiClient, type MemoryApiClient, type WorkspaceApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
+import type { ServerConfig } from "../shared/api/types";
+import { renderWithI18n } from "../test/render";
+import { AppShell } from "./AppShell";
 
 const TOKEN = "A".repeat(43);
 const OTHER = "B".repeat(43);
@@ -24,7 +24,7 @@ function api(config: ServerConfig, overrides: Record<string, unknown> = {}) {
 }
 
 function mount(client: ApiClient, language: "en" | "es" = "en") {
-  return renderWithI18n(<ServerConfigProvider api={client}><ImportWizard api={client} /></ServerConfigProvider>, language);
+  return renderWithI18n(<ServerConfigProvider api={client}><AppShell api={client} /></ServerConfigProvider>, language);
 }
 
 function openWithHash(token: string) {

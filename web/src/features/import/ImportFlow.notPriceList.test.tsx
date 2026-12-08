@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../../shared/api/client";
 import { previewPage, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 const rejection = () =>
   new ApiError(422, "not_a_price_list", "the file does not look like a price list", { verdict: "not_price_list", reasons: ["no_prices", "no_codes"] });
@@ -38,7 +38,7 @@ describe("a file that does not look like a price list", () => {
     const createImport = vi.fn()
       .mockRejectedValueOnce(rejection())
       .mockResolvedValue(session({ id: "s1", supplier_name: "Ferreteria", status: "ready_for_preview", answers: { currency: "ARS" } }));
-    renderWithI18n(<ImportWizard api={fakeApi(createImport)} />, "es");
+    renderWithI18n(<AppShell api={fakeApi(createImport)} />, "es");
 
     const file = new File(["a"], "Ferreteria_lista.csv");
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), file);
@@ -63,7 +63,7 @@ describe("a file that does not look like a price list", () => {
 
   it("keeps the plain error banner for other failures", async () => {
     const createImport = vi.fn().mockRejectedValue(new ApiError(422, "unreadable_file", "x"));
-    renderWithI18n(<ImportWizard api={fakeApi(createImport)} />, "es");
+    renderWithI18n(<AppShell api={fakeApi(createImport)} />, "es");
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a"], "Ferreteria_lista.csv"));
     await userEvent.click(screen.getByRole("button", { name: /^Iniciar/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo leer el archivo");

@@ -6,7 +6,7 @@ import { ServerConfigProvider } from "../../shared/api/serverConfig";
 import type { SessionState } from "../../shared/api/types";
 import { change, column, fxState, previewPage, priceReport, question, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { ImportWizard } from "./ImportWizard";
+import { AppShell } from "../../app/AppShell";
 
 function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
   const unexpected = (name: string) => () => Promise.reject(new Error(`unexpected call: ${name}`));
@@ -77,7 +77,7 @@ describe("ImportWizard", () => {
       answer: vi.fn().mockResolvedValue(session({ status: "ready_for_preview", questions: [question()], answers: { currency: "ARS" }, header: asking.header })),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("radio", { name: /Row 2/ }));
     await userEvent.click(screen.getByRole("button", { name: "Use this row" }));
@@ -101,7 +101,7 @@ describe("ImportWizard", () => {
         .mockResolvedValueOnce(session({ id: "s2", supplier_name: "Otro proveedor", status: "questions_pending", questions: [question()], answers: {} })),
       answer: vi.fn(() => new Promise<SessionState>((resolve) => { finishOld = resolve; })),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
 
@@ -120,7 +120,7 @@ describe("ImportWizard", () => {
     const api = fakeApi({
       createImport: vi.fn().mockResolvedValue(withQuestion),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
@@ -148,7 +148,7 @@ describe("ImportWizard", () => {
       })),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
     await userEvent.click(await screen.findByRole("button", { name: "See the preview" }));
@@ -170,7 +170,7 @@ describe("ImportWizard", () => {
       answer: vi.fn().mockResolvedValue(at105),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1));
     await userEvent.click(within(progress()).getByRole("button", { name: "Answer questions" })); // back from the preview
@@ -186,7 +186,7 @@ describe("ImportWizard", () => {
       createImport: vi.fn().mockResolvedValue(session({ status: "questions_pending", questions: [vat], answers: {} })),
       answer: vi.fn().mockRejectedValue(new ApiError(422, "invalid_input", "the answer was refused")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     // The card only lets numbers through; this stands in for any value the server still refuses.
@@ -203,7 +203,7 @@ describe("ImportWizard", () => {
       preview: vi.fn().mockResolvedValue(previewPage()),
       approve: vi.fn().mockResolvedValue(approved),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await startImport();
     expect(api.createImport).toHaveBeenCalledWith(
@@ -252,7 +252,7 @@ describe("ImportWizard", () => {
       preview: vi.fn().mockResolvedValue(previewPage()),
       approve: vi.fn().mockResolvedValue(approved),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
     const steps = progress();
@@ -276,7 +276,7 @@ describe("ImportWizard", () => {
       preview: vi.fn().mockResolvedValue(previewPage()),
       approve: vi.fn().mockResolvedValue(converting),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     expect(await screen.findByRole("button", { name: "Use this rate" })).toBeInTheDocument();
@@ -314,7 +314,7 @@ describe("ImportWizard", () => {
       setRoles: vi.fn().mockResolvedValue(ready),
       preview: vi.fn().mockResolvedValue(previewPage()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await startImport();
     await userEvent.click(await screen.findByRole("radio", { name: /Row 2/ }));
@@ -340,7 +340,7 @@ describe("ImportWizard", () => {
         rows: [["P100", "500"]],
       }),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     // On the questions step, the sample preview is shown
@@ -365,7 +365,7 @@ describe("ImportWizard", () => {
       createImport: vi.fn().mockResolvedValue(ambiguous),
       chooseHeader: vi.fn().mockResolvedValue(withQuestion),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "This sheet has no header row" }));
     expect(api.chooseHeader).toHaveBeenCalledWith("s1", null);
@@ -381,7 +381,7 @@ describe("ImportWizard", () => {
         .fn()
         .mockRejectedValue(new ApiError(409, "no_accepted_rows", "nothing to approve")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
 
@@ -401,7 +401,7 @@ describe("ImportWizard", () => {
       createImport: vi.fn().mockResolvedValue(degraded),
       setRoles: vi.fn().mockResolvedValue(degraded),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
     // Full banner on Columns step
@@ -425,7 +425,7 @@ describe("ImportWizard", () => {
     const api = fakeApi({
       createImport: vi.fn().mockRejectedValue(new ApiError(415, "unsupported_format", "unsupported file type")),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(await screen.findByRole("alert")).toHaveTextContent("unsupported file type");
     await waitFor(() => expect(screen.getByRole("button", { name: "Start import" })).toBeEnabled());
@@ -433,13 +433,13 @@ describe("ImportWizard", () => {
 
   it("shows local upload lede text by default", () => {
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     expect(screen.getByText("Your files stay on this computer, and the original file is never modified.")).toBeInTheDocument();
   });
 
   it("shows local upload lede text in Spanish by default", () => {
     const api = fakeApi();
-    renderWithI18n(<ImportWizard api={api} />, "es");
+    renderWithI18n(<AppShell api={api} />, "es");
     expect(screen.getByText("Sus archivos no salen de esta computadora y el original nunca se modifica.")).toBeInTheDocument();
   });
 
@@ -447,7 +447,7 @@ describe("ImportWizard", () => {
     const api = fakeApi();
     renderWithI18n(
       <ServerConfigProvider hosted={true}>
-        <ImportWizard api={api} />
+        <AppShell api={api} />
       </ServerConfigProvider>,
     );
     expect(screen.getByText("Web trial version: the list is processed on Pricor's server with cloud assistance. Pricor can also be installed on your store's PC so data stays 100% local.")).toBeInTheDocument();
@@ -457,7 +457,7 @@ describe("ImportWizard", () => {
     const api = fakeApi();
     renderWithI18n(
       <ServerConfigProvider hosted={true}>
-        <ImportWizard api={api} />
+        <AppShell api={api} />
       </ServerConfigProvider>,
       "es",
     );
@@ -469,7 +469,7 @@ describe("ImportWizard", () => {
     const api = fakeApi({
       createImport: vi.fn().mockReturnValue(new Promise<SessionState>((resolve) => (finish = resolve))),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(await screen.findByText(/Processing the list… this can take up to a minute/)).toBeInTheDocument();
     finish(withQuestion);
@@ -482,7 +482,7 @@ describe("ImportWizard", () => {
     const api = fakeApi({
       createImport: vi.fn().mockReturnValue(new Promise<SessionState>((resolve) => (finish = resolve))),
     });
-    renderWithI18n(<ImportWizard api={api} />, "es");
+    renderWithI18n(<AppShell api={api} />, "es");
     await startImport("es");
     expect(await screen.findByText(/Procesando la lista… puede demorar hasta un minuto/)).toBeInTheDocument();
     finish(withQuestion);
@@ -497,7 +497,7 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(
       <ServerConfigProvider hosted={true}>
-        <ImportWizard api={api} />
+        <AppShell api={api} />
       </ServerConfigProvider>,
     );
     await startImport();
@@ -514,7 +514,7 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(
       <ServerConfigProvider hosted={true}>
-        <ImportWizard api={api} />
+        <AppShell api={api} />
       </ServerConfigProvider>,
       "es",
     );
@@ -532,7 +532,7 @@ describe("ImportWizard", () => {
       approve: vi.fn().mockResolvedValue(approved),
       report: vi.fn().mockResolvedValue(priceReport()),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(api.report).toHaveBeenCalledWith("s1"); // pre-sign comparison on the remito
 
@@ -555,7 +555,7 @@ describe("ImportWizard", () => {
       approve: vi.fn().mockResolvedValue(approved),
       exportSheet: vi.fn((_: string, file: string) => Promise.resolve(file === "products" ? sheet : rejectedSheet)),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     expect(api.exportSheet).not.toHaveBeenCalled();
 
@@ -574,7 +574,7 @@ describe("ImportWizard", () => {
       preview: vi.fn().mockResolvedValue(previewPage()),
       approve: vi.fn().mockResolvedValue(approved),
     });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
@@ -591,7 +591,7 @@ describe("ImportWizard", () => {
       changes: [change({ kind: "moved", header: "codigo", old_index: 0, new_index: 1 })],
     });
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(reused) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await startImport();
 
@@ -602,7 +602,7 @@ describe("ImportWizard", () => {
 
   it("shows no reuse banner for a first import", async () => {
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(withQuestion) });
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
 
     await startImport();
 
@@ -612,7 +612,7 @@ describe("ImportWizard", () => {
   });
 
   it("renders the whole interface in Spanish with no way to switch language", () => {
-    renderWithI18n(<ImportWizard api={fakeApi()} />, "es");
+    renderWithI18n(<AppShell api={fakeApi()} />, "es");
     expect(screen.getByRole("button", { name: "Iniciar importación" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "EN" })).toBeNull();
     expect(screen.queryByRole("button", { name: "ES" })).toBeNull();
@@ -663,7 +663,7 @@ describe("ImportWizard", () => {
         ),
     });
 
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
 
     // Questions come one at a time; the next appears as soon as the first is answered.
@@ -712,7 +712,7 @@ describe("ImportWizard", () => {
       try {
         let finish: (value: SessionState) => void = () => { };
         const api = fakeApi({ createImport: vi.fn().mockReturnValue(new Promise<SessionState>((resolve) => (finish = resolve))) });
-        renderWithI18n(<ImportWizard api={api} />);
+        renderWithI18n(<AppShell api={api} />);
         await screen.findByLabelText("Price list file");
         vi.useFakeTimers();
         await startWithTimers();
@@ -735,7 +735,7 @@ describe("ImportWizard", () => {
       try {
         let fail: (reason: unknown) => void = () => { };
         const api = fakeApi({ createImport: vi.fn().mockReturnValue(new Promise<SessionState>((_, reject) => (fail = reject))) });
-        renderWithI18n(<ImportWizard api={api} />);
+        renderWithI18n(<AppShell api={api} />);
         await screen.findByLabelText("Price list file");
         vi.useFakeTimers();
         await startWithTimers();
@@ -751,7 +751,7 @@ describe("ImportWizard", () => {
     it("says it in Spanish", async () => {
       try {
         const api = fakeApi({ createImport: vi.fn().mockReturnValue(new Promise<SessionState>(() => { })) });
-        renderWithI18n(<ImportWizard api={api} />, "es");
+        renderWithI18n(<AppShell api={api} />, "es");
         await screen.findByLabelText("Archivo de la lista de precios");
         vi.useFakeTimers();
         await startWithTimers("Archivo de la lista de precios", "Iniciar importación");
@@ -831,7 +831,7 @@ describe("ImportWizard", () => {
         }),
     });
 
-    renderWithI18n(<ImportWizard api={api} />);
+    renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
 
