@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient } from "../shared/api/client";
-import { priceReport } from "../test/fixtures";
-import { renderWithI18n } from "../test/render";
+import { ApiError, type ApiClient } from "../../shared/api/client";
+import { priceReport } from "../../test/fixtures";
+import { renderWithI18n } from "../../test/render";
 import { PriceChanges } from "./PriceChanges";
 
 function fakeApi(report: ApiClient["report"]): ApiClient {

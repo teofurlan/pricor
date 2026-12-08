@@ -2,12 +2,12 @@ import { useId, useRef, useState } from "react";
 import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../shared/api/types";
 import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import { confidenceLevel } from "../../shared/lib/confidence";
-import { OUTPUT_KINDS, defaultKind, suggestSource } from "../../lib/outputKind";
+import { OUTPUT_KINDS, defaultKind, suggestSource } from "./outputKind";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
-import { FileStyleControl } from "../molecules/FileStyleControl";
-import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "../molecules/PricingControl";
+import { FileStyleControl } from "./FileStyleControl";
+import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "./PricingControl";
 
 /** The computed selling price, offered as a column source only once a markup is set. */
 const SELLING_PRICE_SOURCE = "field:selling_price";

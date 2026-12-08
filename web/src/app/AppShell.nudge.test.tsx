@@ -9,7 +9,7 @@ import {
 } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { ServerConfig } from "../shared/api/types";
-import { EXPORT_NUDGE_DISMISSED_KEY } from "../lib/signInNudge";
+import { EXPORT_NUDGE_DISMISSED_KEY } from "./signInNudge";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { AppShell } from "./AppShell";

@@ -5,9 +5,9 @@ import { useI18n } from "../shared/i18n";
 import { SideDrawer } from "../shared/ui/organisms/SideDrawer";
 import type { ShellView } from "../shared/ui/organisms/Sidebar";
 import type { StepId } from "../shared/ui/organisms/Stepper";
-import { AssistantContainer } from "../containers/AssistantContainer";
-import { MemoryPanelContainer } from "../containers/MemoryPanelContainer";
-import { OutputFormatContainer } from "../containers/OutputFormatContainer";
+import { AssistantContainer } from "../features/assistant";
+import { MemoryPanelContainer } from "../features/memory";
+import { OutputFormatContainer } from "../features/export";
 import type { useDrawers } from "./useDrawers";
 
 interface Props {

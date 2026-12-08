@@ -5,7 +5,7 @@
  * script shows comes from `data-msg-*` attributes, so the copy stays in the i18n files.
  */
 
-import { saveHandoff, HANDOFF_PARAM, type Handoff } from "../../lib/handoff";
+import { saveHandoff, HANDOFF_PARAM, type Handoff } from "../../shared/lib/handoff";
 import { supplierFromFileName } from "../../shared/lib/supplierName";
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;

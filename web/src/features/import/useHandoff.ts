@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { ApiClient, SampleApiClient } from "../../shared/api/client";
 import type { CreateImportInput, Language, SessionState } from "../../shared/api/types";
 import type { ShellView } from "../../shared/ui/organisms/Sidebar";
-import { clearHandoffParam, saveHandoff, takeHandoff, type Handoff } from "../../lib/handoff";
+import { clearHandoffParam, saveHandoff, takeHandoff, type Handoff } from "../../shared/lib/handoff";
 
 type Options = {
   api: ApiClient;

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "../lib/signInNudge";
+import { dismissExportSignInNudge, isExportSignInNudgeDismissed } from "./signInNudge";
 
 /** The one-time "sign in to keep your files" nudge after an anonymous export; scoped so a stale trigger cannot show it. */
 export function useExportNudge(anonymousHosted: boolean) {

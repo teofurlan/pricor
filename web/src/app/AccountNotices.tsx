@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import type { WorkspaceAccount } from "../shared/api/types";
 import { useI18n } from "../shared/i18n";
 import { Button } from "../shared/ui/atoms/Button";
-import { WorkspacePanel } from "../components/organisms/WorkspacePanel";
+import { WorkspacePanel } from "./WorkspacePanel";
 import type { GoogleConflict } from "./useGoogleAccount";
 
 /** The Google sign-in failures, shown under the stage's errors. */

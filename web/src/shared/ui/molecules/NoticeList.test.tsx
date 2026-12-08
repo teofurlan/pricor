@@ -1,83 +1,8 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { renderWithI18n } from "../../test/render";
-import { NoticeList } from "../../shared/ui/molecules/NoticeList";
-import { ProvenanceBadge } from "./ProvenanceBadge";
-import { SuggestionBadge } from "./SuggestionBadge";
-import { MemoryCitation } from "./MemoryCitation";
-import { ServerConfigProvider } from "../../shared/api/serverConfig";
-import type { Memory } from "../../shared/api/types";
-
-describe("ProvenanceBadge", () => {
-  it.each([
-    ["heuristics", "Automatic detection"],
-    ["gemma", "Automatic suggestion"],
-    ["user", "YOU"],
-    ["saved_plan", "Saved plan"],
-  ])("names who decided: %s", (decidedBy, label) => {
-    renderWithI18n(<ProvenanceBadge decidedBy={decidedBy} />);
-    expect(screen.getByText(label)).toBeInTheDocument();
-  });
-
-  it("asks for a choice while nobody has decided", () => {
-    renderWithI18n(<ProvenanceBadge decidedBy={null} />);
-    expect(screen.getByText("Needs your choice")).toBeInTheDocument();
-  });
-
-  it("shows an unknown stage under its own name instead of hiding it", () => {
-    renderWithI18n(<ProvenanceBadge decidedBy="laya" />);
-    expect(screen.getByText("laya")).toBeInTheDocument();
-  });
-});
-
-describe("SuggestionBadge", () => {
-  const suggestion = { suggested_by: "gemma", option: "yes", confidence: 0.6, calibrated: false, evidence: [] };
-
-  it("puts an automatic suggestion in plain words", () => {
-    renderWithI18n(<SuggestionBadge suggestion={suggestion} />);
-    expect(screen.getByText("Automatic suggestion · medium confidence")).toHaveAttribute("title", "Suggested automatically, medium confidence (60%). Check it before accepting.");
-  });
-
-  it("treats the server label 'model', the only advisor behind it", () => {
-    renderWithI18n(<SuggestionBadge suggestion={{ ...suggestion, suggested_by: "model", confidence: 0.4 }} />);
-    expect(screen.getByText("Automatic suggestion · low confidence")).toHaveAttribute("title", "Suggested automatically, low confidence (40%). Check it before accepting.");
-  });
-
-  it("labels a value read from the file as detected, with no model confidence", () => {
-    renderWithI18n(
-      <SuggestionBadge suggestion={{ ...suggestion, suggested_by: "detected", confidence: 1, calibrated: true }} />,
-    );
-    expect(screen.getByText("DETECTED · confirm or change")).toBeInTheDocument();
-  });
-
-  it("drops the warning once the confidence is calibrated", () => {
-    renderWithI18n(<SuggestionBadge suggestion={{ ...suggestion, calibrated: true }} />);
-    expect(screen.getByText("Automatic suggestion · medium confidence")).toHaveAttribute("title", "Suggested automatically, medium confidence (60%).");
-  });
-});
-
-describe("MemoryCitation", () => {
-  const memories: Memory[] = [{
-    id: "m1",
-    text: "Prices include VAT",
-    supplier_name: "Acme",
-    source: "user_note",
-    created_at: "2026-10-18T10:00:00Z",
-    updated_at: "2026-10-18T10:00:00Z",
-  }];
-
-  it("shows cited text and a deleted-memory fallback", () => {
-    renderWithI18n(<MemoryCitation memoryIds={["m1", "gone"]} memories={memories} />);
-    expect(screen.getByText("Based on your saved notes:")).toBeInTheDocument();
-    expect(screen.getByText("Prices include VAT")).toBeInTheDocument();
-    expect(screen.getByText("a note that was deleted")).toBeInTheDocument();
-  });
-
-  it("renders nothing for an old suggestion without memory ids", () => {
-    const { container } = renderWithI18n(<MemoryCitation memoryIds={undefined} memories={memories} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-});
+import { renderWithI18n } from "../../../test/render";
+import { NoticeList } from "./NoticeList";
+import { ServerConfigProvider } from "../../api/serverConfig";
 
 describe("NoticeList", () => {
   it("renders nothing without notices", () => {
@@ -192,24 +117,5 @@ describe("NoticeList", () => {
     renderWithI18n(<NoticeList compact notices={[pdfNotice]} />, "es");
     expect(screen.getByRole("status")).toHaveTextContent("PDF leído visualmente");
     expect(screen.getByRole("status")).toHaveTextContent("Revise los códigos y precios en la vista previa");
-  });
-});
-
-describe("MemoryCitation note", () => {
-  it("quotes the note only when the suggestion cites it", () => {
-    const { rerender } = renderWithI18n(<MemoryCitation memories={[]} note="Precios en dólares" citesNote />, "es");
-    expect(screen.getByText("Según su nota:")).toBeInTheDocument();
-    expect(screen.getByText("Precios en dólares")).toBeInTheDocument();
-    rerender(<MemoryCitation memories={[]} note="Precios en dólares" citesNote={false} />);
-    expect(screen.queryByText("Según su nota:")).toBeNull();
-    rerender(<MemoryCitation memories={[]} note="  " citesNote />);
-    expect(screen.queryByText("Según su nota:")).toBeNull();
-  });
-
-  it("truncates a long note", () => {
-    renderWithI18n(<MemoryCitation memories={[]} note={"palabra ".repeat(60)} citesNote />);
-    const quoted = screen.getByText(/^palabra/);
-    expect(quoted.textContent?.endsWith("…")).toBe(true);
-    expect((quoted.textContent ?? "").length).toBeLessThan(200);
   });
 });

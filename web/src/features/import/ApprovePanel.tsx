@@ -5,7 +5,7 @@ import { useI18n } from "../../shared/i18n";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
 import { CountsSummary } from "./CountsSummary";
-import { DownloadList, type DownloadLinks } from "../../components/molecules/DownloadList";
+import { DownloadList, type DownloadLinks } from "../export";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
 export type { DownloadLinks };

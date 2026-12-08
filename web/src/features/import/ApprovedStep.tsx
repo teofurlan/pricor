@@ -3,10 +3,10 @@ import type { ApiClient, ExportFile, ExportSheet } from "../../shared/api/client
 import type { PreviewPage, SessionState } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
 import { useI18n } from "../../shared/i18n";
-import { DownloadList, type DownloadLinks } from "../../components/molecules/DownloadList";
-import { SaveNoteOffer } from "../../components/molecules/RememberSuggestion";
-import { SignInNudge } from "../../components/molecules/SignInNudge";
-import { PriceChanges } from "../../containers/PriceChanges";
+import { DownloadList, type DownloadLinks } from "../export";
+import { SaveNoteOffer } from "../memory";
+import { SignInNudge } from "./SignInNudge";
+import { PriceChanges } from "../price-report";
 import { SheetPreview } from "./ApprovePanel";
 import { RemitoSummary, type Assumption, type Comparison } from "./RemitoSummary";
 import type { QueueItem } from "./UploadQueueTray";

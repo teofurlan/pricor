@@ -8,7 +8,7 @@ import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 import { AskGemma } from "./AskGemma";
 import { QuestionCard } from "./QuestionCard";
-import { acceptedModelSuggestion, RememberSuggestion } from "../../components/molecules/RememberSuggestion";
+import { acceptedModelSuggestion, RememberSuggestion } from "../memory";
 import { SamplePreview, type SampleData } from "./SamplePreview";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 

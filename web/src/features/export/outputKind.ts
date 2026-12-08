@@ -1,4 +1,4 @@
-import type { OutputKind } from "../shared/api/types";
+import type { OutputKind } from "../../shared/api/types";
 
 /** The order the type select offers them in. */
 export const OUTPUT_KINDS: readonly OutputKind[] = ["text", "description", "code", "number", "price"];

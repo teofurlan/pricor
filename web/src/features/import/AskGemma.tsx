@@ -3,7 +3,7 @@ import { useServerConfig } from "../../shared/api/serverConfig";
 import type { AskTurn } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
-import { ChatMessageText } from "../../components/molecules/ChatMessageText";
+import { ChatMessageText } from "../../shared/ui/molecules/ChatMessageText";
 
 interface Props {
   thread: AskTurn[];

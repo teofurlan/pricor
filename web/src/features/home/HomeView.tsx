@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { Activity } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatDecimalText, formatInteger } from "../../shared/lib/decimalText";
-import { dayPart, formatDate, summarizeWeek } from "../../lib/home";
+import { formatDate } from "../../shared/lib/date";
+import { dayPart, summarizeWeek } from "./home";
 
 export interface HomeViewProps {
   state: "loading" | "ready" | "error";

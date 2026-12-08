@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import type { SampleApiClient } from "../../shared/api/client";
-import { SignInNudge } from "../../components/molecules/SignInNudge";
+import { SignInNudge } from "./SignInNudge";
 import { UploadForm } from "./UploadForm";
 import { QueueSummary, type QueueItem } from "./UploadQueueTray";
 

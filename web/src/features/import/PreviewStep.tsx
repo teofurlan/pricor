@@ -4,7 +4,7 @@ import type { ResolveRowsInput, ResolveRowsResult, SessionState } from "../../sh
 import { Button } from "../../shared/ui/atoms/Button";
 import { useI18n } from "../../shared/i18n";
 import type { usePreview } from "../../shared/lib/usePreview";
-import { PriceChanges } from "../../containers/PriceChanges";
+import { PriceChanges } from "../price-report";
 import { CountsSummary } from "./CountsSummary";
 import { FxPanel } from "./FxPanel";
 import { PreviewTable, type PreviewFocusTarget } from "./PreviewTable";

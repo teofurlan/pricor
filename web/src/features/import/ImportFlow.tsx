@@ -4,7 +4,7 @@ import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { NoticeList } from "../../shared/ui/molecules/NoticeList";
 import { ErrorBanner } from "../../shared/ui/organisms/ErrorBanner";
 import { Stepper } from "../../shared/ui/organisms/Stepper";
-import { formatDate } from "../../lib/home";
+import { formatDate } from "../../shared/lib/date";
 import { useI18n } from "../../shared/i18n";
 import { ApproveStep } from "./ApproveStep";
 import { ApprovedStep } from "./ApprovedStep";
