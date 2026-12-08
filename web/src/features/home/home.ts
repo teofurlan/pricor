@@ -1,4 +1,4 @@
-import type { Activity, ActivityIncrease, ActivityImport } from "../shared/api/types";
+import type { Activity, ActivityIncrease, ActivityImport } from "../../shared/api/types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const TOP = 5;
@@ -28,14 +28,6 @@ export function summarizeWeek(activity: Activity, now: number = Date.now()): Wee
     .sort((a, b) => pctValue(b) - pctValue(a))
     .slice(0, TOP);
   return { imports, increases, top };
-}
-
-/** An ISO date-time as dd/mm/aaaa in the user's local time. */
-export function formatDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
 export type DayPart = "morning" | "afternoon" | "evening";

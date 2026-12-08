@@ -1,5 +1,5 @@
 import { useI18n } from "../../shared/i18n";
-import { CsvDelimiterControl } from "./CsvDelimiterControl";
+import { CsvDelimiterControl } from "../../shared/ui/molecules/CsvDelimiterControl";
 
 export interface DownloadLinks {
   products: { csv: string; xlsx: string };

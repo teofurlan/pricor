@@ -1,5 +1,5 @@
 import { fireEvent } from "@testing-library/react";
-import type { Handoff } from "../../lib/handoff";
+import type { Handoff } from "../../shared/lib/handoff";
 import { fileProblem, formatSize, initComposer, MAX_FILE_BYTES } from "./composer";
 
 const MARKUP = `

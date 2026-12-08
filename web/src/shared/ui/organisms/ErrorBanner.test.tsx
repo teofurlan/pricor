@@ -23,3 +23,30 @@ describe("ErrorBanner supported-files link", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 });
+
+describe("ErrorBanner", () => {
+  it("says what went wrong in Spanish instead of the server's English message", () => {
+    renderWithI18n(<ErrorBanner error={new ApiError(404, "session_not_found", "session 's1' does not exist")} />, "es");
+    expect(screen.getByRole("alert")).toHaveTextContent("Esta importación ya no existe. Empiece una nueva.");
+  });
+
+  it("renders nothing without an error", () => {
+    renderWithI18n(<ErrorBanner error={null} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("explains no_accepted_rows in plain words", () => {
+    renderWithI18n(<ErrorBanner error={new ApiError(409, "no_accepted_rows", "nothing")} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("No row passed the checks");
+  });
+
+  it("falls back to the server message for an unknown code", () => {
+    renderWithI18n(<ErrorBanner error={new ApiError(422, "unreadable_file", "The sheet is password protected")} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("The sheet is password protected");
+  });
+
+  it("explains an unreachable server", () => {
+    renderWithI18n(<ErrorBanner error={new ApiError(0, "network_error", "x")} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("cannot be reached");
+  });
+});

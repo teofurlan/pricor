@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient, type SampleApiClient } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { SampleListing } from "../shared/api/types";
-import type { Handoff } from "../lib/handoff";
+import type { Handoff } from "../shared/lib/handoff";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { AppShell } from "./AppShell";
@@ -15,8 +15,8 @@ const taken = vi.hoisted(() => ({
   calls: 0,
   takeImpl: null as (() => Promise<Handoff | null>) | null,
 }));
-vi.mock("../lib/handoff", async (original) => ({
-  ...(await original<typeof import("../lib/handoff")>()),
+vi.mock("../shared/lib/handoff", async (original) => ({
+  ...(await original<typeof import("../shared/lib/handoff")>()),
   takeHandoff: vi.fn(async () => {
     taken.calls += 1;
     if (taken.takeImpl) return taken.takeImpl();

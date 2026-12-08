@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type OutputFormatApiClient } from "../shared/api/client";
-import type { OutputFormat } from "../shared/api/types";
-import { renderWithI18n } from "../test/render";
+import { ApiError, type OutputFormatApiClient } from "../../shared/api/client";
+import type { OutputFormat } from "../../shared/api/types";
+import { renderWithI18n } from "../../test/render";
 import { OutputFormatContainer } from "./OutputFormatContainer";
 
 const proposed: OutputFormat = {

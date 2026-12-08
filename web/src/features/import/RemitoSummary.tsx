@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { PreviewTotals, PriceReport } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
-import { formatDate } from "../../lib/home";
+import { formatDate } from "../../shared/lib/date";
 import { signedPercent } from "../../shared/lib/percent";
 import { averageIncrease } from "./remito";
 import { Button } from "../../shared/ui/atoms/Button";

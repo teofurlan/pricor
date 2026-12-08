@@ -41,7 +41,7 @@ The web app (`web/src/`) is one React application organized by feature:
 ```
 web/src/
   app/            shell, providers, entry point
-  features/       one folder per feature: import, export, price-report, memory, home
+  features/       one folder per feature: import, export, price-report, memory, home, assistant, plus auth, files and landing
   shared/
     ui/           reusable components, organized with atomic design (atoms, molecules, organisms)
     api/          the only code that talks to the backend
@@ -53,11 +53,11 @@ Rules:
 
 - Inside a feature, use the **container-presentational** pattern: containers own state and data fetching; presentational components receive props and never fetch.
 - A feature exposes a public `index.ts`. Other features and `app/` import only from it.
-- The import flow lives in `features/import` and is exposed as the `useImportFlow` controller and the `ImportFlow` stage; `app/` (`AppShell`) owns the sidebar, drawers, home and account, and lends the flow what it needs through a port.
+- The import flow lives in `features/import` and is exposed as the `useImportFlow` controller and the `ImportFlow` stage; `app/` (`AppShell`) owns the sidebar, drawers and account, renders the Home screen, and lends the flow what it needs through a port.
 - `shared/` never imports from `features/` or `app/`.
 - A component used by two or more features moves to `shared/ui/`.
 
-The `index.ts` rule and the `shared/` rule are enforced by `web/src/test/boundaries.test.ts`, which runs with `npm test` in CI. `shared/` may import only `shared/` (and npm packages); its tests may also use the helpers in `src/test/`. `import.meta.glob` is not allowed, because the check cannot tell which files a glob reaches. Astro pages in `src/pages/` may import a feature's `.astro` sections and stylesheets directly, because those cannot be re-exported from a TypeScript `index.ts`. The migration from the current `containers/` and `components/` folders is tracked in #35 and #36.
+The `index.ts` rule and the `shared/` rule are enforced by `web/src/test/boundaries.test.ts`, which runs with `npm test` in CI. `shared/` may import only `shared/` (and npm packages); its tests may also use the helpers in `src/test/`. `import.meta.glob` is not allowed, because the check cannot tell which files a glob reaches. Astro pages in `src/pages/` may import a feature's `.astro` sections and stylesheets directly, because those cannot be re-exported from a TypeScript `index.ts`. There are no other top-level folders: everything under `web/src/` is `app/`, a feature, `shared/`, Astro `pages/` and `layouts/`, or the test helpers in `test/`.
 
 ### Why not micro-frontends
 

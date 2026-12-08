@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { OutputFormatApiClient } from "../shared/api/client";
-import type { OutputFormat } from "../shared/api/types";
-import { Button } from "../shared/ui/atoms/Button";
-import { TapeLoader } from "../shared/ui/atoms/TapeLoader";
-import { useI18n } from "../shared/i18n";
+import type { OutputFormatApiClient } from "../../shared/api/client";
+import type { OutputFormat } from "../../shared/api/types";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
+import { useI18n } from "../../shared/i18n";
 import { OutputFormatContainer } from "./OutputFormatContainer";
 
 interface Props {

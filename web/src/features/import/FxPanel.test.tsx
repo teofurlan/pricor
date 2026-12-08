@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fxState, previewItem, previewPage, question } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { SuggestionBadge } from "../../components/molecules/SuggestionBadge";
+import { SuggestionBadge } from "./SuggestionBadge";
 import { FxPanel } from "./FxPanel";
 import { PreviewTable } from "./PreviewTable";
 import { QuestionsPanel } from "./QuestionsPanel";

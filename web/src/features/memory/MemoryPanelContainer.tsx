@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, type MemoryApiClient } from "../shared/api/client";
-import type { Memory } from "../shared/api/types";
-import { MemoryPanel } from "../components/organisms/MemoryPanel";
-import { SideDrawer } from "../shared/ui/organisms/SideDrawer";
-import { useI18n } from "../shared/i18n";
-import { describeError } from "../shared/i18n/serverText";
+import { ApiError, type MemoryApiClient } from "../../shared/api/client";
+import type { Memory } from "../../shared/api/types";
+import { MemoryPanel } from "./MemoryPanel";
+import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
+import { useI18n } from "../../shared/i18n";
+import { describeError } from "../../shared/i18n/serverText";
 
 interface Props {
   api: MemoryApiClient;

@@ -3,9 +3,9 @@ import type { Memory, Question } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatTypedValue, localizeServerText } from "../../shared/i18n/serverText";
 import { Button } from "../../shared/ui/atoms/Button";
-import { SuggestionBadge } from "../../components/molecules/SuggestionBadge";
-import { MemoryCitation } from "../../components/molecules/MemoryCitation";
-import { acceptedModelSuggestion, RememberSuggestion } from "../../components/molecules/RememberSuggestion";
+import { SuggestionBadge } from "./SuggestionBadge";
+import { MemoryCitation } from "../memory";
+import { acceptedModelSuggestion, RememberSuggestion } from "../memory";
 
 interface Props {
   question: Question;

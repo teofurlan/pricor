@@ -4,8 +4,8 @@ import type { AssistantCitation, AssistantScreen } from "../../shared/api/types"
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
-import { AssistantCitations } from "../molecules/AssistantCitations";
-import { ChatMessageText } from "../molecules/ChatMessageText";
+import { AssistantCitations } from "./AssistantCitations";
+import { ChatMessageText } from "../../shared/ui/molecules/ChatMessageText";
 
 export interface AssistantMessage {
   role: "user" | "model";
