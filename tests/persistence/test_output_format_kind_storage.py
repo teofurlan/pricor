@@ -1,6 +1,6 @@
 import json
 
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal
 
 

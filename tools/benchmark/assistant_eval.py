@@ -31,7 +31,7 @@ from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.shared.adapters.ollama_client import DEFAULT_BASE_URL, DEFAULT_MODEL, OllamaClient
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.memory.application.manage_memory import ManageMemory
