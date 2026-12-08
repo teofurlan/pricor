@@ -11,6 +11,7 @@ logged. After every successful change the database is copied to the `WorkspaceBa
 the answer completes, so a server that restarts with an empty disk restores it on return.
 """
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -25,7 +26,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -84,6 +85,8 @@ _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 _READ_ONLY_PATHS = frozenset({"/assistant/ask"})
 _RESOLUTIONS = ("auto", "use_account", "link_current")
+# Every password-reset request is answered this many seconds after it arrives (see `_dispatch_within`).
+PASSWORD_RESET_WINDOW = 3.0
 
 
 @dataclass(frozen=True)
@@ -598,6 +601,37 @@ def _dispatch_password_reset(
         logger.warning("password reset email delivery failed")
 
 
+# Deliveries slower than the window keep running after the response; holding a reference keeps the
+# task from being garbage-collected before it ends.
+_late_dispatches: set[asyncio.Future[None]] = set()
+
+
+def _dispatch_finished(task: asyncio.Future[None]) -> None:
+    _late_dispatches.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.warning("password reset dispatch failed (%s)", type(task.exception()).__name__)
+
+
+async def _dispatch_within(window: float, dispatch: Callable[[], None]) -> None:
+    """Run `dispatch` while the request is open, and return `window` seconds after starting.
+
+    Cloud Run with request-based CPU only runs code while a request is open, so the email has to
+    leave before the response, not in a task that runs after it (#109). Every request takes the same
+    `window`, whether or not the account exists and however fast SMTP answers, so the timing does
+    not reveal which emails have accounts. A delivery slower than the window keeps running after
+    the response, without the CPU guarantee.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + window
+    task = asyncio.ensure_future(run_in_threadpool(dispatch))
+    _late_dispatches.add(task)
+    task.add_done_callback(_dispatch_finished)
+    await asyncio.wait({task}, timeout=window)
+    remaining = deadline - loop.time()
+    if remaining > 0:
+        await asyncio.sleep(remaining)
+
+
 def _confirm_reset_and_rotate(
     registry: WorkspaceRegistry,
     accounts: WorkspaceAccountStore,
@@ -821,6 +855,7 @@ def install_workspace_routes(
     google_verifier: GoogleTokenVerifier | None = None,
     mailer: PasswordResetMailer | None = None,
     public_url: str | None = None,
+    password_reset_window: float = PASSWORD_RESET_WINDOW,
 ) -> None:
     if accounts is not None:
         registry.set_revocation_check(accounts.is_workspace_revoked)
@@ -1014,9 +1049,7 @@ def install_workspace_routes(
         return _no_store(_clear_cookie(response, request))
 
     @app.post("/workspace/password-reset")
-    async def request_password_reset(
-        request: Request, background_tasks: BackgroundTasks
-    ) -> Response:
+    async def request_password_reset(request: Request) -> Response:
         body, err = await _read_json_object(request)
         if err is not None:
             return err
@@ -1033,9 +1066,10 @@ def install_workspace_routes(
         if mailer is None:
             logger.warning("password reset mailer is not configured; skipping delivery")
         else:
-            # Dispatch in the background so unknown emails and slow/failed SMTP share the same response & timing.
-            background_tasks.add_task(
-                _dispatch_password_reset, accounts, normalized, origin, mailer
+            # Unknown emails and slow or failed SMTP share the same response and timing.
+            await _dispatch_within(
+                password_reset_window,
+                lambda: _dispatch_password_reset(accounts, normalized, origin, mailer),
             )
         return _no_store(JSONResponse({"status": "sent"}))
 
@@ -1272,6 +1306,7 @@ def create_workspace_app(
     google_verifier: GoogleTokenVerifier | None = None,
     mailer: PasswordResetMailer | None = None,
     public_url: str | None = None,
+    password_reset_window: float = PASSWORD_RESET_WINDOW,
 ) -> ASGIApp:
     """The public app (config, samples, web shell, workspace links) in front of the workspaces."""
     app = create_app(
@@ -1283,6 +1318,7 @@ def create_workspace_app(
             google_verifier,
             mailer=mailer,
             public_url=public_url,
+            password_reset_window=password_reset_window,
         ),
     )
     return WorkspaceDispatcher(app, registry)

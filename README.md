@@ -90,7 +90,7 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_WORKSPACES_BUCKET` | unset (when set with `PRICOR_WORKSPACES_DIR`, backs up and restores each workspace's SQLite file in that Google Cloud Storage bucket under `workspaces/<sha256>.sqlite`) |
 | `PRICOR_WORKSPACES_MAX_OPEN` | `16` (maximum workspaces kept open in memory before closing the least recently used idle one) |
 | `PRICOR_GOOGLE_CLIENT_ID` | unset (when set with `PRICOR_WORKSPACES_DIR`, enables optional "Continue with Google" OIDC sign-in to link a visitor's private workspace to their Google account) |
-| `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP) |
+| `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP before answering; every reset request is answered 3 seconds after it arrives, so the timing does not reveal which emails have accounts) |
 | `PRICOR_SMTP_PORT` | `587` (SMTP server port when `PRICOR_SMTP_HOST` is set) |
 | `PRICOR_SMTP_FROM` | unset (required when `PRICOR_SMTP_HOST` is set; `From` address on password reset emails) |
 | `PRICOR_SMTP_USER` | unset (optional SMTP login username) |
