@@ -1,7 +1,10 @@
 """End-to-end tests for email/password accounts, sign-out, password reset, and Google linking (#51)."""
 
+import asyncio
 import logging
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,7 +20,12 @@ from pricor.entrypoints.wiring import (
     workspace_app_from_env,
 )
 from pricor.entrypoints.workspace_accounts import WorkspaceAccountStore
-from pricor.entrypoints.workspaces import COOKIE_NAME, WorkspaceRegistry, create_workspace_app
+from pricor.entrypoints.workspaces import (
+    COOKIE_NAME,
+    WorkspaceRegistry,
+    _dispatch_within,
+    create_workspace_app,
+)
 from pricor.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
 from pricor.ports.password_reset_mailer import PasswordResetDeliveryError
 
@@ -74,6 +82,7 @@ def make_auth_host(
     mailer=None,
     public_url: str | None = None,
     clock: MutableClock | None = None,
+    password_reset_window: float = 0.05,
 ):
     backup = RecordingBackup()
     ws_dir = tmp_path / "workspaces"
@@ -87,6 +96,7 @@ def make_auth_host(
         google_verifier=verifier,
         mailer=mailer if mailer is not None else LogPasswordResetMailer(),
         public_url=public_url,
+        password_reset_window=password_reset_window,
     )
     return app, registry, accounts, backup
 
@@ -1231,3 +1241,112 @@ def test_concurrent_restores_for_same_key_never_overlap_even_after_initial_failu
     assert backup.max_overlap == 1
     assert results == [False, True, True]
     assert reg2._restoring == {}
+
+
+class OrderRecordingApp:
+    """Records, in `events`, the moment the response body leaves the app."""
+
+    def __init__(self, app, events: list[str]) -> None:
+        self.app = app
+        self.events = events
+
+    async def __call__(self, scope, receive, send) -> None:
+        async def recording_send(message) -> None:
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                self.events.append("response")
+            await send(message)
+
+        await self.app(scope, receive, recording_send)
+
+
+class GatedMailer:
+    """Sends only once `release` is set (at once when there is no gate), recording the order."""
+
+    def __init__(self, events: list[str], release: threading.Event | None = None) -> None:
+        self.events = events
+        self.release = release
+        self.delivered = threading.Event()
+
+    def send_password_reset(self, email: str, reset_url: str) -> None:
+        if self.release is not None:
+            self.release.wait(timeout=10)
+        self.events.append("mail")
+        self.delivered.set()
+
+
+def test_password_reset_mail_leaves_before_the_response(tmp_path: Path):
+    # Cloud Run with request-based CPU only runs code while a request is open, so the reset email
+    # must be sent before the response, not in a task that runs after it (#109).
+    events: list[str] = []
+    app, _, _, _ = make_auth_host(tmp_path, mailer=GatedMailer(events), password_reset_window=1.0)
+    client = client_for(OrderRecordingApp(app, events))
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+    events.clear()
+
+    res = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
+
+    assert res.json() == {"status": "sent"}
+    assert events == ["mail", "response"]
+
+
+def test_password_reset_holds_unknown_emails_for_the_window_too(tmp_path: Path):
+    # Only a lower bound: a slow machine can make a request longer, never shorter.
+    window = 0.3
+    app, _, _, _ = make_auth_host(tmp_path, mailer=GatedMailer([]), password_reset_window=window)
+    client = client_for(app)
+
+    started = time.monotonic()
+    res = client.post("/workspace/password-reset", json={"email": "nobody@example.com"})
+
+    assert res.json() == {"status": "sent"}
+    assert time.monotonic() - started >= window * 0.9
+
+
+def test_password_reset_answers_without_waiting_for_smtp_slower_than_the_window(tmp_path: Path):
+    events: list[str] = []
+    release = threading.Event()
+    mailer = GatedMailer(events, release)
+    app, _, _, _ = make_auth_host(tmp_path, mailer=mailer, password_reset_window=0.1)
+    client = client_for(app)
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+
+    res = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
+
+    assert res.json() == {"status": "sent"}
+    assert events == []  # answered while the delivery was still blocked
+    release.set()
+    assert mailer.delivered.wait(timeout=5)
+
+
+class FakeClock:
+    def __init__(self, *readings: float) -> None:
+        self.readings = list(readings)
+
+    def __call__(self) -> float:
+        return self.readings.pop(0)
+
+
+def test_dispatch_within_sleeps_out_the_rest_of_the_window():
+    slept: list[float] = []
+    sent: list[str] = []
+
+    async def record_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    asyncio.run(
+        _dispatch_within(3.0, lambda: sent.append("mail"), clock=FakeClock(10.0, 10.5), sleep=record_sleep)
+    )
+
+    assert sent == ["mail"]
+    assert slept == [pytest.approx(2.5)]
+
+
+def test_dispatch_within_does_not_sleep_once_the_window_has_passed():
+    slept: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    asyncio.run(_dispatch_within(3.0, lambda: None, clock=FakeClock(10.0, 13.2), sleep=record_sleep))
+
+    assert slept == []

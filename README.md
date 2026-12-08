@@ -90,7 +90,7 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_WORKSPACES_BUCKET` | unset (when set with `PRICOR_WORKSPACES_DIR`, backs up and restores each workspace's SQLite file in that Google Cloud Storage bucket under `workspaces/<sha256>.sqlite`) |
 | `PRICOR_WORKSPACES_MAX_OPEN` | `16` (maximum workspaces kept open in memory before closing the least recently used idle one) |
 | `PRICOR_GOOGLE_CLIENT_ID` | unset (when set with `PRICOR_WORKSPACES_DIR`, enables optional "Continue with Google" OIDC sign-in to link a visitor's private workspace to their Google account) |
-| `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP) |
+| `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP before answering; every reset request is answered 3 seconds after it arrives, so the timing does not reveal which emails have accounts) |
 | `PRICOR_SMTP_PORT` | `587` (SMTP server port when `PRICOR_SMTP_HOST` is set) |
 | `PRICOR_SMTP_FROM` | unset (required when `PRICOR_SMTP_HOST` is set; `From` address on password reset emails) |
 | `PRICOR_SMTP_USER` | unset (optional SMTP login username) |
@@ -154,7 +154,7 @@ gcloud logging read 'textPayload:"pricor_event"' --project pricor --limit 200
 
 ### Keeping the model loading (`POST /warm-up`)
 
-The web app calls `POST /warm-up` once per page load, ignoring the answer. It waits (up to 120 seconds) for the Laya warm-up that starts with the server, and answers `200` with `{"models": "ready" | "loading" | "unavailable"}`: `loading` when the wait ran out, `unavailable` when no warm-up is configured or it failed. It never starts a second load and never answers with a model error. It exists because Cloud Run throttles the CPU outside requests, so the background load only crawls until a request is open. The endpoint is public: it needs no workspace cookie and never creates a workspace.
+The web app calls `POST /warm-up` once per page load and sends it again while the answer is `loading` (at most 5 requests, about ten minutes), so a request stays open for the whole load; any other answer or a failure ends it. The endpoint waits (up to 120 seconds) for the Laya warm-up that starts with the server, and answers `200` with `{"models": "ready" | "loading" | "unavailable"}`: `loading` when the wait ran out, `unavailable` when no warm-up is configured or it failed. It never starts a second load and never answers with a model error. It exists because Cloud Run throttles the CPU outside requests, so the background load only crawls until a request is open. The endpoint is public: it needs no workspace cookie and never creates a workspace.
 
 ### Rate limiting (hosted mode)
 
