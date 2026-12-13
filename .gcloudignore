@@ -15,11 +15,5 @@ data/raw
 docs
 bench-results
 brag-output
-# Only the Laya files inference reads; never checkpoints or datasets (real cell values).
-models/*
-!models/laya-pricor/
-models/laya-pricor/*
-!models/laya-pricor/model.safetensors
-!models/laya-pricor/rl_agent_config.json
-!models/laya-pricor/tokenizer/
-!models/laya-pricor/encoder/
+# The Laya weights are mounted from Cloud Storage at runtime, never uploaded with the source.
+models/
