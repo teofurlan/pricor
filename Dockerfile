@@ -27,8 +27,8 @@ COPY --from=web-builder /app/src/pricor/web_dist ./src/pricor/web_dist
 # build, but Laya runs on the CPU here, so torch and the CUDA-only packages it pulls on Linux are
 # dropped from the export and the CPU wheel of the same version (pinned in pyproject.toml) is
 # installed instead. --no-deps keeps every step from resolving anything new, and uv pip check
-# fails the build if a dependency is missing. The Laya weights are not part of the image: Cloud Run
-# mounts them read-only from Cloud Storage at /app/models/laya-pricor (see deploy-cloud-run.yml).
+# fails the build if a dependency is missing. Only the model files inference reads are copied
+# (see .gcloudignore).
 RUN uv export --frozen --no-dev --no-emit-project --no-hashes --extra laya \
         --no-emit-package torch -o /tmp/requirements.txt \
     && grep -vE '^(triton|nvidia-|cuda-)' /tmp/requirements.txt > /tmp/requirements-cpu.txt \
@@ -38,6 +38,7 @@ RUN uv export --frozen --no-dev --no-emit-project --no-hashes --extra laya \
     && uv pip install --system --no-cache --no-deps . \
     && uv pip check --system \
     && rm /tmp/requirements.txt /tmp/requirements-cpu.txt
+COPY models/laya-pricor/ ./models/laya-pricor/
 
 ENV PRICOR_LAYA_DEVICE=cpu \
     PRICOR_PRELOAD_MODELS=1 \

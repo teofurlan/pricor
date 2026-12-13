@@ -48,32 +48,30 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Fetch gitignored Laya weights from Cloud Storage
+        env:
+          GCP_LAYA_MODELS_GCS_URI: ${{ vars.GCP_LAYA_MODELS_GCS_URI }}
+        run: |
+          mkdir -p models/laya-pricor
+          uri="${GCP_LAYA_MODELS_GCS_URI%/}"
+          gcloud storage cp -r "${uri}/*" models/laya-pricor/
+
       - name: Deploy service from source
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'pricor' }}
-          GCP_LAYA_MODELS_GCS_URI: ${{ vars.GCP_LAYA_MODELS_GCS_URI }}
         # --cpu-throttling (request-based billing) only bills while a request is in flight, so an
         # idle instance costs nothing (#109). The background Laya preload gets CPU from the web
         # app's `POST /warm-up`, which it sends again while the server still answers `loading`
         # (#83). The flag is explicit because `gcloud run deploy` keeps the service's current
         # setting when it is omitted, and #84 had turned throttling off.
         #
-        # The Laya weights stay in Cloud Storage and are mounted read-only where the app looks for
-        # them (/app/models/laya-pricor), so neither the source upload nor the image carries ~0.6 GB
-        # per deploy (#119). The volumes are cleared and added again on every deploy so the
-        # service always matches this file. implicit-dirs exposes tokenizer/ and encoder/, which exist
-        # only as object prefixes in the bucket.
+        # The weights ship in the image: mounting them from Cloud Storage (#119) made the Laya
+        # load ~3x slower (254 s vs ~74 s), most likely because safetensors maps the file and every
+        # page fault went over the network. --clear-volumes and --clear-volume-mounts drop that
+        # mount, since a deploy keeps the service's existing volumes otherwise.
         run: |
-          prefix="${GCP_LAYA_MODELS_GCS_URI#gs://}"
-          prefix="${prefix%/}"
-          bucket="${prefix%%/*}"
-          options="implicit-dirs=true;enable-buffered-read=true"
-          # A URI with a folder mounts only that folder; a bare bucket URI mounts the bucket root.
-          if [ "$prefix" != "$bucket" ]; then
-            options="only-dir=${prefix#*/};${options}"
-          fi
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --source . \
             --region "$GCP_REGION" \
@@ -81,6 +79,4 @@ jobs:
             --cpu-throttling \
             --clear-volumes \
             --clear-volume-mounts \
-            --add-volume "name=laya-weights,type=cloud-storage,bucket=${bucket},readonly=true,mount-options=${options}" \
-            --add-volume-mount "volume=laya-weights,mount-path=/app/models/laya-pricor" \
             --quiet
