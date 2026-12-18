@@ -4,7 +4,7 @@ import type { AssistantCitation, AssistantScreen } from "../../shared/api/types"
 import { AssistantPanel, type AssistantMessage } from "./AssistantPanel";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { useI18n } from "../../shared/i18n";
-import { describeError } from "../../shared/i18n/serverText";
+import { describeFailure } from "../../shared/i18n/serverText";
 
 interface Props {
   api: AssistantApiClient;
@@ -86,13 +86,7 @@ export function AssistantContainer({
           setTurns((prev) => prev.slice(0, -1));
           setUnavailable(true);
         } else {
-          const text =
-            failure instanceof ApiError
-              ? describeError(failure, language)
-              : failure instanceof Error
-                ? failure.message
-                : String(failure);
-          setError(text);
+          setError(describeFailure(failure, language));
         }
       } finally {
         if (generation === generationRef.current) setPending(false);

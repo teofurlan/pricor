@@ -2,6 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../shared/api/client";
+import { es } from "../../shared/i18n/es";
 import { column, question } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
 import { QuestionsPanel } from "./QuestionsPanel";
@@ -66,6 +67,18 @@ describe("QuestionsPanel", () => {
 
     await userEvent.click(within(drawer).getByRole("button", { name: "Close assistant" }));
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+  });
+
+  it("shows a generic Spanish message, not the English error, when asking fails unexpectedly", async () => {
+    const onAsk = vi.fn().mockRejectedValue(new Error("Failed to fetch"));
+    renderWithI18n(<QuestionsPanel questions={[question()]} answers={{}} busy={false} onAnswer={vi.fn()} onContinue={vi.fn()} onAsk={onAsk} />, "es");
+    await userEvent.click(screen.getByRole("button", { name: es["ask.open"] }));
+    const drawer = await screen.findByRole("complementary", { name: es["ask.drawerTitle"] });
+    await userEvent.type(within(drawer).getByLabelText(es["ask.label"]), "¿Cuál?");
+    await userEvent.click(within(drawer).getByRole("button", { name: es["ask.send"] }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert).toHaveTextContent("Ocurrió un error inesperado");
+    expect(alert).not.toHaveTextContent("Failed to fetch");
   });
 
   it("keeps the question answerable when the assistant cannot be reached", async () => {

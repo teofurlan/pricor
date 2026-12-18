@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { PreviewItem, ResolveRowsInput, ResolveRowsResult, RowContext } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
-import { localizeReason } from "../../shared/i18n/serverText";
+import { describeFailure, localizeReason } from "../../shared/i18n/serverText";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
 
@@ -57,7 +57,7 @@ export function RowErrorResolver({
       .catch((failure: unknown) => {
         if (!active) return;
         setContext(null);
-        setContextError(failure instanceof Error ? failure.message : String(failure));
+        setContextError(describeFailure(failure, language));
       })
       .finally(() => {
         if (active) setLoadingContext(false);
@@ -92,7 +92,7 @@ export function RowErrorResolver({
     try {
       await onResolveRows(input);
     } catch (failure: unknown) {
-      setResolveError(failure instanceof Error ? failure.message : String(failure));
+      setResolveError(describeFailure(failure, language));
     } finally {
       setResolving(false);
     }

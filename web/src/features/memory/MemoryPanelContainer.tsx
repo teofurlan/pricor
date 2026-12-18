@@ -4,7 +4,7 @@ import type { Memory } from "../../shared/api/types";
 import { MemoryPanel } from "./MemoryPanel";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { useI18n } from "../../shared/i18n";
-import { describeError } from "../../shared/i18n/serverText";
+import { describeError, describeFailure } from "../../shared/i18n/serverText";
 
 interface Props {
   api: MemoryApiClient;
@@ -19,7 +19,7 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
   const describe = (failure: unknown) =>
     failure instanceof ApiError
       ? failure.status === 503 ? t("memory.unavailable") : describeError(failure, language)
-      : failure instanceof Error ? failure.message : String(failure);
+      : describeFailure(failure, language);
   const [memories, setMemories] = useState<Memory[]>([]);
   const memoriesRef = useRef<Memory[]>([]);
   const readSeqRef = useRef(0);

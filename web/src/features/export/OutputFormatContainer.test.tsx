@@ -76,7 +76,9 @@ describe("OutputFormatContainer", () => {
     });
     renderWithI18n(<OutputFormatContainer api={api} />, "es");
     await userEvent.upload(await screen.findByLabelText("Archivo de plantilla"), new File([""], "vacio.csv"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ocurrió un error inesperado (detalle: The server answered 502.).");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Ocurrió un error inesperado.");
+    expect(alert).not.toHaveTextContent("The server answered 502");
   });
 
   it("translates a loading error again when the interface language changes", async () => {
@@ -88,7 +90,7 @@ describe("OutputFormatContainer", () => {
 
     view.rerender(<OutputFormatContainer api={api} />, "es");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ocurrió un error inesperado (detalle: The server answered 502.).");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ocurrió un error inesperado.");
   });
 
   it("offers every product field before any format is stored", async () => {
