@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, describeNotAPriceList, localizeNotice, localizeServerText } from "./serverText";
+import { describeError, describeFailure, describeNotAPriceList, localizeNotice, localizeReason, localizeServerText } from "./serverText";
 
 describe("localizeServerText", () => {
   it.each([
@@ -37,6 +37,46 @@ describe("localizeServerText", () => {
   });
 });
 
+describe("localizeReason", () => {
+  it.each([
+    ["Costo: unit_price is empty", "Costo: la celda está vacía y hace falta el precio unitario"],
+    ["Descripción: description is empty", "Descripción: la celda está vacía y hace falta la descripción"],
+    ["Moneda: unmapped value 'U$S'", "Moneda: el valor 'U$S' no está en la tabla de equivalencias"],
+    ["Moneda: unmapped value \"it's\"", "Moneda: el valor \"it's\" no está en la tabla de equivalencias"],
+    ["required field supplier_code is missing", "falta un dato obligatorio: el código de producto"],
+    ["negative unit cost: -5.00", "costo unitario negativo: -5.00"],
+    ["unit cost out of range", "el costo unitario está fuera del rango permitido"],
+    ["currency USD cannot be converted: the plan converts EUR to ARS", "la moneda USD no se puede convertir: el plan convierte de EUR a ARS"],
+    ["converted unit cost out of range", "el costo unitario convertido está fuera del rango permitido"],
+    ["arithmetic error in strip_vat: [<class 'decimal.Overflow'>]", "error de cálculo en el paso strip_vat ([<class 'decimal.Overflow'>])"],
+    ["Costo: empty value, expected a number", "Costo: valor vacío; se esperaba un número"],
+    ["Costo: value too long to be a number", "Costo: el valor es demasiado largo para ser un número"],
+    ["Costo: not a number: 'abc'", "Costo: no es un número: 'abc'"],
+    ["not a number: 'abc'", "no es un número: 'abc'"],
+    ["Desc: conditional quantity discount '10% x 10 UN' cannot be applied to a unit cost", "Desc: el descuento por cantidad condicional '10% x 10 UN' no se puede aplicar a un costo unitario"],
+    ["Desc: unreadable discount: '10%%'", "Desc: descuento ilegible: '10%%'"],
+    ["Desc: discount out of range (0-100): '150'", "Desc: descuento fuera de rango (0-100): '150'"],
+    ["IVA: empty value, expected a VAT rate", "IVA: valor vacío; se esperaba una alícuota de IVA"],
+    ["IVA: unreadable VAT rate: 'x'", "IVA: alícuota de IVA ilegible: 'x'"],
+    ["IVA: VAT rate out of range (0-100): '120'", "IVA: alícuota de IVA fuera de rango (0-100): '120'"],
+    ["Bulto: units per pack is empty", "Bulto: las unidades por bulto están vacías"],
+    ["Bulto: units per pack is not a number: 'x'", "Bulto: las unidades por bulto no son un número: 'x'"],
+    ["Bulto: units per pack is zero", "Bulto: las unidades por bulto son cero"],
+    ["Bulto: units per pack must be positive: '-2'", "Bulto: las unidades por bulto deben ser positivas: '-2'"],
+    ["vat_rate is not available", "no hay alícuota de IVA disponible"],
+    ["Código: Rubro: supplier_code is empty", "Código: Rubro: la celda está vacía y hace falta el código de producto"],
+  ])("translates %j", (english, spanish) => {
+    expect(localizeReason(english, "es")).toBe(spanish);
+    expect(localizeReason(english, "en")).toBe(english);
+  });
+
+  it("never shows an unknown reason in English under Spanish", () => {
+    const shown = localizeReason("something the engine never said before", "es");
+    expect(shown).toBe("Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original.");
+    expect(localizeReason("something the engine never said before", "en")).toBe("something the engine never said before");
+  });
+});
+
 describe("describeError", () => {
   it("keeps the server's own message in English", () => {
     expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "en")).toBe("'x' is not an option");
@@ -58,8 +98,8 @@ describe("describeError", () => {
     expect(describeError({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");
   });
 
-  it("falls back to a Spanish sentence with the technical detail for an unknown code", () => {
-    expect(describeError({ code: "teapot", message: "short and stout" }, "es")).toBe("Ocurrió un error inesperado (detalle: short and stout).");
+  it("falls back to a generic Spanish sentence, without the English message, for an unknown code", () => {
+    expect(describeError({ code: "teapot", message: "short and stout" }, "es")).toBe("Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.");
   });
 });
 
@@ -167,5 +207,29 @@ describe("not_a_price_list", () => {
     expect(describeNotAPriceList(undefined, "es").detected).toBeNull();
     expect(describeError({ code: "not_a_price_list", message }, "en")).toMatch(/^This file does not look like a price list/);
     expect(describeNotAPriceList({ verdict: "not_price_list", reasons: ["no_prices", "no_codes"] }, "en").detected).toBe("We found no prices and no codes.");
+  });
+});
+
+describe("error fallbacks", () => {
+  const generic = "Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.";
+
+  it("never leaks the English message of an unknown error in Spanish", () => {
+    expect(describeError({ code: "something_new", message: "boom: kaput" }, "es")).toBe(generic);
+    expect(describeError({ code: "unexpected_error", message: "Failed to fetch" }, "es")).toBe(generic);
+  });
+
+  it("keeps the server's message in English", () => {
+    expect(describeError({ code: "something_new", message: "boom: kaput" }, "en")).toBe("boom: kaput");
+  });
+
+  it("describes any thrown value: API errors through their code, the rest as a generic message in Spanish", () => {
+    expect(describeFailure({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");
+    expect(describeFailure(new Error("Network down"), "es")).toBe(generic);
+    expect(describeFailure("a string", "es")).toBe(generic);
+  });
+
+  it("shows the message of a plain failure in English", () => {
+    expect(describeFailure(new Error("Network down"), "en")).toBe("Network down");
+    expect(describeFailure("a string", "en")).toBe("a string");
   });
 });
