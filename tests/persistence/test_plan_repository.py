@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.plan import parse_plan, plan_to_dict
 from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint
 

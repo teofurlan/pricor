@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.entrypoints.api import ApiDependencies, create_app

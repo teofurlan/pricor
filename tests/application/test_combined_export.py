@@ -11,7 +11,7 @@ from pricor.export.adapters.csv_exporter import CsvExporter
 from pricor.export.adapters.heuristic_output_format import HeuristicOutputFormat
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.export.application.export_import import ExportImport

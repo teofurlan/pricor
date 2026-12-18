@@ -5,7 +5,7 @@ from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.shared.adapters.ollama_client import ChatReply
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges

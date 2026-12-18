@@ -9,7 +9,7 @@ import dataclasses
 import pytest
 
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.roles import ColumnRole as R
 from pricor.shared.ports.import_session import SessionStatus
 from pricor.importing.ports.import_session_repository import SessionNotFoundError

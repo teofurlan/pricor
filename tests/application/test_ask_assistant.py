@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.shared.application.errors import EmbedderUnavailableError, InvalidInputError
 from pricor.importing.application.import_first_time import ImportFirstTime

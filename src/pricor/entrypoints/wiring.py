@@ -107,7 +107,7 @@ from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.price_report.adapters.report_xlsx_exporter import ReportXlsxExporter
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.adapters.memory_session_repository import InMemoryImportSessionRepository
 from pricor.importing.application.cascade import (
     UNCALIBRATED_THRESHOLD,

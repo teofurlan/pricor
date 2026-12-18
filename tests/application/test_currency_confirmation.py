@@ -6,7 +6,7 @@ from itertools import count
 
 import pytest
 
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.shared.application.errors import InvalidInputError
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan

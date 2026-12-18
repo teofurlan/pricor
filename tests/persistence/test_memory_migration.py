@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from pricor.adapters.sqlite_store import MIGRATIONS, SqliteDatabase
+from pricor.importing.adapters.sqlite_store import MIGRATIONS, SqliteDatabase
 
 LATEST = MIGRATIONS[-1][0]
 

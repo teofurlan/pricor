@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from pricor.adapters.sqlite_store import MIGRATIONS, SchemaVersionError, SqliteDatabase
+from pricor.importing.adapters.sqlite_store import MIGRATIONS, SchemaVersionError, SqliteDatabase
 
 LATEST = MIGRATIONS[-1][0]
 

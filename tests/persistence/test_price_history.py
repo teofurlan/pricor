@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.adapters.sqlite_store import SqliteDatabase
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.domain.contract import ContractRecord
 from pricor.shared.ports.price_history import DuplicateImportError, ImportedRecord, ImportNotFoundError
 
