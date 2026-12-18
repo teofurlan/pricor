@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { PreviewItem, ResolveRowsInput, ResolveRowsResult, RowContext } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { localizeReason } from "../../shared/i18n/serverText";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
 
@@ -119,7 +120,7 @@ export function RowErrorResolver({
       <div className="reasons">
         <strong>{t("preview.rejected")}</strong>
         {item.reasons.map((reason) => (
-          <p key={reason}>{reason}</p>
+          <p key={reason}>{localizeReason(reason, language)}</p>
         ))}
         {reasonCount > 1 && (
           <p className="row-resolver__batch-note">

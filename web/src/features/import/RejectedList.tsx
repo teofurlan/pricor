@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PreviewTotals } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { localizeReason } from "../../shared/i18n/serverText";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
 
@@ -21,7 +22,7 @@ export function RejectedList({ rows }: { rows: PreviewTotals["rejected_rows"] })
             <strong>{t("preview.rowNumber", { row: row.row_number })}</strong>
             <div>
               {row.reasons.map((reason) => (
-                <p key={reason}>{reason}</p>
+                <p key={reason}>{localizeReason(reason, language)}</p>
               ))}
             </div>
           </li>
