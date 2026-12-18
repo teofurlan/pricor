@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../shared/api/client";
 import type { AskReply, AskTurn, ColumnState, Memory, Question } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { describeFailure } from "../../shared/i18n/serverText";
 import { formatTypedValue } from "../../shared/i18n/serverText";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
@@ -178,7 +179,7 @@ export function QuestionsPanel({
       setThreads((all) => ({ ...all, [questionId]: [...(all[questionId] ?? []), { role: "model", text: result.reply }] }));
       setChatSuggestions((all) => ({ ...all, [questionId]: result.suggested_option }));
     } catch (failure) {
-      const text = failure instanceof ApiError && failure.status === 503 ? t("ask.unavailable") : failure instanceof Error ? failure.message : String(failure);
+      const text = failure instanceof ApiError && failure.status === 503 ? t("ask.unavailable") : describeFailure(failure, language);
       setAskErrors((all) => ({ ...all, [questionId]: text }));
     } finally {
       setAsking((all) => ({ ...all, [questionId]: false }));

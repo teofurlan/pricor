@@ -1,7 +1,7 @@
 import { useRef, useState, type MutableRefObject } from "react";
 import type { ApiClient, ApiError, CombinedExportApiClient, ExportFile } from "../../shared/api/client";
 import type { Language, SessionState } from "../../shared/api/types";
-import { describeError } from "../../shared/i18n/serverText";
+import { describeFailure } from "../../shared/i18n/serverText";
 import type { QueueDraft } from "./UploadForm";
 import type { QueueItem } from "./UploadQueueTray";
 
@@ -66,7 +66,7 @@ export function useUploadQueue({
             return;
           } catch (failure) {
             if (generation !== generationRef.current) return;
-            const reason = failure && typeof (failure as ApiError).code === "string" ? describeError(failure as ApiError, language) : failure instanceof Error ? failure.message : String(failure);
+            const reason = describeFailure(failure, language);
             const rejection = (failure as ApiError | null)?.code === "not_a_price_list" ? ((failure as ApiError).details ?? {}) : null;
             list = list.map((item, position) => (position === index ? { ...item, status: "failed", error: reason, rejection } : item));
           } finally {

@@ -29,6 +29,7 @@ const ROLE_LABELS: Record<string, string> = {
   "discount": "el descuento",
   "the currency": "la moneda",
   "currency": "la moneda",
+  "unit_cost_net": "el costo unitario",
 };
 
 const role = (label: string) => ROLE_LABELS[label] ?? label;
@@ -70,6 +71,59 @@ export function localizeServerText(text: string, language: Language): string {
     if (match) return translate(...match.slice(1));
   }
   return text;
+}
+
+/**
+ * A row's rejection reasons come from `Engine._reject` (`domain/engine.py`) and `CellError`
+ * (`domain/parsing.py`), each optionally prefixed with the header of the column it came from.
+ * The header and any quoted value (Python's `repr`) are kept as the server wrote them.
+ * Keep these in step with those two files.
+ */
+type ReasonRule = [RegExp, (header: string | undefined, ...groups: string[]) => string];
+
+const reasonRule = (body: string, translate: (...groups: string[]) => string): ReasonRule => [
+  new RegExp(`^(?:(.+): )?${body}$`),
+  (header, ...groups) => (header ? `${header}: ` : "") + translate(...groups),
+];
+
+const REASON_RULES: ReasonRule[] = [
+  reasonRule("units per pack is empty", () => "las unidades por bulto están vacías"),
+  reasonRule("units per pack is not a number: (.+)", (value) => `las unidades por bulto no son un número: ${value}`),
+  reasonRule("units per pack is zero", () => "las unidades por bulto son cero"),
+  reasonRule("units per pack must be positive: (.+)", (value) => `las unidades por bulto deben ser positivas: ${value}`),
+  reasonRule("(\\w+) is empty", (field) => `la celda está vacía y hace falta ${role(field)}`),
+  reasonRule("unmapped value (.+)", (value) => `el valor ${value} no está en la tabla de equivalencias`),
+  reasonRule("required field (\\w+) is missing", (field) => `falta un dato obligatorio: ${role(field)}`),
+  reasonRule("negative unit cost: (.+)", (cost) => `costo unitario negativo: ${cost}`),
+  reasonRule("unit cost out of range", () => "el costo unitario está fuera del rango permitido"),
+  reasonRule("currency (.+) cannot be converted: the plan converts (.+) to (.+)", (currency, from, to) => `la moneda ${currency} no se puede convertir: el plan convierte de ${from} a ${to}`),
+  reasonRule("converted unit cost out of range", () => "el costo unitario convertido está fuera del rango permitido"),
+  reasonRule("arithmetic error in (\\w+): ([\\s\\S]*)", (op, error) => `error de cálculo en el paso ${op} (${error})`),
+  reasonRule("empty value, expected a number", () => "valor vacío; se esperaba un número"),
+  reasonRule("value too long to be a number", () => "el valor es demasiado largo para ser un número"),
+  reasonRule("not a number: (.+)", (value) => `no es un número: ${value}`),
+  reasonRule("conditional quantity discount (.+) cannot be applied to a unit cost", (value) => `el descuento por cantidad condicional ${value} no se puede aplicar a un costo unitario`),
+  reasonRule("unreadable discount: (.+)", (value) => `descuento ilegible: ${value}`),
+  reasonRule("discount out of range \\(0-100\\): (.+)", (value) => `descuento fuera de rango (0-100): ${value}`),
+  reasonRule("empty value, expected a VAT rate", () => "valor vacío; se esperaba una alícuota de IVA"),
+  reasonRule("unreadable VAT rate: (.+)", (value) => `alícuota de IVA ilegible: ${value}`),
+  reasonRule("VAT rate out of range \\(0-100\\): (.+)", (value) => `alícuota de IVA fuera de rango (0-100): ${value}`),
+  reasonRule("vat_rate is not available", () => "no hay alícuota de IVA disponible"),
+];
+
+const UNKNOWN_REASON_ES = "Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original.";
+
+/**
+ * Why a row was rejected, for display. In Spanish a reason the rules do not know becomes a
+ * generic sentence rather than the server's English; match and submit the raw reason, not this.
+ */
+export function localizeReason(text: string, language: Language): string {
+  if (language !== "es") return text;
+  for (const [pattern, translate] of REASON_RULES) {
+    const match = pattern.exec(text);
+    if (match) return translate(match[1], ...match.slice(2));
+  }
+  return UNKNOWN_REASON_ES;
 }
 
 /**
@@ -116,6 +170,8 @@ const SPANISH_ERRORS: Record<string, string> = {
   unreadable_file: "No se pudo leer el archivo. Revise que no esté dañado ni vacío.",
   internal_error: "Algo falló dentro de Pricor. Intente de nuevo.",
 };
+
+const UNEXPECTED_ERROR_ES = "Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.";
 
 const SPANISH_NOT_FOUND: Record<string, string> = {
   no_prices: "precios",
@@ -185,7 +241,16 @@ export function describeError(error: { code: string; message: string; details?: 
   if (error.message.startsWith("cannot read the PDF")) {
     return "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.";
   }
-  return SPANISH_ERRORS[error.code] ?? `Ocurrió un error inesperado (detalle: ${error.message}).`;
+  return SPANISH_ERRORS[error.code] ?? UNEXPECTED_ERROR_ES;
+}
+
+/** Any thrown value for an error banner: API errors through their code, anything else as a generic Spanish sentence. */
+export function describeFailure(failure: unknown, language: Language): string {
+  if (typeof failure === "object" && failure !== null && typeof (failure as { code?: unknown }).code === "string" && typeof (failure as { message?: unknown }).message === "string") {
+    return describeError(failure as Parameters<typeof describeError>[0], language);
+  }
+  if (language === "es") return UNEXPECTED_ERROR_ES;
+  return failure instanceof Error ? failure.message : String(failure);
 }
 
 /** A `constant:` answer as the interface writes numbers: "10,5 %" in Spanish, "10.5%" in English. */

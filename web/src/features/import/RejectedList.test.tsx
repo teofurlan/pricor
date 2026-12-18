@@ -13,6 +13,15 @@ describe("RejectedList", () => {
     expect(item).toHaveTextContent("cannot parse 'abc'");
   });
 
+  it("shows each reason in Spanish, and a generic sentence for one it does not know", () => {
+    const rows = [{ row_number: 4, reasons: ["Costo: unit_price is empty", "a reason nobody wrote a rule for"] }];
+    const { container } = renderWithI18n(<RejectedList rows={rows} />, "es");
+    expect(container).toHaveTextContent("Costo: la celda está vacía y hace falta el precio unitario");
+    expect(container).toHaveTextContent("Esta fila tiene un problema que no pudimos describir");
+    expect(container).not.toHaveTextContent("is empty");
+    expect(container).not.toHaveTextContent("nobody wrote");
+  });
+
   it("says plainly when nothing was rejected", () => {
     renderWithI18n(<RejectedList rows={[]} />);
     expect(screen.getByText("No rows were rejected.")).toBeInTheDocument();

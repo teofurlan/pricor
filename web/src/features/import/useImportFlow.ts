@@ -198,7 +198,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
       setStep("approve");
     });
 
-  const { saveNote, rememberSuggestion } = useMemoryActions({ session, memoryApi: apis.memory, setMemories });
+  const { saveNote, rememberSuggestion } = useMemoryActions({ session, memoryApi: apis.memory, setMemories, language });
 
   function performResetToUpload() {
     citationJumpRef.current += 1;

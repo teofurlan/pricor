@@ -11,6 +11,7 @@ import type {
   RowContext,
 } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { localizeReason } from "../../shared/i18n/serverText";
 import { conversionText, formatDecimalText, formatFigure, formatInteger } from "../../shared/lib/decimalText";
 import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
@@ -245,7 +246,7 @@ export function PreviewTable({
                     <td className="cell--code">{item.record?.supplier_code ?? "—"}</td>
                     <td>
                       {item.record?.description && <span className="cell__name">{item.record.description}</span>}
-                      {item.status === "rejected" && <div className="reasons"><Badge tone="bad">{t("preview.rejected")}</Badge>{item.reasons.map((reason) => <p key={reason}>{reason}</p>)}</div>}
+                      {item.status === "rejected" && <div className="reasons"><Badge tone="bad">{t("preview.rejected")}</Badge>{item.reasons.map((reason) => <p key={reason}>{localizeReason(reason, language)}</p>)}</div>}
                     </td>
                     <td className="num cell--cost">
                       {item.record?.unit_cost_net ? <><span>{formatDecimalText(item.record.unit_cost_net, language)}</span><small>{item.record.currency}</small></> : "—"}

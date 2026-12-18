@@ -205,6 +205,39 @@ describe("PreviewTable contextual error preview and resolution", () => {
     });
   });
 
+  it("shows the rejection reason in Spanish while the batch action still carries the raw reason", async () => {
+    const onResolveRows = vi.fn().mockResolvedValue({ affected: 3, ignored_count: 3, override_count: 0, totals: rejectedPage().totals });
+    const { container } = renderWithI18n(
+      <PreviewTable page={rejectedPage()} busy={false} onPage={vi.fn()} onLoadRowContext={vi.fn().mockResolvedValue(sampleContext)} onResolveRows={onResolveRows} />,
+      "es",
+    );
+    await screen.findByRole("region", { name: "Vista del archivo (±2 filas)" });
+    expect(container).toHaveTextContent("PRECIO: valor vacío; se esperaba un número");
+    expect(container).not.toHaveTextContent("empty value");
+    await userEvent.click(screen.getByRole("button", { name: "Ignorar las 3 filas con este error" }));
+    expect(onResolveRows).toHaveBeenCalledWith({ action: "ignore_by_reason", reason: rejectedReason });
+  });
+
+  it("does not show the English error when the file context cannot be loaded", async () => {
+    const { container } = renderWithI18n(
+      <PreviewTable page={rejectedPage()} busy={false} onPage={vi.fn()} onLoadRowContext={vi.fn().mockRejectedValue(new Error("Failed to fetch"))} onResolveRows={vi.fn()} />,
+      "es",
+    );
+    expect(await screen.findByText(/No se pudo cargar la vista del archivo: Ocurrió un error inesperado/)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Failed to fetch");
+  });
+
+  it("does not show the English error when resolving rows fails", async () => {
+    const onResolveRows = vi.fn().mockRejectedValue(new Error("Failed to fetch"));
+    const { container } = renderWithI18n(
+      <PreviewTable page={rejectedPage()} busy={false} onPage={vi.fn()} onLoadRowContext={vi.fn().mockResolvedValue(sampleContext)} onResolveRows={onResolveRows} />,
+      "es",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Ignorar las 3 filas con este error" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ocurrió un error inesperado");
+    expect(container).not.toHaveTextContent("Failed to fetch");
+  });
+
   it("hides resolution actions when readOnly is true", async () => {
     const onLoadRowContext = vi.fn().mockResolvedValue(sampleContext);
     renderWithI18n(

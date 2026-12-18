@@ -3,7 +3,7 @@ import type { CreateImportInput, Language, SampleListing } from "../../shared/ap
 import { ApiError } from "../../shared/api/client";
 import { useI18n } from "../../shared/i18n";
 import { supplierFromFileName } from "../../shared/lib/supplierName";
-import { describeError } from "../../shared/i18n/serverText";
+import { describeFailure } from "../../shared/i18n/serverText";
 import { isFileProblem, SupportedFilesLink } from "../../shared/ui/molecules/SupportedFilesLink";
 import { Button } from "../../shared/ui/atoms/Button";
 import { FileMark } from "../../shared/ui/atoms/FileMark";
@@ -93,7 +93,7 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
       // A file removed or replaced meanwhile is no longer in the list, so its answer changes nothing.
       .then((names) => patch(item.id, { sheets: names, reading: false }))
       .catch((failure: unknown) => {
-        const reason = failure instanceof ApiError ? describeError(failure, interfaceLanguage) : failure instanceof Error ? failure.message : String(failure);
+        const reason = describeFailure(failure, interfaceLanguage);
         const fileProblem = failure instanceof ApiError && isFileProblem(failure.code);
         patch(item.id, { sheets: [], reading: false, problem: t("upload.sheetsFailed", { reason }), fileProblem });
       });
@@ -125,7 +125,7 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
     try {
       add([await onLoadSample!(sample)], sample.supplier_name);
     } catch (failure: unknown) {
-      const reason = failure instanceof ApiError ? describeError(failure, interfaceLanguage) : failure instanceof Error ? failure.message : String(failure);
+      const reason = describeFailure(failure, interfaceLanguage);
       setNotice(t("upload.sampleFailed", { reason }));
     }
   }
