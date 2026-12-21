@@ -1,8 +1,10 @@
 import json
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 
+from pricor.importing.adapters import session_codec
 from pricor.importing.adapters.session_codec import SessionCodecError, decode, encode
 
 from .sessions import Flow
@@ -310,3 +312,22 @@ def test_mixed_dataclass_sequences_take_the_generic_path():
 def test_malformed_dataclass_sequences_are_refused(payload):
     with pytest.raises(SessionCodecError):
         decode(payload)
+
+
+def test_a_field_can_be_left_out_of_a_decoded_dataclass():
+    session = replace(Flow().ready(), result=None)
+    light = decode(encode(session), without=("profile",))
+    assert light.profile is None
+    assert replace(light, profile=session.profile) == session
+    assert light.status is session.status
+
+
+def test_leaving_out_a_field_never_builds_its_values(monkeypatch):
+    text = encode(Flow().ready())
+    built = []
+    resolve = session_codec._resolve
+    monkeypatch.setattr(
+        session_codec, "_resolve", lambda name, kind: built.append(name) or resolve(name, kind)
+    )
+    decode(text, without=("profile",))
+    assert built and not [name for name in built if name.endswith((".SheetProfile", ".RowClass"))]

@@ -14,6 +14,7 @@ import dataclasses
 import functools
 import importlib
 import json
+from collections.abc import Collection
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
@@ -212,11 +213,18 @@ def encode(value: Any) -> str:
     return json.dumps(_to_node(value), ensure_ascii=False, separators=(",", ":"))
 
 
-def decode(text: str) -> Any:
+def decode(text: str, *, without: Collection[str] = ()) -> Any:
+    """Restore a stored value.
+
+    `without` names fields of the outermost dataclass to leave as None, so a caller that
+    does not need a bulky one never pays for building it.
+    """
     try:
         node = json.loads(text)
     except (TypeError, ValueError) as error:
         raise SessionCodecError("stored document is not valid JSON") from error
+    if without and isinstance(node, dict) and isinstance(node.get("f"), dict):
+        node["f"].update(dict.fromkeys(without))
     return _from_node(node)
 
 

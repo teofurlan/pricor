@@ -44,7 +44,9 @@ Endpoints:
                                   `not_a_price_list` whose error also carries
                                   `details: {"verdict": "unsure"|"not_price_list", "reasons": [...]}`;
                                   send `continue_anyway=true` to import it regardless
+    GET  /imports                 ?limit=20 (1..50) -> the unfinished imports, most recently changed first
     GET  /imports/{id}            current state
+    DELETE /imports/{id}          discards an unfinished import; 409 once it is approved
     GET  /imports/{id}/sample     ?limit=5 (1..20) -> {"header": [...], "rows": [[...], ...]}
     PUT  /imports/{id}/header     {"row_index": 3 | null}   (null = the sheet has no header)
     PUT  /imports/{id}/roles      {"roles": {"2": "cost_price"}}   (column index -> role)
