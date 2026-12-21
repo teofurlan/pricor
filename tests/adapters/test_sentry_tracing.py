@@ -306,6 +306,30 @@ def pending():
     ]
 
 
+def test_the_person_span_counts_corrections_of_columns_the_cascade_had_settled(sentry_capture):
+    columns = [
+        PendingColumn(0, "Precio", (ProposalView("gemma", "cost_price", 0.6),)),
+        PendingColumn(1, "IVA", (ProposalView("laya", "vat_rate", 0.97),), settled_role="vat_rate"),
+        PendingColumn(2, "Cod", (ProposalView("laya", "code", 0.99),), settled_role="code"),
+    ]
+
+    record_person_review(
+        conversation_id="s",
+        pending=columns,
+        chosen={0: "cost_price", 1: "ignore", 2: "code"},
+        ready_at=None,
+        accepted_silently=4,
+    )
+
+    (span,) = sentry_capture.by_op("gen_ai.execute_tool")
+    attrs = span["attributes"]
+    assert attrs["pricor.person.escalated_columns"] == 1
+    assert attrs["pricor.person.corrected_settled"] == 1
+    assert attrs["pricor.person.accepted_settled_silently"] == 4
+    arguments = json.loads(attrs["gen_ai.tool.call.arguments"])
+    assert [item["settled"] for item in arguments] == [None, "vat_rate", "code"]
+
+
 def test_the_person_is_an_execute_tool_span_with_agreement_counts(sentry_capture):
     ready_at = datetime.now(timezone.utc) - timedelta(seconds=90)
 
@@ -326,6 +350,7 @@ def test_the_person_is_an_execute_tool_span_with_agreement_counts(sentry_capture
     assert arguments[0] == {
         "index": 0,
         "header": "Precio",
+        "settled": None,
         "proposals": [
             {"stage": "laya", "role": "unit_price", "score": 0.55},
             {"stage": "gemma", "role": "list_price", "score": 0.7},

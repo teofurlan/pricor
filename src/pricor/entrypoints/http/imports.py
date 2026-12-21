@@ -144,10 +144,16 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
                     ProposalView(p.stage, str(p.role), p.score)
                     for p in before.decisions[index].proposals
                 ),
+                None if before.decisions[index].role is None else str(before.decisions[index].role),
             )
             for index in body.roles
             if index in before.decisions
         ]
+        accepted_silently = sum(
+            1
+            for index, decision in before.decisions.items()
+            if decision.role is not None and index not in body.roles
+        )
         with agent_run(IMPORT_AGENT, session_id, "The person confirmed the column roles") as run:
             session = use_case.set_roles(session_id, body.roles)
             run.set_output(_status_line(session))
@@ -156,6 +162,7 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
             pending=pending,
             chosen={index: str(role) for index, role in body.roles.items()},
             ready_at=ready_since.pop(session_id, None),
+            accepted_silently=accepted_silently,
         )
         return session_state(session)
 

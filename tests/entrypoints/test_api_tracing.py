@@ -80,10 +80,34 @@ def test_choosing_the_roles_records_the_person_as_a_tool(sentry_capture):
         {
             "index": price,
             "header": "Precio lista",
+            "settled": None,
             "proposals": [{"stage": "heuristics", "role": "cost_price", "score": 0.4}],
         }
     ]
     assert json.loads(attrs["gen_ai.tool.call.result"]) == {str(price): "ignore"}
+
+
+def test_the_person_span_separates_escalated_columns_from_corrected_settled_ones(sentry_capture):
+    client = build()
+    state = upload(client).json()
+    index = {c["header"]: c["index"] for c in state["columns"]}
+
+    # the price column was escalated; the VAT column was settled by the cascade and the person changes it
+    client.put(
+        f"/imports/{state['id']}/roles",
+        json={"roles": {index["Precio lista"]: "cost_price", index["IVA"]: "ignore"}},
+    )
+
+    (person,) = sentry_capture.by_op("gen_ai.execute_tool")[-1:]
+    attrs = person["attributes"]
+    assert attrs["pricor.person.columns_reviewed"] == 2
+    assert attrs["pricor.person.escalated_columns"] == 1
+    assert attrs["pricor.person.corrected_settled"] == 1
+    # code and description were settled and left untouched
+    assert attrs["pricor.person.accepted_settled_silently"] == 2
+    arguments = {item["header"]: item for item in json.loads(attrs["gen_ai.tool.call.arguments"])}
+    assert arguments["Precio lista"]["settled"] is None
+    assert arguments["IVA"]["settled"] == "vat_rate"
 
 
 def test_confirming_the_model_proposal_counts_as_agreement(sentry_capture):

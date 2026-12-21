@@ -322,11 +322,16 @@ class ProposalView:
 
 @dataclass(frozen=True)
 class PendingColumn:
-    """A column the cascade escalated to the person, with every model proposal it had."""
+    """A column the person set, with every model proposal it had.
+
+    `settled_role` is the role a cascade stage had already settled with confidence, or None when
+    the cascade escalated the column to the person.
+    """
 
     index: int
     header: str
     proposals: tuple[ProposalView, ...]
+    settled_role: str | None = None
 
     @property
     def best(self) -> ProposalView | None:
@@ -339,11 +344,13 @@ def record_person_review(
     pending: Sequence[PendingColumn],
     chosen: Mapping[int, str],
     ready_at: datetime | float | None,
+    accepted_silently: int = 0,
 ) -> None:
     """Record the person settling the escalated columns as one `ask_person` tool span.
 
     The span is backdated to `ready_at` (when the session became ready for review), so its
     duration is the person's think time; `pricor.person.wait_seconds` carries the same number.
+    `accepted_silently` counts the columns the cascade settled that the person left as they were.
     """
     if not _active():
         return
@@ -354,6 +361,14 @@ def record_person_review(
         "pricor.person.columns_reviewed": len(pending),
         "pricor.person.agreed_with_models": agreed,
         "pricor.person.overrode_models": len(pending) - agreed,
+        "pricor.person.escalated_columns": sum(1 for column in pending if column.settled_role is None),
+        # a stage settled the column with confidence and the person still changed it
+        "pricor.person.corrected_settled": sum(
+            1
+            for column in pending
+            if column.settled_role is not None and chosen.get(column.index) != column.settled_role
+        ),
+        "pricor.person.accepted_settled_silently": accepted_silently,
     }
     if ready_at is not None:
         started = ready_at.timestamp() if isinstance(ready_at, datetime) else float(ready_at)
@@ -362,6 +377,7 @@ def record_person_review(
         {
             "index": column.index,
             "header": column.header,
+            "settled": column.settled_role,
             "proposals": [
                 {"stage": p.stage, "role": p.role, "score": p.score} for p in column.proposals
             ],
