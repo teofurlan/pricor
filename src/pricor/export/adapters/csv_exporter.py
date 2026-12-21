@@ -23,6 +23,7 @@ from pricor.export.adapters.export_common import (
     rejected_header,
     rejected_width,
 )
+from pricor.export.adapters.reason_text import join_reasons
 from pricor.shared.ports.exporter import ImportExport
 from pricor.shared.ports.output_format import OutputFormat
 from pricor.shared.adapters.csv_writing import csv_bytes
@@ -54,7 +55,7 @@ class CsvExporter:
     def export_rejected(self, data: ImportExport) -> bytes:
         width = rejected_width(data)
         rows = (
-            [entry.row_number, "; ".join(entry.reasons), *entry.cells, *[""] * (width - len(entry.cells))]
+            [entry.row_number, join_reasons(entry.reasons, data.language), *entry.cells, *[""] * (width - len(entry.cells))]
             for entry in data.rejected
         )
         return csv_bytes(rejected_header(data), rows, self.delimiter)

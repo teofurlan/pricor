@@ -36,6 +36,7 @@ from pricor.export.adapters.export_common import (
     rejected_header,
     rejected_width,
 )
+from pricor.export.adapters.reason_text import join_reasons
 from pricor.shared.ports.exporter import ImportExport
 from pricor.shared.ports.output_format import OutputFormat
 from pricor.shared.ports.template_style import (
@@ -374,7 +375,7 @@ def _rejected(sheet: Worksheet, data: ImportExport) -> None:
     width = rejected_width(data)
     for row, entry in enumerate(data.rejected, start=2):
         sheet.cell(row=row, column=1, value=entry.row_number)
-        set_text(sheet, row, 2, "; ".join(entry.reasons))
+        set_text(sheet, row, 2, join_reasons(entry.reasons, data.language))
         for offset in range(width):
             if offset < len(entry.cells) and entry.cells[offset] != "":
                 set_text(sheet, row, 3 + offset, entry.cells[offset])

@@ -134,6 +134,59 @@ def test_combined_exports_use_spanish_headers_and_respect_custom_output_format()
     assert rejected[0] == ["Proveedor", "Fila original", "Motivos", "Celda 1", "Celda 2"]
 
 
+RAW_REASONS = ("Costo: not a number: 'abc'", "missing code")
+SPANISH_REASONS = (
+    "Costo: no es un número: 'abc'; Esta fila tiene un problema que no pudimos describir. "
+    "Revise sus valores en el archivo original."
+)
+
+
+def _export_with_reasons(language: str) -> ImportExport:
+    base = _sample_export(language)
+    return ImportExport(
+        supplier_name=base.supplier_name,
+        accepted=base.accepted,
+        rejected=(RejectedEntry(3, ("", "Sin código"), RAW_REASONS),),
+        source_headers=base.source_headers,
+        language=language,
+    )
+
+
+def test_rejected_reasons_are_spanish_in_every_rejected_export_when_es():
+    data = _export_with_reasons("es")
+    exporter = CsvExporter()
+
+    assert _csv_rows(exporter.export_rejected(data))[1][1] == SPANISH_REASONS
+    assert _csv_rows(exporter.export_rejected_combined([data]))[1][2] == SPANISH_REASONS
+
+    sheet = load_workbook(io.BytesIO(XlsxExporter().export(data)))["Filas rechazadas"]
+    assert sheet.cell(2, 2).value == SPANISH_REASONS
+
+    combined = load_workbook(io.BytesIO(XlsxExporter().export_rejected_combined([data]))).active
+    assert SPANISH_REASONS in [cell.value for cell in combined[2]]
+
+
+def test_rejected_reasons_stay_english_in_every_rejected_export_when_en():
+    data = _export_with_reasons("en")
+    english = "; ".join(RAW_REASONS)
+    exporter = CsvExporter()
+
+    assert _csv_rows(exporter.export_rejected(data))[1][1] == english
+    assert _csv_rows(exporter.export_rejected_combined([data]))[1][2] == english
+
+    sheet = load_workbook(io.BytesIO(XlsxExporter().export(data)))["Rejected rows"]
+    assert sheet.cell(2, 2).value == english
+
+
+def test_combined_rejected_reasons_follow_the_combined_language():
+    spanish, english = _export_with_reasons("es"), _export_with_reasons("en")
+
+    rows = _csv_rows(CsvExporter().export_rejected_combined([english, spanish]))
+
+    assert rows[0][2] == "Motivos"
+    assert [row[2] for row in rows[1:]] == [SPANISH_REASONS, SPANISH_REASONS]
+
+
 def test_report_csv_exporter_uses_spanish_headers_when_es_and_english_by_default():
     before = [
         ContractRecord("A1", "Tornillo", Decimal("100.00"), "ARS"),

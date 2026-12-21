@@ -21,6 +21,7 @@ from pricor.shared.ports.output_format import (
     selling_price,
 )
 from pricor.shared.adapters.csv_writing import decimal_text
+from pricor.export.adapters.reason_text import join_reasons
 
 SPANISH_COLUMN_HEADERS: dict[str, str] = {
     "supplier_code": "Código",
@@ -233,7 +234,7 @@ def combined_rejected(parts: Sequence[ImportExport]) -> tuple[list[str], list[li
     ]
     rows: list[list[object]] = [
         [
-            part.supplier_name, entry.row_number, "; ".join(entry.reasons),
+            part.supplier_name, entry.row_number, join_reasons(entry.reasons, language),
             *entry.cells, *[""] * (cells_width - len(entry.cells)),
         ]
         for part in parts
