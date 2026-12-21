@@ -37,6 +37,9 @@ Environment variables:
     PRICOR_SMTP_TIMEOUT    seconds per SMTP connection (default 10)
     PRICOR_PUBLIC_URL      canonical public origin for password reset links (required when
                            PRICOR_SMTP_HOST is set; default: request host locally)
+    PRICOR_SENTRY_DSN      turn on Sentry Agent Tracing (model, cascade and person spans); see
+                           docs/tracing.md                              (default: off)
+    PRICOR_SENTRY_ENVIRONMENT environment name shown in Sentry          (default local)
     PRICOR_RATE_LIMIT_RPM  per-IP requests/min for general API and public endpoints
                            (default 120 in hosted mode, 0 = off locally)
     PRICOR_RATE_LIMIT_HEAVY_RPM per-IP requests/min for model/upload/warm-up/workspace creation
@@ -59,6 +62,12 @@ from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp
 
+from pricor.shared.adapters.sentry_tracing import (
+    TracedChatClient,
+    TracedColumnClassifier,
+    init_sentry,
+    unwrap_classifier,
+)
 from pricor.importing.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
 from pricor.importing.adapters.dolarapi_provider import DolarApiProvider
 from pricor.shared.adapters.gemini_client import (
@@ -228,8 +237,8 @@ def preload_warm_up(stages: list[Stage]) -> Callable[[], None] | None:
             else [stage.first.classifier, stage.second.classifier]
         )
         for classifier in members:
-            if isinstance(classifier, LayaColumnClassifier):
-                return classifier.warm_up
+            if isinstance(unwrap_classifier(classifier), LayaColumnClassifier):
+                return unwrap_classifier(classifier).warm_up
     return None
 
 
@@ -356,15 +365,69 @@ class SharedServices:
     warm_up: Callable[[], None] | None
 
 
+def tracing_from_env(env: Mapping[str, str]) -> bool:
+    """Start Sentry Agent Tracing when `PRICOR_SENTRY_DSN` is set; report whether it is on."""
+    dsn = env.get("PRICOR_SENTRY_DSN", "").strip()
+    if not dsn:
+        return False
+    init_sentry(dsn, env.get("PRICOR_SENTRY_ENVIRONMENT", "").strip() or "local")
+    return True
+
+
+_SENTRY_PROVIDERS = {"ollama": "ollama", "gemini": "gcp.gemini"}
+_STAGE_TOOLS = {
+    "laya": ("laya_classifier", "Fine-tuned Laya model that scores each column's role locally"),
+    "heuristics": ("keyword_heuristics", "Keyword rules over column headers and sample values"),
+}
+
+
+def _trace_classifier(name: str, classifier):
+    tool = _STAGE_TOOLS.get(name)
+    if tool is None or isinstance(classifier, TracedColumnClassifier):
+        return classifier
+    return TracedColumnClassifier(classifier, tool=tool[0], description=tool[1])
+
+
+def trace_stages(stages: list[Stage]) -> list[Stage]:
+    """The cascade with its non-LLM classifiers reported as `execute_tool` spans.
+
+    The Gemma stage is left alone: its model call is already a `gen_ai.chat` span through the
+    traced chat client.
+    """
+    traced: list[Stage] = []
+    for stage in stages:
+        if isinstance(stage, ClassifierStage):
+            stage = replace(stage, classifier=_trace_classifier(stage.name, stage.classifier))
+        else:
+            stage = replace(
+                stage,
+                first=replace(stage.first, classifier=_trace_classifier(stage.first.name, stage.first.classifier)),
+                second=replace(stage.second, classifier=_trace_classifier(stage.second.name, stage.second.classifier)),
+            )
+        traced.append(stage)
+    return traced
+
+
 def shared_services_from_env(env: Mapping[str, str]) -> SharedServices:
-    client = chat_client_from_env(env)
+    raw_client = chat_client_from_env(env)
+    # the embedder is derived from the concrete client, so it comes before any wrapper
+    embedder = embedder_from_env(env, raw_client)
+    provider = model_provider_from_env(env)
+    tracing = tracing_from_env(env)
+    client: ChatClient = (
+        TracedChatClient(raw_client, _SENTRY_PROVIDERS[provider], raw_client.model)
+        if tracing
+        else raw_client
+    )
     rate_type, fx_timeout = fx_settings_from_env(env)
     stages = build_stages(env, client)
+    if tracing:
+        stages = trace_stages(stages)
     return SharedServices(
-        provider=model_provider_from_env(env),
+        provider=provider,
         client=client,
         stages=stages,
-        embedder=embedder_from_env(env, client),
+        embedder=embedder,
         rate_type=rate_type,
         fx_timeout=fx_timeout,
         memory_top_k=memory_top_k_from_env(env),

@@ -3,6 +3,9 @@
 import logging
 import shutil
 import tempfile
+import time
+import uuid
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -23,9 +26,24 @@ from pricor.entrypoints.http.schemas import (
 )
 from pricor.entrypoints.http.uploads import _store_upload
 from pricor.importing.ports.question_helper import QuestionTurn
+from pricor.shared.adapters.sentry_tracing import (
+    PendingColumn,
+    ProposalView,
+    agent_run,
+    record_person_review,
+)
+from pricor.shared.ports.import_session import ImportSession, SessionStatus
 from pricor.shared.ports.spreadsheet import SpreadsheetReader
 
 events_logger = logging.getLogger("pricor.events")
+
+IMPORT_AGENT = "pricor-import"
+_MAX_TRACKED_SESSIONS = 1000
+
+
+def _status_line(session: ImportSession) -> str:
+    waiting = sum(1 for column in session.columns if column.role is None)
+    return f"{session.status.value}: {waiting} column(s) waiting for the person"
 
 
 def build_sheets_router(dependencies: ApiDependencies, reader: SpreadsheetReader | None) -> APIRouter:
@@ -49,6 +67,14 @@ def build_sheets_router(dependencies: ApiDependencies, reader: SpreadsheetReader
 def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion) -> APIRouter:
     router = APIRouter()
     use_case = dependencies.use_case
+    # When each session first needed the person, so the `ask_person` span lasts as long as they took.
+    ready_since: OrderedDict[str, float] = OrderedDict()
+
+    def note_ready(session: ImportSession) -> None:
+        if session.status is SessionStatus.ROLE_CONFIRMATION_REQUIRED:
+            ready_since.setdefault(session.id, time.time())
+            while len(ready_since) > _MAX_TRACKED_SESSIONS:
+                ready_since.popitem(last=False)
 
     @router.post("/imports", status_code=201)
     def create_import(
@@ -73,17 +99,26 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
             path = _store_upload(file, directory, dependencies.max_upload_bytes)
             if continue_anyway:
                 events_logger.info("pricor_event event=price_list_check_overridden")
-            session = use_case.start(
-                path,
-                supplier_name,
-                sheet or None,
-                language,
-                force_first_import,
-                note=clean_note,
-                skip_price_list_check=continue_anyway,
-            )
+            # The id is chosen here, before the cascade runs, so every model call of this import
+            # can be traced as one conversation.
+            session_id = uuid.uuid4().hex
+            with agent_run(
+                IMPORT_AGENT, session_id, f"Import {file.filename} from {supplier_name}"
+            ) as run:
+                session = use_case.start(
+                    path,
+                    supplier_name,
+                    sheet or None,
+                    language,
+                    force_first_import,
+                    note=clean_note,
+                    skip_price_list_check=continue_anyway,
+                    session_id=session_id,
+                )
+                run.set_output(_status_line(session))
         finally:
             shutil.rmtree(directory, ignore_errors=True)
+        note_ready(session)
         return session_state(session)
 
     @router.get("/imports/{session_id}")
@@ -92,26 +127,59 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
 
     @router.put("/imports/{session_id}/header")
     def choose_header(session_id: str, body: HeaderBody) -> dict[str, Any]:
-        return session_state(use_case.choose_header(session_id, body.row_index))
+        with agent_run(IMPORT_AGENT, session_id, f"Header row: {body.row_index}") as run:
+            session = use_case.choose_header(session_id, body.row_index)
+            run.set_output(_status_line(session))
+        note_ready(session)
+        return session_state(session)
 
     @router.put("/imports/{session_id}/roles")
     def set_roles(session_id: str, body: RolesBody) -> dict[str, Any]:
-        return session_state(use_case.set_roles(session_id, body.roles))
+        before = use_case.get(session_id)
+        pending = [
+            PendingColumn(
+                index,
+                before.decisions[index].header,
+                tuple(
+                    ProposalView(p.stage, str(p.role), p.score)
+                    for p in before.decisions[index].proposals
+                ),
+            )
+            for index in body.roles
+            if index in before.decisions
+        ]
+        with agent_run(IMPORT_AGENT, session_id, "The person confirmed the column roles") as run:
+            session = use_case.set_roles(session_id, body.roles)
+            run.set_output(_status_line(session))
+        record_person_review(
+            conversation_id=session_id,
+            pending=pending,
+            chosen={index: str(role) for index, role in body.roles.items()},
+            ready_at=ready_since.pop(session_id, None),
+        )
+        return session_state(session)
 
     @router.post("/imports/{session_id}/answers")
     def answer(session_id: str, body: AnswerBody) -> dict[str, Any]:
-        return session_state(use_case.answer(session_id, body.question_id, body.option))
+        with agent_run(
+            IMPORT_AGENT, session_id, f"Answer {body.question_id}: {body.option}"
+        ) as run:
+            session = use_case.answer(session_id, body.question_id, body.option)
+            run.set_output(_status_line(session))
+        return session_state(session)
 
     @router.post("/imports/{session_id}/questions/{question_id}/ask")
     def ask_about_question(
         session_id: str, question_id: str, body: AskQuestionBody
     ) -> dict[str, str | None]:
-        reply = question_help.execute(
-            session_id,
-            question_id,
-            body.message,
-            tuple(QuestionTurn(turn.role, turn.text) for turn in body.history),
-        )
+        with agent_run("pricor-question-helper", session_id, body.message) as run:
+            reply = question_help.execute(
+                session_id,
+                question_id,
+                body.message,
+                tuple(QuestionTurn(turn.role, turn.text) for turn in body.history),
+            )
+            run.set_output(reply.reply)
         return {"reply": reply.reply, "suggested_option": reply.suggested_option}
 
     @router.put("/imports/{session_id}/fx")

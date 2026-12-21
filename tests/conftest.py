@@ -65,3 +65,11 @@ def sentry_capture():
     )
     yield SentryCapture(transport)
     _reset_sentry()
+
+
+@pytest.fixture
+def sentry_clean():
+    """No Sentry client before the test, and none left behind after it."""
+    _reset_sentry()
+    yield
+    _reset_sentry()

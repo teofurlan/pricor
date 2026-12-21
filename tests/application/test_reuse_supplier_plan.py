@@ -95,6 +95,10 @@ def change_kinds(session):
 # -- a first import is unaffected --
 
 
+def test_the_caller_can_name_the_session(harness):
+    assert harness.start(FIRST, session_id="chosen-id").id == "chosen-id"
+
+
 def test_a_supplier_without_a_saved_plan_starts_a_first_import(harness):
     session = harness.start(FIRST)
 

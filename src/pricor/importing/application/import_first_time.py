@@ -142,8 +142,12 @@ class ImportFirstTime:
         *,
         note: str | None = None,
         skip_price_list_check: bool = False,
+        session_id: str | None = None,
     ) -> ImportSession:
         """Open a session for a file.
+
+        `session_id` lets the caller choose the session's id (it is generated otherwise), so it
+        can name the session before the cascade runs, for example in a trace.
 
         `note` is optional free text for this import only. It reaches the model as
         untrusted context and never sets an answer by itself.
@@ -155,7 +159,7 @@ class ImportFirstTime:
         It exists so callers can use `ReuseSupplierPlan` in its place.
         """
         session = self._new_session(
-            file_path, supplier_name, sheet, language, note, skip_price_list_check
+            file_path, supplier_name, sheet, language, note, skip_price_list_check, session_id
         )
         self._begin(session)
         return session
@@ -168,6 +172,7 @@ class ImportFirstTime:
         language: str,
         note: str | None = None,
         skip_price_list_check: bool = False,
+        session_id: str | None = None,
     ) -> ImportSession:
         if not supplier_name.strip():
             raise InvalidInputError("the supplier name is required")
@@ -195,7 +200,7 @@ class ImportFirstTime:
             else ()
         )
         return ImportSession(
-            id=self._new_id(),
+            id=session_id or self._new_id(),
             supplier_name=supplier_name.strip(),
             file_name=path.name,
             sheet_name=data.name,

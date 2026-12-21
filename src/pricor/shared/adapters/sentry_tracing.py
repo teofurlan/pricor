@@ -382,3 +382,41 @@ def record_person_review(
 def _now() -> float:
     return datetime.now().timestamp()
 
+
+# -- the tracer port ------------------------------------------------------------------------------
+
+
+class SentryToolTracer:
+    """The `ToolTracer` port over Sentry: every traced tool call is an `execute_tool` span."""
+
+    def trace_tool(self, name: str, description: str, arguments: Any):
+        return tool_call(name, description, arguments)
+
+
+# -- start-up -------------------------------------------------------------------------------------
+
+
+def init_sentry(dsn: str, environment: str = "local", transport: Any = None) -> None:
+    """Start Sentry once; later calls keep the running client.
+
+    Model inputs and outputs are what Agent Tracing exists to show, so `data_collection.gen_ai`
+    stays on. Everything else that could carry a visitor's data stays off: no user info,
+    cookies or HTTP bodies (uploads are spreadsheets), no stack-frame variables.
+    """
+    if _active():
+        return
+    options: dict[str, Any] = {
+        "dsn": dsn,
+        "environment": environment,
+        "traces_sample_rate": 1.0,
+        "data_collection": {
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "stack_frame_variables": False,
+            "gen_ai": {"inputs": True, "outputs": True},
+        },
+    }
+    if transport is not None:
+        options["transport"] = transport
+    sentry_sdk.init(**options)

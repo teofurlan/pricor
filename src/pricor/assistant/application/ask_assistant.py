@@ -11,7 +11,7 @@ The use case follows a strict 3-step deterministic pipeline:
 
 from collections import Counter
 from collections.abc import Callable, Sequence
-from copy import deepcopy
+from copy import copy, deepcopy
 from decimal import Decimal
 import re
 from typing import Any
@@ -70,6 +70,7 @@ from pricor.memory.ports.memory import Memory
 from pricor.shared.ports.model_errors import ModelError, ModelUnavailableError
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
 from pricor.shared.ports.price_history import ImportedRecord, ImportSummary, PriceHistory
+from pricor.shared.ports.tracing import NO_TOOL_TRACING, ToolTracer
 
 SUPPORTED_LANGUAGES = frozenset({"en", "es"})
 
@@ -238,7 +239,9 @@ class AskAssistant:
         reports: ReportPriceChanges | None = None,
         memory: ManageMemory | None = None,
         memory_top_k: int = 4,
+        tool_tracer: ToolTracer = NO_TOOL_TRACING,
     ):
+        self._tool_tracer = tool_tracer
         self._model = model
         self._get_session = get_session
         self._history = history
@@ -246,6 +249,12 @@ class AskAssistant:
         self._reports = reports
         self._memory = memory
         self._memory_top_k = max(1, memory_top_k)
+
+    def with_tool_tracer(self, tool_tracer: ToolTracer) -> "AskAssistant":
+        """A copy of this use case that reports its fact lookup to `tool_tracer`."""
+        traced = copy(self)
+        traced._tool_tracer = tool_tracer
+        return traced
 
     def execute(
         self,
@@ -266,7 +275,24 @@ class AskAssistant:
         )
         turns = tuple(history)
         query_plan = self._model.plan(deepcopy(effective_context), cleaned, turns)
-        facts = self._gather_facts(effective_context, session, query_plan, cleaned)
+        with self._tool_tracer.trace_tool(
+            "lookup_facts",
+            "Deterministic lookup of the facts the answer is grounded on",
+            {
+                "intent": query_plan.intent,
+                "product_query": query_plan.product_query,
+                "supplier_query": query_plan.supplier_query,
+                "row_number": query_plan.row_number,
+                "only_rejected": query_plan.only_rejected,
+            },
+        ) as lookup:
+            facts = self._gather_facts(effective_context, session, query_plan, cleaned)
+            lookup.set_result(
+                {
+                    "facts": len(facts),
+                    "kinds": dict(Counter(fact.citation.kind for fact in facts)),
+                }
+            )
         draft = self._model.answer(deepcopy(effective_context), cleaned, deepcopy(facts), turns)
         citations = _resolve_citations(facts, draft.cited_ids)
         return AssistantReply(reply=draft.reply.strip(), citations=citations)

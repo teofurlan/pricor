@@ -83,6 +83,21 @@ def answer_all(use_case, session_id, **choices):
 # -- happy path --
 
 
+def test_the_caller_can_name_the_session_before_the_cascade_runs():
+    use_case, repository = make()
+
+    session = start(use_case, session_id="chosen-id")
+
+    assert session.id == "chosen-id"
+    assert repository.get("chosen-id") is session
+
+
+def test_the_session_id_is_generated_when_the_caller_does_not_choose_one():
+    use_case, _ = make()
+
+    assert start(use_case).id == "a"
+
+
 def test_full_happy_path_to_approval():
     use_case, _ = make()
     session = start(use_case)
