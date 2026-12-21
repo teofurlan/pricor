@@ -77,7 +77,9 @@ export function localizeServerText(text: string, language: Language): string {
  * A row's rejection reasons come from `Engine._reject` (`domain/engine.py`) and `CellError`
  * (`domain/parsing.py`), each optionally prefixed with the header of the column it came from.
  * The header and any quoted value (Python's `repr`) are kept as the server wrote them.
- * Keep these in step with those two files.
+ * Keep these in step with those two files, with their Python mirror
+ * `src/pricor/export/adapters/reason_text.py` (the rejected-rows exports), and with the shared
+ * fixture `tests/fixtures/rejection_reasons_es.json` that both test suites read.
  */
 type ReasonRule = [RegExp, (header: string | undefined, ...groups: string[]) => string];
 

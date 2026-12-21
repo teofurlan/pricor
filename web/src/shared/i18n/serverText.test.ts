@@ -1,3 +1,7 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { describeError, describeFailure, describeNotAPriceList, localizeNotice, localizeReason, localizeServerText } from "./serverText";
 
@@ -231,5 +235,19 @@ describe("error fallbacks", () => {
   it("shows the message of a plain failure in English", () => {
     expect(describeFailure(new Error("Network down"), "en")).toBe("Network down");
     expect(describeFailure("a string", "en")).toBe("a string");
+  });
+});
+
+describe("localizeReason against the backend fixture", () => {
+  // The export adapters translate the same reasons in `src/pricor/export/adapters/reason_text.py`.
+  const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../tests/fixtures/rejection_reasons_es.json");
+  const cases: Array<{ raw: string; es: string }> = JSON.parse(readFileSync(fixture, "utf-8"));
+
+  it("has cases to compare", () => {
+    expect(cases.length).toBeGreaterThan(0);
+  });
+
+  it.each(cases.map((c) => [c.raw, c.es]))("words %j in Spanish as the exports do", (raw, es) => {
+    expect(localizeReason(raw, "es")).toBe(es);
   });
 });
