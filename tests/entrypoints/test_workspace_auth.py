@@ -64,15 +64,48 @@ class FakeGoogleVerifier:
         return GoogleIdentity(sub=sub, email=email)
 
 
+def wait_until(condition, timeout: float = 5.0) -> None:
+    """Poll `condition` until it holds, failing after `timeout` seconds."""
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            pytest.fail(f"condition not met within {timeout} s")
+        time.sleep(0.01)
+
+
 class RecordingMailer:
     def __init__(self, *, fail: bool = False) -> None:
         self.sent: list[tuple[str, str]] = []
         self.fail = fail
+        self.attempts = 0
 
     def send_password_reset(self, email: str, reset_url: str) -> None:
-        if self.fail:
-            raise PasswordResetDeliveryError("smtp down")
-        self.sent.append((email, reset_url))
+        try:
+            if self.fail:
+                raise PasswordResetDeliveryError("smtp down")
+            self.sent.append((email, reset_url))
+        finally:
+            self.attempts += 1
+
+
+def post_reset(client, email: str, *, until, headers: dict[str, str] | None = None):
+    """Request a password reset and wait until `until()` holds, keeping the event loop alive.
+
+    A reset request answers after `password_reset_window` even when its dispatch is still running
+    in the threadpool (`_dispatch_within`). Outside `with client`, TestClient closes its event loop
+    after every request, which cancels a dispatch that has not started yet, so on a slow runner the
+    mail never left and the tests failed intermittently (#125).
+    """
+    with client:
+        response = client.post("/workspace/password-reset", json={"email": email}, headers=headers)
+        wait_until(until)
+    return response
+
+
+def request_reset(client, mailer: RecordingMailer, email: str, **kwargs):
+    """Request a reset for an existing account and wait until the mailer has been called."""
+    before = mailer.attempts
+    return post_reset(client, email, until=lambda: mailer.attempts > before, **kwargs)
 
 
 def make_auth_host(
@@ -297,7 +330,7 @@ def test_password_reset_logs_link_without_smtp_and_is_single_use_and_expiring(
 
     # Known email logs the reset link and returns 200
     with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
-        requested = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
+        requested = post_reset(client, "ada@example.com", until=lambda: caplog.records)
     assert requested.status_code == 200
     assert requested.json() == {"status": "sent"}
     assert len(caplog.records) == 1
@@ -338,7 +371,7 @@ def test_password_reset_logs_link_without_smtp_and_is_single_use_and_expiring(
     # Expired token is rejected
     caplog.clear()
     with caplog.at_level(logging.INFO, logger="pricor.workspaces.adapters.password_reset_mailer"):
-        assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+        assert post_reset(client, "ada@example.com", until=lambda: caplog.records).status_code == 200
     expiring_token = RESET_LINK_RE.search(caplog.records[0].getMessage()).group(1)
     clock.advance(hours=2)
     expired = client.post(
@@ -357,9 +390,10 @@ def test_password_reset_uses_public_url_over_host_header_and_hides_smtp_failure(
     client = client_for(app)
     assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
 
-    res = client.post(
-        "/workspace/password-reset",
-        json={"email": "ada@example.com"},
+    res = request_reset(
+        client,
+        mailer,
+        "ada@example.com",
         headers={
             "Host": "evil.attacker.test",
             "X-Forwarded-Proto": "https://evil.attacker.test/steal?x=, https",
@@ -376,9 +410,10 @@ def test_password_reset_uses_public_url_over_host_header_and_hides_smtp_failure(
     local_client = client_for(local_app)
     assert local_client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
     assert (
-        local_client.post(
-            "/workspace/password-reset",
-            json={"email": "ada@example.com"},
+        request_reset(
+            local_client,
+            local_mailer,
+            "ada@example.com",
             headers={"X-Forwarded-Proto": "https://evil.com/steal?x=, https"},
         ).status_code
         == 200
@@ -389,10 +424,13 @@ def test_password_reset_uses_public_url_over_host_header_and_hides_smtp_failure(
     # SMTP failure returns the same 200 status (no account-enumeration oracle) and logs a warning
     mailer.fail = True
     with caplog.at_level(logging.WARNING, logger="pricor.entrypoints.workspaces"):
-        failed = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
+        failed = post_reset(
+            client,
+            "ada@example.com",
+            until=lambda: any("delivery failed" in rec.getMessage().lower() for rec in caplog.records),
+        )
     assert failed.status_code == 200
     assert failed.json() == {"status": "sent"}
-    assert any("delivery failed" in rec.getMessage().lower() for rec in caplog.records)
 
 
 def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacking(tmp_path: Path):
@@ -584,7 +622,7 @@ def test_password_reset_rotates_and_revokes_pre_hijacked_workspace_across_restar
     existing_import = upload(attacker).json()["id"]
 
     # Victim resets the password via email
-    assert client_for(app1).post("/workspace/password-reset", json={"email": "victim@example.com"}).status_code == 200
+    assert request_reset(client_for(app1), mailer, "victim@example.com").status_code == 200
     reset_token = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
     assert (
         client_for(app1)
@@ -690,10 +728,10 @@ def test_failed_resend_keeps_earlier_reset_link_valid_and_backup_failure_preserv
     imp = upload(client).json()["id"]
 
     # First reset email succeeds; second resend fails on SMTP -> first link MUST still work
-    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(client, mailer, "ada@example.com").status_code == 200
     first_token = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
     mailer.fail = True
-    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(client, mailer, "ada@example.com").status_code == 200
 
     # If remote backup is down during confirm, return 503 WITHOUT consuming the token or losing data
     backup.fail = True
@@ -744,7 +782,7 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
     c1 = client_for(app1)
     assert c1.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(c1).json()["id"]
-    assert c1.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(c1, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
 
     # Fresh disk where workspace restore throws: must return 503 and NOT replace with an empty workspace
@@ -795,7 +833,7 @@ def test_concurrent_reset_confirm_returns_200_and_400_never_503(
     )
     owner = client_for(app)
     assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
-    assert owner.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(owner, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
 
     # Synchronize both concurrent confirmations right after `peek_password_reset_token`
@@ -860,7 +898,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     client = client_for(app)
     assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
     upload(client)
-    assert client.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(client, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
 
     saved_before = set(backup.saved.keys())
@@ -903,7 +941,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     )
 
     # Case 3: if removing `_pending_path` raises OSError after install, remote clone still stays intact
-    assert fresh.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(fresh, mailer, "ada@example.com").status_code == 200
     reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
     backup.deleted.clear()
     real_unlink = Path.unlink
@@ -1043,7 +1081,7 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
     owner = client_for(app)
     assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(owner).json()["id"]
-    assert owner.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(owner, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
 
     # Simulate a password sign-in that authenticated right before a concurrent reset rotated the password
@@ -1080,7 +1118,7 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
 
     # Also cover the `switched` branch: fresh browser verifies password + old workspace exists,
     # then a concurrent reset rotates it before the switch completes -> must return 401 and no cookie
-    assert owner2.post("/workspace/password-reset", json={"email": "ada@example.com"}).status_code == 200
+    assert request_reset(owner2, mailer, "ada@example.com").status_code == 200
     reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
     real_exists_strict = registry.exists_strict
     switched_race = {"done": False}
