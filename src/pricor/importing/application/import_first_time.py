@@ -142,6 +142,7 @@ class ImportFirstTime:
         *,
         note: str | None = None,
         skip_price_list_check: bool = False,
+        file_name: str | None = None,
     ) -> ImportSession:
         """Open a session for a file.
 
@@ -151,11 +152,13 @@ class ImportFirstTime:
         `skip_price_list_check` lets the user continue with a file that does not look like a
         price list (`NotAPriceListError` otherwise).
 
+        `file_name` is the name shown to the user; it defaults to the name in `file_path`.
+
         `force_first_import` has no effect here: a first import is all this use case does.
         It exists so callers can use `ReuseSupplierPlan` in its place.
         """
         session = self._new_session(
-            file_path, supplier_name, sheet, language, note, skip_price_list_check
+            file_path, supplier_name, sheet, language, note, skip_price_list_check, file_name
         )
         self._begin(session)
         return session
@@ -168,6 +171,7 @@ class ImportFirstTime:
         language: str,
         note: str | None = None,
         skip_price_list_check: bool = False,
+        file_name: str | None = None,
     ) -> ImportSession:
         if not supplier_name.strip():
             raise InvalidInputError("the supplier name is required")
@@ -197,7 +201,7 @@ class ImportFirstTime:
         return ImportSession(
             id=self._new_id(),
             supplier_name=supplier_name.strip(),
-            file_name=path.name,
+            file_name=file_name or path.name,
             sheet_name=data.name,
             language=language,
             rows=data.rows,

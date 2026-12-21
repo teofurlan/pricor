@@ -21,7 +21,7 @@ from pricor.entrypoints.http.schemas import (
     ResolveRowsBody,
     RolesBody,
 )
-from pricor.entrypoints.http.uploads import _store_upload
+from pricor.entrypoints.http.uploads import _display_name, _store_upload
 from pricor.importing.ports.question_helper import QuestionTurn
 from pricor.shared.ports.spreadsheet import SpreadsheetReader
 
@@ -81,6 +81,7 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
                 force_first_import,
                 note=clean_note,
                 skip_price_list_check=continue_anyway,
+                file_name=_display_name(file.filename),
             )
         finally:
             shutil.rmtree(directory, ignore_errors=True)
