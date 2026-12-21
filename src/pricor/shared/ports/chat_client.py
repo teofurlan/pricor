@@ -6,9 +6,20 @@ from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
+class TokenUsage:
+    """Tokens a model call consumed. `output_tokens` includes any reasoning tokens."""
+
+    input_tokens: int
+    output_tokens: int
+    reasoning_output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
 class ChatReply:
     content: dict[str, Any]
     latency_seconds: float
+    usage: TokenUsage | None = None
+    model: str | None = None  # the model that actually answered, when the reply says so
 
 
 class ChatClient(Protocol):

@@ -6,6 +6,7 @@ import urllib.error
 import pytest
 
 from pricor.shared.adapters.ollama_client import OllamaClient
+from pricor.shared.ports.chat_client import TokenUsage
 from pricor.shared.ports.model_errors import (
     ModelError,
     ModelInvalidJsonError,
@@ -215,3 +216,34 @@ def test_chat_json_with_images_propagates_typed_errors():
 
     with pytest.raises(ModelInvalidJsonError):
         client(FakeTransport(b"not json")).chat_json_with_images("s", "u", [b"png"], SCHEMA)
+
+
+def test_reports_token_usage_and_model_from_the_envelope():
+    raw = json.dumps(
+        {
+            "model": "gemma4:e4b",
+            "message": {"role": "assistant", "content": '{"answer": "ok"}'},
+            "prompt_eval_count": 120,
+            "eval_count": 45,
+        }
+    ).encode()
+
+    reply = client(FakeTransport(raw)).chat_json("s", "u", SCHEMA)
+
+    assert reply.usage == TokenUsage(input_tokens=120, output_tokens=45)
+    assert reply.model == "gemma4:e4b"
+
+
+def test_usage_is_none_when_the_envelope_has_no_counts():
+    reply = client(FakeTransport(envelope('{"answer": "ok"}'))).chat_json("s", "u", SCHEMA)
+
+    assert reply.usage is None
+    assert reply.model is None
+
+
+def test_usage_is_none_when_only_one_count_is_present():
+    raw = json.dumps(
+        {"message": {"content": '{"answer": "ok"}'}, "eval_count": 5}
+    ).encode()
+
+    assert client(FakeTransport(raw)).chat_json("s", "u", SCHEMA).usage is None

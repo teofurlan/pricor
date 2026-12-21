@@ -15,7 +15,7 @@ from urllib.parse import quote
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from pricor.shared.ports.chat_client import ChatClient, ChatReply
+from pricor.shared.ports.chat_client import ChatClient, ChatReply, TokenUsage
 from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelTimeoutError,
@@ -42,6 +42,10 @@ def urllib_transport(
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
         return response.read(_MAX_RESPONSE_BYTES)
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 _FENCE_PATTERN = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?```\s*$", re.DOTALL)
@@ -119,7 +123,9 @@ class GeminiChatClient(ChatClient):
         started = time.perf_counter()
         raw = self._send(url, headers, body)
         latency = time.perf_counter() - started
-        return ChatReply(self._parse(raw), latency)
+        parsed = self._parse(raw)
+        usage, model = self._usage_and_model(raw)
+        return ChatReply(parsed, latency, usage=usage, model=model)
 
     def _sanitize(self, text: str) -> str:
         if self._api_key and self._api_key in text:
@@ -156,6 +162,23 @@ class GeminiChatClient(ChatClient):
             raise ModelUnavailableError(
                 f"cannot reach the model server at {self.base_url}: {safe_err}"
             ) from error
+
+    @staticmethod
+    def _usage_and_model(raw: bytes) -> tuple[TokenUsage | None, str | None]:
+        envelope = json.loads(raw)  # already known to be a JSON object by _parse
+        model = envelope.get("modelVersion")
+        model = model if isinstance(model, str) and model else None
+        metadata = envelope.get("usageMetadata")
+        if not isinstance(metadata, dict):
+            return None, model
+        prompt = metadata.get("promptTokenCount")
+        candidates = metadata.get("candidatesTokenCount", 0)
+        thoughts = metadata.get("thoughtsTokenCount")
+        if not _is_count(prompt) or not _is_count(candidates):
+            return None, model
+        reasoning = thoughts if _is_count(thoughts) else None
+        # Sentry semantics: output tokens include the reasoning tokens.
+        return TokenUsage(prompt, candidates + (reasoning or 0), reasoning), model
 
     @staticmethod
     def _parse(raw: bytes) -> dict[str, Any]:

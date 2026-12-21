@@ -10,6 +10,7 @@ from pricor.shared.adapters.gemini_client import (
     DEFAULT_TIMEOUT_SECONDS,
     GeminiChatClient,
 )
+from pricor.shared.ports.chat_client import TokenUsage
 from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelTimeoutError,
@@ -241,3 +242,44 @@ def test_chat_json_with_images_propagates_typed_errors():
     client_bad = GeminiChatClient(api_key="key", transport=FakeTransport(b"not json"))
     with pytest.raises(ModelInvalidJsonError):
         client_bad.chat_json_with_images("s", "u", [b"png"], SCHEMA)
+
+
+def _with_metadata(metadata: dict | None, model_version: str | None = None) -> bytes:
+    envelope = {"candidates": [{"content": {"parts": [{"text": '{"answer": "ok"}'}]}}]}
+    if metadata is not None:
+        envelope["usageMetadata"] = metadata
+    if model_version is not None:
+        envelope["modelVersion"] = model_version
+    return json.dumps(envelope).encode()
+
+
+def _client(raw: bytes) -> GeminiChatClient:
+    return GeminiChatClient(api_key="k", transport=FakeTransport(raw))
+
+
+def test_reports_usage_with_reasoning_tokens_folded_into_output():
+    raw = _with_metadata(
+        {"promptTokenCount": 100, "candidatesTokenCount": 30, "thoughtsTokenCount": 20},
+        model_version="gemma-4-26b-a4b-it",
+    )
+
+    reply = _client(raw).chat_json("s", "u", SCHEMA)
+
+    assert reply.usage == TokenUsage(
+        input_tokens=100, output_tokens=50, reasoning_output_tokens=20
+    )
+    assert reply.model == "gemma-4-26b-a4b-it"
+
+
+def test_usage_without_thoughts_has_no_reasoning_count():
+    raw = _with_metadata({"promptTokenCount": 10, "candidatesTokenCount": 4})
+
+    reply = _client(raw).chat_json("s", "u", SCHEMA)
+
+    assert reply.usage == TokenUsage(input_tokens=10, output_tokens=4)
+    assert reply.usage.reasoning_output_tokens is None
+    assert reply.model is None
+
+
+def test_usage_is_none_without_usage_metadata():
+    assert _client(_with_metadata(None)).chat_json("s", "u", SCHEMA).usage is None

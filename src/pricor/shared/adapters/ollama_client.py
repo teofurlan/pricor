@@ -15,7 +15,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from pricor.shared.ports.chat_client import ChatReply  # re-exported: older code imports it from here
+from pricor.shared.ports.chat_client import ChatReply, TokenUsage  # ChatReply re-exported: older code imports it from here
 from pricor.shared.ports.model_errors import (
     ModelInvalidJsonError,
     ModelTimeoutError,
@@ -43,6 +43,10 @@ def urllib_transport(url: str, body: bytes, timeout: float) -> bytes:
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
         return response.read(_MAX_RESPONSE_BYTES)
 
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 class OllamaClient:
@@ -103,7 +107,8 @@ class OllamaClient:
         started = time.perf_counter()
         raw = self._send(f"{self.base_url}/api/chat", body)
         latency = time.perf_counter() - started
-        return ChatReply(self._parse(raw), latency)
+        parsed, usage, model = self._parse_reply(raw)
+        return ChatReply(parsed, latency, usage=usage, model=model)
 
     def _send(self, url: str, body: bytes) -> bytes:
         for attempt in range(self.max_5xx_retries + 1):
@@ -165,6 +170,22 @@ class OllamaClient:
             if isinstance(msg, str) and msg.strip():
                 return msg.strip()[:200]
         return text[:200]
+
+    @classmethod
+    def _parse_reply(
+        cls, raw: bytes
+    ) -> tuple[dict[str, Any], TokenUsage | None, str | None]:
+        parsed = cls._parse(raw)
+        envelope = json.loads(raw)  # already known to be a JSON object by _parse
+        input_tokens = envelope.get("prompt_eval_count")
+        output_tokens = envelope.get("eval_count")
+        usage = (
+            TokenUsage(input_tokens, output_tokens)
+            if _is_count(input_tokens) and _is_count(output_tokens)
+            else None
+        )
+        model = envelope.get("model")
+        return parsed, usage, model if isinstance(model, str) and model else None
 
     @staticmethod
     def _parse(raw: bytes) -> dict[str, Any]:
