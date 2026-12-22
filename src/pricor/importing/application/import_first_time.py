@@ -29,7 +29,13 @@ from pricor.shared.application.errors import (
     NoAcceptedRowsError,
 )
 from pricor.memory.application.manage_memory import ManageMemory
-from pricor.importing.application.questions import build_questions, decorate, parse_answer, question_for
+from pricor.importing.application.questions import (
+    build_questions,
+    decorate,
+    note_driven_questions,
+    parse_answer,
+    question_for,
+)
 from pricor.domain.cells import display
 from pricor.domain.contract import ContractRecord
 from pricor.domain.engine import ImportResult, execute_numbered_rows
@@ -614,7 +620,9 @@ class ImportFirstTime:
                     f"{self._default_fx_rate_type}:venta", 1.0, suggested_by="setting", calibrated=True
                 ),
             )
-            if question.id is ParameterId.FX_CONVERSION and question.suggestion is None
+            if question.id is ParameterId.FX_CONVERSION
+            and question.suggestion is None
+            and question.note_conflict is None
             else question
             for question in questions
         )
@@ -664,6 +672,14 @@ class ImportFirstTime:
             session.role_issues = tuple(error.problems)
             return
         if built.plan is not None:
+            if session.note is not None:
+                self._ensure_proposal(session, assignments)
+                extra = note_driven_questions(session.proposal, assignments, session.answers)
+                if extra:
+                    session.questions = self._with_default_fx(
+                        decorate(extra, session.proposal, assignments)
+                    )
+                    return
             session.plan = built.plan
             self._ensure_fx(session)
             return
@@ -673,7 +689,10 @@ class ImportFirstTime:
             return  # questions wait until the column roles are consistent
         if questions:
             self._ensure_proposal(session, assignments)
-        session.questions = self._with_default_fx(decorate(questions, session.proposal))
+            extra = note_driven_questions(session.proposal, assignments, session.answers)
+            existing = {q.id for q in questions}
+            questions = (*questions, *(q for q in extra if q.id not in existing))
+        session.questions = self._with_default_fx(decorate(questions, session.proposal, assignments))
 
     def _ensure_proposal(self, session: ImportSession, assignments: list[RoleAssignment]) -> None:
         if self._advisor is None or session.model_unreachable:

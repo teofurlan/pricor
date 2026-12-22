@@ -18,8 +18,11 @@ from pricor.domain.plan_builder import (
     ConstantSource,
     FxChoice,
     KeepOriginalCurrency,
+    RoleAssignment,
     UnresolvedParameter,
 )
+from pricor.domain.roles import ColumnRole
+from pricor.importing.application.note_conflicts import detect_file_signal, detected_map_agrees
 from pricor.shared.ports.plan_advisor import (
     CURRENCY_MAP_PREFIX,
     ParameterId,
@@ -29,7 +32,7 @@ from pricor.shared.ports.plan_advisor import (
     currency_map_token,
     parse_value,
 )
-from pricor.shared.ports.question_model import LocalizedText, Option, Question, Suggestion
+from pricor.shared.ports.question_model import LocalizedText, NoteConflict, Option, Question, Suggestion
 
 
 def _text(en: str, es: str) -> LocalizedText:
@@ -346,35 +349,138 @@ def parse_answer(question: Question, token: str) -> ParameterValue:
     return value
 
 
-def decorate(questions: Sequence[Question], proposal: PlanProposal | None) -> tuple[Question, ...]:
-    """Attach model suggestions and phrasing; never adds, removes or reorders options."""
+_NOTE_ONLY_PARAMETERS = frozenset({ParameterId.FX_CONVERSION, ParameterId.DISCOUNTS})
+
+
+def _cites_note(proposal: PlanProposal, memory_refs: Sequence[int]) -> bool:
+    return proposal.has_note and (len(proposal.memory_ids) + 1) in memory_refs
+
+
+def note_driven_questions(
+    proposal: PlanProposal | None,
+    assignments: Sequence[RoleAssignment],
+    answers: Mapping[ParameterId, str],
+) -> tuple[Question, ...]:
+    """Extra confirmation questions triggered only when the user's import note states them.
+
+    Normal imports without a note (or whose note mentions neither discounts nor per-pack
+    pricing without a pack column) are completely unaffected.
+    """
+    if proposal is None or not proposal.has_note:
+        return ()
+    has_discount_column = any(item.role is ColumnRole.DISCOUNT for item in assignments)
+    has_units_column = any(item.role is ColumnRole.UNITS_PER_PACK for item in assignments)
+    extra: list[Question] = []
+    for hypothesis in proposal.hypotheses:
+        if not _cites_note(proposal, hypothesis.memory_refs):
+            continue
+        if hypothesis.parameter in answers:
+            continue
+        if hypothesis.parameter is ParameterId.DISCOUNTS:
+            token = value_token(ParameterId.DISCOUNTS, hypothesis.value)
+            if token is None:
+                continue
+            if token.startswith("constant:") or (token == "none" and has_discount_column):
+                extra.append(
+                    build_discount_question(token, has_discount_column=has_discount_column)
+                )
+        elif (
+            hypothesis.parameter is ParameterId.PRICE_IS_PER_PACK
+            and not has_units_column
+            and hypothesis.value is True
+        ):
+            base = question_for(ParameterId.PRICE_IS_PER_PACK)
+            if base is not None:
+                extra.append(replace(base, reason="your import note states prices are per pack"))
+    return tuple(extra)
+
+
+def decorate(
+    questions: Sequence[Question],
+    proposal: PlanProposal | None,
+    assignments: Sequence[RoleAssignment] = (),
+) -> tuple[Question, ...]:
+    """Attach model/note suggestions, conflicts and phrasing; never adds, removes or reorders options."""
     if proposal is None:
         return tuple(questions)
     hypotheses = {item.parameter: item for item in proposal.hypotheses}
     phrasings = {item.id: item.text for item in proposal.questions}
+    saved = len(proposal.memory_ids)
     decorated = []
     for question in questions:
-        suggestion = question.suggestion  # a deterministic suggestion outranks a model's
+        suggestion = question.suggestion  # a deterministic suggestion outranks a plain model's
+        note_conflict = question.note_conflict
         hypothesis = hypotheses.get(question.id)
-        if suggestion is None and hypothesis is not None:
+        if hypothesis is not None:
+            cites_note = _cites_note(proposal, hypothesis.memory_refs)
+            if question.id in _NOTE_ONLY_PARAMETERS and not cites_note:
+                hypothesis = None
+        if hypothesis is not None:
+            cites_note = _cites_note(proposal, hypothesis.memory_refs)
             token = value_token(question.id, hypothesis.value)
-            if token is not None and accepted_value(question, token) is not None:
-                saved = len(proposal.memory_ids)
+            valid = token is not None and accepted_value(question, token) is not None
+            if valid and token is not None:
                 memory_ids = [
                     proposal.memory_ids[reference - 1]
                     for reference in hypothesis.memory_refs
                     if reference <= saved
                 ]
-                # The note is numbered right after the saved memories.
-                cites_note = proposal.has_note and (saved + 1) in hypothesis.memory_refs
-                suggestion = Suggestion(
-                    token,
-                    hypothesis.confidence,
-                    hypothesis.evidence,
-                    memory_ids=memory_ids,
-                    cites_note=cites_note,
-                )
+                if suggestion is not None and suggestion.suggested_by == "detected" and cites_note:
+                    if not detected_map_agrees(suggestion.option, token):
+                        note_conflict = NoteConflict(
+                            note_option=token,
+                            file_option=suggestion.option,
+                            file_evidence=hypothesis.evidence,
+                        )
+                        suggestion = None
+                elif suggestion is None and cites_note:
+                    file_signal = detect_file_signal(question.id, assignments)
+                    file_option: str | None = None
+                    file_evidence = hypothesis.evidence
+                    has_conflict = hypothesis.conflicts_with_file
+                    if hypothesis.file_value is not None:
+                        candidate = value_token(question.id, hypothesis.file_value)
+                        if (
+                            candidate is not None
+                            and candidate != token
+                            and accepted_value(question, candidate) is not None
+                        ):
+                            file_option = candidate
+                    if file_signal is not None:
+                        sig_token, sig_evidence = file_signal
+                        if sig_token != token and accepted_value(question, sig_token) is not None:
+                            has_conflict = True
+                            file_option = file_option or sig_token
+                            file_evidence = file_evidence or sig_evidence
+                    if has_conflict:
+                        note_conflict = NoteConflict(
+                            note_option=token,
+                            file_option=file_option,
+                            file_evidence=file_evidence,
+                        )
+                    else:
+                        suggestion = Suggestion(
+                            token,
+                            hypothesis.confidence,
+                            hypothesis.evidence,
+                            suggested_by="note",
+                            memory_ids=memory_ids,
+                            cites_note=True,
+                        )
+                elif suggestion is None:
+                    suggestion = Suggestion(
+                        token,
+                        hypothesis.confidence,
+                        hypothesis.evidence,
+                        memory_ids=memory_ids,
+                        cites_note=False,
+                    )
         decorated.append(
-            replace(question, suggestion=suggestion, model_phrasing=phrasings.get(question.id))
+            replace(
+                question,
+                suggestion=suggestion,
+                model_phrasing=phrasings.get(question.id),
+                note_conflict=note_conflict,
+            )
         )
     return tuple(decorated)

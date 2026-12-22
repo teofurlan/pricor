@@ -119,6 +119,8 @@ def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_english_t
     ("suggestion", "answer"),
     [
         (Suggestion("yes", 0.8, suggested_by="heuristics"), "yes"),
+        (Suggestion("yes", 0.8, suggested_by="note", cites_note=True), "yes"),
+        (Suggestion("yes", 0.8, suggested_by="gemma", cites_note=True), "yes"),
         (Suggestion("yes", 0.8, suggested_by="gemma"), "no"),
         (None, "yes"),
     ],

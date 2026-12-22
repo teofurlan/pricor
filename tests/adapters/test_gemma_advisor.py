@@ -322,3 +322,60 @@ def test_user_note_is_defanged_and_bounded():
     user = client.calls[0]["user"]
     assert user.count("SHEET_DATA>>>") == 1  # only the real closing marker
     assert "Y" * 1_001 not in user
+
+
+def test_advisor_parses_conflict_fields_and_validates_file_value():
+    reply = {
+        "hypotheses": [
+            {
+                "parameter": "price_includes_vat",
+                "value": "yes",
+                "confidence": 0.9,
+                "evidence": [{"column_index": 2, "sample": "PRECIO S/IVA"}],
+                "memory_refs": [1],
+                "conflicts_with_file": True,
+                "file_value": "no",
+            }
+        ],
+        "questions": [],
+    }
+
+    _, proposal = propose(reply, user_note="Los precios vienen con IVA")
+
+    hyp = proposal.hypotheses[0]
+    assert hyp.conflicts_with_file is True
+    assert hyp.file_value is False
+    assert hyp.memory_refs == (1,)
+
+
+def test_advisor_rejects_file_value_without_conflicts_with_file_and_bad_conflict_types():
+    bad_file_value = {
+        "hypotheses": [
+            {**hypothesis(memory_refs=[1]), "file_value": "no"},
+        ],
+        "questions": [],
+    }
+    with pytest.raises(ModelSchemaError, match="file_value"):
+        propose(bad_file_value, user_note="note")
+
+    bad_flag = {
+        "hypotheses": [
+            {**hypothesis(memory_refs=[1]), "conflicts_with_file": "yes"},
+        ],
+        "questions": [],
+    }
+    with pytest.raises(ModelSchemaError, match="conflicts_with_file"):
+        propose(bad_flag, user_note="note")
+
+    bad_token = {
+        "hypotheses": [
+            {
+                **hypothesis(memory_refs=[1]),
+                "conflicts_with_file": True,
+                "file_value": "maybe",
+            },
+        ],
+        "questions": [],
+    }
+    with pytest.raises(ModelSchemaError, match="file_value"):
+        propose(bad_token, user_note="note")
