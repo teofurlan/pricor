@@ -278,6 +278,8 @@ def _vat_steps(
         )
         return
     if not parameters.price_includes_vat:
+        if column is not None:
+            steps.append({"op": "parse_vat_rate", "column": _ref(column)})
         return
     source = parameters.vat_source
     if isinstance(source, ConstantSource):

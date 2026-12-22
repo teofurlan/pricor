@@ -35,6 +35,7 @@ OUTPUT_FIELDS = (
 SELLING_PRICE_FIELD = "selling_price"
 SELLING_PRICE_SOURCE = f"field:{SELLING_PRICE_FIELD}"
 MAX_MARKUP_PERCENT = Decimal("1000")
+MAX_VAT_PERCENT = Decimal("100")
 ROUND_UP_STEPS = (1, 10, 50, 100)
 _CENTS = Decimal("0.01")
 
@@ -122,14 +123,21 @@ class OutputColumn:
 
 @dataclass(frozen=True)
 class Pricing:
-    """Store-wide selling-price setting: markup on net cost and an optional round-up step."""
+    """Store-wide selling-price setting: markup on net cost, optional VAT and an optional round-up step.
+
+    `vat_percent` turns VAT on: it is the rate of the products whose list does not give one.
+    `None` means VAT is not added, whatever the list says.
+    """
 
     markup_percent: Decimal | None = None
     round_up_to: int | None = None
+    vat_percent: Decimal | None = None
 
 
-def validate_pricing(markup_percent: Decimal | None, round_up_to: int | None) -> Pricing:
-    """A markup is above 0 and at most 1000 %; the step is one of 1, 10, 50, 100 or none."""
+def validate_pricing(
+    markup_percent: Decimal | None, round_up_to: int | None, vat_percent: Decimal | None = None
+) -> Pricing:
+    """A markup is above 0 and at most 1000 %, VAT above 0 and at most 100 %; the step is 1, 10, 50, 100 or none."""
     if markup_percent is not None:
         if not markup_percent.is_finite() or not Decimal(0) < markup_percent <= MAX_MARKUP_PERCENT:
             raise ValueError(f"markup_percent must be greater than 0 and at most {MAX_MARKUP_PERCENT}")
@@ -137,14 +145,23 @@ def validate_pricing(markup_percent: Decimal | None, round_up_to: int | None) ->
         isinstance(round_up_to, bool) or not isinstance(round_up_to, int) or round_up_to not in ROUND_UP_STEPS
     ):
         raise ValueError(f"round_up_to must be one of: {', '.join(str(step) for step in ROUND_UP_STEPS)}")
-    return Pricing(markup_percent, round_up_to)
+    if vat_percent is not None:
+        if not vat_percent.is_finite() or not Decimal(0) < vat_percent <= MAX_VAT_PERCENT:
+            raise ValueError(f"vat_percent must be greater than 0 and at most {MAX_VAT_PERCENT}")
+    return Pricing(markup_percent, round_up_to, vat_percent)
 
 
-def selling_price(cost: Decimal, pricing: Pricing) -> Decimal | None:
-    """Net cost plus markup, rounded UP to the step when set, else half-up to cents; None without a markup."""
+def selling_price(cost: Decimal, pricing: Pricing, vat_rate: Decimal | None = None) -> Decimal | None:
+    """Net cost plus markup, plus VAT when it is on; None without a markup.
+
+    `vat_rate` is the product's own rate (0 for an exempt one) and wins over the store's.
+    Rounding happens once, after VAT: UP to the step when set, else half-up to cents.
+    """
     if pricing.markup_percent is None:
         return None
     price = cost * (1 + pricing.markup_percent / 100)
+    if pricing.vat_percent is not None:
+        price *= 1 + (pricing.vat_percent if vat_rate is None else vat_rate) / 100
     if pricing.round_up_to is not None:
         step = Decimal(pricing.round_up_to)
         price = (price / step).to_integral_value(rounding=ROUND_CEILING) * step

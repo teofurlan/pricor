@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind, OutputPricing } from "../../shared/api/types";
+import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind } from "../../shared/api/types";
 import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import { confidenceLevel } from "../../shared/lib/confidence";
 import { OUTPUT_KINDS, defaultKind, suggestSource } from "./outputKind";
@@ -7,12 +7,10 @@ import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 import { FileStyleControl } from "./FileStyleControl";
-import { PricingControl, draftFrom, parseMarkup, pricingOf, type PricingChange, type PricingDraft } from "./PricingControl";
+import { NO_PRICING, PricingControl, draftFrom, parseMarkup, parseVat, pricingOf, type PricingChange, type PricingDraft } from "./PricingControl";
 
 /** The computed selling price, offered as a column source only once a markup is set. */
 const SELLING_PRICE_SOURCE = "field:selling_price";
-/** Before any format is saved there is no stored markup to show. */
-const NO_PRICING: OutputPricing = { markup_percent: null, round_up_to: null };
 
 interface Props {
   format: OutputFormat | null;
@@ -73,6 +71,11 @@ function definition(row: Row): OutputColumnDefinition {
     template_index: row.template ? row.template.index : null,
     kind: row.type,
   };
+}
+
+/** Compares percentages by value: the draft shows "30,5" in Spanish while the server stores "30.5". */
+function samePercent(typed: string | null, stored: string | null, parse: (text: string) => number | null): boolean {
+  return typed === null || stored === null ? typed === stored : parse(typed) === parse(stored);
 }
 
 /** What keeps a row from being saved; a repeated name is flagged on the later column only. */
@@ -146,15 +149,15 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   const columnsChanged = rows.length > 0 && !unchanged;
   const columnsValid = problems.every((item) => item === null);
   // Before a format is saved there is nowhere to store a markup.
-  const draftInvalid = format !== null && draft.markup.trim() !== "" && parseMarkup(draft.markup) === null;
+  const draftInvalid = format !== null && draft.markup.trim() !== "" &&
+    (parseMarkup(draft.markup) === null || (draft.vat !== null && parseVat(draft.vat) === null));
   const draftPricing = pricingOf(draft);
-  // Compare the markup by value: the draft shows "30,5" in Spanish while the server stores "30.5".
-  const storedMarkup = format?.pricing?.markup_percent ?? null;
-  const markupChanged = draftPricing.markup_percent === null || storedMarkup === null
-    ? draftPricing.markup_percent !== storedMarkup
-    : parseMarkup(draftPricing.markup_percent) !== parseMarkup(storedMarkup);
-  const pricingChanged = format !== null && !draftInvalid &&
-    (markupChanged || draftPricing.round_up_to !== (format.pricing?.round_up_to ?? null));
+  const storedPricing = format?.pricing ?? NO_PRICING;
+  const pricingChanged = format !== null && !draftInvalid && (
+    !samePercent(draftPricing.markup_percent, storedPricing.markup_percent, parseMarkup) ||
+    !samePercent(draftPricing.vat_percent, storedPricing.vat_percent, parseVat) ||
+    draftPricing.round_up_to !== storedPricing.round_up_to
+  );
   const styleChanged = format !== null && fileStyle !== storedStyle;
   const canSave = !busy && columnsValid && !draftInvalid && (columnsChanged || pricingChanged || styleChanged);
 
@@ -302,7 +305,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
           stored={format?.pricing?.markup_percent != null}
           busy={busy}
           locked={format === null}
-          onClear={() => onSavePricing({ markup_percent: null, round_up_to: null })}
+          onClear={() => onSavePricing(NO_PRICING)}
         />
       )}
 

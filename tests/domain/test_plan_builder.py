@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from pricor.domain.engine import execute_numbered_rows
-from pricor.domain.plan import PlanValidationError, parse_plan
+from pricor.domain.plan import PlanValidationError, parse_plan, plan_to_dict
 from pricor.domain.plan_builder import (
     ColumnSource,
     ConstantSource,
@@ -12,6 +12,7 @@ from pricor.domain.plan_builder import (
     RoleAssignment,
     build_plan,
 )
+from pricor.domain.plan_roles import column_roles
 from pricor.domain.profile import engine_input, profile_sheet
 from pricor.domain.roles import ColumnRole as R
 
@@ -370,3 +371,63 @@ def test_a_confirmed_map_matches_values_ignoring_case_and_spacing():
     result = build_currency(["  U$S", "$ "], currency=ColumnSource({"$": "ARS", "u$s": "USD"}), fx=KeepOriginalCurrency())
 
     assert result.plan is not None
+
+
+VAT_ROLES = [R.CODE, R.DESCRIPTION, R.COST_PRICE, R.VAT_RATE]
+VAT_HEADERS = ["Código", "Descripción", "Costo", "IVA"]
+
+
+def run_vat_rows(*rates, **overrides):
+    rows = [[f"A{i}", f"PRODUCTO {i}", "$ 121,00", rate] for i, rate in enumerate(rates, 1)]
+    options = {"price_is_per_pack": False, "vat_source": None, "confirmations": (), **overrides}
+    profile, result = build(roles=VAT_ROLES, rows=rows, headers=VAT_HEADERS, **options)
+    headers, numbered = engine_input([VAT_HEADERS, *rows], profile)
+    return result, execute_numbered_rows(result.plan, headers, numbered)
+
+
+def test_prices_without_vat_still_keep_the_rate_of_each_product():
+    _, run = run_vat_rows("10,5", "21%", "0", price_includes_vat=False)
+
+    assert run.rejected == ()
+    assert [row.record.vat_rate for row in run.accepted] == [Decimal("10.5"), Decimal(21), Decimal(0)]
+    assert {row.record.unit_cost_net for row in run.accepted} == {Decimal("121.00")}
+
+
+def test_a_blank_rate_stays_unknown_when_the_cost_does_not_need_it():
+    _, run = run_vat_rows("10,5", "", price_includes_vat=False)
+
+    assert run.rejected == ()
+    assert run.accepted[1].record.vat_rate is None
+
+
+def test_an_unreadable_rate_goes_to_review_instead_of_being_ignored():
+    _, run = run_vat_rows("10,5", "consultar", price_includes_vat=False)
+
+    assert [row.row_number for row in run.accepted] == [2]
+    assert run.rejected[0].reasons == ("IVA: unreadable VAT rate: 'consultar'",)
+
+
+def test_the_rate_removed_from_the_cost_is_kept_on_the_record():
+    _, from_column = run_vat_rows("10,5", "21", price_includes_vat=True, vat_source=ColumnSource())
+    _, constant = run_vat_rows(
+        "10,5", price_includes_vat=True, vat_source=ConstantSource(Decimal(21))
+    )
+
+    assert [row.record.vat_rate for row in from_column.accepted] == [Decimal("10.5"), Decimal(21)]
+    assert constant.accepted[0].record.vat_rate == Decimal(21)
+
+
+def test_a_plan_that_only_reads_the_rate_survives_saving_and_remembers_the_column():
+    result, _ = run_vat_rows("10,5", price_includes_vat=False)
+
+    assert parse_plan(plan_to_dict(result.plan)) == result.plan
+    assert column_roles(result.plan)[3] is R.VAT_RATE
+
+
+def test_a_plan_reads_the_rate_only_once():
+    result, _ = run_vat_rows("10,5", price_includes_vat=False)
+    data = plan_to_dict(result.plan)
+    data["steps"].append(next(s for s in data["steps"] if s["op"] == "parse_vat_rate"))
+
+    with pytest.raises(PlanValidationError, match="parse_vat_rate appears more than once"):
+        parse_plan(data)

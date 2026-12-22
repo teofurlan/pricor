@@ -25,6 +25,7 @@ class OutputPricingBody(BaseModel):
 
     markup_percent: StrictStr | StrictInt | None = None
     round_up_to: StrictInt | None = None
+    vat_percent: StrictStr | StrictInt | None = None
 
 
 class OutputStyleBody(BaseModel):

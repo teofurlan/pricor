@@ -102,10 +102,10 @@ describe("OutputFormatContainer", () => {
   });
 
   describe("selling price", () => {
-    const none = { markup_percent: null, round_up_to: null };
+    const none = { markup_percent: null, round_up_to: null, vat_percent: null };
     const stored = (markup: string | null): OutputFormat => ({
       ...confirmed,
-      pricing: { markup_percent: markup, round_up_to: null },
+      pricing: { markup_percent: markup, round_up_to: null, vat_percent: null },
       selling_price_source: "field:selling_price",
     });
     const markup = () => screen.findByLabelText("Markup on cost (%)");
@@ -126,7 +126,7 @@ describe("OutputFormatContainer", () => {
       await userEvent.type(await markup(), "30");
       await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
       await save();
-      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: 10 });
+      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: 10, vat_percent: null });
       expect(api.defineOutputFormat).not.toHaveBeenCalled();
       await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(stored("30")));
       expect(await screen.findByRole("button", { name: "Remove markup" })).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("OutputFormatContainer", () => {
       await userEvent.type(await markup(), "30");
       await save();
       await waitFor(() => expect(api.defineOutputFormat).toHaveBeenCalledTimes(1));
-      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: null });
+      expect(api.setOutputPricing).toHaveBeenCalledWith({ markup_percent: "30", round_up_to: null, vat_percent: null });
       expect(vi.mocked(api.setOutputPricing).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.defineOutputFormat).mock.invocationCallOrder[0]);
     });
 
@@ -226,9 +226,9 @@ describe("OutputFormatContainer", () => {
     });
 
     it("saves pricing, then the columns, then the style", async () => {
-      const withMarkup = { ...styled(), pricing: { markup_percent: "30", round_up_to: null }, selling_price_source: "field:selling_price" } as OutputFormat;
+      const withMarkup = { ...styled(), pricing: { markup_percent: "30", round_up_to: null, vat_percent: null }, selling_price_source: "field:selling_price" } as OutputFormat;
       const api = fakeApi({
-        getOutputFormat: vi.fn().mockResolvedValue({ ...styled(), pricing: { markup_percent: null, round_up_to: null }, selling_price_source: "field:selling_price" }),
+        getOutputFormat: vi.fn().mockResolvedValue({ ...styled(), pricing: { markup_percent: null, round_up_to: null, vat_percent: null }, selling_price_source: "field:selling_price" }),
         setOutputPricing: vi.fn().mockResolvedValue(withMarkup),
         defineOutputFormat: vi.fn().mockResolvedValue(withMarkup),
         setOutputStyle: vi.fn().mockResolvedValue({ ...withMarkup, file_style: "template" }),

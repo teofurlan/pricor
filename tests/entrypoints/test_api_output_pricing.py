@@ -9,7 +9,7 @@ from pricor.entrypoints.api import ApiDependencies, create_app
 
 from ..persistence.sessions import Flow
 
-UNSET = {"markup_percent": None, "round_up_to": None}
+UNSET = {"markup_percent": None, "round_up_to": None, "vat_percent": None}
 
 
 @pytest.fixture
@@ -32,10 +32,19 @@ def test_set_read_and_clear_pricing(client):
     upload(client)
     response = client.put("/output-format/pricing", json={"markup_percent": "30,5", "round_up_to": 10})
     assert response.status_code == 200
-    assert response.json()["pricing"] == {"markup_percent": "30.5", "round_up_to": 10}
-    assert client.get("/output-format").json()["pricing"] == {"markup_percent": "30.5", "round_up_to": 10}
+    assert response.json()["pricing"] == {"markup_percent": "30.5", "round_up_to": 10, "vat_percent": None}
+    assert client.get("/output-format").json()["pricing"] == {"markup_percent": "30.5", "round_up_to": 10, "vat_percent": None}
     cleared = client.put("/output-format/pricing", json=UNSET)
     assert cleared.json()["pricing"] == UNSET
+
+
+def test_vat_is_set_read_and_turned_off(client):
+    upload(client)
+    body = {"markup_percent": "30", "round_up_to": None, "vat_percent": "10,5"}
+    assert client.put("/output-format/pricing", json=body).json()["pricing"]["vat_percent"] == "10.5"
+    assert client.get("/output-format").json()["pricing"]["vat_percent"] == "10.5"
+    off = client.put("/output-format/pricing", json={**body, "vat_percent": None})
+    assert off.json()["pricing"] == {"markup_percent": "30", "round_up_to": None, "vat_percent": None}
 
 
 def test_markup_accepts_a_json_integer(client):
@@ -47,6 +56,8 @@ def test_markup_accepts_a_json_integer(client):
     {"markup_percent": "0"}, {"markup_percent": "-3"}, {"markup_percent": "1001"},
     {"markup_percent": "abc"}, {"markup_percent": "1e3"}, {"markup_percent": "30", "round_up_to": 5},
     {"markup_percent": None, "round_up_to": 10}, {"markup_percent": "30", "round_up_to": True},
+    {"markup_percent": None, "vat_percent": "21"}, {"markup_percent": "30", "vat_percent": "0"},
+    {"markup_percent": "30", "vat_percent": "101"}, {"markup_percent": "30", "vat_percent": "x"},
     {"markup_percent": "30", "round_up_to": "10"}, {"markup_percent": True}, {"other": 1},
 ])
 def test_invalid_pricing_is_a_4xx_and_changes_nothing(client, body):
@@ -77,8 +88,8 @@ def test_the_source_is_accepted_with_markup_and_blocks_clearing(client):
 
 def test_pricing_survives_a_new_template_and_goes_with_delete(client):
     upload(client)
-    client.put("/output-format/pricing", json={"markup_percent": "30", "round_up_to": 50})
-    assert upload(client, "A,B\n").json()["pricing"] == {"markup_percent": "30", "round_up_to": 50}
+    client.put("/output-format/pricing", json={"markup_percent": "30", "round_up_to": 50, "vat_percent": "21"})
+    assert upload(client, "A,B\n").json()["pricing"] == {"markup_percent": "30", "round_up_to": 50, "vat_percent": "21"}
     client.delete("/output-format")
     upload(client)
     assert client.get("/output-format").json()["pricing"] == UNSET

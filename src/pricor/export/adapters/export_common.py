@@ -182,7 +182,7 @@ def formatted_product_values(
             values.append(None)
         elif source == SELLING_PRICE_SOURCE:
             cost = _as_decimal(fields["unit_cost_net"])
-            values.append(None if cost is None else selling_price(cost, output_format.pricing))
+            values.append(None if cost is None else selling_price(cost, output_format.pricing, record.vat_rate))
         elif source.startswith("field:"):
             values.append(fields[source.removeprefix("field:")])
         elif source.startswith("constant:"):

@@ -712,6 +712,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .pricing__legend { padding: 0; font-size: 0.875rem; font-weight: 650; }
 .pricing__row { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 12rem); gap: 12px; align-items: start; }
 .pricing__row input, .pricing__row select { font-size: 0.8125rem; padding: 8px; }
+.pricing__vat { max-width: 18rem; padding-left: 30px; }
+.pricing__vat input { max-width: 10rem; font-size: 0.8125rem; padding: 8px; }
 .pricing__example { font: 600 0.875rem var(--figures); font-variant-numeric: tabular-nums; color: var(--ink); }
 .pricing .actions { margin-top: 2px; }
 .pricing:disabled { opacity: 0.7; }

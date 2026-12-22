@@ -35,6 +35,7 @@ from .plan import (
     NormalizeText,
     ParseNumber,
     ParseUnitPrice,
+    ParseVatRate,
     PerUnit,
     StripVat,
     column_header,
@@ -229,6 +230,8 @@ class _RowRun:
             self._parse_number(step)
         elif isinstance(step, ParseUnitPrice):
             self._parse_unit_price(step)
+        elif isinstance(step, ParseVatRate):
+            self._parse_vat_rate(step)
         elif isinstance(step, ApplyDiscounts):
             self._apply_discounts(step)
         elif isinstance(step, StripVat):
@@ -277,6 +280,15 @@ class _RowRun:
         except CellError as error:
             self._reject(step.column, str(error))
 
+    def _parse_vat_rate(self, step: ParseVatRate) -> None:
+        raw = _cell(self.row, step.column.index)
+        if not raw.strip():
+            return
+        try:
+            self.fields[TargetField.VAT_RATE] = parse_rate(raw)
+        except CellError as error:
+            self._reject(step.column, str(error))
+
     def _apply_discounts(self, step: ApplyDiscounts) -> None:
         source = step.source
         try:
@@ -316,6 +328,7 @@ class _RowRun:
             self._reject(ref, str(error))
             self._break_cost()
             return
+        self.fields.setdefault(TargetField.VAT_RATE, rate)
         if self.cost_broken:
             return
         divisor = _CONTEXT.add(Decimal(1), _CONTEXT.divide(rate, _HUNDRED))

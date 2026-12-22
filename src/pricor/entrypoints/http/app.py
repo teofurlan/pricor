@@ -19,8 +19,10 @@ Endpoints:
     GET  /output-format           saved proposed or confirmed format (404 when absent)
     PUT  /output-format/mapping   {"sources": ["field:supplier_code", "empty", "constant:..."]}
                                   -> confirmed format (422 for wrong count or invalid source)
-    PUT  /output-format/pricing   {"markup_percent": "30" | null, "round_up_to": 1|10|50|100|null}
-                                  store-wide selling-price setting; null markup clears it
+    PUT  /output-format/pricing   {"markup_percent": "30" | null, "round_up_to": 1|10|50|100|null,
+                                   "vat_percent": "21" | null}
+                                  store-wide selling-price setting; null markup clears it; "vat_percent"
+                                  adds VAT, at that rate when the row has none
                                   (422 for an invalid value, 404 without a saved format)
     (every output-format body also carries "file_style", "template_style_available" -- usable now --
      and "template_has_style" -- a style was captured, whatever the state)

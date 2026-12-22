@@ -43,9 +43,9 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof OutputFormat
   return props;
 }
 
-const withPricing = (markup: string | null, roundUp: 1 | 10 | 50 | 100 | null = null, base: OutputFormat = confirmed()): OutputFormat => ({
+const withPricing = (markup: string | null, roundUp: 1 | 10 | 50 | 100 | null = null, base: OutputFormat = confirmed(), vat: string | null = null): OutputFormat => ({
   ...base,
-  pricing: { markup_percent: markup, round_up_to: roundUp },
+  pricing: { markup_percent: markup, round_up_to: roundUp, vat_percent: vat },
   selling_price_source: "field:selling_price",
 });
 const sellingPrice = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: /Selling price/ });
@@ -307,7 +307,7 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByText("The selling price has unsaved changes: save to use them.")).toBeInTheDocument();
       expect(screen.queryByText(/^In use:/)).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30.5", round_up_to: 10 }, fileStyle: null });
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30.5", round_up_to: 10, vat_percent: null }, fileStyle: null });
       expect(props.onSavePricing).not.toHaveBeenCalled();
     });
 
@@ -320,7 +320,7 @@ describe("OutputFormatPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
       expect(props.onSave).toHaveBeenCalledWith({
         columns: expect.arrayContaining([expect.objectContaining({ name: "SKU" })]),
-        pricing: { markup_percent: "305", round_up_to: null }, fileStyle: null,
+        pricing: { markup_percent: "305", round_up_to: null, vat_percent: null }, fileStyle: null,
       });
     });
 
@@ -340,9 +340,9 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByLabelText("Round up")).toHaveValue("50");
       await userEvent.clear(screen.getByLabelText("Markup on cost (%)"));
       await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
-      expect(props.onSave).toHaveBeenLastCalledWith({ columns: null, pricing: { markup_percent: null, round_up_to: null }, fileStyle: null });
+      expect(props.onSave).toHaveBeenLastCalledWith({ columns: null, pricing: { markup_percent: null, round_up_to: null, vat_percent: null }, fileStyle: null });
       await userEvent.click(screen.getByRole("button", { name: "Remove markup" }));
-      expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null });
+      expect(props.onSavePricing).toHaveBeenLastCalledWith({ markup_percent: null, round_up_to: null, vat_percent: null });
     });
 
     it("updates the example as the markup and the round-up change", async () => {
@@ -354,6 +354,50 @@ describe("OutputFormatPanel", () => {
       expect(screen.getByText("Cost $100.00 → $140.00")).toBeInTheDocument();
       await userEvent.selectOptions(screen.getByLabelText("Round up"), "100");
       expect(screen.getByText("Cost $100.00 → $200.00")).toBeInTheDocument();
+    });
+
+    it("adds VAT only when asked, starting at 21 %, and sends the rate as typed", async () => {
+      const props = renderPanel({ format: withPricing("30") });
+      const option = screen.getByRole("checkbox", { name: "Add VAT to the selling price" });
+      expect(option).not.toBeChecked();
+      expect(option).toHaveAccessibleDescription(/only if your costs do not include VAT/);
+      expect(screen.queryByLabelText("VAT when the list does not say (%)")).toBeNull();
+      expect(screen.getByText("Cost $100.00 → $130.00")).toBeInTheDocument();
+      await userEvent.click(option);
+      const rate = screen.getByLabelText("VAT when the list does not say (%)");
+      expect(rate).toHaveValue("21");
+      expect(screen.getByText("Cost $100.00 → $157.30, VAT included")).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("Round up"), "10");
+      expect(screen.getByText("Cost $100.00 → $160.00, VAT included")).toBeInTheDocument();
+      await userEvent.clear(rate);
+      await userEvent.type(rate, "10,5");
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30", round_up_to: 10, vat_percent: "10,5" }, fileStyle: null });
+    });
+
+    it("shows a stored VAT rate and turns it off", async () => {
+      const props = renderPanel({ format: withPricing("30", null, undefined, "10.5") });
+      expect(screen.getByLabelText("VAT when the list does not say (%)")).toHaveValue("10.5");
+      expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
+      await userEvent.click(screen.getByRole("checkbox", { name: "Add VAT to the selling price" }));
+      await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+      expect(props.onSave).toHaveBeenCalledWith({ columns: null, pricing: { markup_percent: "30", round_up_to: null, vat_percent: null }, fileStyle: null });
+    });
+
+    it("refuses an empty or out-of-range VAT rate, and needs a markup first", async () => {
+      renderPanel({ format: withPricing(null) });
+      const option = screen.getByRole("checkbox", { name: "Add VAT to the selling price" });
+      expect(option).toBeDisabled();
+      await userEvent.type(screen.getByLabelText("Markup on cost (%)"), "30");
+      await userEvent.click(option);
+      const rate = screen.getByLabelText("VAT when the list does not say (%)");
+      for (const bad of ["", "0", "101", "x"]) {
+        await userEvent.clear(rate);
+        if (bad) await userEvent.type(rate, bad);
+        expect(rate).toBeInvalid();
+        expect(rate).toHaveAccessibleDescription("Type a percentage above 0 and up to 100.");
+        expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
+      }
     });
 
     it("writes the example with Spanish number marks", async () => {
