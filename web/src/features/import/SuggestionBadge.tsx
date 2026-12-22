@@ -13,6 +13,9 @@ export function SuggestionBadge({ suggestion }: { suggestion: Suggestion }) {
   if (suggestion.suggested_by === "detected") {
     return <Badge tone="user">{t("suggestion.detected")}</Badge>;
   }
+  if (suggestion.suggested_by === "note") {
+    return <Badge tone="user">{t("suggestion.note")}</Badge>;
+  }
   const level = t(`confidence.${confidenceLevel(suggestion.confidence)}`);
   const confidence = `${Math.round(suggestion.confidence * 100)}%`;
   const explanation = t(suggestion.calibrated ? "suggestion.calibrated" : "suggestion.uncalibrated", { level, confidence });

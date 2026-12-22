@@ -27,4 +27,13 @@ describe("SuggestionBadge", () => {
     renderWithI18n(<SuggestionBadge suggestion={{ ...suggestion, calibrated: true }} />);
     expect(screen.getByText("Automatic suggestion · medium confidence")).toHaveAttribute("title", "Suggested automatically, medium confidence (60%).");
   });
+
+  it("labels a pre-filled note suggestion as coming from the user's note", () => {
+    const noteSuggestion = { ...suggestion, suggested_by: "note", cites_note: true };
+    const { unmount } = renderWithI18n(<SuggestionBadge suggestion={noteSuggestion} />, "es");
+    expect(screen.getByText("De tu nota")).toBeInTheDocument();
+    unmount();
+    renderWithI18n(<SuggestionBadge suggestion={noteSuggestion} />, "en");
+    expect(screen.getByText("From your note")).toBeInTheDocument();
+  });
 });
