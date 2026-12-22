@@ -4,10 +4,10 @@ The backend is hexagonal and sliced by feature. A module's position is read
 from its path under ``src/pricor``:
 
 - ``domain/...`` and ``entrypoints/...`` are single top-level layers.
-- ``application/``, ``ports/`` and ``adapters/`` exist either flat at the top
-  (the layout before the slice migration) or inside a slice, for example
-  ``importing/adapters/...``. ``shared`` is the slice for ports and adapters
-  used by several features.
+- ``application/``, ``ports/`` and ``adapters/`` live inside a feature slice
+  (for example ``importing/adapters/...``) or under ``shared/`` for code used
+  by several features. Flat top-level ``application/``, ``ports/`` or
+  ``adapters/`` packages are forbidden.
 
 Every ``*.py`` file is checked recursively, and relative imports are resolved,
 so a subpackage cannot hide a violation.
@@ -104,7 +104,14 @@ def broken_rule(source: tuple[str | None, str | None], target: tuple[str | None,
 def layering_violations(root: Path) -> list[str]:
     offenders = []
     for path in sorted(root.rglob("*.py")):
-        source = locate(module_parts(path, root))
+        parts = module_parts(path, root)
+        if parts and parts[0] in SLICE_LAYERS:
+            offenders.append(
+                f"{path.relative_to(root).as_posix()} lives in flat top-level {parts[0]}/ "
+                "(must live inside a feature slice or shared/)"
+            )
+            continue
+        source = locate(parts)
         for target in sorted(imported_modules(path, root)):
             reason = broken_rule(source, locate(target))
             if reason:
@@ -126,9 +133,8 @@ def write_module(root: Path, relative: str, source: str) -> None:
 @pytest.mark.parametrize(
     ("relative", "source", "reason"),
     [
-        ("application/use_case.py", "from pricor.adapters.reader import Reader\n", "application must not depend on adapters"),
-        ("ports/port.py", "import pricor.application.use_case\n", "ports must not depend on application"),
-        ("adapters/store.py", "from pricor.entrypoints import wiring\n", "adapters must not depend on entrypoints"),
+        ("importing/ports/port.py", "import pricor.importing.application.use_case\n", "ports must not depend on application"),
+        ("importing/adapters/store.py", "from pricor.entrypoints import wiring\n", "adapters must not depend on entrypoints"),
         ("domain/price.py", "from pricor.importing.ports.reader import Reader\n", "domain depends only on domain"),
         ("domain/price.py", "import pricor._helpers\n", "domain depends only on domain"),
         (
@@ -164,6 +170,25 @@ def test_layering_check_reports_violations_in_any_subpackage(tmp_path, relative,
     assert len(offenders) == 1
     assert offenders[0].startswith(f"{relative} imports ")
     assert offenders[0].endswith(f"({reason})")
+
+
+@pytest.mark.parametrize(
+    ("relative", "layer"),
+    [
+        ("application/use_case.py", "application"),
+        ("ports/port.py", "ports"),
+        ("adapters/store.py", "adapters"),
+        ("adapters/__init__.py", "adapters"),
+    ],
+)
+def test_layering_check_rejects_flat_top_level_layers(tmp_path, relative, layer):
+    write_module(tmp_path, relative, "")
+
+    offenders = layering_violations(tmp_path)
+
+    assert offenders == [
+        f"{relative} lives in flat top-level {layer}/ (must live inside a feature slice or shared/)"
+    ]
 
 
 def test_layering_check_allows_inward_and_shared_dependencies(tmp_path):
