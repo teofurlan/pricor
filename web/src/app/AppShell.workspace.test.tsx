@@ -88,6 +88,21 @@ describe("private workspace panel", () => {
     expect(await screen.findByRole("option", { name: /Ferretería Norte/ })).toBeInTheDocument();
   });
 
+  it("does not load the recent activity before the workspace cookie exists", async () => {
+    let release: (value: { link: string }) => void = () => {};
+    const order: string[] = [];
+    const client = api({ model_provider: "gemini", demo: true, workspaces: true }, {
+      workspace: vi.fn(() => new Promise((resolve) => { release = resolve; order.push("workspace"); })),
+      activity: vi.fn(() => { order.push("activity"); return Promise.resolve({ imports: [], suppliers: [] }); }),
+    });
+    mount(client);
+
+    await waitFor(() => expect(order).toEqual(["workspace"]));
+    await act(async () => release({ link: LINK }));
+    await waitFor(() => expect(order).toEqual(["workspace", "activity"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("tells the user to reload on workspace_required", async () => {
     const client = api({ model_provider: "gemini", demo: true, workspaces: false }, {
       listSheets: vi.fn().mockRejectedValue(new ApiError(401, "workspace_required", "open a workspace")),
