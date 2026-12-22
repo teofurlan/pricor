@@ -232,16 +232,20 @@ uv run python -m tools.benchmark --help                # collect, calibrate, com
 
 ## Project layout
 
-The backend follows a ports-and-adapters layout; the domain has no I/O, and `tests/test_layering.py` checks the import direction between layers.
+The backend follows a hexagonal (ports-and-adapters) architecture sliced by feature: `domain` has no I/O, each feature slice holds its own `application/`, `ports/` and `adapters/`, and `tests/test_layering.py` enforces the dependency rules and forbids flat top-level layer packages. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture/pricor-hexagonal.html](docs/architecture/pricor-hexagonal.html).
 
 | Path | Content |
 |---|---|
-| `src/pricor/domain` | Profiling, plan, operations catalog and the exact `Decimal` engine |
-| `src/pricor/application` | Use cases: first import, classifier cascade, questions, reuse, price report, memory, output format |
-| `src/pricor/ports` | Interfaces the application depends on |
-| `src/pricor/adapters` | Spreadsheet reading, Gemma/Ollama, Laya, heuristics, SQLite, exporters, DolarAPI |
-| `src/pricor/entrypoints` | FastAPI app, CLI and wiring |
-| `web` | React + Vite + TypeScript front end (English and Spanish) |
+| `src/pricor/domain` | Pure core (stdlib only): profiling, plan, operations catalog, FX, price reports and the exact `Decimal` engine |
+| `src/pricor/importing` | First import, plan reuse, classifier cascade, questions, readers (CSV/XLSX/PDF), SQLite store and FX providers |
+| `src/pricor/export` | Product and rejected-row CSV/XLSX exporters and output-format templates |
+| `src/pricor/price_report` | Price-change reports, recent activity and report exporters |
+| `src/pricor/memory` | Semantic memory management, SQLite memory store and embedders |
+| `src/pricor/assistant` | In-app assistant use case and Gemma adapter |
+| `src/pricor/workspaces` | Hosted-workspace adapters: Google OIDC sign-in, SMTP password reset and GCS backup |
+| `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/Ollama) and CSV/XLSX writing helpers |
+| `src/pricor/entrypoints` | FastAPI HTTP routers, CLI, web host and `wiring.py` (composition root) |
+| `web` | Astro + React + TypeScript front end organized by feature (English and Spanish) |
 | `tools` | Corpus download, Laya training and the benchmark |
 | `tests` | Backend and tooling tests, plus opt-in live tests against Ollama |
 
