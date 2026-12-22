@@ -1,0 +1,48 @@
+---
+import TopBar from "../features/landing/TopBar.astro";
+import { PriceSignsIsland } from "../features/price-signs";
+import Page from "../layouts/Page.astro";
+import { tStatic } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/price-signs/price-signs.css";
+---
+
+<Page title={tStatic("signs.meta.title")} description={tStatic("signs.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band signs">
+      <h1 class="section-title signs__title">{tStatic("signs.title")}</h1>
+      <p class="section-body">{tStatic("signs.lede")}</p>
+      <div class="signs__tool"><PriceSignsIsland client:load /></div>
+
+      <div class="signs-guide">
+        <section>
+          <h2>{tStatic("signs.guide.how")}</h2>
+          <ol>
+            <li>{tStatic("signs.guide.how.1")}</li>
+            <li>{tStatic("signs.guide.how.2")}</li>
+            <li>{tStatic("signs.guide.how.3")}</li>
+          </ol>
+        </section>
+        <section>
+          <h2>{tStatic("signs.guide.size")}</h2>
+          <p>{tStatic("signs.guide.size.body")}</p>
+        </section>
+        <section>
+          <h2>{tStatic("signs.guide.print")}</h2>
+          <p>{tStatic("signs.guide.print.body")}</p>
+        </section>
+        <section>
+          <h2>{tStatic("signs.guide.private")}</h2>
+          <p>{tStatic("signs.guide.private.body")}</p>
+        </section>
+        <section>
+          <h2>{tStatic("signs.guide.pricor")}</h2>
+          <p>{tStatic("signs.guide.pricor.body")}</p>
+          <a class="cta cta--secondary" href="/">{tStatic("signs.guide.pricor.cta")}</a>
+        </section>
+      </div>
+    </main>
+  </div>
+</Page>
