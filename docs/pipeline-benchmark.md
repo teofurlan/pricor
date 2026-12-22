@@ -25,6 +25,8 @@ Seconds, before → after.
 | dipel HAGA_SU_PEDIDO (xlsx) | 4,800 | 4.82 → 3.19 | 3.30 → 2.41 | 15.57 → 12.54 | −19% |
 | dipel LISTA_PAGINA_WEB (xlsx) | 4,800 | 4.00 → 2.95 | 3.91 → 1.63 | 14.61 → 11.87 | −19% |
 | dipel PRECIO_SUGERIDO (xlsm) | 4,727 | 2.08 → 2.19 | 3.26 → 1.60 | 13.49 → 9.48 | −30% |
+| electricidad (xlsx) | 4,814 | 2.07 → 1.86 | 3.61 → 2.03 | 9.85 → 9.58 | −3% |
+| megamayorista librería (xlsx) | 4,351 | 1.61 → 1.09 | 2.46 → 1.25 | 8.14 → 7.11 | −13% |
 | ferretería (xls) | 1,058 | 0.36 → 0.12 | 1.59 → 0.60 | 5.04 → 3.48 | −31% |
 
 The rows read and the exported files were identical in both versions for every list. The comparison ignores the save date inside the XLSX file and line-ending differences.
@@ -32,8 +34,7 @@ The rows read and the exported files were identical in both versions for every l
 ## Limits
 
 - **Compare the two versions, not the absolute times.** The machine was short of memory and running other programs, so these times are several times higher than the ones recorded in issue #29.
-- **The full-pipeline change is approximate.** Runs of the same list varied, and the ranges of the two versions overlap for HAGA_SU_PEDIDO, PRECIO_SUGERIDO and ferretería. The XLSX export gain is the clearest result.
-- **Not timed yet:** the electricidad and megamayorista lists of issue #29, because other programs were using the machine.
+- **The full-pipeline change is approximate.** Runs of the same list varied, and the ranges of the two versions overlap for every list except bulonera and LISTA_PAGINA_WEB. For electricidad, the export gain was mostly cancelled by slower times in stages this change does not touch. The XLSX export gain is the clearest result.
 - **Not covered:** PDF and CSV inputs, the password-protected Dipel list, and the two DistriLap lists, which have no header row.
 
 ## Rejected: python-calamine
