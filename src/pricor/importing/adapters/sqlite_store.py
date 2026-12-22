@@ -178,6 +178,16 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ],
     ),
+    (
+        9,
+        [
+            """create table supplier_markups (
+                supplier_key text primary key,
+                supplier_name text not null,
+                markup_percent text not null
+            )""",
+        ],
+    ),
 )
 
 
@@ -209,6 +219,7 @@ class SqliteDatabase:
         self.history = SqlitePriceHistory(self)
         self.fx_quotes = SqliteFxQuoteCache(self)
         self.output_format = SqliteOutputFormatStore(self)
+        self.supplier_markups = SqliteSupplierMarkupStore(self)
 
     def close(self) -> None:
         with self._lock:
@@ -356,6 +367,34 @@ class SqliteOutputFormatStore:
     def delete(self) -> None:
         with self._db.transaction() as connection:
             connection.execute("delete from output_format where id = 1")
+
+
+# -- markup per supplier ------------------------------------------------------------
+
+
+class SqliteSupplierMarkupStore:
+    def __init__(self, database: SqliteDatabase):
+        self._db = database
+
+    def get(self, supplier: str) -> Decimal | None:
+        with self._db.transaction() as connection:
+            row = connection.execute(
+                "select markup_percent from supplier_markups where supplier_key = ?", (lookup_key(supplier),)
+            ).fetchone()
+        return None if row is None else Decimal(row[0])
+
+    def save(self, supplier: str, markup_percent: Decimal) -> None:
+        with self._db.transaction() as connection:
+            connection.execute(
+                "insert into supplier_markups (supplier_key, supplier_name, markup_percent) values (?, ?, ?) "
+                "on conflict(supplier_key) do update set "
+                "supplier_name = excluded.supplier_name, markup_percent = excluded.markup_percent",
+                (lookup_key(supplier), supplier, str(markup_percent)),
+            )
+
+    def delete(self, supplier: str) -> None:
+        with self._db.transaction() as connection:
+            connection.execute("delete from supplier_markups where supplier_key = ?", (lookup_key(supplier),))
 
 
 # -- sessions -----------------------------------------------------------------------

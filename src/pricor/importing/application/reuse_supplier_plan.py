@@ -21,6 +21,7 @@ from pricor.importing.ports.fx_rates import FxRateProvider
 from pricor.shared.ports.import_session import ColumnDecision, ImportSession, PlanChange
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
 from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.supplier_markup import SupplierMarkupStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
 from pricor.shared.ports.spreadsheet import SpreadsheetReader
@@ -64,6 +65,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         memory: ManageMemory | None = None,
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
+        supplier_markups: SupplierMarkupStore | None = None,
     ):
         extra = {}
         if id_factory is not None:
@@ -81,6 +83,7 @@ class ReuseSupplierPlan(ImportFirstTime):
             memory=memory,
             memory_top_k=memory_top_k,
             output_formats=output_formats,
+            supplier_markups=supplier_markups,
             **extra,
         )
         self._plans = plans

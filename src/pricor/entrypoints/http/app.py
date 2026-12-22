@@ -40,6 +40,9 @@ Endpoints:
     DELETE /output-format         remove the store-wide format -> 204
     POST /sheets                  multipart: file -> {"sheets": ["..."]}
     GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
+    GET  /suppliers/markup        ?supplier=NAME -> {"supplier", "markup_percent", "store_markup_percent"}
+    PUT  /suppliers/markup        {"supplier": "NAME", "markup_percent": "45" | null}
+                                  replaces the store-wide markup for that supplier; null clears it
     POST /imports                 multipart: file, supplier_name, [sheet], [language],
                                   [force_first_import], [note], [continue_anyway]  -> 201 state
                                   A file that opens but does not look like a price list is a 422
@@ -139,7 +142,7 @@ from fastapi import FastAPI
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.assistant.application.ask_assistant import AskAssistant
-from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, system
+from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, supplier_markup, system
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _install_error_handlers
@@ -179,6 +182,7 @@ def create_app(
     app.include_router(output_format.build_router(dependencies))
     app.include_router(imports.build_sheets_router(dependencies, reader))
     app.include_router(memory.build_router(dependencies, plans))
+    app.include_router(supplier_markup.build_router(dependencies))
     app.include_router(imports.build_router(dependencies, question_help))
     app.include_router(assistant.build_router(assistant_use_case))
     app.include_router(export.build_router(dependencies.exports))

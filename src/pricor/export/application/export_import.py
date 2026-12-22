@@ -122,11 +122,14 @@ class ExportImport:
         resolved = [self._resolve(session_id, format, delimiter) for session_id in session_ids]
         exporter = cast(OutputFormatExporter, resolved[0][0])
         sessions = [session for _, session in resolved]
-        views = [self._view(session) for session in sessions]
+        layouts = [self._layout(session) for session in sessions]
+        views = [
+            replace(self._view(session), pricing=layout.pricing if layout else None)
+            for session, layout in zip(sessions, layouts, strict=True)
+        ]
         if kind == "rejected":
             content = exporter.export_rejected_combined(views)
         else:
-            layouts = [self._layout(session) for session in sessions]
             if any(_signature(layout) != _signature(layouts[0]) for layout in layouts):
                 raise InvalidOperationError(
                     "these files were approved with different output formats; "

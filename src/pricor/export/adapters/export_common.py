@@ -1,6 +1,7 @@
 """Shared formatting rules of the file exporters."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from pricor.domain.contract import ContractRecord
@@ -209,10 +210,14 @@ def combined_products(
         header = list(product_headers(columns, language))
     rows: list[list[object]] = []
     for part in parts:
+        # The columns are shared, but each import keeps the markup it was approved with.
+        layout = output_format
+        if layout is not None and part.pricing is not None:
+            layout = replace(layout, pricing=part.pricing)
         for item in part.accepted:
             values = (
-                formatted_product_values(item.row_number, item.record, output_format)
-                if output_format is not None
+                formatted_product_values(item.row_number, item.record, layout)
+                if layout is not None
                 else product_values(item.row_number, item.record, columns)
             )
             rows.append([part.supplier_name, *values])

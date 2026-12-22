@@ -203,6 +203,13 @@ export interface OutputPricing {
   vat_percent: string | null;
 }
 
+/** The markup of one supplier (`/suppliers/markup`); null `markup_percent` means the store-wide one applies. */
+export interface SupplierMarkup {
+  supplier: string;
+  markup_percent: string | null;
+  store_markup_percent: string | null;
+}
+
 /**
  * The store-wide layout of the products file: a template the user uploaded, columns the user
  * defined by hand, or both. `name` is the template file name, or empty for a hand-made list.

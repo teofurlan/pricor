@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "react";
-import type { ApiClient, MemoryApiClient, SampleApiClient, SuppliersApiClient } from "../../shared/api/client";
+import type { ApiClient, MemoryApiClient, SampleApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../../shared/api/client";
 import type { FunnelEvent, Memory } from "../../shared/api/types";
 import type { ShellView } from "../../shared/ui/organisms/Sidebar";
 
@@ -33,6 +33,7 @@ export interface ImportShellPort {
     memory: (ApiClient & MemoryApiClient) | null;
     sample: (ApiClient & SampleApiClient) | null;
     suppliers: (ApiClient & SuppliersApiClient) | null;
+    supplierMarkup: (ApiClient & SupplierMarkupApiClient) | null;
   };
   memories: Memory[];
   setMemories: Dispatch<SetStateAction<Memory[]>>;
@@ -46,7 +47,12 @@ export interface ImportShellPort {
     setHighlightedMemoryId: Dispatch<SetStateAction<string | null>>;
   };
   /** Both undefined when the API has no output format. */
-  format: { summary: string | undefined; open: (() => void) | undefined };
+  format: {
+    summary: string | undefined;
+    open: (() => void) | undefined;
+    /** The store-wide markup while a column of the file carries the selling price; null otherwise. */
+    pricedMarkup: string | null;
+  };
 }
 
 /** Where the shell's own elements sit inside the stage, so the DOM order stays what the user always saw. */

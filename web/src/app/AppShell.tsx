@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { HomeContainer } from "../features/home";
@@ -33,8 +33,9 @@ export function AppShell({ api }: { api: ApiClient }) {
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
+  const markupApi = typeof (api as Partial<SupplierMarkupApiClient>).getSupplierMarkup === "function" ? (api as ApiClient & SupplierMarkupApiClient) : null;
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
-  const { setSavedFormat, sidebarFormatHint, approveFormatSummary } = useOutputFormat({ formatApi, dataReady });
+  const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
   const notices = useGoogleNotices();
 
   const port: ImportShellPort = {
@@ -58,7 +59,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         notices.setGooglePasswordEmail(null);
       },
     },
-    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi },
+    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, supplierMarkup: markupApi },
     memories: drawers.memories,
     setMemories: drawers.setMemories,
     drawers: {
@@ -73,6 +74,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     format: {
       summary: formatApi ? approveFormatSummary : undefined,
       open: formatApi ? drawers.openFormatDrawer : undefined,
+      pricedMarkup,
     },
   };
   const flow = useImportFlow({ api, port });

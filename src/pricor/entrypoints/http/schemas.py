@@ -28,6 +28,13 @@ class OutputPricingBody(BaseModel):
     vat_percent: StrictStr | StrictInt | None = None
 
 
+class SupplierMarkupBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    supplier: StrictStr
+    markup_percent: StrictStr | StrictInt | None  # required: null clears it
+
+
 class OutputStyleBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -16,6 +16,10 @@ export function useOutputFormat({ formatApi, dataReady }: { formatApi: (ApiClien
     return () => { active = false; };
   }, [formatApi, dataReady]);
   const confirmedFormat = savedFormat?.state === "confirmed" ? savedFormat : null;
+  // The selling price is only worth showing while a column of the file uses it.
+  const pricedMarkup = confirmedFormat?.columns.some((column) => column.source === confirmedFormat.selling_price_source)
+    ? confirmedFormat.pricing?.markup_percent ?? null
+    : null;
   const formatCount = confirmedFormat?.columns.length ?? 0;
   const sidebarFormatHint = confirmedFormat
     ? t(formatCount === 1 ? "nav.formatCustom.one" : "nav.formatCustom", { n: formatCount })
@@ -23,5 +27,5 @@ export function useOutputFormat({ formatApi, dataReady }: { formatApi: (ApiClien
   const approveFormatSummary = confirmedFormat
     ? t(formatCount === 1 ? "format.approveBarCustom.one" : "format.approveBarCustom", { n: formatCount })
     : t("format.approveBarStandard");
-  return { setSavedFormat, sidebarFormatHint, approveFormatSummary };
+  return { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup };
 }

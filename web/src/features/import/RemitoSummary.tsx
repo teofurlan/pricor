@@ -35,6 +35,8 @@ interface Props {
   busy?: boolean;
   formatSummary?: string;
   onOpenFormat?(): void;
+  markup?: ReactNode;
+  signBlocked?: boolean;
   onChange?(assumption: Assumption): void;
   onRows?(): void;
   onBack?(): void;
@@ -54,7 +56,7 @@ function Figure({ label, value, tone, note, children }: { label: string; value: 
 }
 
 /** The list as a remito: three figures, what changed, what was taken as true, and the signature. */
-export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, formatSummary, onOpenFormat, onChange, onRows, onBack, onSign, onReport }: Props) {
+export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, formatSummary, onOpenFormat, markup, signBlocked = false, onChange, onRows, onBack, onSign, onReport }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"sign">(busy);
   const count = (value: number) => formatInteger(value, language);
@@ -152,13 +154,14 @@ export function RemitoSummary({ totals, supplier, comparison, assumptions, signe
               <Button variant="link" disabled={busy} onClick={onOpenFormat}>{t("formatStep.change")}</Button>
             </div>
           )}
+          {markup}
           <div className="remito__footer">
             {onBack && <Button disabled={busy} onClick={onBack}>{t("remito.back")}</Button>}
             {onRows && <Button variant="link" onClick={onRows}>{t("remito.rows")}</Button>}
             <Button
               variant="primary"
               className="remito__sign"
-              disabled={busy}
+              disabled={busy || signBlocked}
               loading={pending.isLoading("sign")}
               onClick={() => { pending.mark("sign"); onSign?.(); }}
             >

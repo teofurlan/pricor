@@ -149,7 +149,7 @@ def test_add_of_an_approved_session_stores_it_and_a_replacement_clears_it(databa
     assert database.sessions.get(approved.id).approved_result is None
 
 
-def test_a_schema_7_database_upgrades_to_8(tmp_path):
+def test_a_schema_7_database_upgrades_to_the_latest(tmp_path):
     path = tmp_path / "old.db"
     old = SqliteDatabase(path, migrations=MIGRATIONS[:7])
     approved = Flow().approved()
@@ -163,7 +163,7 @@ def test_a_schema_7_database_upgrades_to_8(tmp_path):
 
     upgraded = SqliteDatabase(path)
     try:
-        assert upgraded.schema_version() == 8
+        assert upgraded.schema_version() == MIGRATIONS[-1][0]
         loaded = upgraded.sessions.get(approved.id)
         assert repr(loaded.approved_result) == repr(approved.approved_result)
     finally:

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useServerConfig } from "../../shared/api/serverConfig";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
@@ -6,6 +7,7 @@ import { ErrorBanner } from "../../shared/ui/organisms/ErrorBanner";
 import { Stepper } from "../../shared/ui/organisms/Stepper";
 import { formatDate } from "../../shared/lib/date";
 import { useI18n } from "../../shared/i18n";
+import { SupplierMarkupContainer } from "../export";
 import { ApproveStep } from "./ApproveStep";
 import { ApprovedStep } from "./ApprovedStep";
 import { ColumnsStep } from "./ColumnsStep";
@@ -34,6 +36,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
     showRemito, showSigned, showDetail, showPreviewReport, preview, slowStart, handoffReading,
   } = flow;
   const { apis, exportNudge, format, drawers, memories } = port;
+  const [markupEditing, setMarkupEditing] = useState(false);
   const workingText = t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working");
   const loadingPreview = <div className="stack"><TapeLoader text={t("common.loading")} /><div className="loading-rules" aria-hidden="true"><span /><span /><span /></div></div>;
 
@@ -187,6 +190,16 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             busy={busy}
             formatSummary={format.summary}
             onOpenFormat={format.open}
+            markup={apis.supplierMarkup && format.pricedMarkup !== null && (
+              <SupplierMarkupContainer
+                key={session.supplier_name}
+                api={apis.supplierMarkup}
+                supplier={session.supplier_name}
+                storeMarkup={format.pricedMarkup}
+                onEditing={setMarkupEditing}
+              />
+            )}
+            signBlocked={markupEditing}
             onChange={flow.changeAssumption}
             onRows={flow.openRows}
             onBack={previousStep ? () => select(previousStep.id) : undefined}

@@ -8,6 +8,7 @@ from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.entrypoints.http.uploads import MAX_UPLOAD_BYTES
@@ -33,6 +34,7 @@ class ApiDependencies:
     assistant: AssistantModel | None = None  # read-only in-app assistant model; optional
     history: PriceHistory | None = None  # price history; falls back to reports._history
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
+    supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
     model_provider: str = "ollama"
     demo: bool = False
     warm_up: Callable[[], None] | None = None  # run once in the background at startup
