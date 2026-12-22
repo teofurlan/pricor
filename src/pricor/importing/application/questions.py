@@ -449,9 +449,10 @@ def decorate(
                     if file_signal is not None:
                         sig_token, sig_evidence = file_signal
                         if sig_token != token and accepted_value(question, sig_token) is not None:
+                            # The verified file signal outranks what the model claims about the file.
                             has_conflict = True
-                            file_option = file_option or sig_token
-                            file_evidence = file_evidence or sig_evidence
+                            file_option = sig_token
+                            file_evidence = sig_evidence
                     if has_conflict:
                         note_conflict = NoteConflict(
                             note_option=token,

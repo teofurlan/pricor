@@ -447,3 +447,65 @@ def test_note_stating_per_pack_surfaces_question_even_without_pack_column():
     units_q = next(q for q in session.questions if q.id is ParameterId.UNITS_PER_PACK)
     assert units_q.suggestion.suggested_by == "note"
     assert units_q.suggestion.option == "constant:12"
+
+
+def test_deterministic_header_signal_outranks_model_evidence_in_note_conflict():
+    rows = [
+        ("Codigo", "Descripcion", "PRECIO S/IVA", "IVA"),
+        ("A1", "Tornillo", "1.000,00", "21%"),
+    ]
+    roles = {
+        "Codigo": (R.CODE, 0.99),
+        "Descripcion": (R.DESCRIPTION, 0.99),
+        "PRECIO S/IVA": (R.COST_PRICE, 0.99),
+        "IVA": (R.VAT_RATE, 0.99),
+    }
+    hypothesis = ParameterHypothesis(
+        ParameterId.PRICE_INCLUDES_VAT,
+        True,
+        0.8,
+        evidence=(Evidence(3, "21%"),),
+        memory_refs=(1,),
+    )
+    use_case = ImportFirstTime(
+        FakeReader(rows),
+        InMemoryImportSessionRepository(),
+        [ClassifierStage("heuristics", FakeClassifier(roles))],
+        RecordingAdvisor(PlanProposal((hypothesis,), ())),
+        id_factory=iter("abcdef").__next__,
+    )
+
+    vat = _vat_question(use_case.start("lista.xlsx", "Ferreteria", note="Precios con IVA"))
+
+    assert vat.note_conflict is not None
+    assert vat.note_conflict.file_option == "no"
+    assert vat.note_conflict.file_evidence == (Evidence(2, "PRECIO S/IVA"),)
+
+
+def test_answer_rejects_an_option_the_pending_question_does_not_offer():
+    from pricor.shared.application.errors import InvalidInputError
+
+    advisor = RecordingAdvisor(
+        PlanProposal(
+            (
+                ParameterHypothesis(
+                    ParameterId.DISCOUNTS, ConstantSource((Decimal("15"),)), 0.9, memory_refs=(1,)
+                ),
+            ),
+            (),
+        )
+    )
+    use_case = make(None, advisor)
+    session = use_case.start("lista.xlsx", "Ferreteria", note="Con 15% de descuento")
+    discount_q = next(q for q in session.questions if q.id is ParameterId.DISCOUNTS)
+    assert "column" not in {option.token for option in discount_q.options}
+
+    try:
+        use_case.answer(session.id, "discounts", "column")
+    except InvalidInputError:
+        pass
+    else:
+        raise AssertionError("'column' must be rejected when the file has no discount column")
+
+    session = use_case.answer(session.id, "discounts", "constant:15")
+    assert session.answers[ParameterId.DISCOUNTS] == "constant:15"

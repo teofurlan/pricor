@@ -8,8 +8,8 @@ validation, deterministic conflict detection, and `ImportFirstTime`, verifying:
 - Ambiguous / non-assumption / out-of-scope notes leave zero pre-fills and zero conflicts.
 - File-vs-note contradictions clear `suggestion` and populate `note_conflict`.
 
-Set `PRICOR_LIVE_NOTE_EVAL=1` to additionally measure real local Ollama/Gemma accuracy
-against the same labeled dataset.
+Run `PRICOR_LIVE_NOTE_EVAL=1 uv run pytest -m live -s` to also measure real local
+Ollama/Gemma accuracy against the same labeled dataset.
 """
 
 from __future__ import annotations
@@ -136,10 +136,9 @@ def test_labeled_eval_dataset_covers_all_required_categories():
     }
 
 
-@pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
-def test_labeled_note_case_prefill_conflict_and_no_silent_apply(case):
+def _run_case(case, advisor):
+    """Run one labeled case end to end; return the note pre-fills and conflicts it surfaced."""
     rows, roles = SHEETS[case["sheet"]]
-    advisor = GemmaPlanAdvisor(FakeClient(case["advisor_reply"]))
     use_case = ImportFirstTime(
         FakeReader(rows),
         InMemoryImportSessionRepository(),
@@ -171,43 +170,43 @@ def test_labeled_note_case_prefill_conflict_and_no_silent_apply(case):
     for question_id, option in case.get("confirm_sequence", ()):
         session = use_case.answer(session.id, question_id, option)
         record_questions(session)
+    return seen_prefills, seen_conflicts
+
+
+@pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
+def test_labeled_note_case_prefill_conflict_and_no_silent_apply(case):
+    advisor = GemmaPlanAdvisor(FakeClient(case["advisor_reply"]))
+
+    seen_prefills, seen_conflicts = _run_case(case, advisor)
 
     assert seen_prefills == case["expected_prefills"]
     assert seen_conflicts == case["expected_conflicts"]
 
 
+@pytest.mark.live
 @pytest.mark.skipif(
     not os.getenv("PRICOR_LIVE_NOTE_EVAL"),
     reason="Set PRICOR_LIVE_NOTE_EVAL=1 to evaluate live local Ollama/Gemma accuracy",
 )
 def test_live_ollama_note_extraction_accuracy():
-    from pricor.shared.adapters.ollama_client import OllamaChatClient
+    """Needs a running Ollama: PRICOR_LIVE_NOTE_EVAL=1 uv run pytest -m live -s."""
+    from pricor.shared.adapters.ollama_client import OllamaClient
 
-    client = OllamaChatClient(
+    client = OllamaClient(
         base_url=os.getenv("PRICOR_OLLAMA_URL", "http://localhost:11434"),
         model=os.getenv("PRICOR_GEMMA_MODEL", "gemma4:e4b"),
     )
     advisor = GemmaPlanAdvisor(client)
     exact_matches = 0
     for case in CASES:
-        rows, roles = SHEETS[case["sheet"]]
-        use_case = ImportFirstTime(
-            FakeReader(rows),
-            InMemoryImportSessionRepository(),
-            [ClassifierStage("heuristics", FakeClassifier(roles))],
-            advisor,
-            id_factory=iter("abcdef").__next__,
-        )
-        session = use_case.start("lista.xlsx", "Distribuidora Sur", language="es", note=case["note"])
-        seen_prefills = {
-            q.id.value: q.suggestion.option
-            for q in session.questions
-            if q.suggestion is not None and q.suggestion.suggested_by == "note"
-        }
-        if seen_prefills == {
-            k: v
-            for k, v in case["expected_prefills"].items()
-            if k in {q.id.value for q in session.questions}
-        }:
+        try:
+            seen = _run_case(case, advisor)
+        except Exception as error:  # a bad model answer counts as a miss, not a crash
+            print(f"{case['id']}: {error!r}")
+            continue
+        if seen == (case["expected_prefills"], case["expected_conflicts"]):
             exact_matches += 1
+        else:
+            print(f"{case['id']}: got {seen}")
+    print(f"exact matches: {exact_matches}/{len(CASES)}")
     assert exact_matches / len(CASES) >= 0.8

@@ -277,9 +277,16 @@ class ImportFirstTime:
 
     def answer(self, session_id: str, question_id: str, option: str) -> ImportSession:
         session = self._open(session_id)
-        pending = {q.id.value for q in session.questions}
+        # A pending question is validated against the options it actually shows; only an
+        # already answered one (being changed) falls back to the generic question.
+        pending = {q.id.value: q for q in session.questions}
         answered = {parameter.value for parameter in session.answers}
-        question = question_for(ParameterId(question_id)) if question_id in pending | answered else None
+        if question_id in pending:
+            question = pending[question_id]
+        elif question_id in answered:
+            question = question_for(ParameterId(question_id))
+        else:
+            question = None
         if question is None:
             raise InvalidInputError(f"'{question_id}' is not a pending or answered question")
         parse_answer(question, option)
