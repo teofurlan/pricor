@@ -49,7 +49,7 @@ _ZIP_SIGNATURE = b"PK"
 
 
 def _is_empty(row: Row) -> bool:
-    return all(cell is None for cell in row)
+    return row.count(None) == len(row)
 
 
 def _decimal_from_float(value: float) -> Cell:
@@ -80,7 +80,7 @@ def _formatted_number(value: Cell, number_format: str) -> Cell:
     literals, layout escapes and color/currency tags are not percent tokens.
     Format sections select positive/negative/zero values or explicit conditions.
     """
-    if not isinstance(value, int | Decimal):
+    if "%" not in number_format or not isinstance(value, int | Decimal):
         return value
     sections = _FORMAT_LITERALS.sub("", number_format).split(";")[:3]
     conditions = [_FORMAT_CONDITION.search(section) for section in sections]
@@ -292,7 +292,7 @@ class FileSpreadsheetReader:
                     try:
                         cache[name] = _collect(
                             (
-                                tuple(self._xlsx_cell(cell.value, cell.number_format) for cell in raw)
+                                tuple(self._xlsx_cell(cell) for cell in raw)
                                 for raw in worksheet.iter_rows()
                             ),
                             self.max_rows,
@@ -307,15 +307,18 @@ class FileSpreadsheetReader:
             workbook.close()
 
     @staticmethod
-    def _xlsx_cell(value: Any, number_format: str = "General") -> Cell:
+    def _xlsx_cell(cell: Any) -> Cell:
+        value = cell.value
         if value is None:
             return None
+        if isinstance(value, str):  # most cells: only numbers need the costly format lookup
+            return _text_cell(value)
         if isinstance(value, bool):
             return "TRUE" if value else "FALSE"
-        if isinstance(value, int | Decimal):
-            return _formatted_number(value, number_format)
         if isinstance(value, float):
-            return _formatted_number(_decimal_from_float(value), number_format)
+            return _formatted_number(_decimal_from_float(value), cell.number_format)
+        if isinstance(value, int | Decimal):
+            return _formatted_number(value, cell.number_format)
         if isinstance(value, datetime | date):
             return value
         if isinstance(value, time | timedelta):
