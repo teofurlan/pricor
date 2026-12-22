@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { SignsEvent } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { ColumnPicker } from "./ColumnPicker";
@@ -17,6 +18,8 @@ const SELECT_ALL_LIMIT = 60;
 
 interface List {
   label: string;
+  /** The built-in example is not counted as use. */
+  example: boolean;
   sheets: Sheet[];
   sheet: number;
   guess: Guess;
@@ -27,7 +30,7 @@ const idsToStartWith = ({ sheets, sheet, guess }: List): ReadonlySet<number> => 
   return new Set(products.length <= SELECT_ALL_LIMIT ? products.map(({ id }) => id) : []);
 };
 
-export function PriceSignsContainer() {
+export function PriceSignsContainer({ onEvent }: { onEvent: (event: SignsEvent) => void }) {
   const { t, language } = useI18n();
   const [list, setList] = useState<List | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -58,13 +61,14 @@ export function PriceSignsContainer() {
     setPage(0);
   };
 
-  const open = (name: string, sheets: Sheet[]) => {
+  const open = (name: string, sheets: Sheet[], example = false) => {
     // The first sheet with a readable price wins over a cover sheet.
     const guesses = sheets.map(({ table }) => guessColumns(table));
     const sheet = Math.max(guesses.findIndex(({ columns }) => columns.price >= 0), 0);
     setProblem(null);
     setDesign((current) => ({ ...current, band: guesses[sheet].columns.oldPrice >= 0 ? t("signs.design.offer") : "" }));
-    show({ label: name, sheets, sheet, guess: guesses[sheet] });
+    show({ label: name, example, sheets, sheet, guess: guesses[sheet] });
+    if (!example) onEvent("signs_list_loaded");
   };
 
   const openFile = async (file: File) => {
@@ -79,10 +83,15 @@ export function PriceSignsContainer() {
     }
   };
 
-  const openText = (name: string, text: string) => {
+  const openText = (name: string, text: string, example = false) => {
     const table = parseDelimited(text);
     if (table.length === 0) setProblem("empty");
-    else open(name, [{ name, table }]);
+    else open(name, [{ name, table }], example);
+  };
+
+  const print = () => {
+    if (list && !list.example) onEvent("signs_printed");
+    window.print();
   };
 
   if (!list) {
@@ -92,7 +101,7 @@ export function PriceSignsContainer() {
         problem={problem}
         onFile={openFile}
         onPaste={(text) => openText(t("signs.list.pasted"), text)}
-        onSample={() => openText(t("signs.list.sample"), SAMPLE)}
+        onSample={() => openText(t("signs.list.sample"), SAMPLE, true)}
       />
     );
   }
@@ -140,7 +149,7 @@ export function PriceSignsContainer() {
         </section>
       </div>
       <section className="signs-preview" aria-label={t("signs.preview.title")}>
-        <button type="button" className="cta signs-print-button" disabled={chosen.length === 0 || tooMany} onClick={() => window.print()}>
+        <button type="button" className="cta signs-print-button" disabled={chosen.length === 0 || tooMany} onClick={print}>
           {t("signs.preview.print")}
         </button>
         <p className="signs-hint" role="status">

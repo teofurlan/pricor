@@ -31,7 +31,18 @@ def test_event_answers_204_without_body_and_logs_one_line(caplog):
     assert [r.levelno for r in caplog.records if r.name == "pricor.events"] == [logging.INFO]
 
 
-@pytest.mark.parametrize("event", ["visit", "import_started", "approved", "downloaded"])
+@pytest.mark.parametrize(
+    "event",
+    [
+        "visit",
+        "import_started",
+        "approved",
+        "downloaded",
+        "signs_visit",
+        "signs_list_loaded",
+        "signs_printed",
+    ],
+)
 def test_every_known_event_is_accepted(event, caplog):
     caplog.set_level(logging.INFO, logger="pricor.events")
 

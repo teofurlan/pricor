@@ -13,7 +13,8 @@ export interface SampleListing {
 }
 
 /** What `POST /events` records about a tester's group: it arrived, loaded a list, approved, downloaded. */
-export type FunnelEvent = "visit" | "import_started" | "approved" | "downloaded";
+export type SignsEvent = "signs_visit" | "signs_list_loaded" | "signs_printed";
+export type FunnelEvent = "visit" | "import_started" | "approved" | "downloaded" | SignsEvent;
 
 /** What the server accepts for an upload; the supported-files page shows these instead of copies. */
 export interface UploadLimits {

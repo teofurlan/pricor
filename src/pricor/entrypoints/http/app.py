@@ -66,7 +66,8 @@ Endpoints:
                                   "kind": "products"|"rejected", "delimiter": "comma"|"semicolon"}  -> one file, 1 to 50 approved
                                   imports in the given order, a `supplier` column first (409 when
                                   the files were approved with different output formats)
-    POST /events                  {"event": "visit"|"import_started"|"approved"|"downloaded",
+    POST /events                  {"event": "visit"|"import_started"|"approved"|"downloaded"|
+                                  "signs_visit"|"signs_list_loaded"|"signs_printed",
                                   "group": "<id>"|null} -> 204; logs one `pricor_event` line, no
                                   workspace needed (422 invalid_input for an unknown event)
     GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import

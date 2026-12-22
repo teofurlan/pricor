@@ -872,7 +872,7 @@ export const en = {
   "signs.guide.print": "How to print at the right size",
   "signs.guide.print.body": "In the print window choose A4 paper and 100% scale. If the color strip comes out white, turn on background graphics. The dashed lines show where to cut.",
   "signs.guide.private": "Your list stays on your computer",
-  "signs.guide.private.body": "The browser reads the file and makes the signs. This tool does not send the list to any server or save it: closing the page discards it.",
+  "signs.guide.private.body": "The browser reads the file and makes the signs. This tool does not send the list to any server or save it: closing the page discards it. We only count visits, opened lists and prints, without any data from your list.",
   "signs.guide.pricor": "Does every supplier send the list in a different format?",
   "signs.guide.pricor.body": "Pricor organizes those lists, works out the cost with VAT and discounts, and prepares a file for your system.",
   "signs.guide.pricor.cta": "See Pricor",
