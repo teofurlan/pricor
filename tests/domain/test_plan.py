@@ -41,6 +41,7 @@ def test_operation_catalog_is_closed():
     assert {op.value for op in Operation} == {
         "parse_number",
         "parse_unit_price",
+        "parse_vat_rate",
         "apply_discounts",
         "strip_vat",
         "per_unit",
