@@ -19,7 +19,7 @@ _VAT_EXCLUDED = re.compile(
     r"(?:\bs\s*/\s*iva\b|\bsin\s+iva\b|\bmas\s+iva\b|\+\s*iva\b|\bex\s+vat\b|\bexcl\.?\s*vat\b)"
 )
 _VAT_INCLUDED = re.compile(
-    r"(?:\bc\s*/\s*iva\b|\bcon\s+iva\b|\biva\s+inc(?:l(?:\.|uido|luye)?)?\b|\bincl\.?\s*vat\b|\bvat\s+incl\b)"
+    r"(?:\bc\s*/\s*iva\b|\bcon\s+iva\b|\biva\s+inc(?:l(?:uido|uye)?\.?)?(?=$|\W)|\bincl\.?\s*vat\b|\bvat\s+incl(?:\.?(?=$|\W)))"
 )
 _PER_PACK = re.compile(
     r"(?:\b(?:x|por)\s*(?:bulto|caja|pack|paquete)\b|\bprecio\s+(?:bulto|caja|pack)\b|\bper\s+pack\b)"

@@ -300,6 +300,17 @@ def test_deterministic_header_contradiction_creates_note_conflict_and_clears_sug
     assert vat.note_conflict.file_option == "no"
     assert vat.note_conflict.file_evidence == (Evidence(2, "PRECIO S/IVA"),)
 
+    from pricor.domain.plan_builder import RoleAssignment
+    from pricor.domain.profile import profile_sheet
+    from pricor.importing.application.note_conflicts import detect_file_signal
+
+    for header in ("PRECIO IVA INCL.", "PRECIO IVA INCLUYE", "PRECIO C/IVA"):
+        prof = profile_sheet([("Cod", header), ("A1", "100")])
+        signal = detect_file_signal(
+            ParameterId.PRICE_INCLUDES_VAT, [RoleAssignment(prof.columns[1], R.COST_PRICE)]
+        )
+        assert signal is not None and signal[0] == "yes", header
+
     payload = present_question(vat)
     assert payload["suggestion"] is None
     assert payload["note_conflict"] == {
