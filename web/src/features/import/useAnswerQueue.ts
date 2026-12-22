@@ -21,6 +21,8 @@ export function useAnswerQueue({ api, session, generationRef, stepRef, remember,
   const answerQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingAnswersRef = useRef<Record<string, string>>({});
   const [answeringCount, setAnsweringCount] = useState(0);
+  // Counts refused answers, so leaving the step can tell that one of those it waited for was not saved.
+  const answerFailuresRef = useRef(0);
 
   const effectiveAnswers = useMemo(
     () => ({ ...(session?.answers ?? {}), ...localAnswers }),
@@ -72,6 +74,7 @@ export function useAnswerQueue({ api, session, generationRef, stepRef, remember,
           }
         } catch (failure) {
           if (generation !== generationRef.current) return;
+          answerFailuresRef.current += 1;
           // A refused answer must not stay on screen as chosen; fall back to the server's answer.
           if (pendingAnswersRef.current[questionId] === option) {
             delete pendingAnswersRef.current[questionId];
@@ -84,5 +87,5 @@ export function useAnswerQueue({ api, session, generationRef, stepRef, remember,
       });
   };
 
-  return { effectiveAnswers, answeringCount, answerQueueRef, forgetLocalAnswers, resetAnswerQueue, answer };
+  return { effectiveAnswers, answeringCount, answerQueueRef, answerFailuresRef, forgetLocalAnswers, resetAnswerQueue, answer };
 }

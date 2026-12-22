@@ -6,3 +6,6 @@ export interface PendingCitationFilter {
   filter: PreviewFilter;
   rowNumber: number | null;
 }
+
+/** What happened when Home asked to resume an import. */
+export type ResumeOutcome = "opened" | "gone" | "approved" | "failed" | "busy" | "superseded";

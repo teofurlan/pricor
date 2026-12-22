@@ -12,6 +12,10 @@ export interface HomeViewProps {
   onRetry?: () => void;
   onOpenFormat?: () => void;
   formatHint?: string;
+  /** The imports left halfway, above everything about approved lists. */
+  unfinished?: ReactNode;
+  /** With an import already halfway, "load your first list" would be the wrong invitation. */
+  hasUnfinished?: boolean;
   /** Injected so the greeting and the 7-day window are deterministic in tests. */
   now?: Date;
 }
@@ -55,6 +59,8 @@ export function HomeView({
   onRetry,
   onOpenFormat,
   formatHint,
+  unfinished,
+  hasUnfinished = false,
   now = new Date(),
 }: HomeViewProps) {
   const { t, language } = useI18n();
@@ -71,7 +77,7 @@ export function HomeView({
   let headline: ReactNode = null;
   if (state === "ready" && activity) {
     if (activity.imports.length === 0) {
-      headline = t("home.empty");
+      headline = hasUnfinished ? null : t("home.empty");
     } else if (week && week.increases !== null && week.increases > 0) {
       const [before, after = ""] = t(week.increases === 1 ? "home.headline.one" : "home.headline.other", { count: MARK }).split(MARK);
       headline = <>{before}<strong className="home-up">{formatInteger(week.increases, language)}</strong>{after}</>;
@@ -86,12 +92,14 @@ export function HomeView({
     <section className="home" aria-labelledby="home-title">
       <header className="home__head">
         <div className="home__intro">
-          <h1 id="home-title" className="home__title">{greeting}</h1>
+          <h1 id="home-title" tabIndex={-1} className="home__title">{greeting}</h1>
           {state === "loading" && <p className="home__sub" role="status">{t("home.loading")}</p>}
           {headline && <p className="home__sub">{headline}</p>}
         </div>
         <UploadAction onUpload={onUpload} />
       </header>
+
+      {unfinished}
 
       {state === "error" && (
         <div className="home-alert" role="alert">

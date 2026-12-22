@@ -151,6 +151,10 @@ export function AppShell({ api }: { api: ApiClient }) {
             onUpload={() => navigate("upload")}
             onOpenFormat={formatApi ? drawers.openFormatDrawer : undefined}
             formatHint={sidebarFormatHint}
+            onResume={flow.resume}
+            onDiscarded={flow.discarded}
+            resumeDropsQueue={flow.resumeDropsQueue}
+            discardDropsQueue={flow.discardDropsQueue}
           />
         ) : (
           <ImportFlow

@@ -15,6 +15,8 @@ interface Props {
   sample?: SampleData | null;
   /** Only the roles the user changed, keyed by column index. */
   onConfirm(edits: Record<number, ColumnRole>): void;
+  /** Told the edits not confirmed yet, so leaving the step can save them. */
+  onEditsChange?(edits: Record<number, ColumnRole>): void;
 }
 
 /** Roles at most one column can carry; two columns with the same one cannot be confirmed. */
@@ -22,12 +24,18 @@ const UNIQUE_ROLES: readonly ColumnRole[] = ["code", "description", "cost_price"
 /** A column empty in at least this share of the data rows gets a completeness note. */
 const EMPTY_NOTE_SHARE = 0.05;
 
-export function ColumnsTable({ columns, issues, busy, sample, onConfirm }: Props) {
+export function ColumnsTable({ columns, issues, busy, sample, onConfirm, onEditsChange }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"confirm">(busy);
   const [edits, setEdits] = useState<Record<number, ColumnRole>>({});
 
   const unresolved = columns.filter((item) => item.role === null && edits[item.index] === undefined);
+
+  useEffect(() => {
+    onEditsChange?.(edits);
+    // The edits live only as long as this table.
+    return () => onEditsChange?.({});
+  }, [edits, onEditsChange]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

@@ -35,6 +35,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
   } = flow;
   const { apis, exportNudge, format, drawers, memories } = port;
   const workingText = t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working");
+  const canPause = flow.canPause && session !== null && !session.approved && step !== "upload" && !queueDone;
   const loadingPreview = <div className="stack"><TapeLoader text={t("common.loading")} /><div className="loading-rules" aria-hidden="true"><span /><span /><span /></div></div>;
 
   return (
@@ -63,7 +64,11 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             aria-labelledby="reset-confirm-body"
             onKeyDown={(event) => { if (event.key === "Escape") flow.setResetPrompt(false); }}
           >
-            <p id="reset-confirm-body">{t("reset.confirm.body")}</p>
+            <p id="reset-confirm-body">
+              {session && !session.approved
+                ? `${t("reset.confirm.body")}${flow.filesWaiting ? ` ${t("reset.confirm.queue")}` : ""}`
+                : t("reset.confirm.queueOnly")}
+            </p>
             <div className="workspace-switch__actions">
               <Button className="button--danger" onClick={flow.performResetToUpload}>{t("reset.confirm.yes")}</Button>
               <Button variant="quiet" onClick={() => flow.setResetPrompt(false)}>{t("reset.confirm.cancel")}</Button>
@@ -147,6 +152,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             sample={flow.sample}
             onChangeHeader={() => flow.setStep("header")}
             onConfirm={flow.confirmColumns}
+            onEditsChange={flow.changeColumnEdits}
           />
         )}
         {step === "questions" && session && (
@@ -239,11 +245,18 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             sheets={flow.sheets}
           />
         )}
-        {previousStep && !showRemito && (
+        {((previousStep && !showRemito) || canPause) && (
           <div className="step-nav">
-            <Button variant="quiet" disabled={busy} onClick={() => select(previousStep.id)}>
-              {t("step.back")}
-            </Button>
+            {previousStep && !showRemito && (
+              <Button variant="quiet" disabled={busy} onClick={() => select(previousStep.id)}>
+                {t("step.back")}
+              </Button>
+            )}
+            {canPause && (
+              <Button variant="link" className="step-nav__pause" disabled={busy} onClick={() => void flow.pause(onHome)}>
+                {t("flow.pause")}
+              </Button>
+            )}
           </div>
         )}
       </main>
