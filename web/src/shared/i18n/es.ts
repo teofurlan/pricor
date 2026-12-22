@@ -93,8 +93,6 @@ export const es: Record<TextKey, string> = {
   "supplierMarkup.save": "Guardar ganancia",
   "supplierMarkup.cancel": "Cancelar",
   "pricing.locked": "Guarde las columnas para configurar el precio de venta.",
-  "format.drawerTitle": "Formato de exportación",
-  "format.drawerClose": "Cerrar formato",
   "format.mastheadStandard": "Formato: Estándar",
   "format.mastheadCustom": "Formato: Mi sistema ({n} col.)",
   "format.mastheadCustom.one": "Formato: Mi sistema (1 col.)",

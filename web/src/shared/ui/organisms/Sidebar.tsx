@@ -2,13 +2,13 @@ import { useI18n } from "../../i18n";
 import { Logo } from "../atoms/Logo";
 
 /** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
-export type ShellView = "home" | "upload";
+export type ShellView = "home" | "upload" | "format";
 
 export interface SidebarProps {
   view: ShellView;
   onNavigate(view: ShellView): void;
   /** When omitted, the item is not shown: only working destinations appear. */
-  onOpenFormat?: () => void;
+  showFormat?: boolean;
   formatHint?: string;
   onOpenNotes?: () => void;
   notesCount?: number;
@@ -78,7 +78,7 @@ function IconToggle({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({
   view,
   onNavigate,
-  onOpenFormat,
+  showFormat = false,
   formatHint,
   onOpenNotes,
   notesCount = 0,
@@ -139,14 +139,15 @@ export function Sidebar({
             <span className="sidebar__text">{t("nav.upload")}</span>
           </button>
         </li>
-        {onOpenFormat && (
+        {showFormat && (
           <li>
             <button
               type="button"
               className="sidebar__item"
+              aria-current={view === "format" ? "page" : undefined}
               aria-label={collapsed ? formatLabel : undefined}
               title={collapsed ? formatLabel : undefined}
-              onClick={onOpenFormat}
+              onClick={() => onNavigate("format")}
             >
               <IconFormat />
               <span className="sidebar__text">

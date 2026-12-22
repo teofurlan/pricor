@@ -27,7 +27,6 @@ interface Args {
   run(action: () => Promise<void>): Promise<boolean>;
   setView: Dispatch<SetStateAction<ShellView>>;
   setStep: Dispatch<SetStateAction<StepId>>;
-  setFormatOpen: Dispatch<SetStateAction<boolean>>;
   setMemoryOpen: Dispatch<SetStateAction<boolean>>;
   setAssistantOpen: Dispatch<SetStateAction<boolean>>;
   setGlobalAssistantOpen: Dispatch<SetStateAction<boolean>>;
@@ -43,7 +42,7 @@ interface Args {
 export function useCitations({
   api, memoryApi, session, view, step, starting, hasActiveQueue, hasActiveQueueRef, creatingImportRef,
   sessionRef, mountedRef, citationJumpRef, workspaceIdentityKeyRef, pendingCitationFilter, previewSetFilter,
-  remember, run, setView, setStep, setFormatOpen, setMemoryOpen, setAssistantOpen, setGlobalAssistantOpen,
+  remember, run, setView, setStep, setMemoryOpen, setAssistantOpen, setGlobalAssistantOpen,
   setHighlightedMemoryId, setApproveTab, setRowsOpen, setReportOpen, setFocusPreviewTarget, setPendingCitationFilter,
 }: Args) {
   useEffect(() => {
@@ -80,7 +79,6 @@ export function useCitations({
   const openCitation = useCallback(
     (citation: AssistantCitation) => {
       if (citation.kind === "memory" && memoryApi) {
-        setFormatOpen(false);
         setAssistantOpen(false);
         setGlobalAssistantOpen(false);
         setHighlightedMemoryId(citation.memory_id);

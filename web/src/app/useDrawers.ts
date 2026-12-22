@@ -5,17 +5,14 @@ import type { Memory } from "../shared/api/types";
 export function useDrawers() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(false);
   // The assistant inside the questions step; the global one is a drawer of the shell.
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [globalAssistantOpen, setGlobalAssistantOpen] = useState(false);
   const [highlightedMemoryId, setHighlightedMemoryId] = useState<string | null>(null);
-  const openFormatDrawer = () => { setMemoryOpen(false); setAssistantOpen(false); setGlobalAssistantOpen(false); setFormatOpen(true); };
-  const openNotesDrawer = () => { setFormatOpen(false); setAssistantOpen(false); setGlobalAssistantOpen(false); setHighlightedMemoryId(null); setMemoryOpen(true); };
+  const openNotesDrawer = () => { setAssistantOpen(false); setGlobalAssistantOpen(false); setHighlightedMemoryId(null); setMemoryOpen(true); };
   const toggleGlobalAssistantDrawer = () => {
     setGlobalAssistantOpen((currentlyOpen) => {
       if (!currentlyOpen) {
-        setFormatOpen(false);
         setMemoryOpen(false);
         setAssistantOpen(false);
       }
@@ -24,17 +21,16 @@ export function useDrawers() {
   };
   const handleAssistantOpenChange = useCallback((next: boolean) => {
     if (next) {
-      setFormatOpen(false);
       setMemoryOpen(false);
       setGlobalAssistantOpen(false);
     }
     setAssistantOpen(next);
   }, []);
   return {
-    memories, setMemories, memoryOpen, setMemoryOpen, formatOpen, setFormatOpen,
+    memories, setMemories, memoryOpen, setMemoryOpen, 
     assistantOpen, setAssistantOpen, globalAssistantOpen, setGlobalAssistantOpen,
     highlightedMemoryId, setHighlightedMemoryId,
-    openFormatDrawer, openNotesDrawer, toggleGlobalAssistantDrawer, handleAssistantOpenChange,
+    openNotesDrawer, toggleGlobalAssistantDrawer, handleAssistantOpenChange,
   };
 }
 

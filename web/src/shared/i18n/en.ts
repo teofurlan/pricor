@@ -90,8 +90,6 @@ export const en = {
   "supplierMarkup.save": "Save markup",
   "supplierMarkup.cancel": "Cancel",
   "pricing.locked": "Save the columns to set up the selling price.",
-  "format.drawerTitle": "Export format",
-  "format.drawerClose": "Close format",
   "format.mastheadStandard": "Format: Standard",
   "format.mastheadCustom": "Format: Custom ({n} cols)",
   "format.mastheadCustom.one": "Format: Custom (1 col)",
