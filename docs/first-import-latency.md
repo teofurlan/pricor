@@ -30,14 +30,25 @@ Deterministic stages (`read`, `assess`, `profile`) were measured without model R
 
 1. **Laya always left columns for Gemma (0–2 settled out of 3–11):** Running Laya and Gemma sequentially forced every Gemini first import to wait `Laya + Gemma` even though Laya runs locally and Gemini runs over HTTPS with zero shared GPU/CPU contention.
    - **Change:** `run_cascade(..., parallel=True)` (enabled in `wiring.py` when `PRICOR_MODEL_PROVIDER=gemini`, off for local Ollama to avoid local GPU/CPU contention) dispatches Laya and Gemma concurrently and applies outcomes strictly in stage order.
-   - **Expected impact (derived from the baseline above, not measured end to end):** Removes the full Laya wall-clock stage from the critical path when Gemma is the slower stage (`max(Laya, Gemma)` instead of `Laya + Gemma`), saving **~2–5 s** on CPU (Cloud Run profile, ~25–35% of model-stage time on `Bulonera Camba` and medium lists) and **~0.4–1.5 s** on CUDA.
+   - **Impact:** The model stage now takes `max(Laya, Gemma)` instead of `Laya + Gemma`. On the slowest list the median dropped from **12.2 s to 8.9 s (-27%)** on CUDA (see "Measured result").
 2. **Transient Gemini HTTP 503 failures:** `gemma-4-26b-a4b-it` returned frequent transient `HTTP 503` responses while `GeminiChatClient` had no retry logic.
    - **Change:** Added bounded 5xx retry (`max_5xx_retries=2`, linear backoff `1 s`, `2 s`, never retrying 429/4xx) with pre-truncation API-key sanitization in `src/pricor/shared/adapters/gemini_client.py`.
 3. **Visible per-stage progress during first import:** `POST /imports` now streams `application/x-ndjson` stage events (`reading` → `profiling` → `classifying` → `building_plan`) when requested via `Accept: application/x-ndjson` (preserving `201 application/json` by default), and `ImportProgress.tsx` renders live stage progress in the UI.
 
-## Not measured yet
+## Measured result (Bulonera Camba, live Gemini)
 
-No live end-to-end run with `parallel=True` was recorded, so there is no measured "after" time for the slowest list (Bulonera Camba). Frequent Gemini 503 responses and timeouts also left several lists without a baseline Gemma time.
+Measured 2026-12-22 on the slowest list (11 columns) by alternating `parallel=False` and `parallel=True` on this branch, so both modes include the new 5xx retry. "Clean" runs had no 5xx retry and no Gemma failure.
+
+| Device | Sequential, clean runs | Parallel, clean runs | Change |
+|---|---|---|---:|
+| CUDA | median `12.21 s` (n=6, 11.50-13.61) | median `8.86 s` (n=4, 8.59-9.36) | **-3.4 s (-27%)** |
+| CUDA, including runs that recovered through a retry | median `12.79 s` (n=7) | median `9.36 s` (n=7) | -3.4 s (-27%) |
+
+- **Scope:** these are cascade times (`classifying` stage). Reading, assessing and profiling this list adds about 3.4 s on a quiet machine and did not change, so a full first import goes from about 15.6 s to 12.3 s (derived, about -21%).
+- **Overlap confirmed:** in all 14 parallel runs, the cascade time was within 0.1 s of its slowest stage.
+- **Retry:** 11 of 28 runs hit at least one Gemini 5xx. The retry recovered 8 of them; 3 still failed after two retries. One more run failed without a retry (cause not recorded). A failed run continues without Gemma's proposals and asks the user more.
+- **Same answers:** every run in which Gemma answered produced the same roles in both modes.
+- **CPU is not a valid absolute reference:** the 4 CPU runs took 61-64 s sequential and 39-43 s parallel, but Laya was then about 12-14 times slower than in the baseline (a Dipel list went from 3.45 s to 41-50 s), for a cause that was not fully identified. They only confirm the overlap. The Cloud Run gain still has to be measured there.
 
 ## Accuracy regression check (`tools/benchmark`)
 
