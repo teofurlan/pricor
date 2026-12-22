@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Protocol
 from pricor.shared.ports.price_history import ImportedRecord
 
 if TYPE_CHECKING:
-    from pricor.shared.ports.output_format import OutputFormat
+    from pricor.shared.ports.output_format import OutputFormat, Pricing
 
 # Fixed order of the exported product columns: the target contract fields in
 # declaration order, then traceability.
@@ -60,6 +60,7 @@ class ImportExport:
     rejected: tuple[RejectedEntry, ...]
     source_headers: tuple[str, ...]  # names for the original cells in the rejected report
     language: str = "en"
+    pricing: "Pricing | None" = None  # the selling-price setting this import was approved with
 
 
 class Exporter(Protocol):

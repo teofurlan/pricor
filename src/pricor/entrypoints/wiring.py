@@ -120,6 +120,7 @@ from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
@@ -409,6 +410,7 @@ def database_dependencies(
         memory=memory,
         memory_top_k=shared.memory_top_k,
         output_formats=database.output_format,
+        supplier_markups=database.supplier_markups,
     )
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
@@ -428,6 +430,7 @@ def database_dependencies(
             GemmaOutputFormat(client), pdf_reader=PdfTableReader(),
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
+        supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
         model_provider=shared.provider,
         demo=shared.demo,
         warm_up=warm_up,

@@ -12,6 +12,10 @@ interface Props {
   busy: boolean;
   formatSummary?: string;
   onOpenFormat?: () => void;
+  /** The markup of this supplier, when the file carries a selling price. */
+  markup?: ReactNode;
+  /** Something on this step is still being edited, so it cannot be signed yet. */
+  signBlocked?: boolean;
   onChange: (assumption: Assumption) => void;
   onRows: () => void;
   onBack?: () => void;
@@ -28,6 +32,8 @@ export function ApproveStep({
   busy,
   formatSummary,
   onOpenFormat,
+  markup,
+  signBlocked,
   onChange,
   onRows,
   onBack,
@@ -44,6 +50,8 @@ export function ApproveStep({
       busy={busy}
       formatSummary={formatSummary}
       onOpenFormat={onOpenFormat}
+      markup={markup}
+      signBlocked={signBlocked}
       onChange={onChange}
       onRows={onRows}
       onBack={onBack}

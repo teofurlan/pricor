@@ -354,6 +354,9 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .upload__advanced-body { display: grid; gap: 16px; padding-top: 14px; }
 .output-format__field { display: grid; gap: 4px; }
 .output-format__field-label { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.supplier-markup input { width: 7rem; padding: 8px; }
+.supplier-markup label { color: var(--ink); font-weight: 600; }
+.supplier-markup p { flex-basis: 100%; }
 .approve-format-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px; background: var(--surface-subtle); border: 1px solid var(--rule); border-radius: 4px; font-size: 0.875rem; color: var(--muted); }
 .approve-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
 .approve-tab { min-height: 38px; padding: 8px 14px; }

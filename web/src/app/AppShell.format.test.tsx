@@ -88,6 +88,36 @@ describe("ImportWizard output format drawer", () => {
     expect(await screen.findByRole("complementary", { name: "Export format" })).toBeInTheDocument();
   });
 
+  it("lets the user give this supplier its own markup, and holds the signature while it is unsaved", async () => {
+    const priced: OutputFormat = {
+      ...confirmed,
+      selling_price_source: "field:selling_price",
+      pricing: { markup_percent: "30", round_up_to: null, vat_percent: null },
+      columns: [confirmed.columns[0], { ...confirmed.columns[1], name: "PVP", source: "field:selling_price" }],
+    };
+    const reply = (own: string | null) => ({ supplier: "Ferreteria Ejemplo", markup_percent: own, store_markup_percent: "30" });
+    const markups = {
+      getSupplierMarkup: vi.fn().mockResolvedValue(reply(null)),
+      setSupplierMarkup: vi.fn().mockResolvedValue(reply("45")),
+    };
+    renderWithI18n(<AppShell api={{ ...fakeApi(priced), ...markups }} />);
+    await toPreview();
+    await userEvent.click(await screen.findByRole("button", { name: "Use another for this supplier" }));
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Markup on cost for Ferreteria Ejemplo (%)"), "45{Enter}");
+    expect(await screen.findByText("Markup for Ferreteria Ejemplo: 45%")).toBeInTheDocument();
+    expect(markups.setSupplierMarkup).toHaveBeenCalledWith("Ferreteria Ejemplo", "45");
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled();
+  });
+
+  it("does not ask for a markup when no column carries the selling price", async () => {
+    const markups = { getSupplierMarkup: vi.fn(), setSupplierMarkup: vi.fn() };
+    renderWithI18n(<AppShell api={{ ...fakeApi(confirmed), ...markups }} />);
+    await toPreview();
+    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeEnabled();
+    expect(markups.getSupplierMarkup).not.toHaveBeenCalled();
+  });
+
   it("shows standard format label when no custom format is stored", async () => {
     renderWithI18n(<AppShell api={fakeApi(null)} />);
     expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();

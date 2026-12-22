@@ -25,6 +25,7 @@ import type {
   Memory,
   ServerConfig,
   SampleListing,
+  SupplierMarkup,
   FunnelEvent,
   GoogleResolution,
   GoogleWorkspaceReply,
@@ -106,6 +107,13 @@ export interface SampleApiClient {
 /** Distinct suppliers with at least one approved plan in the active workspace (`/suppliers`). */
 export interface SuppliersApiClient {
   listSuppliers(): Promise<string[]>;
+}
+
+/** The markup that replaces the store-wide one for a supplier's lists (`/suppliers/markup`). */
+export interface SupplierMarkupApiClient {
+  getSupplierMarkup(supplier: string): Promise<SupplierMarkup>;
+  /** `markup` is text such as "45,5"; null goes back to the store-wide markup. */
+  setSupplierMarkup(supplier: string, markup: string | null): Promise<SupplierMarkup>;
 }
 
 /** The visitor's private workspace: its personal link, which also sets the workspace cookie. */
@@ -195,7 +203,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -354,6 +362,9 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const data = await call<{ suppliers: string[] }>("/suppliers");
       return data.suppliers;
     },
+    getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
+    setSupplierMarkup: (supplier, markup) =>
+      call<SupplierMarkup>("/suppliers/markup", json("PUT", { supplier, markup_percent: markup })),
     async downloadSample(sample) {
       let response: Response;
       try {

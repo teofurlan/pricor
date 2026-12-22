@@ -23,7 +23,7 @@ from pricor.entrypoints.http.uploads import TEMPLATE_EXTENSIONS, _store_upload
 from pricor.shared.ports.output_format import parse_decimal_text
 
 
-def _percent(value: str | int | None, name: str) -> Decimal | None:
+def parse_percent(value: str | int | None, name: str) -> Decimal | None:
     if value is None:
         return None
     percent = parse_decimal_text(str(value))
@@ -64,8 +64,8 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
 
     @router.put("/output-format/pricing")
     def set_output_pricing(body: OutputPricingBody) -> dict[str, Any]:
-        markup = _percent(body.markup_percent, "markup_percent")
-        vat = _percent(body.vat_percent, "vat_percent")
+        markup = parse_percent(body.markup_percent, "markup_percent")
+        vat = parse_percent(body.vat_percent, "vat_percent")
         return output_format_body(output_formats().set_pricing(markup, body.round_up_to, vat))
 
     @router.put("/output-format/style")

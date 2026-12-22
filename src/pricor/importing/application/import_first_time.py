@@ -63,6 +63,7 @@ from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.import_session_repository import ImportSessionRepository, UnfinishedImport
 from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
 from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.supplier_markup import SupplierMarkupStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
 from pricor.shared.ports.price_history import ImportedRecord
 from pricor.shared.ports.question_model import Suggestion
@@ -123,6 +124,7 @@ class ImportFirstTime:
         memory: ManageMemory | None = None,
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
+        supplier_markups: SupplierMarkupStore | None = None,
     ):
         self._reader = reader
         self._repository = repository
@@ -136,6 +138,7 @@ class ImportFirstTime:
         self._memory = memory
         self._memory_top_k = memory_top_k
         self._output_formats = output_formats
+        self._supplier_markups = supplier_markups
 
     # -- operations ------------------------------------------------------------
 
@@ -526,6 +529,9 @@ class ImportFirstTime:
         if self._output_formats is not None:
             # The download must match what was approved, even if the layout changes later.
             stored = self._output_formats.get()
+            markup = self._supplier_markups.get(session.supplier_name) if self._supplier_markups else None
+            if stored and markup is not None:
+                stored = replace(stored, pricing=replace(stored.pricing, markup_percent=markup))
             session.approved_output_format = stored if stored and stored.state == "confirmed" else None
             session.output_format_frozen = True
         try:
