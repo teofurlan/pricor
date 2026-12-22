@@ -105,6 +105,6 @@ def test_discount_question_and_value_tokens_format_single_and_chained_percents()
     assert question.allows_custom is True
     assert tuple(opt.token for opt in question.options) == ("constant:10+5.5", "column", "none")
     assert question.options[0].label.en == "10% + 5.5% discount"
-    assert question.options[0].label.es == "Descuento del 10 % + 5,5 %"
+    assert question.options[0].label.es == "Descuento del 10\u00a0% + 5,5\u00a0%"
 
 

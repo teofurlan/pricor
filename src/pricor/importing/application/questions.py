@@ -171,7 +171,7 @@ _CUSTOM = frozenset({ParameterId.VAT_RATE, ParameterId.UNITS_PER_PACK, Parameter
 def discount_label(percents: Sequence[Decimal]) -> LocalizedText:
     """Format one or more chained discount percentages in English and Spanish."""
     en = " + ".join(f"{format(p.normalize(), 'f')}%" for p in percents)
-    es = " + ".join(f"{format(p.normalize(), 'f').replace('.', ',')} %" for p in percents)
+    es = " + ".join(f"{format(p.normalize(), 'f').replace('.', ',')}\u00a0%" for p in percents)
     return _text(f"{en} discount", f"Descuento del {es}")
 
 
