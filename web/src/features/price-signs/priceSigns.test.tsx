@@ -1,13 +1,16 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithI18n } from "../../test/render";
 import { LAYOUTS, MAX_SIGNS, pagesOf } from "./design";
 import { PriceSignsContainer } from "./PriceSignsContainer";
+import { PriceSignsIsland } from "./PriceSignsIsland";
 import { MAX_FILE_BYTES, readList } from "./readList";
 import { SignPage } from "./SignPage";
 import type { Product } from "./table";
 
-const start = () => renderWithI18n(<PriceSignsContainer />, "es");
+const onEvent = vi.fn();
+const start = () => renderWithI18n(<PriceSignsContainer onEvent={onEvent} />, "es");
+beforeEach(() => onEvent.mockClear());
 const paper = () => document.querySelector<HTMLElement>(".signs-print")!;
 const printed = () => [...paper().querySelectorAll(".sign__name")].map((name) => name.textContent);
 const paste = async (text: string) => {
@@ -20,6 +23,19 @@ const choose = (file: File) =>
   });
 const product = (id: number, extra: Partial<Product> = {}): Product => ({
   id, name: `Producto ${id}`, price: { amount: 100, currency: "$" }, oldPrice: null, code: "", ...extra,
+});
+
+describe("PriceSignsIsland", () => {
+  it("counts one visit and keeps working when the count fails", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PriceSignsIsland />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(fetchMock.mock.calls[0][0]).toBe("/events");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ event: "signs_visit", group: null });
+    expect(document.querySelector('input[type="file"]')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("PriceSignsContainer", () => {
@@ -39,6 +55,16 @@ describe("PriceSignsContainer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Probar con un ejemplo" }));
     await userEvent.click(screen.getByRole("button", { name: "Imprimir o guardar en PDF" }));
     expect(print).toHaveBeenCalledOnce();
+    expect(onEvent).not.toHaveBeenCalled();
+    print.mockRestore();
+  });
+
+  it("counts an own list and its print, with nothing from the list", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    start();
+    await paste("Producto\tPrecio\nYerba\t4.390");
+    await userEvent.click(screen.getByRole("button", { name: "Imprimir o guardar en PDF" }));
+    expect(onEvent.mock.calls).toEqual([["signs_list_loaded"], ["signs_printed"]]);
     print.mockRestore();
   });
 

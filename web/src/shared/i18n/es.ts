@@ -875,7 +875,7 @@ export const es: Record<TextKey, string> = {
   "signs.guide.print": "Cómo imprimir en la medida justa",
   "signs.guide.print.body": "En la ventana de impresión elija papel A4 y escala 100 %. Si la franja de color sale en blanco, active la opción de gráficos de fondo. Las líneas de puntos marcan por dónde cortar.",
   "signs.guide.private": "Su lista queda en su computadora",
-  "signs.guide.private.body": "El navegador lee el archivo y arma los carteles. Esta herramienta no envía la lista a ningún servidor ni la guarda: al cerrar la página, se borra.",
+  "signs.guide.private.body": "El navegador lee el archivo y arma los carteles. Esta herramienta no envía la lista a ningún servidor ni la guarda: al cerrar la página, se borra. Solo contamos visitas, listas abiertas e impresiones, sin ningún dato de su lista.",
   "signs.guide.pricor": "¿Cada proveedor le manda la lista en otro formato?",
   "signs.guide.pricor.body": "Pricor ordena esas listas, calcula el costo con IVA y descuentos, y prepara un archivo para su sistema.",
   "signs.guide.pricor.cta": "Conocer Pricor",

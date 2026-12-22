@@ -22,7 +22,17 @@ from pricor.samples import SAMPLES, XLSX_CONTENT_TYPE, find_sample
 
 logger = logging.getLogger(__name__)
 events_logger = logging.getLogger("pricor.events")
-EVENT_NAMES = frozenset({"visit", "import_started", "approved", "downloaded"})
+EVENT_NAMES = frozenset(
+    {
+        "visit",
+        "import_started",
+        "approved",
+        "downloaded",
+        "signs_visit",
+        "signs_list_loaded",
+        "signs_printed",
+    }
+)
 _GROUP = re.compile(r"[a-z0-9_-]{1,40}")
 
 

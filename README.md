@@ -146,6 +146,8 @@ Every accepted event writes one INFO line through the `pricor.events` logger and
 pricor_event event=approved group=grupo-1
 ```
 
+The price sign page (`/carteles`) uses the same endpoint, always without a group: `signs_visit` when the page opens, `signs_list_loaded` when a visitor's own list opens and `signs_printed` when they press print. The built-in example counts only as a visit. The list itself, its size and its file name are never sent. These are counts of actions, not of people, and pressing print does not prove that a page came out.
+
 It says which group arrived and how far it got, not which person. To read the lines from Cloud Run logs:
 
 ```text
