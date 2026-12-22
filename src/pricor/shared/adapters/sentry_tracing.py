@@ -5,6 +5,7 @@ adds the spans by hand (Sentry Python SDK 3.x, span streaming):
 
 - `gen_ai.invoke_agent`: one agent run (an import, an assistant question), via `agent_run`;
 - `gen_ai.chat`: one model call, via `TracedChatClient`;
+- `gen_ai.embeddings`: one embedding call, via `TracedEmbedder`;
 - `gen_ai.execute_tool`: a non-LLM step of the cascade (`TracedColumnClassifier`), a fact lookup
   (`tool_call`) and the person who settles the columns no model could (`record_person_review`).
 
@@ -154,9 +155,10 @@ def tool_call(
     description: str | None = None,
     arguments: Any = None,
     start: datetime | float | None = None,
+    end: datetime | float | None = None,
     attributes: Mapping[str, Any] | None = None,
 ) -> Iterator[ToolCall]:
-    """One `execute_tool` span. `start` backdates it (a person's think time, for example)."""
+    """One `execute_tool` span. `start` and `end` backdate it (a person's think time, for example)."""
     if not _active():
         yield ToolCall(None)
         return
@@ -177,6 +179,8 @@ def tool_call(
         except BaseException as error:
             _mark_error(span, error)
             raise
+        if end is not None:
+            span.end(end)
 
 
 # -- model calls ----------------------------------------------------------------------------------
@@ -254,6 +258,39 @@ class TracedChatClient:
                 "gen_ai.output.messages",
                 _messages("assistant", json.dumps(reply.content, ensure_ascii=False)),
             )
+
+
+class TracedEmbedder:
+    """Wraps an embedder so every call is one `gen_ai.embeddings` span.
+
+    On a small GPU the embedding model competes with the chat model for memory, so an untraced
+    call shows up as an unexplained gap followed by a slow model call.
+    """
+
+    def __init__(self, inner: Any, provider: str):
+        self.inner = inner
+        self._provider = provider
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") or name == "inner":
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        if not _active():
+            return self.inner.embed(texts)
+        model = self.inner.model
+        attributes: dict[str, Any] = {
+            "gen_ai.operation.name": "embeddings",
+            "gen_ai.provider.name": self._provider,
+            "gen_ai.request.model": model,
+            "gen_ai.response.model": model,
+        }
+        agent = _current_agent.get()
+        if agent:
+            attributes["gen_ai.agent.name"] = agent
+        with _span("gen_ai.embeddings", f"embeddings {model}", attributes):
+            return self.inner.embed(texts)
 
 
 # -- non-LLM cascade stages -------------------------------------------------------------------------
@@ -345,15 +382,18 @@ def record_person_review(
     chosen: Mapping[int, str],
     ready_at: datetime | float | None,
     accepted_silently: int = 0,
+    answered_at: float | None = None,
 ) -> None:
     """Record the person settling the escalated columns as one `ask_person` tool span.
 
-    The span is backdated to `ready_at` (when the session became ready for review), so its
+    The span runs from `ready_at` (when the session became ready for review) to `answered_at`
+    (when the answer arrived, before any model work it triggers; now by default), so its
     duration is the person's think time; `pricor.person.wait_seconds` carries the same number.
     `accepted_silently` counts the columns the cascade settled that the person left as they were.
     """
     if not _active():
         return
+    answered = _now() if answered_at is None else answered_at
     agreed = sum(
         1 for column in pending if column.best is not None and chosen.get(column.index) == column.best.role
     )
@@ -372,7 +412,7 @@ def record_person_review(
     }
     if ready_at is not None:
         started = ready_at.timestamp() if isinstance(ready_at, datetime) else float(ready_at)
-        attributes["pricor.person.wait_seconds"] = round(max(0.0, _now() - started), 3)
+        attributes["pricor.person.wait_seconds"] = round(max(0.0, answered - started), 3)
     arguments = [
         {
             "index": column.index,
@@ -389,7 +429,9 @@ def record_person_review(
             PERSON_TOOL,
             PERSON_TOOL_DESCRIPTION,
             arguments,
-            start=ready_at,
+            # with no known start the span is a point in time at the answer, not after it
+            start=answered if ready_at is None else ready_at,
+            end=answered,
             attributes=attributes,
         ) as call:
             call.set_result({str(index): role for index, role in chosen.items()})

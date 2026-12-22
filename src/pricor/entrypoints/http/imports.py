@@ -135,6 +135,8 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
 
     @router.put("/imports/{session_id}/roles")
     def set_roles(session_id: str, body: RolesBody) -> dict[str, Any]:
+        # taken first: the advisor runs inside `set_roles`, and that is not the person's time
+        answered_at = time.time()
         before = use_case.get(session_id)
         pending = [
             PendingColumn(
@@ -163,6 +165,7 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
             chosen={index: str(role) for index, role in body.roles.items()},
             ready_at=ready_since.pop(session_id, None),
             accepted_silently=accepted_silently,
+            answered_at=answered_at,
         )
         return session_state(session)
 

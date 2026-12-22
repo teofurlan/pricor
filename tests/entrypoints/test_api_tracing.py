@@ -1,4 +1,5 @@
 import json
+import time
 
 from fastapi.testclient import TestClient
 
@@ -11,6 +12,7 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.shared.adapters.sentry_tracing import TracedChatClient, TracedColumnClassifier
+from pricor.shared.ports.model_errors import ModelSchemaError
 
 from ..adapters.gemma_fakes import FakeClient
 from ..application.fakes import FakeClassifier
@@ -108,6 +110,27 @@ def test_the_person_span_separates_escalated_columns_from_corrected_settled_ones
     arguments = {item["header"]: item for item in json.loads(attrs["gen_ai.tool.call.arguments"])}
     assert arguments["Precio lista"]["settled"] is None
     assert arguments["IVA"]["settled"] == "vat_rate"
+
+
+def test_model_work_after_the_answer_is_not_charged_to_the_person(sentry_capture):
+    class SlowAdvisor:
+        def propose(self, *args, **kwargs):
+            time.sleep(0.5)
+            raise ModelSchemaError("unusable")
+
+    client = build(advisor=SlowAdvisor())
+    state = upload(client).json()
+    price = next(c for c in state["columns"] if c["header"] == "Precio lista")["index"]
+
+    client.put(f"/imports/{state['id']}/roles", json={"roles": {price: "cost_price"}})
+
+    (person,) = [
+        s for s in sentry_capture.by_op("gen_ai.execute_tool")
+        if s["attributes"]["gen_ai.tool.name"] == "ask_person"
+    ]
+    run = sentry_capture.by_op("gen_ai.invoke_agent")[-1]
+    assert run["end_timestamp"] - run["start_timestamp"] >= 0.5
+    assert person["end_timestamp"] <= run["start_timestamp"]
 
 
 def test_confirming_the_model_proposal_counts_as_agreement(sentry_capture):

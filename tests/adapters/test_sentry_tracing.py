@@ -13,6 +13,7 @@ from pricor.shared.adapters.sentry_tracing import (
     ProposalView,
     TracedChatClient,
     TracedColumnClassifier,
+    TracedEmbedder,
     agent_run,
     conversation,
     record_person_review,
@@ -377,6 +378,65 @@ def test_the_person_span_without_a_ready_time_has_no_wait(sentry_capture):
     (span,) = sentry_capture.by_op("gen_ai.execute_tool")
     assert "pricor.person.wait_seconds" not in span["attributes"]
     assert "gen_ai.conversation.id" not in span["attributes"]
+
+
+def test_the_person_span_ends_when_the_answer_arrived_not_when_it_was_processed(sentry_capture):
+    now = time.time()
+
+    record_person_review(
+        conversation_id="s",
+        pending=pending(),
+        chosen={0: "list_price"},
+        ready_at=now - 60,
+        answered_at=now - 48,  # 48 s of model work happened after the person answered
+    )
+
+    (span,) = sentry_capture.by_op("gen_ai.execute_tool")
+    assert span["attributes"]["pricor.person.wait_seconds"] == pytest.approx(12, abs=0.1)
+    assert span["end_timestamp"] - span["start_timestamp"] == pytest.approx(12, abs=0.1)
+
+
+# -- embeddings ---------------------------------------------------------------------------------
+
+
+class FakeEmbedder:
+    model = "bge-m3"
+    timeout = 7
+
+    def __init__(self, error=None):
+        self.error = error
+
+    def embed(self, texts):
+        if self.error:
+            raise self.error
+        return [[1.0, 0.0] for _ in texts]
+
+
+def test_an_embedding_call_is_a_gen_ai_span(sentry_capture):
+    embedder = TracedEmbedder(FakeEmbedder(), "ollama")
+
+    with agent_run("pricor-import", "sess-1"):
+        assert embedder.embed(["a", "b"]) == [[1.0, 0.0], [1.0, 0.0]]
+
+    (span,) = sentry_capture.by_op("gen_ai.embeddings")
+    attrs = span["attributes"]
+    assert span["name"] == "embeddings bge-m3"
+    assert attrs["gen_ai.operation.name"] == "embeddings"
+    assert attrs["gen_ai.provider.name"] == "ollama"
+    assert attrs["gen_ai.request.model"] == "bge-m3"
+    assert attrs["gen_ai.agent.name"] == "pricor-import"
+    assert attrs["gen_ai.conversation.id"] == "sess-1"
+    assert embedder.model == "bge-m3"
+    assert embedder.timeout == 7
+
+
+def test_a_failed_embedding_marks_the_span(sentry_capture):
+    with pytest.raises(TimeoutError):
+        TracedEmbedder(FakeEmbedder(TimeoutError()), "ollama").embed(["a"])
+
+    (span,) = sentry_capture.by_op("gen_ai.embeddings")
+    assert span["status"] == "error"
+    assert span["attributes"]["error.type"] == "TimeoutError"
 
 
 # -- no DSN: a pure passthrough -----------------------------------------------------------------

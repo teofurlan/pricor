@@ -65,6 +65,7 @@ from starlette.types import ASGIApp
 from pricor.shared.adapters.sentry_tracing import (
     TracedChatClient,
     TracedColumnClassifier,
+    TracedEmbedder,
     init_sentry,
     unwrap_classifier,
 )
@@ -411,7 +412,7 @@ def trace_stages(stages: list[Stage]) -> list[Stage]:
 def shared_services_from_env(env: Mapping[str, str]) -> SharedServices:
     raw_client = chat_client_from_env(env)
     # the embedder is derived from the concrete client, so it comes before any wrapper
-    embedder = embedder_from_env(env, raw_client)
+    embedder: Embedder = embedder_from_env(env, raw_client)
     provider = model_provider_from_env(env)
     tracing = tracing_from_env(env)
     client: ChatClient = (
@@ -423,6 +424,7 @@ def shared_services_from_env(env: Mapping[str, str]) -> SharedServices:
     stages = build_stages(env, client)
     if tracing:
         stages = trace_stages(stages)
+        embedder = TracedEmbedder(embedder, _SENTRY_PROVIDERS[provider])
     return SharedServices(
         provider=provider,
         client=client,

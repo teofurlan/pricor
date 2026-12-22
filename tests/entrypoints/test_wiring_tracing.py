@@ -13,6 +13,7 @@ from pricor.shared.adapters.ollama_client import OllamaClient
 from pricor.shared.adapters.sentry_tracing import (
     TracedChatClient,
     TracedColumnClassifier,
+    TracedEmbedder,
     init_sentry,
 )
 
@@ -46,7 +47,8 @@ def test_with_a_dsn_the_client_and_the_non_llm_stages_are_traced(sentry_capture)
     assert isinstance(client.inner, OllamaClient)
     assert (client.model, client.timeout) == ("gemma4:e4b", client.inner.timeout)
     # the embedder was derived before the client was wrapped
-    assert isinstance(services.embedder, OllamaEmbedder)
+    assert isinstance(services.embedder, TracedEmbedder)
+    assert isinstance(services.embedder.inner, OllamaEmbedder)
     by_name = {stage.name: stage for stage in services.stages}
     assert isinstance(by_name["laya"].classifier, TracedColumnClassifier)
     assert isinstance(by_name["gemma"].classifier._client, TracedChatClient)
@@ -64,7 +66,7 @@ def test_the_gemini_provider_is_named_for_sentry(sentry_capture):
     assert isinstance(services.client, TracedChatClient)
     assert isinstance(services.client.inner, GeminiChatClient)
     assert services.client._provider == "gcp.gemini"
-    assert type(services.embedder).__name__ == "GeminiEmbedder"
+    assert type(services.embedder.inner).__name__ == "GeminiEmbedder"
 
 
 def test_heuristics_and_both_agreement_members_are_traced_under_their_tool_names(sentry_capture):

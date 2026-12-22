@@ -14,9 +14,10 @@ Both model clients post raw HTTP, so the spans are written by hand (`gen_ai.*` c
 
 - `invoke_agent pricor-import`, `pricor-question-helper`, `pricor-assistant`: one per request that runs the cascade or a model.
 - `chat <model>`: one per model call, with provider (`ollama` or `gcp.gemini`), model, token usage, the prompt and the JSON reply. PNG page images are never sent; a placeholder such as `[2 PNG page images omitted]` stands in for them.
+- `embeddings <model>`: one per memory lookup or saved note (duration only; the text and vectors are not sent). With Ollama on a small GPU, loading this model can evict the chat model.
 - `execute_tool keyword_heuristics` and `execute_tool laya_classifier`: the non-model stages of the confidence cascade, with the headers they saw and the role and score they gave each column.
 - `execute_tool lookup_facts`: the assistant's deterministic fact lookup.
-- `execute_tool ask_person`: the store owner settling the columns no model could. It carries each column's model proposals, the roles chosen, and `pricor.person.columns_reviewed`, `pricor.person.agreed_with_models`, `pricor.person.overrode_models` and `pricor.person.wait_seconds`. The span starts when the session first needed the person, so its duration is their think time (kept in memory, so it is missing after a restart).
+- `execute_tool ask_person`: the store owner settling the columns no model could. It carries each column's model proposals, the roles chosen, and `pricor.person.columns_reviewed`, `pricor.person.agreed_with_models`, `pricor.person.overrode_models` and `pricor.person.wait_seconds`. The span runs from when the session first needed the person until their answer arrived, so its duration is their think time and not the model work the answer triggers (kept in memory, so it is missing after a restart).
 
 The import session id is the conversation id, so one import, the person's review and the later questions about it appear as one conversation. Assistant questions that carry a session id join it; others have no conversation.
 
