@@ -11,6 +11,7 @@ import type {
   AskTurn,
   AuthWorkspaceReply,
   CreateImportInput,
+  ImportProgressStage,
   NotAPriceListDetails,
   ExportFormat,
   PreviewFilter,
@@ -63,6 +64,11 @@ export interface ExportSheet {
 export interface ApiClient {
   listSheets(file: File): Promise<string[]>;
   createImport(input: CreateImportInput): Promise<SessionState>;
+  /** Streams per-stage progress over NDJSON when supported, falling back to plain JSON. */
+  createImportWithProgress?(
+    input: CreateImportInput,
+    onStage: (stage: ImportProgressStage) => void,
+  ): Promise<SessionState>;
   getImport(id: string): Promise<SessionState>;
   chooseHeader(id: string, rowIndex: number | null): Promise<SessionState>;
   setRoles(id: string, roles: Record<number, ColumnRole>): Promise<SessionState>;
@@ -183,6 +189,43 @@ export interface WarmUpApiClient {
 
 type Fetch = typeof fetch;
 
+const IMPORT_STAGES = new Set<string>(["reading", "profiling", "classifying", "building_plan"]);
+
+function buildImportForm({
+  file,
+  supplierName,
+  sheet,
+  language,
+  forceFirstImport,
+  note,
+  continueAnyway,
+}: CreateImportInput): FormData {
+  const form = new FormData();
+  form.set("file", file);
+  form.set("supplier_name", supplierName);
+  if (sheet?.trim()) form.set("sheet", sheet.trim());
+  form.set("language", language);
+  if (forceFirstImport) form.set("force_first_import", "true");
+  if (note?.trim()) form.set("note", note.trim());
+  if (continueAnyway) form.set("continue_anyway", "true");
+  return form;
+}
+
+function errorFromEnvelope(
+  status: number,
+  envelope: { error?: { code?: string; message?: string; details?: unknown } } | null,
+): ApiError {
+  const error = envelope?.error;
+  if (error?.code && error.message) {
+    const details =
+      error.details && typeof error.details === "object" && !Array.isArray(error.details)
+        ? (error.details as NotAPriceListDetails)
+        : undefined;
+    return new ApiError(status, error.code, error.message, details);
+  }
+  return new ApiError(status, "unexpected_response", `The server answered ${status}.`);
+}
+
 async function fail(response: Response): Promise<never> {
   let envelope: { error?: { code?: string; message?: string; details?: unknown } } | null = null;
   try {
@@ -190,12 +233,73 @@ async function fail(response: Response): Promise<never> {
   } catch {
     envelope = null;
   }
-  const error = envelope?.error;
-  if (error?.code && error.message) {
-    const details = error.details && typeof error.details === "object" && !Array.isArray(error.details) ? (error.details as NotAPriceListDetails) : undefined;
-    throw new ApiError(response.status, error.code, error.message, details);
+  throw errorFromEnvelope(response.status, envelope);
+}
+
+async function readImportStream(
+  response: Response,
+  onStage: (stage: ImportProgressStage) => void,
+): Promise<SessionState> {
+  let result: SessionState | null = null;
+
+  const handleLine = (rawLine: string) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    let event: {
+      type?: string;
+      stage?: string;
+      session?: SessionState;
+      status?: number;
+      error?: { code?: string; message?: string; details?: unknown };
+    };
+    try {
+      event = JSON.parse(line);
+    } catch {
+      throw new ApiError(response.status, "unexpected_response", "The server returned invalid progress data.");
+    }
+    if (event.type === "stage" && typeof event.stage === "string" && IMPORT_STAGES.has(event.stage)) {
+      onStage(event.stage as ImportProgressStage);
+      return;
+    }
+    if (event.type === "result" && event.session) {
+      result = event.session;
+      return;
+    }
+    if (event.type === "error") {
+      throw errorFromEnvelope(typeof event.status === "number" ? event.status : 500, { error: event.error });
+    }
+  };
+
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline = buffer.indexOf("\n");
+        while (newline !== -1) {
+          handleLine(buffer.slice(0, newline));
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf("\n");
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
+    } finally {
+      reader.releaseLock();
+    }
+  } else {
+    const text = await response.text();
+    for (const line of text.split("\n")) handleLine(line);
   }
-  throw new ApiError(response.status, "unexpected_response", `The server answered ${response.status}.`);
+
+  if (result === null) {
+    throw new ApiError(response.status, "unexpected_response", "The import ended without a session.");
+  }
+  return result;
 }
 
 /** `&delimiter=semicolon` for CSV only; the comma is the API default and XLSX has no separator. */
@@ -230,16 +334,26 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const data = await call<{ sheets: string[] }>("/sheets", { method: "POST", body: form });
       return data.sheets;
     },
-    createImport({ file, supplierName, sheet, language, forceFirstImport, note, continueAnyway }) {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("supplier_name", supplierName);
-      if (sheet?.trim()) form.set("sheet", sheet.trim());
-      form.set("language", language);
-      if (forceFirstImport) form.set("force_first_import", "true");
-      if (note?.trim()) form.set("note", note.trim());
-      if (continueAnyway) form.set("continue_anyway", "true");
-      return call("/imports", { method: "POST", body: form });
+    createImport(input) {
+      return call("/imports", { method: "POST", body: buildImportForm(input) });
+    },
+    async createImportWithProgress(input, onStage) {
+      let response: Response;
+      try {
+        response = await fetchImpl(`${baseUrl}/imports`, {
+          method: "POST",
+          body: buildImportForm(input),
+          headers: { Accept: "application/x-ndjson" },
+        });
+      } catch {
+        throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
+      }
+      if (!response.ok) await fail(response);
+      const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+      if (!contentType.includes("application/x-ndjson")) {
+        return (await response.json()) as SessionState;
+      }
+      return readImportStream(response, onStage);
     },
     getImport: (id) => call(base(id)),
     chooseHeader: (id, rowIndex) => call(`${base(id)}/header`, json("PUT", { row_index: rowIndex })),

@@ -444,6 +444,15 @@ export interface ResolveRowsResult {
 
 export type ExportFormat = "csv" | "xlsx";
 
+export type ImportProgressStage = "reading" | "profiling" | "classifying" | "building_plan";
+
+export const IMPORT_PROGRESS_STAGES: readonly ImportProgressStage[] = [
+  "reading",
+  "profiling",
+  "classifying",
+  "building_plan",
+];
+
 export interface CreateImportInput {
   file: File;
   supplierName: string;
