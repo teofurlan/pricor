@@ -10,11 +10,17 @@ import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
+from openpyxl.compat import safe_string
+from openpyxl.drawing.spreadsheet_drawing import SpreadsheetDrawing
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet._writer import WorksheetWriter
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.writer.excel import ExcelWriter
+from openpyxl.xml.functions import Element
 
 
 MAX_EXACT_DIGITS = 15
@@ -22,6 +28,7 @@ MIN_COLUMN_WIDTH = 6
 MAX_COLUMN_WIDTH = 60
 _HEADER_PADDING = 4  # room for the bold face and the autofilter button
 _CELL_PADDING = 2
+_ATTRIBUTE_ESCAPES = {'"': "&quot;"}
 _HEADER_FONT = Font(bold=True)
 _HEADER_FILL = PatternFill("solid", start_color="F2F2F2", end_color="F2F2F2")
 _HEADER_BORDER = Border(bottom=Side(style="thin", color="808080"))
@@ -168,41 +175,87 @@ def write_table(
                 style_data_cell(sheet.cell(row=row, column=column), looks.get(column), row - first)
 
 
-def _data_ranges(book: Workbook) -> dict[str, str]:
-    """Map `xl/worksheets/sheetN.xml` to its data range (`A2:ColRow`) for sheets with data rows."""
-    ranges: dict[str, str] = {}
-    for index, sheet in enumerate(book.worksheets, start=1):
-        first = header_row(sheet) + 1
-        width = table_width(sheet, first - 1)
-        if sheet.max_row >= first and width >= 1:
-            ranges[f"xl/worksheets/sheet{index}.xml"] = f"A{first}:{get_column_letter(width)}{sheet.max_row}"
-    return ranges
+def _row_xml(sheet: Worksheet, number: int, cells: list) -> str | None:
+    """One `<row>` exactly as openpyxl serializes it, or `None` if a cell needs openpyxl itself."""
+    attributes = {"r": str(number), **dict(sheet.row_dimensions.get(number, {}))}
+    parts = ["<row", *(f' {name}="{escape(value, _ATTRIBUTE_ESCAPES)}"' for name, value in attributes.items()), ">"]
+    for cell in cells:
+        value = cell._value
+        if cell._comment is not None or cell.hyperlink is not None or cell.data_type not in ("s", "n"):
+            return None
+        style = f' s="{cell.style_id}"' if cell.has_style else ""
+        if value is None:
+            if style:
+                parts.append(f'<c r="{cell.coordinate}"{style} t="{cell.data_type}" />')
+        elif cell.data_type == "n":
+            parts.append(f'<c r="{cell.coordinate}"{style} t="n"><v>{safe_string(value)}</v></c>')
+        elif type(value) is not str:
+            return None
+        elif value == "":
+            parts.append(f'<c r="{cell.coordinate}"{style} t="inlineStr" />')
+        else:
+            space = ' xml:space="preserve"' if value.strip() not in ("", value) else ""
+            parts.append(
+                f'<c r="{cell.coordinate}"{style} t="inlineStr"><is><t{space}>{escape(value)}</t></is></c>'
+            )
+    parts.append("</row>")
+    return "".join(parts)
+
+
+class _SheetWriter(WorksheetWriter):
+    """Leaves `<sheetData />` in place of the rows and keeps their XML apart.
+
+    openpyxl builds an element tree per cell, which was most of the export time.
+    """
+
+    rows_xml: str | None = None
+
+    def write_rows(self) -> None:
+        rows = []
+        for number, cells in self.rows():
+            row = _row_xml(self.ws, number, cells)
+            if row is None:
+                super().write_rows()
+                return
+            rows.append(row)
+        self.rows_xml = "".join(rows)
+        self.xf.send(Element("sheetData"))
+
+
+def _data_range(sheet: Worksheet) -> str | None:
+    """The data range (`A2:ColRow`) of a sheet with data rows."""
+    first = header_row(sheet) + 1
+    width = table_width(sheet, first - 1)
+    return f"A{first}:{get_column_letter(width)}{sheet.max_row}" if sheet.max_row >= first and width >= 1 else None
+
+
+class _WorkbookWriter(ExcelWriter):
+    """openpyxl's writer for sheets without drawings, with faster rows and `ignoredErrors`."""
+
+    def write_worksheet(self, ws: Worksheet) -> None:
+        ws._drawing = SpreadsheetDrawing()
+        writer = _SheetWriter(ws, io.BytesIO())
+        writer.write()
+        xml = writer.read().decode("utf-8")
+        if writer.rows_xml is not None:
+            xml = xml.replace("<sheetData />", f"<sheetData>{writer.rows_xml}</sheetData>", 1)
+        sqref = _data_range(ws)
+        if sqref is not None:
+            # openpyxl 3.1 does not serialize worksheet.ignored_errors; inject it in OOXML position
+            # (after pageMargins, before tableParts) so Excel does not flag text-stored codes with
+            # green "Number Stored as Text" triangles while keeping leading zeros intact.
+            tag = f'<ignoredErrors><ignoredError sqref="{sqref}" numberStoredAsText="1"/></ignoredErrors>'
+            anchor = "<tableParts" if "<tableParts" in xml else "</worksheet>"
+            xml = xml.replace(anchor, f"{tag}{anchor}", 1)
+        ws._rels = writer._rels
+        self._archive.writestr(ws.path[1:], xml)
+        self.manifest.append(ws)
 
 
 def workbook_bytes(book: Workbook, fixed_widths: Mapping[str, Mapping[int, float]] | None = None) -> bytes:
     for sheet in book.worksheets:
         _fit_sheet(sheet, (fixed_widths or {}).get(sheet.title))
-    raw = io.BytesIO()
-    book.save(raw)
-    ranges = _data_ranges(book)
-    if not ranges:
-        return raw.getvalue()
-    # openpyxl 3.1 does not serialize worksheet.ignored_errors; inject it in OOXML position
-    # (after pageMargins, before </worksheet>) so Excel does not flag text-stored codes with
-    # green "Number Stored as Text" triangles while keeping leading zeros intact.
-    raw.seek(0)
     out = io.BytesIO()
-    with zipfile.ZipFile(raw, "r") as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
-        for item in zin.infolist():
-            payload = zin.read(item.filename)
-            sqref = ranges.get(item.filename)
-            if sqref is not None:
-                xml = payload.decode("utf-8")
-                tag = f'<ignoredErrors><ignoredError sqref="{sqref}" numberStoredAsText="1"/></ignoredErrors>'
-                if "</worksheet>" in xml and "<ignoredErrors>" not in xml:
-                    # OOXML order: ignoredErrors comes before tableParts
-                    anchor = "<tableParts" if "<tableParts" in xml else "</worksheet>"
-                    xml = xml.replace(anchor, f"{tag}{anchor}", 1)
-                    payload = xml.encode("utf-8")
-            zout.writestr(item, payload)
+    book.properties.modified = book.properties.created  # built and saved in one go
+    _WorkbookWriter(book, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED)).save()  # closes the archive
     return out.getvalue()
