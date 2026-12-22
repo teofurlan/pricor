@@ -67,3 +67,20 @@ def test_a_row_saved_before_pricing_existed_reads_as_unset():
     assert result.pricing == Pricing()
     assert result.name == "old"
     db.close()
+
+
+def test_the_vat_rate_round_trips_and_a_row_saved_before_it_reads_as_off():
+    import json
+    from decimal import Decimal
+
+    from pricor.shared.ports.output_format import OutputFormat, Pricing
+
+    db = SqliteDatabase(":memory:")
+    saved = Pricing(Decimal("30"), 50, Decimal("10.5"))
+    db.output_format.save(OutputFormat("t", "proposed", (), saved))
+    assert db.output_format.get().pricing == saved
+    legacy = {"name": "t", "state": "confirmed", "columns": [], "pricing": {"markup_percent": "30", "round_up_to": 50}}
+    with db.transaction() as connection:
+        connection.execute("update output_format set data = ? where id = 1", (json.dumps(legacy),))
+    assert db.output_format.get().pricing == Pricing(Decimal("30"), 50, None)
+    db.close()

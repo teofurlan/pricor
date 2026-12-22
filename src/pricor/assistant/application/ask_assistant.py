@@ -133,8 +133,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Pantalla de memorias: consulta, agrega, edita o elimina notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
     },
     "output_format": {
-        "en": "Output format screen: configure the store-wide columns, markup, rounding, and template style used for product exports.",
-        "es": "Formato de salida: configura las columnas, margen, redondeo y estilo de plantilla usados al exportar productos.",
+        "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",
+        "es": "Formato de salida: configura las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos.",
     },
     "other": {
         "en": "General Pricor screen: ask about any step, active import, product price history, saved plan, or memory note.",

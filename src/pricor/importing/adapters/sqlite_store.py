@@ -292,11 +292,16 @@ class SqliteDatabase:
 
 
 def _pricing_of(data: dict | None) -> Pricing:
-    """Rows saved before the pricing setting existed have no `pricing` key: read as unset."""
+    """Rows saved before a setting existed do not have its key: read as unset."""
     if not data:
         return Pricing()
     markup = data.get("markup_percent")
-    return Pricing(Decimal(markup) if markup is not None else None, data.get("round_up_to"))
+    vat = data.get("vat_percent")
+    return Pricing(
+        Decimal(markup) if markup is not None else None,
+        data.get("round_up_to"),
+        Decimal(vat) if vat is not None else None,
+    )
 
 
 def _file_style_of(value: object) -> str:
@@ -311,9 +316,11 @@ def _template_index_of(value: object) -> int | None:
 def _output_format_json(output_format: OutputFormat) -> dict:
     data = asdict(output_format)
     markup = output_format.pricing.markup_percent
+    vat = output_format.pricing.vat_percent
     data["pricing"] = {
         "markup_percent": None if markup is None else str(markup),
         "round_up_to": output_format.pricing.round_up_to,
+        "vat_percent": None if vat is None else str(vat),
     }
     return data
 

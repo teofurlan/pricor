@@ -2,6 +2,7 @@
 
 import shutil
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,15 @@ from pricor.entrypoints.http.schemas import (
 )
 from pricor.entrypoints.http.uploads import TEMPLATE_EXTENSIONS, _store_upload
 from pricor.shared.ports.output_format import parse_decimal_text
+
+
+def _percent(value: str | int | None, name: str) -> Decimal | None:
+    if value is None:
+        return None
+    percent = parse_decimal_text(str(value))
+    if percent is None:
+        raise InvalidInputError(f"{name} must be a plain number such as 30 or 12,5")
+    return percent
 
 
 def build_router(dependencies: ApiDependencies) -> APIRouter:
@@ -54,12 +64,9 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
 
     @router.put("/output-format/pricing")
     def set_output_pricing(body: OutputPricingBody) -> dict[str, Any]:
-        markup = None
-        if body.markup_percent is not None:
-            markup = parse_decimal_text(str(body.markup_percent))
-            if markup is None:
-                raise InvalidInputError("markup_percent must be a plain number such as 30 or 12,5")
-        return output_format_body(output_formats().set_pricing(markup, body.round_up_to))
+        markup = _percent(body.markup_percent, "markup_percent")
+        vat = _percent(body.vat_percent, "vat_percent")
+        return output_format_body(output_formats().set_pricing(markup, body.round_up_to, vat))
 
     @router.put("/output-format/style")
     def set_output_style(body: OutputStyleBody) -> dict[str, Any]:

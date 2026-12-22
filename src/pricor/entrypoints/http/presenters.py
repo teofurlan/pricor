@@ -77,6 +77,7 @@ def _change(change: PlanChange) -> dict[str, Any]:
 def output_format_body(output_format: OutputFormat) -> dict[str, Any]:
     fit = check_fit(output_format)
     markup = output_format.pricing.markup_percent
+    vat = output_format.pricing.vat_percent
     return {
         **{
             key: value for key, value in asdict(output_format).items()
@@ -91,6 +92,7 @@ def output_format_body(output_format: OutputFormat) -> dict[str, Any]:
         "pricing": {
             "markup_percent": None if markup is None else format(markup, "f"),
             "round_up_to": output_format.pricing.round_up_to,
+            "vat_percent": None if vat is None else format(vat, "f"),
         },
         "selling_price_source": SELLING_PRICE_SOURCE,
         "fields": list(OUTPUT_FIELDS),

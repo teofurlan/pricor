@@ -52,6 +52,29 @@ def test_selling_price_without_markup_is_none():
     assert selling_price(Decimal("100"), Pricing()) is None
 
 
+@pytest.mark.parametrize(("cost", "step", "row_rate", "expected"), [
+    ("100", None, None, "157.30"),  # no rate in the row: the store's
+    ("100", None, "10.5", "143.65"),  # the row's own rate wins
+    ("100", None, "0", "130.00"),  # an exempt product stays exempt
+    ("100", 10, None, "160.00"),  # rounded up after VAT, not before
+    ("10.005", None, None, "15.74"),  # 15.737865, rounded once
+])
+def test_vat_is_added_to_the_selling_price_when_the_option_is_on(cost, step, row_rate, expected):
+    rate = None if row_rate is None else Decimal(row_rate)
+    price = selling_price(Decimal(cost), Pricing(Decimal("30"), step, Decimal("21")), rate)
+    assert price == Decimal(expected)
+
+
+def test_the_rate_of_the_row_is_ignored_while_the_option_is_off():
+    assert selling_price(Decimal("100"), pricing("30"), Decimal("21")) == Decimal("130.00")
+
+
+@pytest.mark.parametrize("vat", ["0", "-21", "100.01", "NaN"])
+def test_an_invalid_vat_rate_is_rejected(vat):
+    with pytest.raises(ValueError):
+        validate_pricing(Decimal("30"), None, Decimal(vat))
+
+
 @pytest.mark.parametrize(("markup", "step"), [
     (Decimal("0"), None), (Decimal("-5"), None), (Decimal("1000.01"), None), (Decimal("NaN"), None),
     (Decimal("10"), 5), (Decimal("10"), 0), (Decimal("10"), True),
@@ -84,8 +107,8 @@ def fmt(columns, price=None):
     return OutputFormat("t", "confirmed", cols, price or Pricing())
 
 
-def data(cost="101"):
-    record = ContractRecord("A1", "Tornillo", Decimal(cost), "ARS")
+def data(cost="101", vat_rate=None):
+    record = ContractRecord("A1", "Tornillo", Decimal(cost), "ARS", vat_rate=vat_rate)
     return sample(accepted=[ImportedRecord(1, record)], rejected=[])
 
 
@@ -111,6 +134,13 @@ def test_unit_cost_is_untouched_and_two_decimals_without_rounding():
 def test_combined_export_uses_the_selling_price():
     output = fmt(COLUMNS, pricing("30", 10))
     assert csv_rows(CsvExporter().export_combined([data()], output))[1][-1] == "140.00"
+
+
+def test_exports_add_the_vat_of_each_row_and_leave_the_cost_alone():
+    output = fmt(COLUMNS, Pricing(Decimal("30"), None, Decimal("21")))
+    assert csv_rows(CsvExporter().export_formatted(data("100"), output))[1] == ["100.00", "157.30"]
+    reduced = data("100", Decimal("10.5"))
+    assert csv_rows(CsvExporter().export_formatted(reduced, output))[1] == ["100.00", "143.65"]
 
 
 def test_a_selling_price_column_without_markup_is_empty():

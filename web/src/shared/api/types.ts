@@ -199,6 +199,8 @@ export interface OutputPricing {
   /** Exact decimal text such as "30.5"; null while no markup is set. */
   markup_percent: string | null;
   round_up_to: RoundUpStep | null;
+  /** The VAT rate of products whose list gives none, such as "21"; null while VAT is not added. */
+  vat_percent: string | null;
 }
 
 /**

@@ -259,16 +259,20 @@ class ManageOutputFormat:
         self.store.save(defined)
         return defined
 
-    def set_pricing(self, markup_percent: Decimal | None, round_up_to: int | None) -> OutputFormat:
-        """Set or clear the store-wide selling-price setting; `None` markup clears it (and the round-up)."""
+    def set_pricing(
+        self, markup_percent: Decimal | None, round_up_to: int | None, vat_percent: Decimal | None = None
+    ) -> OutputFormat:
+        """Set or clear the store-wide selling-price setting; `None` markup clears all of it."""
         stored = self.get()
         try:
-            pricing = validate_pricing(markup_percent, round_up_to)
+            pricing = validate_pricing(markup_percent, round_up_to, vat_percent)
         except ValueError as error:
             raise InvalidInputError(str(error)) from error
         if pricing.markup_percent is None:
             if round_up_to is not None:
                 raise InvalidInputError("round_up_to needs a markup_percent")
+            if vat_percent is not None:
+                raise InvalidInputError("vat_percent needs a markup_percent")
             if stored.uses_selling_price():
                 raise InvalidInputError("a column uses the selling price: remove it before clearing the markup")
         updated = replace(stored, pricing=pricing)

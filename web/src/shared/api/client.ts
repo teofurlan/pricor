@@ -150,8 +150,8 @@ export interface OutputFormatApiClient {
   /** Save exactly these columns, in this order, as the confirmed format. */
   defineOutputFormat(columns: OutputColumnDefinition[]): Promise<OutputFormat>;
   deleteOutputFormat(): Promise<void>;
-  /** Sets or clears the store-wide markup; `markup_percent` is text such as "30,5" and null clears it. */
-  setOutputPricing(pricing: { markup_percent: string | null; round_up_to: OutputPricing["round_up_to"] }): Promise<OutputFormat>;
+  /** Sets or clears the store-wide pricing; percentages are text such as "30,5" and a null markup clears it all. */
+  setOutputPricing(pricing: OutputPricing): Promise<OutputFormat>;
   /** Chooses the look of the XLSX file: Pricor's standard style or the template's. */
   setOutputStyle(fileStyle: FileStyle): Promise<OutputFormat>;
 }
