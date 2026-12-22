@@ -7,6 +7,10 @@ from pricor.shared.ports.import_session import ImportSession
 from pricor.importing.ports.import_session_repository import SessionNotFoundError, UnfinishedImport
 
 
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
 class InMemoryImportSessionRepository:
     def __init__(self) -> None:
         self._sessions: dict[str, ImportSession] = {}
@@ -20,7 +24,7 @@ class InMemoryImportSessionRepository:
     def _store(self, session: ImportSession) -> None:
         self._sessions[session.id] = session
         self._updated.pop(session.id, None)
-        self._updated[session.id] = datetime.now(UTC).isoformat()
+        self._updated[session.id] = _now()
 
     def get(self, session_id: str) -> ImportSession:
         try:
