@@ -146,7 +146,7 @@ class GeminiChatClient(ChatClient):
                 ) from error
             except urllib.error.HTTPError as error:
                 safe_reason = self._sanitize(str(error.reason))
-                detail = self._sanitize(self._read_http_error_detail(error))
+                detail = self._read_http_error_detail(error)
                 if 500 <= error.code < 600 and attempt < self.max_5xx_retries:
                     logger.warning(
                         "Gemini returned HTTP %s (%s); retry %d/%d%s",
@@ -183,17 +183,21 @@ class GeminiChatClient(ChatClient):
                 ) from error
         raise AssertionError("unreachable")
 
-    @staticmethod
-    def _read_http_error_detail(error: urllib.error.HTTPError) -> str:
+    def _read_http_error_detail(self, error: urllib.error.HTTPError) -> str:
         if error.fp is None:
             return ""
         try:
             raw = error.read(_MAX_ERROR_BODY_BYTES)
         except Exception:
             return ""
+        finally:
+            try:
+                error.close()
+            except Exception:
+                pass
         if not raw:
             return ""
-        text = raw.decode("utf-8", errors="replace").strip()
+        text = self._sanitize(raw.decode("utf-8", errors="replace").strip())
         if not text:
             return ""
         try:
@@ -205,9 +209,9 @@ class GeminiChatClient(ChatClient):
             if isinstance(err, dict):
                 msg = err.get("message")
                 if isinstance(msg, str) and msg.strip():
-                    return msg.strip()[:200]
+                    return self._sanitize(msg.strip())[:200]
             elif isinstance(err, str) and err.strip():
-                return err.strip()[:200]
+                return self._sanitize(err.strip())[:200]
         return text[:200]
 
     @staticmethod

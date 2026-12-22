@@ -201,6 +201,23 @@ def test_http_5xx_stops_after_retry_budget_and_sanitizes_detail():
     assert secret not in str(exc_info.value)
 
 
+def test_http_5xx_sanitizes_api_key_straddling_truncation_boundary():
+    import io
+
+    secret = "secret-boundary-token-987654"
+    padding = "x" * 190
+    body_io = io.BytesIO(f"{padding}{secret} tail".encode())
+    error = urllib.error.HTTPError("https://api", 503, "Service Unavailable", {}, body_io)
+    client = GeminiChatClient(
+        api_key=secret, transport=FakeTransport(error=error), max_5xx_retries=0, retry_backoff_seconds=0.0
+    )
+
+    with pytest.raises(ModelUnavailableError) as exc_info:
+        client.chat_json("s", "u", SCHEMA)
+
+    assert "secret-boundary" not in str(exc_info.value)
+
+
 def test_http_429_does_not_retry():
     error = urllib.error.HTTPError("https://api", 429, "Too Many Requests", {}, None)
     transport = FakeTransport(error=error)

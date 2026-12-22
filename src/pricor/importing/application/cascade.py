@@ -255,6 +255,29 @@ def _one_unique_role_suggestion(
     return result, winner
 
 
+def _stage_classifiers(stage: Stage) -> tuple[ColumnClassifier, ...]:
+    if isinstance(stage, AgreementStage):
+        return (stage.first.classifier, stage.second.classifier)
+    return (stage.classifier,)
+
+
+def _can_parallelize(stages: Sequence[Stage], runnable_indexes: list[int]) -> bool:
+    if len(runnable_indexes) < 2:
+        return False
+    # A sub-millisecond heuristics first stage does not benefit from firing a speculative model call.
+    if stages[runnable_indexes[0]].name == "heuristics":
+        return False
+    # Never invoke the same classifier instance concurrently (e.g., custom `agreement>laya`).
+    seen: set[int] = set()
+    for idx in runnable_indexes:
+        for classifier in _stage_classifiers(stages[idx]):
+            ident = id(classifier)
+            if ident in seen:
+                return False
+            seen.add(ident)
+    return True
+
+
 def _evaluate_stage(
     stage: Stage, subset: SheetProfile, language: str
 ) -> dict[int, _Outcome]:
@@ -296,7 +319,7 @@ def run_cascade(
     runnable_indexes = [i for i, stage in enumerate(stages) if stage.skipped_reason is None]
     executor: ThreadPoolExecutor | None = None
     futures: dict[int, Future[dict[int, _Outcome]]] = {}
-    if parallel and remaining and len(runnable_indexes) >= 2:
+    if parallel and remaining and _can_parallelize(stages, runnable_indexes):
         full_subset = replace(profile, columns=tuple(remaining))
         executor = ThreadPoolExecutor(max_workers=len(runnable_indexes), thread_name_prefix="cascade")
         for idx in runnable_indexes:

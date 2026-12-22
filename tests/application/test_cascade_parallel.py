@@ -162,3 +162,31 @@ def test_parallel_cascade_does_not_block_when_first_stage_settles_all_and_second
     assert elapsed < 1.0
     assert {d.decided_by for d in decisions.values()} == {"laya"}
     assert notices == []
+
+
+def test_parallel_cascade_runs_sequentially_when_heuristics_leads_or_classifier_is_shared():
+    heuristics = FakeClassifier(
+        {
+            "Codigo": (ColumnRole.CODE, 0.99),
+            "Descripcion": (ColumnRole.DESCRIPTION, 0.99),
+            "Precio": (ColumnRole.COST_PRICE, 0.99),
+        }
+    )
+    gemma = FakeClassifier({})
+    stages = [
+        ClassifierStage("heuristics", heuristics, threshold=0.95),
+        ClassifierStage("gemma", gemma, threshold=0.95),
+    ]
+
+    decisions, _, _ = run_cascade(stages, profile_sheet(ROWS), parallel=True)
+
+    assert {d.decided_by for d in decisions.values()} == {"heuristics"}
+    assert gemma.seen_indexes == []
+
+    shared = FakeClassifier({"Codigo": (ColumnRole.CODE, 0.99)})
+    shared_stages = [
+        ClassifierStage("laya", shared, threshold=0.95),
+        ClassifierStage("gemma", shared, threshold=0.95),
+    ]
+    decisions2, _, _ = run_cascade(shared_stages, profile_sheet(ROWS), parallel=True)
+    assert decisions2[0].decided_by == "laya"
