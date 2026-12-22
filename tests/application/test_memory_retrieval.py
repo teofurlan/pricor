@@ -41,6 +41,9 @@ class OfflineEmbedder:
 
 
 class UnusedStore:
+    def list(self):
+        return [SimpleNamespace(id="memory-a", text="VAT is included")]
+
     def search(self, vector, k):
         raise AssertionError("search must not run without an embedding")
 

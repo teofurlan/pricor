@@ -209,3 +209,10 @@ def test_relevant_embeds_the_query_and_uses_k(managed):
 
     assert use_case.relevant("  supplier headers  ", 1) == [first]
     assert embedder.calls[-1] == ["supplier headers"]
+
+
+def test_relevant_never_calls_the_embedder_while_there_is_nothing_saved(managed):
+    use_case, _, embedder, _ = managed
+
+    assert use_case.relevant("supplier headers", 3) == []
+    assert embedder.calls == []

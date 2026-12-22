@@ -118,6 +118,10 @@ class ManageMemory:
         normalized = query.strip()
         if not normalized or k <= 0:
             return []
+        # With nothing saved the answer is known. Asking anyway loads the embedding model, which on
+        # a small GPU evicts the chat model right before the advisor needs it.
+        if not self._store.list():
+            return []
         return self._store.search(self._embed_one(normalized), k)
 
     def _create(
