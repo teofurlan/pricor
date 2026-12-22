@@ -30,9 +30,22 @@ The backend (`src/pricor/`) follows hexagonal architecture (ports and adapters).
 
 These rules are enforced by `tests/test_layering.py`, which runs in CI.
 
-On top of the layers, code is grouped by **feature** (vertical slices), so the folder tree names what the product does: `importing`, `export`, `price_report`, `memory`, plus `shared` for ports and adapters used by several slices. `domain` stays a single shared core. The migration to this layout is tracked in #37 and #38. Until a slice exists, new code goes in the current layer folders with feature-specific module names, so it can move later without renaming.
+On top of the layers, code is grouped by **feature** (vertical slices), so the folder tree names what the product does:
 
-Inside a slice the same layer rules apply (`importing/application` never imports `importing/adapters`), plus two more: a slice never imports another slice's `adapters`, and `shared` never imports a feature slice. A port used by exactly one slice lives inside that slice; `shared/ports` holds only ports used by several slices. The layering test checks every subpackage and resolves relative imports.
+```
+src/pricor/
+  domain/         shared pure core (stdlib only)
+  importing/      application/, ports/, adapters/ (first import, plan reuse, cascade, questions, readers, SQLite store, FX)
+  export/         application/, adapters/ (CSV/XLSX export, output format templates)
+  price_report/   application/, ports/, adapters/ (price-change reports, recent activity)
+  memory/         application/, ports/, adapters/ (semantic memory, embedders, memory store)
+  assistant/      application/, ports/, adapters/ (in-app assistant)
+  workspaces/     ports/, adapters/ (Google sign-in, password reset mailer, GCS workspace backup)
+  shared/         application/, ports/, adapters/ used by several slices (errors, multi-slice ports, chat clients, CSV/XLSX writing, prompt safety)
+  entrypoints/    HTTP routers, CLI, web host, wiring (composition root)
+```
+
+Inside a slice the same layer rules apply (`importing/application` never imports `importing/adapters`), plus three more: a slice never imports another slice's `adapters`, `shared` never imports a feature slice, and flat top-level `application/`, `ports/`, or `adapters/` packages are forbidden. A port used by exactly one slice lives inside that slice; `shared/ports` holds only ports used by several slices. `tests/test_layering.py` checks every subpackage recursively and resolves relative imports.
 
 ### Frontend: modular monolith by feature
 
