@@ -79,7 +79,9 @@ COOKIE_NAME = "pricor_workspace"
 COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 DEFAULT_MAX_OPEN = 16
 # First path segments that hold a visitor's data; everything else is public.
-WORKSPACE_PREFIXES = frozenset({"assistant", "imports", "memories", "output-format", "sheets", "suppliers"})
+WORKSPACE_PREFIXES = frozenset(
+    {"activity", "assistant", "imports", "memories", "output-format", "sheets", "suppliers"}
+)
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
