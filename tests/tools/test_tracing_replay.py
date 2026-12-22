@@ -265,3 +265,27 @@ def test_replay_over_the_real_app_posts_the_right_roles_and_records_the_person_s
     assert attrs["pricor.person.escalated_columns"] == 1
     assert attrs["pricor.person.corrected_settled"] == 1
     assert json.loads(attrs["gen_ai.tool.call.result"]) == {"2": "cost_price", "3": "ignore"}
+
+
+def test_each_sheet_is_a_trace_of_its_own(sentry_capture, tmp_path):
+    use_case = ImportFirstTime(
+        FileSpreadsheetReader(),
+        InMemoryImportSessionRepository(),
+        [ClassifierStage("heuristics", FakeClassifier(ROLES))],
+        None,
+    )
+    path = tmp_path / "lista.csv"
+    path.write_bytes(csv_bytes(ROWS))
+    sheet_case = SheetCase("acme-1", "lista", profile_sheet(ROWS, 1), {0: "code"})
+
+    replay(
+        TestClient(create_app(ApiDependencies(use_case))),
+        [sheet_case, sheet_case],
+        lambda source_id: path,
+        lambda source_id, sheet: 1,
+        ReplayOptions(),
+    )
+
+    runs = sentry_capture.by_op("gen_ai.invoke_agent")
+    assert len(runs) == 2
+    assert len({run["trace_id"] for run in runs}) == 2

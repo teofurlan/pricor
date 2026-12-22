@@ -197,8 +197,11 @@ def replay(
     on_result: Callable[[SheetResult], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[SheetResult]:
+    from sentry_sdk.traces import new_trace
+
     results = []
     for case in cases:
+        new_trace()  # otherwise every sheet of the run lands in one trace
         try:
             result = replay_sheet(
                 client, case, snapshot_of(case.source_id), header_row_of(case.source_id, case.sheet),
