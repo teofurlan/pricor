@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { ApiClient } from "../../shared/api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, type ApiClient } from "../../shared/api/client";
 import type { ColumnRole, CreateImportInput, Question, SessionState } from "../../shared/api/types";
 import type { StepId } from "../../shared/ui/organisms/Stepper";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
@@ -7,7 +7,7 @@ import { useI18n } from "../../shared/i18n";
 import type { PreviewFocusTarget } from "./PreviewTable";
 import { firstStep, stepAfterColumns } from "./steps";
 import type { ImportShellPort } from "./shellPort";
-import type { PendingCitationFilter } from "./types";
+import type { PendingCitationFilter, QueueLoss, ResumeOutcome } from "./types";
 import { useAnswerQueue } from "./useAnswerQueue";
 import { useApproveShortcut } from "./useApproveShortcut";
 import { useCitations } from "./useCitations";
@@ -86,10 +86,11 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
       return [...updated, ...fresh];
     });
   };
-  const { effectiveAnswers, answeringCount, answerQueueRef, forgetLocalAnswers, resetAnswerQueue, answer } = useAnswerQueue({
+  const { effectiveAnswers, answeringCount, answerQueueRef, answerFailuresRef, forgetLocalAnswers, resetAnswerQueue, answer } = useAnswerQueue({
     api, session, generationRef, stepRef, remember, setStep, setError, setAnswerSaved,
   });
-  const open = (created: SessionState) => {
+  /** Puts a session on screen at the step it needs, dropping what belonged to the previous one. */
+  const show = (created: SessionState) => {
     citationJumpRef.current += 1;
     exportNudge.hide();
     setAskedQuestions([]);
@@ -103,10 +104,13 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     setResolutionNotice(null);
     setResolutionRevision(0);
     remember(created);
-    track("import_started");
     const needsHeader = created.status === "header_choice_required";
     setHeaderNeeded(needsHeader);
     setStep(needsHeader ? "header" : firstStep(created));
+  };
+  const open = (created: SessionState) => {
+    show(created);
+    track("import_started");
   };
 
   // The last single-file attempt, kept so "it is a price list, continue anyway" can resend exactly the same options.
@@ -231,6 +235,102 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     setResetPrompt(false);
   }
 
+  // Column roles edited but not confirmed; the table reports them.
+  const columnEditsRef = useRef<Record<number, ColumnRole>>({});
+  const changeColumnEdits = useCallback((edits: Record<number, ColumnRole>) => {
+    columnEditsRef.current = edits;
+  }, []);
+  // Files of a queue that were never uploaded exist only in this browser.
+  const filesWaiting = queue?.some((item) => item.status === "pending") ?? false;
+  const canPause = Boolean(api.activity && api.listUnfinishedImports && api.discardImport);
+
+  /** "Continue later": saves what has not reached the server yet, and only then leaves. */
+  const pause = (leave: () => void) => {
+    const generation = generationRef.current;
+    const failures = answerFailuresRef.current;
+    const edits = columnEditsRef.current;
+    return run(async () => {
+      await answerQueueRef.current;
+      const current = sessionRef.current;
+      if (!current || generation !== generationRef.current || failures !== answerFailuresRef.current) return;
+      if (Object.keys(edits).length > 0) {
+        const next = await api.setRoles(current.id, edits);
+        if (generation !== generationRef.current) return;
+        remember(next);
+        forgetLocalAnswers();
+      }
+      // A queue lives only in this browser: its waiting files and its combined download stay.
+      if (!queue) performResetToUpload();
+      leave();
+    });
+  };
+
+  // Bumped by each resume, so the stage title takes focus once the flow is back on screen.
+  const [resumed, setResumed] = useState(0);
+  useEffect(() => {
+    if (resumed) stageTitleRef.current?.focus();
+  }, [resumed]);
+
+  const backToFlow = () => {
+    setView("upload");
+    setResumed((count) => count + 1);
+  };
+
+  /** The import still in memory, brought up to date with the server; its queue and its step stay. */
+  const refreshRetained = (found: SessionState) => {
+    const moved = found.status !== sessionRef.current?.status;
+    remember(found);
+    forgetLocalAnswers();
+    // Rows can be fixed in another tab without the plan changing: the preview is always read again.
+    setResolutionRevision((value) => value + 1);
+    if (found.approved) {
+      markCurrent({ status: "approved", sessionId: found.id, accepted: preview.page?.totals.accepted ?? 0 });
+      setStep("approve");
+    } else if (moved) {
+      const needsHeader = found.status === "header_choice_required";
+      setHeaderNeeded((needed) => needed || needsHeader);
+      setStep(needsHeader ? "header" : firstStep(found));
+    }
+  };
+
+  const resume = async (id: string): Promise<ResumeOutcome> => {
+    if (creatingImportRef.current) return "busy";
+    // Navigating, choosing a step or opening another import bumps this: a late reply is then ignored.
+    const ticket = (citationJumpRef.current += 1);
+    try {
+      await answerQueueRef.current;
+      const found = await api.getImport(id);
+      if (ticket !== citationJumpRef.current) return "superseded";
+      const retained = sessionRef.current?.id === id;
+      if (retained) refreshRetained(found);
+      if (found.approved) return "approved";
+      if (!retained) {
+        performResetToUpload();
+        show(found);
+      }
+      const answered = found.answered_questions ?? [];
+      setAskedQuestions([...answered, ...found.questions.filter((item) => !answered.some((old) => old.id === item.id))]);
+      if (!retained) setColumnsOpened(found.columns.some((item) => item.decided_by === "user"));
+      backToFlow();
+      return "opened";
+    } catch (failure) {
+      if (ticket !== citationJumpRef.current) return "superseded";
+      return failure instanceof ApiError && failure.status === 404 ? "gone" : "failed";
+    }
+  };
+
+  /** The import was deleted from Home: nothing of it may stay in memory. */
+  const discarded = (id: string) => {
+    if (sessionRef.current?.id === id) performResetToUpload();
+  };
+  // What a queue would lose if it were dropped now: files not uploaded, and the single download of the approved ones.
+  const queueLoss: QueueLoss | null =
+    hasActiveQueue && queue !== null && queue.some((item) => item.status === "pending" || item.status === "approved")
+      ? { files: filesWaiting, combined: queue.some((item) => item.status === "approved") }
+      : null;
+  const resumeDropsQueue = (id: string) => (sessionRef.current?.id !== id ? queueLoss : null);
+  const discardDropsQueue = (id: string) => (sessionRef.current?.id === id ? queueLoss : null);
+
   function select(id: StepId) {
     citationJumpRef.current += 1;
     setError(null);
@@ -268,7 +368,8 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   });
 
   useApproveShortcut({
-    suspended: port.suspendShortcuts, session, busy, showDetail, showPreviewReport, showRemito,
+    // The controller outlives the flow's screen: nothing may be signed while the remito is not on it.
+    suspended: port.suspendShortcuts || view !== "upload", session, busy, showDetail, showPreviewReport, showRemito,
     hasPreviewPage: Boolean(preview.page), closeRows: () => setRowsOpen(false), closeReport: () => setReportOpen(false), approve,
   });
 
@@ -304,6 +405,8 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     // What the shell reads.
     session, step, busy, setBusy, busyCountRef, error, setError, run, select, performResetToUpload, leaveForHome,
     canOpenCitation, openCitation,
+    // Leaving an import half done and coming back to it.
+    canPause, pause, resume, discarded, resumeDropsQueue, discardDropsQueue, filesWaiting, changeColumnEdits,
     // What the stage renders.
     stageTitleRef, resetDialogRef, resetPrompt, setResetPrompt, setStep,
     queue, queueIndex, queueDone, continueQueueFileAnyway, skipCurrent, startQueue, importFrom, combinedApi, downloadCombined,

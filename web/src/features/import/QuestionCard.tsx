@@ -56,7 +56,7 @@ export function QuestionCard({ question, answer, onAnswer, disabled = false, mem
   return (
     <fieldset className="question" disabled={disabled}>
       <legend className="question__text">{question.text[language]}</legend>
-      <p className="question__reason">{t("question.reason", { reason: localizeServerText(question.reason, language) })}</p>
+      {question.reason && <p className="question__reason">{t("question.reason", { reason: localizeServerText(question.reason, language) })}</p>}
       {question.model_phrasing && <p className="question__phrasing">{question.model_phrasing}</p>}
       <div className="question__options">
         {primary.map((option) => {

@@ -344,6 +344,19 @@ export interface SessionState {
   fx: FxState | null;
   /** The one-time note given with the file; older servers omit it. */
   note?: string | null;
+  /** Questions already answered, so a resumed import can show and change them; older servers omit it. */
+  answered_questions?: Question[];
+}
+
+/** One import that was not approved yet, as Home lists it (`GET /imports`). */
+export interface UnfinishedImport {
+  id: string;
+  supplier_name: string;
+  file_name: string;
+  sheet_name: string;
+  status: SessionStatus;
+  mode: ImportMode;
+  updated_at: string;
 }
 
 export interface TraceStep {

@@ -6,3 +6,14 @@ export interface PendingCitationFilter {
   filter: PreviewFilter;
   rowNumber: number | null;
 }
+
+/** What happened when Home asked to resume an import. */
+export type ResumeOutcome = "opened" | "gone" | "approved" | "failed" | "busy" | "superseded";
+
+/** What dropping the upload queue would lose. */
+export interface QueueLoss {
+  /** Files still waiting, which exist only in this browser. */
+  files: boolean;
+  /** The single download of the files already approved. */
+  combined: boolean;
+}

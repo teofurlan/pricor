@@ -21,6 +21,7 @@ import type {
   ResolveRowsResult,
   RowContext,
   SessionState,
+  UnfinishedImport,
   ColumnRole,
   Memory,
   ServerConfig,
@@ -86,6 +87,10 @@ export interface ApiClient {
   report(id: string, threshold?: string): Promise<PriceReport>;
   /** Approved imports newest first, with price changes against each supplier's previous one. */
   activity?(): Promise<Activity>;
+  /** Imports not approved yet, most recently changed first. */
+  listUnfinishedImports?(): Promise<UnfinishedImport[]>;
+  /** Deletes an import that was not approved. */
+  discardImport?(id: string): Promise<void>;
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][] }>;
   /** An approved file as written (CSV): its header, the first `limit` rows and the row count. */
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
@@ -256,6 +261,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     report: (id, threshold) =>
       call(`${base(id)}/report${threshold === undefined ? "" : `?threshold=${encodeURIComponent(threshold)}`}`),
     activity: () => call("/activity"),
+    listUnfinishedImports: async () => (await call<{ imports: UnfinishedImport[] }>("/imports?limit=50")).imports,
+    discardImport: (id) => call<void>(base(id), { method: "DELETE" }),
     getSample: (id, limit = 5) => call(`${base(id)}/sample?limit=${limit}`),
     async getOutputFormat() {
       try {

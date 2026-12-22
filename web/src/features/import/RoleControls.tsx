@@ -73,10 +73,12 @@ const OPTIONAL_ROLES: readonly ColumnRole[] = COLUMN_ROLES.filter(
 export function RolePicker({
   label,
   current,
+  disabled = false,
   onPick,
 }: {
   label: string;
   current: ColumnRole | null;
+  disabled?: boolean;
   onPick(role: ColumnRole): void;
 }) {
   const { t } = useI18n();
@@ -86,6 +88,7 @@ export function RolePicker({
       <select
         className="role-picker__select"
         aria-label={label}
+        disabled={disabled}
         value=""
         onChange={(event) => {
           const value = event.target.value as ColumnRole | "";

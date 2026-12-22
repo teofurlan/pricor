@@ -13,10 +13,11 @@ interface Props {
   sample: SampleData | null;
   onChangeHeader: () => void;
   onConfirm: (edits: Record<number, ColumnRole>) => void;
+  onEditsChange?: (edits: Record<number, ColumnRole>) => void;
 }
 
 /** The columns step: what a reused plan changed, and the roles the user can correct. */
-export function ColumnsStep({ session, headerNeeded, busy, sample, onChangeHeader, onConfirm }: Props) {
+export function ColumnsStep({ session, headerNeeded, busy, sample, onChangeHeader, onConfirm, onEditsChange }: Props) {
   const { t } = useI18n();
   return (
     <>
@@ -39,6 +40,7 @@ export function ColumnsStep({ session, headerNeeded, busy, sample, onChangeHeade
         busy={busy}
         sample={sample}
         onConfirm={onConfirm}
+        onEditsChange={onEditsChange}
       />
     </>
   );
