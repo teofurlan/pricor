@@ -147,7 +147,7 @@ export function QuestionCard({ question, answer, onAnswer, disabled = false, mem
               </span>
               <span className="choice__label">{option.label[language]}</span>
               {question.suggestion?.option === option.token && <SuggestionBadge suggestion={question.suggestion} />}
-              {conflict?.file_option === option.token && <Badge tone="pending">{t("suggestion.file")}</Badge>}
+              {conflict?.file_option === option.token && <Badge tone="heuristics">{t("suggestion.file")}</Badge>}
               {conflict?.note_option === option.token && <Badge tone="user">{t("suggestion.note")}</Badge>}
               {chatSuggestion === option.token && <span className="badge badge--chat">{t("ask.suggested")}</span>}
             </button>

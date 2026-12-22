@@ -263,7 +263,7 @@ export function formatTypedValue(questionId: string, token: string, language: La
   if (questionId === "discounts") {
     const parts = value.split("+").filter(Boolean);
     return parts
-      .map((part) => (language === "es" ? `${part.replace(".", ",")} %` : `${part}%`))
+      .map((part) => (language === "es" ? `${part.replace(".", ",")}\u00a0%` : `${part}%`))
       .join(" + ");
   }
   const percent = questionId === "vat_rate";
