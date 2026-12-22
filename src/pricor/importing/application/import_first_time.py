@@ -125,6 +125,7 @@ class ImportFirstTime:
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
         supplier_markups: SupplierMarkupStore | None = None,
+        parallel_cascade: bool = False,
     ):
         self._reader = reader
         self._repository = repository
@@ -139,6 +140,7 @@ class ImportFirstTime:
         self._memory_top_k = memory_top_k
         self._output_formats = output_formats
         self._supplier_markups = supplier_markups
+        self._parallel_cascade = parallel_cascade
 
     # -- operations ------------------------------------------------------------
 
@@ -153,6 +155,7 @@ class ImportFirstTime:
         note: str | None = None,
         skip_price_list_check: bool = False,
         file_name: str | None = None,
+        on_progress: Callable[[str], None] | None = None,
     ) -> ImportSession:
         """Open a session for a file.
 
@@ -168,9 +171,16 @@ class ImportFirstTime:
         It exists so callers can use `ReuseSupplierPlan` in its place.
         """
         session = self._new_session(
-            file_path, supplier_name, sheet, language, note, skip_price_list_check, file_name
+            file_path,
+            supplier_name,
+            sheet,
+            language,
+            note,
+            skip_price_list_check,
+            file_name,
+            on_progress=on_progress,
         )
-        self._begin(session)
+        self._begin(session, on_progress=on_progress)
         return session
 
     def _new_session(
@@ -182,13 +192,19 @@ class ImportFirstTime:
         note: str | None = None,
         skip_price_list_check: bool = False,
         file_name: str | None = None,
+        *,
+        on_progress: Callable[[str], None] | None = None,
     ) -> ImportSession:
         if not supplier_name.strip():
             raise InvalidInputError("the supplier name is required")
         path = Path(file_path)
+        if on_progress is not None:
+            on_progress("reading")
         data = self._reader.read_sheet(
             path, sheet, skip_price_list_check=skip_price_list_check
         )
+        if on_progress is not None:
+            on_progress("profiling")
         # Vision output is already paid for and model-structured, so only table and spreadsheet
         # rows are checked; the PDF text gate before vision stays in the reader.
         if not skip_price_list_check and data.extraction != "pdf_vision":
@@ -223,9 +239,11 @@ class ImportFirstTime:
             note=(note or "").strip() or None,
         )
 
-    def _begin(self, session: ImportSession) -> None:
+    def _begin(
+        self, session: ImportSession, *, on_progress: Callable[[str], None] | None = None
+    ) -> None:
         if session.header_confirmed:
-            self._classify(session)
+            self._classify(session, on_progress=on_progress)
         self._repository.add(session)
 
     def get(self, session_id: str) -> ImportSession:
@@ -646,15 +664,24 @@ class ImportFirstTime:
             raise InvalidOperationError("the session is approved and can no longer change")
         return session
 
-    def _classify(self, session: ImportSession) -> None:
+    def _classify(
+        self, session: ImportSession, *, on_progress: Callable[[str], None] | None = None
+    ) -> None:
         if not session.profile.columns:
             raise InvalidInputError("the sheet has no data columns")
+        if on_progress is not None:
+            on_progress("classifying")
         session.decisions, notices, unreachable = run_cascade(
-            self._stages, session.profile, language=session.language
+            self._stages,
+            session.profile,
+            language=session.language,
+            parallel=self._parallel_cascade,
         )
         session.notices = [*session.source_notices, *notices]
         session.model_unreachable = unreachable
         session.header_confirmed = True
+        if on_progress is not None:
+            on_progress("building_plan")
         self._refresh(session)
 
     def _refresh(self, session: ImportSession) -> None:

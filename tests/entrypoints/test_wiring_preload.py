@@ -100,3 +100,15 @@ def test_pricor_info_logs_reach_the_console_once_configured():
     finally:
         logger.handlers[:] = saved[1]
         logger.setLevel(saved[0])
+
+
+def test_parallel_cascade_is_enabled_for_gemini_and_off_for_ollama(tmp_path):
+    base = {"PRICOR_DB": str(tmp_path / "p.db"), "PRICOR_LAYA_MODEL": str(tmp_path / "absent")}
+
+    ollama_deps = dependencies_from_env(base)
+    gemini_deps = dependencies_from_env(
+        {**base, "PRICOR_MODEL_PROVIDER": "gemini", "PRICOR_GEMINI_API_KEY": "test-key"}
+    )
+
+    assert ollama_deps.use_case._parallel_cascade is False
+    assert gemini_deps.use_case._parallel_cascade is True
