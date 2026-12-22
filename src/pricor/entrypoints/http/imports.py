@@ -12,7 +12,7 @@ from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.memory.application.manage_memory import MAX_MEMORY_TEXT_LENGTH
 from pricor.entrypoints.http.dependencies import ApiDependencies
-from pricor.entrypoints.http.presenters import preview_body, session_state
+from pricor.entrypoints.http.presenters import preview_body, session_state, unfinished_body
 from pricor.entrypoints.http.schemas import (
     AnswerBody,
     AskQuestionBody,
@@ -86,6 +86,14 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
         finally:
             shutil.rmtree(directory, ignore_errors=True)
         return session_state(session)
+
+    @router.get("/imports")
+    def list_unfinished(limit: int = 20) -> dict[str, Any]:
+        return {"imports": [unfinished_body(item) for item in use_case.list_unfinished(limit)]}
+
+    @router.delete("/imports/{session_id}", status_code=204)
+    def discard_import(session_id: str) -> None:
+        use_case.discard(session_id)
 
     @router.get("/imports/{session_id}")
     def get_import(session_id: str) -> dict[str, Any]:

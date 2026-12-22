@@ -6,7 +6,8 @@ from typing import Any
 from fastapi.responses import Response
 
 from pricor.export.application.export_import import ExportedFile
-from pricor.importing.application.questions import Question, option_groups
+from pricor.importing.ports.import_session_repository import UnfinishedImport
+from pricor.importing.application.questions import Question, option_groups, question_for
 from pricor.shared.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
 from pricor.memory.ports.memory import Memory
 from pricor.shared.ports.output_format import OUTPUT_FIELDS, SELLING_PRICE_SOURCE, OutputFormat, check_fit
@@ -174,6 +175,11 @@ def session_state(session: ImportSession) -> dict[str, Any]:
         "role_issues": list(session.role_issues),
         "questions": [_question(question) for question in session.questions],
         "answers": {parameter.value: token for parameter, token in session.answers.items()},
+        "answered_questions": [
+            _question(question)
+            for parameter in session.answers
+            if (question := question_for(parameter)) is not None
+        ],
         "notices": [
             {"code": item.code, "message": item.message, "stage": item.stage}
             for item in session.notices
@@ -185,6 +191,10 @@ def session_state(session: ImportSession) -> dict[str, Any]:
         "changes": [_change(item) for item in session.changes],
         "fx": _fx_state(session),
     }
+
+
+def unfinished_body(item: UnfinishedImport) -> dict[str, Any]:
+    return {**asdict(item), "status": item.status.value}
 
 
 def _trace(item: PreviewRow) -> list[dict[str, Any]]:

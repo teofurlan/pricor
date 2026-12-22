@@ -34,7 +34,7 @@ from pricor.importing.ports.fx_rates import CachedQuote
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
 from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
-from pricor.importing.ports.import_session_repository import SessionNotFoundError
+from pricor.importing.ports.import_session_repository import SessionNotFoundError, UnfinishedImport
 from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint, StoredPlan
 from pricor.shared.ports.price_history import (
     DuplicateImportError,
@@ -442,8 +442,7 @@ class SqliteImportSessionRepository:
             self._store_approved_once(connection, session)
             # Forget the old values now, so a read later in this same transaction goes to
             # the database; publish the new ones only if this write commits.
-            self._rows_cache.discard(session.id)
-            self._approved_cache.discard(session.id)
+            self._forget(session.id)
             self._db.after_commit(
                 lambda: self._publish(session.id, session.rows, session.approved_result, replace=True)
             )
@@ -510,6 +509,51 @@ class SqliteImportSessionRepository:
                     (session.id, encode_rows(session.rows)),
                 )
             self._store_approved_once(connection, session)
+
+    def list_unfinished(self, limit: int) -> list[UnfinishedImport]:
+        found: list[UnfinishedImport] = []
+        with self._db.transaction() as connection:
+            # Ids first: sorting the rows whole would carry every blob through the sort.
+            newest = connection.execute(
+                "select id, updated_at from sessions where not exists "
+                "(select 1 from session_approved_results where session_id = sessions.id) "
+                "order by updated_at desc, rowid desc"
+            ).fetchall()
+            for session_id, updated_at in newest:
+                (data,) = connection.execute(
+                    "select data from sessions where id = ?", (session_id,)
+                ).fetchone()
+                # The profile grows with the sheet and neither the summary nor `status` reads it.
+                session = decode(data, without=("profile",))
+                if session.approved:  # a legacy blob: approved without a result row
+                    continue
+                found.append(UnfinishedImport.of(session, updated_at))
+                if len(found) == limit:
+                    break
+        return found
+
+    def delete_unapproved(self, session_id: str) -> bool:
+        with self._db.transaction() as connection:
+            row = connection.execute(
+                "select data from sessions where id = ?", (session_id,)
+            ).fetchone()
+            if row is None:
+                raise SessionNotFoundError(f"no import session {session_id!r}")
+            approved = connection.execute(
+                "select 1 from session_approved_results where session_id = ?", (session_id,)
+            ).fetchone()
+            if approved is not None or decode(row[0]).approved:
+                return False
+            # session_rows goes with it (on delete cascade)
+            connection.execute("delete from sessions where id = ?", (session_id,))
+            self._forget(session_id)
+            # again after commit: an earlier write in this transaction may still publish
+            self._db.after_commit(lambda: self._forget(session_id))
+        return True
+
+    def _forget(self, session_id: str) -> None:
+        self._rows_cache.discard(session_id)
+        self._approved_cache.discard(session_id)
 
 
 # -- plans --------------------------------------------------------------------------

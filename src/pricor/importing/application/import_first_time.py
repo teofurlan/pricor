@@ -54,7 +54,7 @@ from pricor.shared.ports.import_session import (
     SessionStatus,
 )
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
-from pricor.importing.ports.import_session_repository import ImportSessionRepository
+from pricor.importing.ports.import_session_repository import ImportSessionRepository, UnfinishedImport
 from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
 from pricor.shared.ports.output_format import OutputFormatStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
@@ -69,6 +69,7 @@ logger = logging.getLogger(__name__)
 _MAX_HEADER_CANDIDATES = 8
 _CELL_PREVIEW_CHARS = 40
 MAX_PREVIEW_LIMIT = 500
+MAX_UNFINISHED_LIMIT = 50
 
 
 def _preview_text(value: Any) -> str:
@@ -220,6 +221,15 @@ class ImportFirstTime:
 
     def get(self, session_id: str) -> ImportSession:
         return self._repository.get(session_id)
+
+    def list_unfinished(self, limit: int = 20) -> list[UnfinishedImport]:
+        if not 1 <= limit <= MAX_UNFINISHED_LIMIT:
+            raise InvalidInputError(f"limit must be between 1 and {MAX_UNFINISHED_LIMIT}")
+        return self._repository.list_unfinished(limit)
+
+    def discard(self, session_id: str) -> None:
+        if not self._repository.delete_unapproved(session_id):
+            raise InvalidOperationError("an approved import cannot be discarded")
 
     def choose_header(self, session_id: str, row_index: int | None) -> ImportSession:
         """Settle the header: a 0-based row index, or `None` for a header-less sheet."""
