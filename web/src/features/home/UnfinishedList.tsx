@@ -7,6 +7,12 @@ import { Button } from "../../shared/ui/atoms/Button";
 export type UnfinishedAction = "resume" | "discard";
 export type UnfinishedNotice = "gone" | "approved" | "failed" | "busy";
 
+/** What dropping the upload queue would lose: files not uploaded yet, or the single download of the approved ones. */
+export interface QueueLoss {
+  files: boolean;
+  combined: boolean;
+}
+
 export interface UnfinishedListProps {
   items: UnfinishedImport[];
   /** The list itself could not be loaded. */
@@ -21,9 +27,9 @@ export interface UnfinishedListProps {
   onRetry(): void;
   onResume(id: string): void;
   onDiscard(id: string): void;
-  /** True when doing this would also drop files still waiting in a queue. */
-  resumeDropsQueue(id: string): boolean;
-  discardDropsQueue(id: string): boolean;
+  /** What doing this would also lose from the queue; null when nothing. */
+  resumeDropsQueue(id: string): QueueLoss | null;
+  discardDropsQueue(id: string): QueueLoss | null;
 }
 
 const SHOWN = 5;
@@ -114,6 +120,11 @@ export function UnfinishedList({
                 const name = { supplier: item.supplier_name, file: item.file_name };
                 const asked = confirming?.id === item.id ? confirming.action : null;
                 const busy = working !== null;
+                const loss = asked === null ? null : asked === "discard" ? discardDropsQueue(item.id) : resumeDropsQueue(item.id);
+                const onlyCombined = asked === "resume" && loss !== null && !loss.files;
+                const warning = t(
+                  asked === "discard" ? "home.unfinished.discard.confirm" : onlyCombined ? "home.unfinished.combined" : "home.unfinished.resume.queue",
+                );
                 return (
                   <li key={item.id}>
                     <div className="home-unfinished__what">
@@ -151,13 +162,12 @@ export function UnfinishedList({
                       <div
                         className="memory-card__confirm home-unfinished__confirm"
                         role="group"
-                        aria-label={t(asked === "discard" ? "home.unfinished.discard.confirm" : "home.unfinished.resume.queue")}
+                        aria-label={warning}
                         onKeyDown={(event) => { if (event.key === "Escape" && !busy) cancel(); }}
                       >
-                        <p className="memory-card__confirm-text">
-                          {t(asked === "discard" ? "home.unfinished.discard.confirm" : "home.unfinished.resume.queue")}
-                        </p>
-                        {asked === "discard" && discardDropsQueue(item.id) && <p className="hint">{t("home.unfinished.discard.queue")}</p>}
+                        <p className="memory-card__confirm-text">{warning}</p>
+                        {asked === "discard" && loss?.files && <p className="hint">{t("home.unfinished.discard.queue")}</p>}
+                        {loss?.combined && !onlyCombined && <p className="hint">{t("home.unfinished.combined")}</p>}
                         {discardFailedId === item.id && <p className="memory-card__confirm-text" role="alert">{t("home.unfinished.discardFailed")}</p>}
                         <div className="actions">
                           <Button

@@ -559,6 +559,7 @@ export const en = {
   "home.unfinished.discard.queue": "Files still waiting in the queue are dropped too.",
   "home.unfinished.discard.yes": "Yes, discard",
   "home.unfinished.resume.queue": "Files still waiting in the queue will be dropped.",
+  "home.unfinished.combined": "The files already approved in this batch can no longer be downloaded as one file. Each one stays in your approved lists.",
   "home.unfinished.resume.yes": "Resume anyway",
   "home.unfinished.cancel": "Cancel",
   "home.unfinished.showAll": "Show all ({count})",

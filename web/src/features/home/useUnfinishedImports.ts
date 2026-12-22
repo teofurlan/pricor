@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../../shared/api/client";
 import type { UnfinishedImport } from "../../shared/api/types";
-import type { UnfinishedAction, UnfinishedListProps, UnfinishedNotice } from "./UnfinishedList";
+import type { QueueLoss, UnfinishedAction, UnfinishedListProps, UnfinishedNotice } from "./UnfinishedList";
 
 /** What resuming led to; the import flow reports it. */
 export type ResumeResult = "opened" | "superseded" | UnfinishedNotice;
 
 export interface UnfinishedOptions {
   api: ApiClient;
+  /** False until the workspace exists; asking for data before that is refused. */
+  dataReady: boolean;
   onResume?: (id: string) => Promise<ResumeResult>;
   onDiscarded?: (id: string) => void;
-  resumeDropsQueue?: (id: string) => boolean;
-  discardDropsQueue?: (id: string) => boolean;
+  resumeDropsQueue?: (id: string) => QueueLoss | null;
+  discardDropsQueue?: (id: string) => QueueLoss | null;
   /** An import turned out to be approved already, so the approved lists are stale. */
   onFoundApproved(): void;
 }
 
 /** The unfinished imports and what can be done with them; null when the app cannot offer it. */
 export function useUnfinishedImports({
-  api, onResume, onDiscarded, resumeDropsQueue, discardDropsQueue, onFoundApproved,
+  api, dataReady, onResume, onDiscarded, resumeDropsQueue, discardDropsQueue, onFoundApproved,
 }: UnfinishedOptions): UnfinishedListProps | null {
   const enabled = Boolean(api.listUnfinishedImports && api.discardImport && onResume);
   const [items, setItems] = useState<UnfinishedImport[]>([]);
@@ -29,14 +31,16 @@ export function useUnfinishedImports({
   const [discardFailedId, setDiscardFailedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<UnfinishedListProps["notice"]>(null);
   const [discarded, setDiscarded] = useState(false);
+  // Rows known to be gone: a list asked for before that may still arrive with them.
+  const removedRef = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !dataReady) return;
     let cancelled = false;
     api.listUnfinishedImports!().then(
       (found) => {
         if (cancelled) return;
-        setItems(found);
+        setItems(found.filter((item) => !removedRef.current.has(item.id)));
         setLoadFailed(false);
       },
       () => {
@@ -46,16 +50,21 @@ export function useUnfinishedImports({
     return () => {
       cancelled = true;
     };
-  }, [api, enabled, attempt]);
+  }, [api, enabled, dataReady, attempt]);
 
   const retry = () => {
     setLoadFailed(false);
     setAttempt((count) => count + 1);
   };
 
+  const remove = (id: string) => {
+    removedRef.current.add(id);
+    setItems((current) => current.filter((item) => item.id !== id));
+  };
+
   /** The row no longer matches the server: drop it, say why and read the list again. */
   const drop = (id: string, code: "gone" | "approved") => {
-    setItems((current) => current.filter((item) => item.id !== id));
+    remove(id);
     setNotice({ code });
     setAttempt((count) => count + 1);
     if (code === "approved") onFoundApproved();
@@ -98,7 +107,7 @@ export function useUnfinishedImports({
         return;
       }
       onDiscarded?.(id);
-      setItems((current) => current.filter((item) => item.id !== id));
+      remove(id);
       setDiscarded(true);
     });
 
@@ -108,7 +117,7 @@ export function useUnfinishedImports({
     onRetry: retry,
     onResume: resume,
     onDiscard: discard,
-    resumeDropsQueue: (id) => resumeDropsQueue?.(id) ?? false,
-    discardDropsQueue: (id) => discardDropsQueue?.(id) ?? false,
+    resumeDropsQueue: (id) => resumeDropsQueue?.(id) ?? null,
+    discardDropsQueue: (id) => discardDropsQueue?.(id) ?? null,
   };
 }

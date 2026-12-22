@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../shared/api/client";
+import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { SessionState, UnfinishedImport } from "../shared/api/types";
 import { column, question, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
@@ -24,7 +25,9 @@ describe("Unfinished imports on Home", () => {
   beforeEach(() => localStorage.clear());
 
   it("lists supplier, file, stopping step and last change, also with nothing approved", async () => {
-    open(unfinishedApi({ listUnfinishedImports: listing(two) }));
+    // Noon in whatever time zone runs the test, since the date is shown in local time.
+    const updated_at = new Date(2026, 11, 20, 12).toISOString();
+    open(unfinishedApi({ listUnfinishedImports: listing(two.map((item) => ({ ...item, updated_at }))) }));
     const region = await section();
     const rows = within(region).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
@@ -69,6 +72,42 @@ describe("Unfinished imports on Home", () => {
     expect(screen.getByRole("region", { name: "How it works" })).toBeInTheDocument();
     await userEvent.click(within(region).getByRole("button", { name: "Retry" }));
     expect(await resumeButton()).toBeInTheDocument();
+  });
+
+  it("waits for the workspace before asking for anything, and asks once it is ready", async () => {
+    let settle!: () => void;
+    const workspace = vi.fn(() => new Promise((resolve) => { settle = () => resolve({ link: "https://pricor.test/app#w=x", account: null }); }));
+    const config = { model_provider: "gemini", demo: true, workspaces: true };
+    const api = unfinishedApi({
+      listUnfinishedImports: listing(two), config: vi.fn().mockResolvedValue(config), workspace, currentWorkspace: vi.fn().mockResolvedValue(null),
+    } as Partial<ApiClient>);
+    renderWithI18n(<ServerConfigProvider api={api}><AppShell api={api} /></ServerConfigProvider>);
+    await waitFor(() => expect(workspace).toHaveBeenCalled());
+    expect(api.listUnfinishedImports).not.toHaveBeenCalled();
+    expect(api.activity).not.toHaveBeenCalled();
+    settle();
+    expect(await resumeButton()).toBeInTheDocument();
+    expect(api.listUnfinishedImports).toHaveBeenCalledTimes(1);
+    expect(api.activity).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not bring back a discarded row when an older list arrives later", async () => {
+    let finish!: (value: UnfinishedImport[]) => void;
+    const third = unfinished({ id: "s3", supplier_name: "Pinturas" });
+    const list = vi.fn()
+      .mockResolvedValueOnce([...two, third])
+      .mockImplementationOnce(() => new Promise<UnfinishedImport[]>((resolve) => { finish = resolve; }));
+    const discardImport = vi.fn().mockRejectedValueOnce(new ApiError(404, "import_not_found", "no")).mockResolvedValue(undefined);
+    open(unfinishedApi({ listUnfinishedImports: list, discardImport }));
+    await userEvent.click(await discardButton());
+    await userEvent.click(screen.getByRole("button", { name: "Yes, discard" }));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    await userEvent.click(await discardButton("Bulonera"));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, discard" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Resume: Bulonera/ })).toBeNull());
+    finish([two[1], { ...third, supplier_name: "Pinturas del Sur" }]);
+    expect(await resumeButton("Pinturas del Sur")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Resume: Bulonera/ })).toBeNull();
   });
 
   it("asks before discarding, and Cancel goes back to the Discard button", async () => {
@@ -242,11 +281,43 @@ describe("Resuming an unfinished import", () => {
   }
   const queued = () => [new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")];
 
-  it("just goes back to the import already in memory", async () => {
-    const api = await importAndGoHome({ listUnfinishedImports: listing([unfinished()]) }, [new File(["a"], "lista.csv")]);
+  it("goes back to the import already in memory at the step it was on", async () => {
+    const api = await importAndGoHome({
+      listUnfinishedImports: listing([unfinished()]), getImport: vi.fn().mockResolvedValue(asking),
+    }, queued());
     await userEvent.click(await resumeButton());
-    expect(await screen.findByRole("heading", { level: 1, name: "Pricing rules for this list" })).toBeInTheDocument();
-    expect(api.getImport).not.toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { level: 1, name: "Pricing rules for this list" })).toHaveFocus();
+    expect(api.getImport).toHaveBeenCalledWith("s1");
+    expect(screen.getByText("acme.xlsx")).toBeInTheDocument();
+  });
+
+  it("shows what another tab changed in the import in memory, and keeps the queue", async () => {
+    const getImport = vi.fn().mockResolvedValue({ ...ready, answered_questions: [question()] });
+    await importAndGoHome({ listUnfinishedImports: listing([unfinished()]), getImport }, queued());
+    await userEvent.click(await resumeButton());
+    expect(await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" })).toBeInTheDocument();
+    expect(screen.getByText("acme.xlsx")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["gone", vi.fn().mockRejectedValue(new ApiError(404, "import_not_found", "no")), "That import no longer exists."],
+    ["approved", vi.fn().mockResolvedValue({ ...ready, status: "approved", approved: true }), "That import is already signed. You can find it in your approved lists."],
+  ])("does not open the copy in memory of an import %s in another tab, and keeps the queue", async (_name, getImport, message) => {
+    await importAndGoHome({ listUnfinishedImports: listing([unfinished()], [unfinished()], []), getImport }, queued());
+    await userEvent.click(await resumeButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: "Upload list" }));
+    expect(await screen.findByText("acme.xlsx")).toBeInTheDocument();
+  });
+
+  it("lets the queue go on after its current file was approved in another tab", async () => {
+    const getImport = vi.fn().mockResolvedValue({ ...ready, status: "approved", approved: true });
+    await importAndGoHome({ listUnfinishedImports: listing([unfinished()], [unfinished()], []), getImport }, queued());
+    await userEvent.click(await resumeButton());
+    await screen.findByRole("alert");
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: "Upload list" }));
+    expect(await screen.findByRole("button", { name: "Review the next file (2 of 2)" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Files" })).getByText("Approved")).toBeInTheDocument();
   });
 
   it("warns before resuming another import would drop the files waiting in the queue", async () => {

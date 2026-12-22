@@ -7,7 +7,7 @@ import { useI18n } from "../../shared/i18n";
 import type { PreviewFocusTarget } from "./PreviewTable";
 import { firstStep, stepAfterColumns } from "./steps";
 import type { ImportShellPort } from "./shellPort";
-import type { PendingCitationFilter, ResumeOutcome } from "./types";
+import type { PendingCitationFilter, QueueLoss, ResumeOutcome } from "./types";
 import { useAnswerQueue } from "./useAnswerQueue";
 import { useApproveShortcut } from "./useApproveShortcut";
 import { useCitations } from "./useCitations";
@@ -276,11 +276,24 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     setResumed((count) => count + 1);
   };
 
-  const resume = async (id: string): Promise<ResumeOutcome> => {
-    if (sessionRef.current?.id === id) {
-      backToFlow();
-      return "opened";
+  /** The import still in memory, brought up to date with the server; its queue and its step stay. */
+  const refreshRetained = (found: SessionState) => {
+    const moved = found.status !== sessionRef.current?.status;
+    remember(found);
+    forgetLocalAnswers();
+    // Rows can be fixed in another tab without the plan changing: the preview is always read again.
+    setResolutionRevision((value) => value + 1);
+    if (found.approved) {
+      markCurrent({ status: "approved", sessionId: found.id, accepted: preview.page?.totals.accepted ?? 0 });
+      setStep("approve");
+    } else if (moved) {
+      const needsHeader = found.status === "header_choice_required";
+      setHeaderNeeded((needed) => needed || needsHeader);
+      setStep(needsHeader ? "header" : firstStep(found));
     }
+  };
+
+  const resume = async (id: string): Promise<ResumeOutcome> => {
     if (creatingImportRef.current) return "busy";
     // Navigating, choosing a step or opening another import bumps this: a late reply is then ignored.
     const ticket = (citationJumpRef.current += 1);
@@ -288,12 +301,16 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
       await answerQueueRef.current;
       const found = await api.getImport(id);
       if (ticket !== citationJumpRef.current) return "superseded";
+      const retained = sessionRef.current?.id === id;
+      if (retained) refreshRetained(found);
       if (found.approved) return "approved";
-      performResetToUpload();
-      show(found);
+      if (!retained) {
+        performResetToUpload();
+        show(found);
+      }
       const answered = found.answered_questions ?? [];
       setAskedQuestions([...answered, ...found.questions.filter((item) => !answered.some((old) => old.id === item.id))]);
-      setColumnsOpened(found.columns.some((item) => item.decided_by === "user"));
+      if (!retained) setColumnsOpened(found.columns.some((item) => item.decided_by === "user"));
       backToFlow();
       return "opened";
     } catch (failure) {
@@ -306,8 +323,13 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const discarded = (id: string) => {
     if (sessionRef.current?.id === id) performResetToUpload();
   };
-  const resumeDropsQueue = (id: string) => filesWaiting && sessionRef.current?.id !== id;
-  const discardDropsQueue = (id: string) => filesWaiting && sessionRef.current?.id === id;
+  // What a queue would lose if it were dropped now: files not uploaded, and the single download of the approved ones.
+  const queueLoss: QueueLoss | null =
+    hasActiveQueue && queue !== null && queue.some((item) => item.status === "pending" || item.status === "approved")
+      ? { files: filesWaiting, combined: queue.some((item) => item.status === "approved") }
+      : null;
+  const resumeDropsQueue = (id: string) => (sessionRef.current?.id !== id ? queueLoss : null);
+  const discardDropsQueue = (id: string) => (sessionRef.current?.id === id ? queueLoss : null);
 
   function select(id: StepId) {
     citationJumpRef.current += 1;
@@ -346,7 +368,8 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   });
 
   useApproveShortcut({
-    suspended: port.suspendShortcuts, session, busy, showDetail, showPreviewReport, showRemito,
+    // The controller outlives the flow's screen: nothing may be signed while the remito is not on it.
+    suspended: port.suspendShortcuts || view !== "upload", session, busy, showDetail, showPreviewReport, showRemito,
     hasPreviewPage: Boolean(preview.page), closeRows: () => setRowsOpen(false), closeReport: () => setReportOpen(false), approve,
   });
 

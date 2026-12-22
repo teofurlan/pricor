@@ -5,7 +5,7 @@ import { ApiError, type ApiClient, type CombinedExportApiClient } from "../../sh
 import type { SessionState } from "../../shared/api/types";
 import { column, question, session } from "../../test/fixtures";
 import { renderWithI18n } from "../../test/render";
-import { unfinishedApi } from "../../test/unfinished";
+import { unfinished, unfinishedApi } from "../../test/unfinished";
 import { AppShell } from "../../app/AppShell";
 
 const asking = session({ status: "questions_pending", questions: [question()] });
@@ -158,6 +158,56 @@ describe("Continue later", () => {
     await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: "Upload list" }));
     expect(await screen.findByRole("alertdialog")).not.toHaveTextContent("Files not processed yet");
     expect(within(screen.getByRole("list", { name: "Files" })).getByText("Approved")).toBeInTheDocument();
+  });
+
+  it("warns before losing the combined download of a queue paused on its last file", async () => {
+    const files = [new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme-semana-3.xlsx")];
+    const createImport = vi.fn().mockResolvedValueOnce(ready).mockResolvedValueOnce(session({ ...asking, id: "s2" }));
+    const approve = vi.fn().mockResolvedValue(session({ ...ready, status: "approved", approved: true }));
+    const listUnfinishedImports = vi.fn().mockResolvedValue([
+      unfinished({ id: "s2", supplier_name: "Acme" }), unfinished({ id: "s9", supplier_name: "Bulonera" }),
+    ]);
+    const client = unfinishedApi({ createImport, approve, listUnfinishedImports });
+    await start(client, files);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Review the next file (2 of 2)" }));
+    await screen.findByRole("heading", { level: 1, name: "Pricing rules for this list" });
+    await userEvent.click(pauseButton()!);
+    const lost = /can no longer be downloaded as one file/;
+    await userEvent.click(await screen.findByRole("button", { name: "Resume: Bulonera, lista.csv" }));
+    expect(screen.getByRole("group", { name: lost })).toBeInTheDocument();
+    expect(client.getImport).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Discard: Acme, lista.csv" }));
+    expect(screen.getByText(lost)).toBeInTheDocument();
+    expect(screen.queryByText("Files still waiting in the queue are dropped too.")).toBeNull();
+  });
+
+  it("cannot sign from Home with the keyboard after pausing a queue", async () => {
+    const files = [new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme-semana-3.xlsx")];
+    const approve = vi.fn().mockResolvedValue(session({ ...ready, status: "approved", approved: true }));
+    await start(api(ready, { approve }), files);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled());
+    await userEvent.click(pauseButton()!);
+    await home();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(approve).not.toHaveBeenCalled();
+  });
+
+  it("takes no more column edits while it saves the ones made", async () => {
+    let finish!: (value: SessionState) => void;
+    const setRoles = vi.fn(() => new Promise<SessionState>((resolve) => { finish = resolve; }));
+    const three = session({
+      ...needsColumns,
+      columns: [...needsColumns.columns, column({ index: 3, header: "IVA", role: null, decided_by: null, samples: ["21"] })],
+    });
+    await start(api(three, { setRoles }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "⊘ Ignore" }))[0]);
+    await userEvent.click(pauseButton()!);
+    const table = screen.getByRole("table", { name: "" });
+    for (const control of [...within(table).getAllByRole("button"), ...within(table).getAllByRole("combobox")]) expect(control).toBeDisabled();
+    finish(asking);
+    expect(await home()).toBeInTheDocument();
   });
 
   it("says the import stays on Home when starting over", async () => {

@@ -191,6 +191,7 @@ export function ColumnsTable({ columns, issues, busy, sample, onConfirm, onEdits
                         <button
                           type="button"
                           className="button button--key button--action button--undo"
+                          disabled={busy}
                           onClick={() =>
                             setEdits((current) => {
                               const next = { ...current };
@@ -206,6 +207,7 @@ export function ColumnsTable({ columns, issues, busy, sample, onConfirm, onEdits
                         <button
                           type="button"
                           className="button button--key button--action button--accept"
+                          disabled={busy}
                           onClick={() => setEdits((cur) => ({ ...cur, [item.index]: bestProposal.role }))}
                         >
                           {t("columns.accept")}
@@ -215,6 +217,7 @@ export function ColumnsTable({ columns, issues, busy, sample, onConfirm, onEdits
                         <button
                           type="button"
                           className="button button--key button--action button--ignore"
+                          disabled={busy}
                           onClick={() => setEdits((cur) => ({ ...cur, [item.index]: "ignore" }))}
                         >
                           {t("columns.ignore")}
@@ -223,6 +226,7 @@ export function ColumnsTable({ columns, issues, busy, sample, onConfirm, onEdits
                       <RolePicker
                         label={t("columns.roleFor", { header: item.header || item.index + 1 })}
                         current={role}
+                        disabled={busy}
                         onPick={(value) => setEdits((cur) => ({ ...cur, [item.index]: value }))}
                       />
                     </div>

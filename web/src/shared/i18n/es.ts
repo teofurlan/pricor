@@ -562,6 +562,7 @@ export const es: Record<TextKey, string> = {
   "home.unfinished.discard.queue": "También salen de la cola los archivos que aún no se procesaron.",
   "home.unfinished.discard.yes": "Sí, descartar",
   "home.unfinished.resume.queue": "Los archivos que aún esperan en la cola se van a quitar.",
+  "home.unfinished.combined": "Los archivos ya aprobados de esta carga no se van a poder descargar en un solo archivo. Cada uno sigue en sus listas aprobadas.",
   "home.unfinished.resume.yes": "Retomar igual",
   "home.unfinished.cancel": "Cancelar",
   "home.unfinished.showAll": "Ver todas ({count})",

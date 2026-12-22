@@ -16,12 +16,13 @@ export interface HomeContainerProps extends Omit<UnfinishedOptions, "onFoundAppr
  * Loads the recent activity every time Home is shown, so a list approved a moment ago appears
  * when the user comes back. A failure never blocks loading a list.
  */
-export function HomeContainer({ api, onUpload, onOpenFormat, formatHint, ...unfinished }: HomeContainerProps) {
+export function HomeContainer({ api, dataReady, onUpload, onOpenFormat, formatHint, ...unfinished }: HomeContainerProps) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!dataReady) return;
     let cancelled = false;
     const load = api.activity;
     if (!load) {
@@ -42,9 +43,9 @@ export function HomeContainer({ api, onUpload, onOpenFormat, formatHint, ...unfi
     return () => {
       cancelled = true;
     };
-  }, [api, attempt]);
+  }, [api, dataReady, attempt]);
 
-  const pending = useUnfinishedImports({ api, ...unfinished, onFoundApproved: () => setAttempt((count) => count + 1) });
+  const pending = useUnfinishedImports({ api, dataReady, ...unfinished, onFoundApproved: () => setAttempt((count) => count + 1) });
 
   return (
     <HomeView

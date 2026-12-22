@@ -586,6 +586,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .role-picker { position: relative; }
 .role-picker:has(.role-picker__select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
 .table--columns .role-picker__select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.role-picker:has(.role-picker__select:disabled), .role-picker:has(.role-picker__select:disabled):hover { color: var(--muted); background: var(--surface-subtle); border-color: var(--rule); box-shadow: none; transform: none; }
+.table--columns .role-picker__select:disabled { cursor: not-allowed; }
 .role-picker__select option { font-weight: 400; }
 .sample-preview { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule); }
 .sample-preview .subtitle { font-size: 0.9375rem; font-weight: 600; }
