@@ -18,6 +18,7 @@ from pricor.importing.ports.import_session_repository import SessionNotFoundErro
 from pricor.shared.ports.plan_advisor import ParameterId
 
 from ..application.test_fx_conversion import Harness
+from ..session_clock import use_ticking_clock
 from .sessions import HEADER, ROWS, Flow
 
 
@@ -99,7 +100,8 @@ def test_unfinished_sessions_are_listed_with_what_identifies_them(repository):
     assert datetime.fromisoformat(item.updated_at).utcoffset().total_seconds() == 0
 
 
-def test_the_most_recently_changed_session_comes_first(repository):
+def test_the_most_recently_changed_session_comes_first(repository, monkeypatch):
+    use_ticking_clock(monkeypatch)
     flow = Flow(repository)
     first, second, third = flow.start(), flow.start(), flow.start()
     assert _ids(repository) == [third.id, second.id, first.id]
@@ -109,7 +111,8 @@ def test_the_most_recently_changed_session_comes_first(repository):
     assert _ids(repository) == [first.id, third.id, second.id]
 
 
-def test_approved_sessions_are_not_listed_nor_counted_in_the_limit(repository):
+def test_approved_sessions_are_not_listed_nor_counted_in_the_limit(repository, monkeypatch):
+    use_ticking_clock(monkeypatch)
     flow = Flow(repository)
     older, newer = flow.start(), flow.start()
     flow.approved()

@@ -17,7 +17,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from collections import OrderedDict
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
@@ -513,20 +513,23 @@ class SqliteImportSessionRepository:
     def list_unfinished(self, limit: int) -> list[UnfinishedImport]:
         found: list[UnfinishedImport] = []
         with self._db.transaction() as connection:
-            cursor = connection.execute(
-                "select data, updated_at from sessions where not exists "
+            # Ids first: sorting the rows whole would carry every blob through the sort.
+            newest = connection.execute(
+                "select id, updated_at from sessions where not exists "
                 "(select 1 from session_approved_results where session_id = sessions.id) "
                 "order by updated_at desc, rowid desc"
-            )
-            with closing(cursor):
-                for data, updated_at in cursor:
-                    # The profile grows with the sheet and neither the summary nor `status` reads it.
-                    session = decode(data, without=("profile",))
-                    if session.approved:  # a legacy blob: approved without a result row
-                        continue
-                    found.append(UnfinishedImport.of(session, updated_at))
-                    if len(found) == limit:
-                        break
+            ).fetchall()
+            for session_id, updated_at in newest:
+                (data,) = connection.execute(
+                    "select data from sessions where id = ?", (session_id,)
+                ).fetchone()
+                # The profile grows with the sheet and neither the summary nor `status` reads it.
+                session = decode(data, without=("profile",))
+                if session.approved:  # a legacy blob: approved without a result row
+                    continue
+                found.append(UnfinishedImport.of(session, updated_at))
+                if len(found) == limit:
+                    break
         return found
 
     def delete_unapproved(self, session_id: str) -> bool:

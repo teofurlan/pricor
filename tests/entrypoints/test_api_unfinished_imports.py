@@ -2,6 +2,7 @@
 
 import sqlite3
 
+from ..session_clock import use_ticking_clock
 from .test_api import answer, make_client, upload
 from .test_workspaces import client_for, key_of, make_host, new_workspace
 
@@ -20,7 +21,8 @@ def approve(client):
     return session_id
 
 
-def test_unfinished_imports_are_listed_newest_first():
+def test_unfinished_imports_are_listed_newest_first(monkeypatch):
+    use_ticking_clock(monkeypatch)
     client = make_client()
     first = upload(client).json()["id"]
     second = upload(client, supplier="Otro").json()["id"]
