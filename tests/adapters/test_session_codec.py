@@ -2,7 +2,9 @@ import dataclasses
 import json
 
 from pricor.importing.adapters.session_codec import decode, encode
-from pricor.shared.ports.question_model import Suggestion
+from pricor.importing.application.questions import question_for
+from pricor.shared.ports.plan_advisor import Evidence, ParameterHypothesis, ParameterId
+from pricor.shared.ports.question_model import NoteConflict, Suggestion
 
 
 def test_old_suggestion_without_memory_ids_loads_with_an_empty_list():
@@ -53,7 +55,33 @@ def test_fields_at_their_default_are_left_out_so_the_previous_release_can_read_t
     # The previous release rejects field names it does not know; a rollback keeps the database.
     assert "note" not in json.loads(encode(_session()))["f"]
     assert "cites_note" not in json.loads(encode(Suggestion("yes", 0.8)))["f"]
+    assert "note_conflict" not in json.loads(encode(question_for(ParameterId.PRICE_INCLUDES_VAT)))["f"]
+    hypothesis = ParameterHypothesis(ParameterId.PRICE_INCLUDES_VAT, True, 0.9)
+    encoded_hypothesis = json.loads(encode(hypothesis))["f"]
+    assert "conflicts_with_file" not in encoded_hypothesis
+    assert "file_value" not in encoded_hypothesis
     assert json.loads(encode(_session(note="x")))["f"]["note"] == "x"
+
+
+def test_note_conflict_and_hypothesis_conflict_fields_round_trip():
+    conflict = NoteConflict(
+        note_option="yes",
+        file_option="no",
+        file_evidence=(Evidence(2, "PRECIO S/IVA"),),
+    )
+    question = dataclasses.replace(question_for(ParameterId.PRICE_INCLUDES_VAT), note_conflict=conflict)
+    assert decode(encode(question)).note_conflict == conflict
+
+    hypothesis = ParameterHypothesis(
+        ParameterId.PRICE_INCLUDES_VAT,
+        True,
+        0.9,
+        evidence=(Evidence(2, "PRECIO S/IVA"),),
+        memory_refs=(1,),
+        conflicts_with_file=True,
+        file_value=False,
+    )
+    assert decode(encode(hypothesis)) == hypothesis
 
 
 def test_a_column_is_left_out_only_when_every_item_holds_the_default():

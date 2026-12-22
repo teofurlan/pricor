@@ -130,6 +130,20 @@ export function QuestionsPanel({
     const parsed = parseSampleNumber(rawPrice);
     if (parsed !== null) {
       let running = parsed;
+      const discountToken = answers["discounts"];
+      if (discountToken?.startsWith("constant:")) {
+        const percents = discountToken
+          .slice("constant:".length)
+          .split("+")
+          .map((part) => Number(part))
+          .filter((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 100);
+        if (percents.length > 0) {
+          for (const rate of percents) {
+            running = running * (1 - rate / 100);
+          }
+          liveSteps.push({ op: "−", label: t("trace.apply_discounts"), value: running.toFixed(2) });
+        }
+      }
       const vatIncluded = answers["price_includes_vat"];
       const vatRateToken = answers["vat_rate"];
       if (vatIncluded === "yes" || vatIncluded === "yes_strip") {
@@ -189,7 +203,12 @@ export function QuestionsPanel({
   const questionColumn = (
     <div className="stack">
       {questions.length === 0 && <p className="empty-state">{t("questions.none")}</p>}
-      {questions.some((question) => question.suggestion && !question.suggestion.calibrated) && <p className="hint">{t("suggestion.legend")}</p>}
+      {questions.some(
+        (question) =>
+          question.suggestion &&
+          !question.suggestion.calibrated &&
+          question.suggestion.suggested_by !== "note",
+      ) && <p className="hint">{t("suggestion.legend")}</p>}
       {current && (
         <div className="exchange-current">
           <QuestionCard

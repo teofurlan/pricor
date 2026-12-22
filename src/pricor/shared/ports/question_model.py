@@ -38,6 +38,15 @@ class Suggestion:
 
 
 @dataclass(frozen=True)
+class NoteConflict:
+    """The user's note and the file point to different answers; neither is pre-selected."""
+
+    note_option: str
+    file_option: str | None = None
+    file_evidence: tuple[Evidence, ...] = ()
+
+
+@dataclass(frozen=True)
 class Question:
     id: ParameterId
     text: LocalizedText
@@ -46,3 +55,4 @@ class Question:
     allows_custom: bool = False  # also accepts any valid `constant:<number>` token
     suggestion: Suggestion | None = None
     model_phrasing: str | None = None
+    note_conflict: NoteConflict | None = None

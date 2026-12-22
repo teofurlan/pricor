@@ -61,6 +61,8 @@ const RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^(.+): unreadable discount: '([^']*)'$/, (column, value) => `${column}: descuento ilegible: '${value}'`],
   [/^retail price is not used to compute unit cost$/, () => "el precio de venta sugerido no se usa para calcular el costo unitario"],
   [/^quantity discount: its values depend on how much is bought, so no stage settles it as a discount$/, () => "descuento por cantidad: sus valores dependen de cuánto se compra, así que no se aplica automáticamente"],
+  [/^your import note mentions a discount$/, () => "su nota de importación menciona un descuento"],
+  [/^your import note states prices are per pack$/, () => "su nota de importación indica que el precio es por bulto"],
   [/^no keyword in the header and the values match no role$/, () => "el título no coincide con ninguna palabra clave y los valores no corresponden a un rol conocido"],
 ];
 
@@ -258,6 +260,12 @@ export function describeFailure(failure: unknown, language: Language): string {
 /** A `constant:` answer as the interface writes numbers: "10,5 %" in Spanish, "10.5%" in English. */
 export function formatTypedValue(questionId: string, token: string, language: Language): string {
   const value = token.replace(/^constant:/, "");
+  if (questionId === "discounts") {
+    const parts = value.split("+").filter(Boolean);
+    return parts
+      .map((part) => (language === "es" ? `${part.replace(".", ",")}\u00a0%` : `${part}%`))
+      .join(" + ");
+  }
   const percent = questionId === "vat_rate";
   if (language === "es") return value.replace(".", ",") + (percent ? " %" : "");
   return value + (percent ? "%" : "");

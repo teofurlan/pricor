@@ -1,0 +1,297 @@
+[
+  {
+    "id": "vat_included_clear",
+    "category": "clear_single",
+    "note": "Los precios ya incluyen IVA",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "yes", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {"price_includes_vat": "yes"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "vat_excluded_clear",
+    "category": "clear_single",
+    "note": "Precios netos, sin IVA",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "no", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {"price_includes_vat": "no"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "vat_rate_reduced",
+    "category": "clear_single",
+    "note": "Precios con IVA del 10,5% incluido",
+    "sheet": "no_vat_col",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "yes", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "vat_rate", "value": "constant:10.5", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_includes_vat", "yes"]],
+    "expected_prefills": {"price_includes_vat": "yes", "vat_rate": "constant:10.5"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "per_pack_with_units",
+    "category": "clear_single",
+    "note": "El precio es por bulto de 12 unidades",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_is_per_pack", "value": "yes", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "units_per_pack", "value": "constant:12", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_is_per_pack", "yes"]],
+    "expected_prefills": {"price_is_per_pack": "yes", "units_per_pack": "constant:12"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "currency_usd_clear",
+    "category": "clear_single",
+    "note": "Precios en dolares estadounidenses",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "currency", "value": "USD", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {"currency": "USD"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "fx_official_sell",
+    "category": "clear_single",
+    "note": "Los precios en dolares usan cotizacion oficial venta",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "currency", "value": "USD", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "fx_conversion", "value": "oficial:venta", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_includes_vat", "no"], ["currency", "USD"]],
+    "expected_prefills": {"currency": "USD", "fx_conversion": "oficial:venta"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "discount_single_percent",
+    "category": "clear_single",
+    "note": "Tiene 15% de descuento comercial",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "discounts", "value": "constant:15", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {"discounts": "constant:15"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "discount_chained_percent",
+    "category": "clear_single",
+    "note": "Bonificacion 10+5 sobre precio de lista",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "discounts", "value": "constant:10+5", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {"discounts": "constant:10+5"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "multi_usd_blue_net_discount",
+    "category": "multi_assumption",
+    "note": "Precios en dolares al blue venta, sin IVA, con 10% de descuento",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "no", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "currency", "value": "USD", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "fx_conversion", "value": "blue:venta", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "discounts", "value": "constant:10", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_includes_vat", "no"], ["currency", "USD"]],
+    "expected_prefills": {
+      "price_includes_vat": "no",
+      "currency": "USD",
+      "fx_conversion": "blue:venta",
+      "discounts": "constant:10"
+    },
+    "expected_conflicts": {}
+  },
+  {
+    "id": "multi_ars_vat_21_unit",
+    "category": "multi_assumption",
+    "note": "Lista en pesos con IVA 21 incluido, precio por unidad",
+    "sheet": "with_pack_col",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "currency", "value": "ARS", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "price_includes_vat", "value": "yes", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "vat_rate", "value": "constant:21", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "price_is_per_pack", "value": "no", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_includes_vat", "yes"]],
+    "expected_prefills": {
+      "currency": "ARS",
+      "price_includes_vat": "yes",
+      "vat_rate": "constant:21",
+      "price_is_per_pack": "no"
+    },
+    "expected_conflicts": {}
+  },
+  {
+    "id": "multi_usd_keep_currency",
+    "category": "multi_assumption",
+    "note": "Precios en dolares, mantener moneda original sin convertir",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "currency", "value": "USD", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "fx_conversion", "value": "keep", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_includes_vat", "no"], ["currency", "USD"]],
+    "expected_prefills": {"currency": "USD", "fx_conversion": "keep"},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "multi_pack_24_net_ars",
+    "category": "multi_assumption",
+    "note": "Precios por caja cerrada de 24 unidades, netos sin IVA, en ARS",
+    "sheet": "standard",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_is_per_pack", "value": "yes", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "units_per_pack", "value": "constant:24", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "price_includes_vat", "value": "no", "confidence": 0.95, "evidence": [], "memory_refs": [1]},
+        {"parameter": "currency", "value": "ARS", "confidence": 0.95, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "confirm_sequence": [["price_is_per_pack", "yes"]],
+    "expected_prefills": {
+      "price_is_per_pack": "yes",
+      "units_per_pack": "constant:24",
+      "price_includes_vat": "no",
+      "currency": "ARS"
+    },
+    "expected_conflicts": {}
+  },
+  {
+    "id": "ambiguous_delivery_remark",
+    "category": "ambiguous_or_plain_context",
+    "note": "Ojo que este proveedor demora 10 dias en entregar",
+    "sheet": "standard",
+    "advisor_reply": {"hypotheses": [], "questions": []},
+    "expected_prefills": {},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "ambiguous_uncertain_discount",
+    "category": "ambiguous_or_plain_context",
+    "note": "Me parece que algunos articulos tienen descuento pero no estoy seguro",
+    "sheet": "standard",
+    "advisor_reply": {"hypotheses": [], "questions": []},
+    "expected_prefills": {},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "out_of_scope_margin",
+    "category": "ambiguous_or_plain_context",
+    "note": "Aplicar 35% de margen de ganancia sobre el costo",
+    "sheet": "standard",
+    "advisor_reply": {"hypotheses": [], "questions": []},
+    "expected_prefills": {},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "plain_context_march_list",
+    "category": "ambiguous_or_plain_context",
+    "note": "Lista nueva de marzo, revisar los codigos discontinuados",
+    "sheet": "standard",
+    "advisor_reply": {"hypotheses": [], "questions": []},
+    "expected_prefills": {},
+    "expected_conflicts": {}
+  },
+  {
+    "id": "conflict_note_vat_yes_header_sin_iva",
+    "category": "conflict",
+    "note": "Los precios ya tienen IVA incluido",
+    "sheet": "header_sin_iva",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "yes", "confidence": 0.9, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {},
+    "expected_conflicts": {"price_includes_vat": {"note_option": "yes", "file_option": "no"}}
+  },
+  {
+    "id": "conflict_note_vat_no_header_con_iva",
+    "category": "conflict",
+    "note": "Son precios netos sin IVA",
+    "sheet": "header_con_iva",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "price_includes_vat", "value": "no", "confidence": 0.9, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {},
+    "expected_conflicts": {"price_includes_vat": {"note_option": "no", "file_option": "yes"}}
+  },
+  {
+    "id": "conflict_note_ars_detected_usd",
+    "category": "conflict",
+    "note": "Toda la lista esta en pesos argentinos",
+    "sheet": "detected_usd_col",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "currency", "value": "ARS", "confidence": 0.9, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {},
+    "expected_conflicts": {"currency": {"note_option": "ARS", "file_option": "map:{\"u$s\":\"USD\"}"}}
+  },
+  {
+    "id": "conflict_note_discount_vs_discount_column",
+    "category": "conflict",
+    "note": "Aplicar 10% de descuento fijo",
+    "sheet": "with_discount_col",
+    "advisor_reply": {
+      "hypotheses": [
+        {"parameter": "discounts", "value": "constant:10", "confidence": 0.9, "evidence": [], "memory_refs": [1]}
+      ],
+      "questions": []
+    },
+    "expected_prefills": {},
+    "expected_conflicts": {"discounts": {"note_option": "constant:10", "file_option": "column"}}
+  }
+]

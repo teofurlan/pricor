@@ -23,6 +23,7 @@ def _option(option: Option, groups: dict[str, str] | None) -> dict[str, Any]:
 
 def _question(question: Question) -> dict[str, Any]:
     suggestion = question.suggestion
+    conflict = question.note_conflict
     groups = option_groups(question)
     return {
         "id": question.id.value,
@@ -43,6 +44,16 @@ def _question(question: Question) -> dict[str, Any]:
             "evidence": [
                 {"column_index": item.column_index, "sample": item.sample}
                 for item in suggestion.evidence
+            ],
+        },
+        "note_conflict": None
+        if conflict is None
+        else {
+            "note_option": conflict.note_option,
+            "file_option": conflict.file_option,
+            "file_evidence": [
+                {"column_index": item.column_index, "sample": item.sample}
+                for item in conflict.file_evidence
             ],
         },
     }

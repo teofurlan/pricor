@@ -199,6 +199,9 @@ class ParameterHypothesis:
     confidence: float  # as reported by the model; not calibrated
     evidence: tuple[Evidence, ...] = ()
     memory_refs: tuple[int, ...] = ()
+    # Set when the user's import note states a value that contradicts explicit file evidence.
+    conflicts_with_file: bool = False
+    file_value: ParameterValue | None = None
 
 
 @dataclass(frozen=True)

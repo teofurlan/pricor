@@ -81,6 +81,7 @@ class ManageMemory:
         if (
             suggestion is None
             or suggestion.suggested_by != "gemma"
+            or suggestion.cites_note
             or answer != suggestion.option
         ):
             raise AcceptedSuggestionConflictError(

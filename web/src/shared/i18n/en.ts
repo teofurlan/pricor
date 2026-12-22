@@ -19,6 +19,8 @@ export const en = {
   "suggestion.calibrated": "Suggested automatically, {level} confidence ({confidence}).",
   "suggestion.setting": "YOUR DEFAULT",
   "suggestion.detected": "DETECTED · confirm or change",
+  "suggestion.note": "From your note",
+  "suggestion.file": "From the file",
 
   "format.title": "Products file columns",
   "format.lede": "Load a template with the columns your store system expects, add columns with +, or both. Pricor suggests where each template column comes from; nothing changes until you save.",
@@ -182,6 +184,13 @@ export const en = {
   "question.custom.chosen": "Your value: {value}",
   "question.custom.invalidPercent": "Enter a percentage between 0 and 100, such as 10,5.",
   "question.custom.invalidPositive": "Enter a number greater than 0, such as 12.",
+  "question.custom.invalidDiscounts": "Enter one or more percentages between 0 and 100, such as 10 or 10+5.",
+  "question.notePrefill.confirm": "Confirm",
+  "question.notePrefill.hint": "Pre-selected from your note. Confirm it or pick another option.",
+  "question.conflict.title": "Your note and the file disagree",
+  "question.conflict.body": "Nothing was pre-selected. Pick the option that matches this list.",
+  "question.conflict.file": "File",
+  "question.conflict.note": "Your note",
 
   "language.label": "Language",
   "csvDelimiter.label": "CSV separator",

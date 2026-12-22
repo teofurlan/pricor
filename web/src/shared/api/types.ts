@@ -255,6 +255,12 @@ export type {
   AssistantScreen,
 } from "./assistant";
 
+export interface NoteConflict {
+  note_option: string;
+  file_option: string | null;
+  file_evidence: { column_index: number; sample: string }[];
+}
+
 export interface Question {
   id: string;
   text: LocalizedText;
@@ -263,6 +269,7 @@ export interface Question {
   reason: string;
   model_phrasing: string | null;
   suggestion: Suggestion | null;
+  note_conflict?: NoteConflict | null;
 }
 
 export interface Notice {
