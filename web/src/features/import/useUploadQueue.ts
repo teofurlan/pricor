@@ -1,6 +1,6 @@
 import { useRef, useState, type MutableRefObject } from "react";
 import type { ApiClient, ApiError, CombinedExportApiClient, ExportFile } from "../../shared/api/client";
-import type { Language, SessionState } from "../../shared/api/types";
+import type { ImportProgressStage, Language, SessionState } from "../../shared/api/types";
 import { describeFailure } from "../../shared/i18n/serverText";
 import type { QueueDraft } from "./UploadForm";
 import type { QueueItem } from "./UploadQueueTray";
@@ -16,6 +16,7 @@ type Options = {
   open: (created: SessionState) => void;
   resetAnswerQueue: () => void;
   setStarting: (starting: boolean) => void;
+  setImportStage: (stage: ImportProgressStage | null) => void;
   clearFailedHandoff: () => void;
   /** The queue ran out of files: nothing is under review any more. */
   clearSession: () => void;
@@ -26,7 +27,7 @@ type Options = {
 /** Several files: each one stays its own import; the queue only lives here in the client. */
 export function useUploadQueue({
   api, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef,
-  run, open, resetAnswerQueue, setStarting, clearFailedHandoff, clearSession, track, triggerExportNudge,
+  run, open, resetAnswerQueue, setStarting, setImportStage, clearFailedHandoff, clearSession, track, triggerExportNudge,
 }: Options) {
   const combinedApi = typeof (api as Partial<CombinedExportApiClient>).downloadCombined === "function" ? (api as ApiClient & CombinedExportApiClient) : null;
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
@@ -54,14 +55,17 @@ export function useUploadQueue({
           const generation = generationRef.current;
           setStarting(true);
           try {
-            const created = await api.createImport({
+            const input = {
               file: list[index].file,
               supplierName: list[index].supplierName,
               sheet: list[index].sheet,
               language: list[index].language ?? language,
               ...(list[index].forceFirstImport && { forceFirstImport: true }),
               ...(list[index].continueAnyway && { continueAnyway: true }),
-            });
+            };
+            const created = typeof api.createImportWithProgress === "function"
+              ? await api.createImportWithProgress(input, setImportStage)
+              : await api.createImport(input);
             if (generation === generationRef.current) open(created);
             return;
           } catch (failure) {

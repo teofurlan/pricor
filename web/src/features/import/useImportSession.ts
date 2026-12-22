@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ApiError } from "../../shared/api/client";
-import type { SessionState } from "../../shared/api/types";
+import type { ImportProgressStage, SessionState } from "../../shared/api/types";
 import { toApiError } from "../../shared/lib/usePreview";
 import type { StepId } from "../../shared/ui/organisms/Stepper";
 import { SLOW_START_MS } from "./steps";
@@ -22,9 +22,13 @@ export function useImportSession() {
   const [busy, setBusy] = useState(false);
   // True while an import is being created; after a few seconds the wait gets an honest note (cold model start).
   const [starting, setStarting] = useState(false);
+  const [importStage, setImportStage] = useState<ImportProgressStage | null>(null);
   const [slowStart, setSlowStart] = useState(false);
   useEffect(() => {
-    if (!starting) return;
+    if (!starting) {
+      setImportStage(null);
+      return;
+    }
     const timer = setTimeout(() => setSlowStart(true), SLOW_START_MS);
     return () => {
       clearTimeout(timer);
@@ -56,7 +60,7 @@ export function useImportSession() {
     step, setStep, stepRef,
     mountedRef, busyCountRef, creatingImportRef,
     busy, setBusy,
-    starting, setStarting, slowStart,
+    starting, setStarting, importStage, setImportStage, slowStart,
     error, setError,
     generationRef,
     run,

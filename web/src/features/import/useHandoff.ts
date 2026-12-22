@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { ApiClient, SampleApiClient } from "../../shared/api/client";
-import type { CreateImportInput, Language, SessionState } from "../../shared/api/types";
+import type { CreateImportInput, ImportProgressStage, Language, SessionState } from "../../shared/api/types";
 import type { ShellView } from "../../shared/ui/organisms/Sidebar";
 import { clearHandoffParam, saveHandoff, takeHandoff, type Handoff } from "../../shared/lib/handoff";
 
@@ -23,6 +23,7 @@ type Options = {
   resetAnswerQueue: () => void;
   setView: (view: ShellView) => void;
   setStarting: (starting: boolean) => void;
+  setImportStage: (stage: ImportProgressStage | null) => void;
   open: (created: SessionState) => void;
 };
 
@@ -62,7 +63,10 @@ export function useHandoff(options: Options) {
         try {
           const input: CreateImportInput = { file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) };
           options.lastInputRef.current = input;
-          options.open(await api.createImport(input));
+          const created = typeof api.createImportWithProgress === "function"
+            ? await api.createImportWithProgress(input, options.setImportStage)
+            : await api.createImport(input);
+          options.open(created);
         } finally {
           options.setStarting(false);
         }

@@ -115,6 +115,15 @@
 .hint { color: var(--muted); font-size: 0.8125rem; max-width: 72ch; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .working { color: var(--muted); border-block: 1px dashed var(--muted); padding: 10px 0; font-size: 0.875rem; }
+.working--progress { display: grid; gap: 10px; min-width: 0; color: var(--ink); }
+.working__headline { font-weight: 560; }
+.working__note { font-size: 0.8125rem; color: var(--muted); max-width: 68ch; }
+.import-progress { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.import-progress__step { display: inline-flex; align-items: baseline; gap: 6px; padding-bottom: 4px; border-bottom: 1px dashed var(--rule); font-size: 0.8125rem; color: var(--muted); }
+.import-progress__step[data-state="done"] { color: var(--ink); border-bottom-style: solid; border-bottom-color: var(--rule-strong); }
+.import-progress__step[data-state="current"] { color: var(--ink); font-weight: 650; border-bottom: 2px solid var(--ink); }
+.import-progress__num { font-family: var(--figures); font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--muted); }
+.import-progress__step[data-state="current"] .import-progress__num { color: var(--ink); }
 .empty-state { color: var(--muted); border-block: 1px dashed var(--rule); padding: 24px 16px; max-width: 72ch; }
 .loading-rules { display: grid; gap: 14px; background: var(--paper); padding: 20px; }
 .loading-rules span { height: 28px; border-bottom: 1px solid var(--rule); }

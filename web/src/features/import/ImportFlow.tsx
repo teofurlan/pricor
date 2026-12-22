@@ -12,6 +12,7 @@ import { ApproveStep } from "./ApproveStep";
 import { ApprovedStep } from "./ApprovedStep";
 import { ColumnsStep } from "./ColumnsStep";
 import { HeaderStep } from "./HeaderStep";
+import { ImportProgress } from "./ImportProgress";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
 import { PreviewReport, PreviewStep } from "./PreviewStep";
 import { QuestionsStep } from "./QuestionsStep";
@@ -33,7 +34,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
   const { hosted } = useServerConfig();
   const {
     api, port, session, step, busy, error, select, queue, queueDone, steps, previousStep,
-    showRemito, showSigned, showDetail, showPreviewReport, preview, slowStart, handoffReading,
+    showRemito, showSigned, showDetail, showPreviewReport, preview, starting, importStage, slowStart, handoffReading,
   } = flow;
   const { apis, exportNudge, format, drawers, memories } = port;
   const [markupEditing, setMarkupEditing] = useState(false);
@@ -100,13 +101,18 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
           <div className="actions"><Button variant="quiet" disabled={busy} onClick={flow.skipCurrent}>{t("queue.skip")}</Button></div>
         )}
         {busy && !handoffReading && (
-          <div className="working" role="status">
-            {step === "upload" ? (
-              <span>{workingText}</span>
-            ) : (
+          starting ? (
+            <ImportProgress
+              stage={importStage}
+              fallbackText={workingText}
+              slowStart={slowStart}
+              showLoader={step !== "upload"}
+            />
+          ) : (
+            <div className="working" role="status">
               <TapeLoader size="small" text={workingText} />
-            )}
-          </div>
+            </div>
+          )
         )}
 
         {slots.beforeUpload}

@@ -30,7 +30,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     step, setStep, stepRef,
     mountedRef, busyCountRef, creatingImportRef,
     busy, setBusy,
-    starting, setStarting, slowStart,
+    starting, setStarting, importStage, setImportStage, slowStart,
     error, setError,
     generationRef,
     run,
@@ -121,7 +121,10 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
       resetAnswerQueue();
       setStarting(true);
       try {
-        open(await api.createImport(input));
+        const created = typeof api.createImportWithProgress === "function"
+          ? await api.createImportWithProgress(input, setImportStage)
+          : await api.createImport(input);
+        open(created);
         setFailedHandoff(null);
       } finally {
         setStarting(false);
@@ -135,14 +138,14 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const { handoffReading, failedHandoff, setFailedHandoff, startHandoffRef } = useHandoff({
     api, language, expectsHandoff, dataReady, busy, googleConflict: account.conflict, googleConflictRef: account.conflictRef,
     sampleApi: apis.sample, mountedRef, busyCountRef, creatingImportRef, sessionRef, lastInputRef,
-    run, resetQueue: () => resetQueue(), resetAnswerQueue, setView, setStarting, open,
+    run, resetQueue: () => resetQueue(), resetAnswerQueue, setView, setStarting, setImportStage, open,
   });
   const {
     combinedApi, queue, queueIndex, queueDone, hasActiveQueue, hasActiveQueueRef,
     importFrom, startQueue, continueQueueFileAnyway, markCurrent, skipCurrent, downloadCombined, resetQueue,
   } = useUploadQueue({
     api, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef: exportNudge.scopeRef,
-    run, open, resetAnswerQueue, setStarting,
+    run, open, resetAnswerQueue, setStarting, setImportStage,
     clearFailedHandoff: () => setFailedHandoff(null),
     clearSession: () => {
       sessionRef.current = null;
@@ -309,7 +312,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     queue, queueIndex, queueDone, continueQueueFileAnyway, skipCurrent, startQueue, importFrom, combinedApi, downloadCombined,
     steps, previousStep, visibleQuestions, assumptions, changeAssumption,
     showRemito, showSigned, showDetail, showPreviewReport,
-    lastInputRef, upload, failedHandoff, handoffReading, startHandoffRef, slowStart,
+    lastInputRef, upload, failedHandoff, handoffReading, startHandoffRef, starting, importStage, slowStart,
     savedSuppliers, headerNeeded, chooseHeader, sample, confirmColumns,
     effectiveAnswers, answeringCount, answerSaved, finalCosts, reopenId, answer, answerQueueRef, sessionRef,
     rememberSuggestion, saveNote, setManualRate, refreshRate,
