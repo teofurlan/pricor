@@ -101,16 +101,24 @@ class ReuseSupplierPlan(ImportFirstTime):
         note: str | None = None,
         skip_price_list_check: bool = False,
         file_name: str | None = None,
+        on_progress: Callable[[str], None] | None = None,
     ) -> ImportSession:
         session = self._new_session(
-            file_path, supplier_name, sheet, language, note, skip_price_list_check, file_name
+            file_path,
+            supplier_name,
+            sheet,
+            language,
+            note,
+            skip_price_list_check,
+            file_name,
+            on_progress=on_progress,
         )
         stored = None if force_first_import else self._plans.latest_for(session.supplier_name)
         if stored is not None:
             session.mode = REUSE
             session.based_on_plan_version = stored.version
             session.based_on_approved_at = stored.created_at.isoformat()
-        self._begin(session)
+        self._begin(session, on_progress=on_progress)
         return session
 
     # -- internals -------------------------------------------------------------
@@ -121,7 +129,9 @@ class ReuseSupplierPlan(ImportFirstTime):
                 return stored
         return None
 
-    def _classify(self, session: ImportSession) -> None:
+    def _classify(
+        self, session: ImportSession, *, on_progress: Callable[[str], None] | None = None
+    ) -> None:
         stored = self._saved_plan(session) if session.mode == REUSE else None
         if stored is None:
             session.mode, session.based_on_plan_version, session.based_on_approved_at, session.changes = (
@@ -130,7 +140,7 @@ class ReuseSupplierPlan(ImportFirstTime):
                 None,
                 (),
             )
-            super()._classify(session)
+            super()._classify(session, on_progress=on_progress)
             return
 
         profile = session.profile
@@ -155,8 +165,13 @@ class ReuseSupplierPlan(ImportFirstTime):
             )
         rest = tuple(column for column in profile.columns if column.index not in decisions)
         if rest:
+            if on_progress is not None:
+                on_progress("classifying")
             cascaded, notices, unreachable = run_cascade(
-                self._stages, replace(profile, columns=rest)
+                self._stages,
+                replace(profile, columns=rest),
+                language=session.language,
+                parallel=self._parallel_cascade,
             )
             decisions.update(cascaded)
             session.notices = [*session.source_notices, *notices]
@@ -167,6 +182,8 @@ class ReuseSupplierPlan(ImportFirstTime):
         session.changes = _changes(comparison, roles)
         session.answers = _saved_answers(stored.plan.confirmations)
         session.header_confirmed = True
+        if on_progress is not None:
+            on_progress("building_plan")
         self._refresh(session)
 
     def _refresh(self, session: ImportSession) -> None:

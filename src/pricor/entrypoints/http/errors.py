@@ -1,6 +1,7 @@
 """The shared error envelope and the exception handlers that produce it."""
 
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -47,6 +48,55 @@ def _spreadsheet_status(error: SpreadsheetError) -> tuple[int, str]:
     if isinstance(error, TooManyRowsError):
         return 422, "too_many_rows"
     return 422, "unreadable_file"
+
+
+def error_response_parts(error: Exception) -> tuple[int, dict[str, Any]]:
+    """Map an application or adapter exception to `(http_status, normalized_error_body)`."""
+    if isinstance(error, SessionNotFoundError):
+        return 404, {"error": {"code": "session_not_found", "message": str(error)}}
+    if isinstance(error, OutputFormatNotFoundError):
+        return 404, {"error": {"code": "output_format_not_found", "message": str(error)}}
+    if isinstance(error, MemoryNotFoundError):
+        return 404, {"error": {"code": "memory_not_found", "message": str(error)}}
+    if isinstance(error, QuestionNotFoundError):
+        return 404, {"error": {"code": "question_not_found", "message": str(error)}}
+    if isinstance(error, AcceptedSuggestionConflictError):
+        return 409, {"error": {"code": "accepted_suggestion_conflict", "message": str(error)}}
+    if isinstance(error, InvalidMemoryTextError):
+        return 422, {"error": {"code": "invalid_memory_text", "message": str(error)}}
+    if isinstance(error, MemoryUnavailableError):
+        return 503, {"error": {"code": "memory_unavailable", "message": str(error)}}
+    if isinstance(error, EmbedderUnavailableError):
+        return 503, {"error": {"code": "embedder_unavailable", "message": str(error)}}
+    if isinstance(error, ModelError):
+        return 503, {"error": {"code": "model_unavailable", "message": str(error)}}
+    if isinstance(error, NoPreviousImportError):
+        return 409, {"error": {"code": "no_previous_import", "message": str(error)}}
+    if isinstance(error, NoAcceptedRowsError):
+        return 409, {"error": {"code": "no_accepted_rows", "message": str(error)}}
+    if isinstance(error, InvalidOperationError):
+        return 409, {"error": {"code": "invalid_operation", "message": str(error)}}
+    if isinstance(error, InvalidInputError):
+        return 422, {"error": {"code": "invalid_input", "message": str(error)}}
+    if isinstance(error, ApplicationError):
+        return 422, {"error": {"code": "application_error", "message": str(error)}}
+    if isinstance(error, SpreadsheetError):
+        status, code = _spreadsheet_status(error)
+        if not isinstance(error, NotAPriceListError):
+            return status, {"error": {"code": code, "message": str(error)}}
+        events_logger.info(
+            "pricor_event event=not_a_price_list verdict=%s reasons=%s",
+            error.verdict,
+            ",".join(error.reasons) or "-",
+        )
+        return status, {
+            "error": {
+                "code": code,
+                "message": str(error),
+                "details": {"verdict": error.verdict, "reasons": list(error.reasons)},
+            }
+        }
+    return 500, {"error": {"code": "internal_error", "message": "unexpected server error"}}
 
 
 def _install_error_handlers(app: FastAPI) -> None:

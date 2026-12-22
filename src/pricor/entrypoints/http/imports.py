@@ -1,17 +1,24 @@
 """The import flow: `/sheets` and `/imports/...` up to approval."""
 
+import asyncio
+import inspect
+import json
 import logging
 import shutil
 import tempfile
+import threading
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.memory.application.manage_memory import MAX_MEMORY_TEXT_LENGTH
 from pricor.entrypoints.http.dependencies import ApiDependencies
+from pricor.entrypoints.http.errors import error_response_parts
 from pricor.entrypoints.http.presenters import preview_body, session_state, unfinished_body
 from pricor.entrypoints.http.schemas import (
     AnswerBody,
@@ -52,6 +59,7 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
 
     @router.post("/imports", status_code=201)
     def create_import(
+        request: Request,
         file: UploadFile = File(...),
         supplier_name: str = Form(...),
         sheet: str | None = Form(None),
@@ -59,7 +67,7 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
         force_first_import: bool = Form(False),
         note: str | None = Form(None),
         continue_anyway: bool = Form(False),
-    ) -> dict[str, Any]:
+    ) -> Response:
         if language not in ("en", "es"):
             raise InvalidInputError("language must be 'en' or 'es'")
         clean_note = (note or "").strip() or None
@@ -71,21 +79,83 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
         directory = Path(tempfile.mkdtemp(prefix="pricor-upload-", dir=parent))
         try:
             path = _store_upload(file, directory, dependencies.max_upload_bytes)
-            if continue_anyway:
-                events_logger.info("pricor_event event=price_list_check_overridden")
-            session = use_case.start(
-                path,
-                supplier_name,
-                sheet or None,
-                language,
-                force_first_import,
-                note=clean_note,
-                skip_price_list_check=continue_anyway,
-                file_name=_display_name(file.filename),
-            )
-        finally:
+        except Exception:
             shutil.rmtree(directory, ignore_errors=True)
-        return session_state(session)
+            raise
+        if continue_anyway:
+            events_logger.info("pricor_event event=price_list_check_overridden")
+        display_name = _display_name(file.filename)
+        wants_stream = "application/x-ndjson" in (request.headers.get("accept") or "").lower()
+        if not wants_stream:
+            try:
+                session = use_case.start(
+                    path,
+                    supplier_name,
+                    sheet or None,
+                    language,
+                    force_first_import,
+                    note=clean_note,
+                    skip_price_list_check=continue_anyway,
+                    file_name=display_name,
+                )
+            finally:
+                shutil.rmtree(directory, ignore_errors=True)
+            return JSONResponse(session_state(session), status_code=201)
+
+        supports_progress = "on_progress" in inspect.signature(use_case.start).parameters
+
+        async def stream_events() -> AsyncIterator[bytes]:
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+            def put(item: dict[str, Any] | None) -> None:
+                try:
+                    loop.call_soon_threadsafe(queue.put_nowait, item)
+                except RuntimeError:
+                    pass
+
+            def emit(stage: str) -> None:
+                put({"type": "stage", "stage": stage})
+
+            def worker() -> None:
+                try:
+                    kwargs: dict[str, Any] = {
+                        "note": clean_note,
+                        "skip_price_list_check": continue_anyway,
+                        "file_name": display_name,
+                    }
+                    if supports_progress:
+                        kwargs["on_progress"] = emit
+                    session = use_case.start(
+                        path,
+                        supplier_name,
+                        sheet or None,
+                        language,
+                        force_first_import,
+                        **kwargs,
+                    )
+                    put({"type": "result", "session": session_state(session)})
+                except Exception as exc:
+                    status, payload = error_response_parts(exc)
+                    put({"type": "error", "status": status, **payload})
+                finally:
+                    shutil.rmtree(directory, ignore_errors=True)
+                    put(None)
+
+            thread = threading.Thread(target=worker, name="import-stream", daemon=True)
+            thread.start()
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield (json.dumps(item, ensure_ascii=False) + "\n").encode("utf-8")
+
+        return StreamingResponse(
+            stream_events(),
+            status_code=200,
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @router.get("/imports")
     def list_unfinished(limit: int = 20) -> dict[str, Any]:
