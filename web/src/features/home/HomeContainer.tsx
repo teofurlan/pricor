@@ -5,6 +5,8 @@ import { HomeView } from "./HomeView";
 
 export interface HomeContainerProps {
   api: ApiClient;
+  /** False until the hosted workspace exists; requests before that are refused. */
+  dataReady: boolean;
   onUpload(): void;
   onOpenFormat?: () => void;
   formatHint?: string;
@@ -14,12 +16,13 @@ export interface HomeContainerProps {
  * Loads the recent activity every time Home is shown, so a list approved a moment ago appears
  * when the user comes back. A failure never blocks loading a list.
  */
-export function HomeContainer({ api, onUpload, onOpenFormat, formatHint }: HomeContainerProps) {
+export function HomeContainer({ api, dataReady, onUpload, onOpenFormat, formatHint }: HomeContainerProps) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!dataReady) return;
     let cancelled = false;
     const load = api.activity;
     if (!load) {
@@ -40,7 +43,7 @@ export function HomeContainer({ api, onUpload, onOpenFormat, formatHint }: HomeC
     return () => {
       cancelled = true;
     };
-  }, [api, attempt]);
+  }, [api, dataReady, attempt]);
 
   return (
     <HomeView
