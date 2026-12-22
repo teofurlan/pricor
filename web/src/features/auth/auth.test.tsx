@@ -413,7 +413,8 @@ describe("AuthContainer (/ingresar)", () => {
       const { onNavigate } = mountAuth(api);
 
       await screen.findByRole("heading", { name: "Iniciá sesión" });
-      expect(gisCallback).not.toBeNull();
+      // The client id arrives with the server config, which can land after the heading renders.
+      await waitFor(() => expect(gisCallback).not.toBeNull());
       const staleCallback = gisCallback!;
 
       await userEvent.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
@@ -430,6 +431,7 @@ describe("AuthContainer (/ingresar)", () => {
       staleCallback({ credential: "late-cred-2" });
       expect(googleSignIn).not.toHaveBeenCalled();
 
+      await waitFor(() => expect(gisCallback).not.toBe(staleCallback));
       gisCallback!({ credential: "fresh-cred" });
       await waitFor(() => expect(googleSignIn).toHaveBeenCalledWith("fresh-cred", "auto", undefined));
     } finally {
