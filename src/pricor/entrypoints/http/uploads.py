@@ -14,12 +14,27 @@ _CHUNK = 1024 * 1024
 # Letters in any script, digits, spaces, dots and dashes survive; separators and the
 # characters Windows forbids in file names do not.
 _UNSAFE = re.compile(r"[^\w .-]+")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+_MAX_DISPLAY_NAME = 255
+
+
+def _base_name(filename: str | None) -> str:
+    return (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
 
 
 def _safe_name(filename: str | None) -> str:
-    base = (filename or "upload").replace("\\", "/").rsplit("/", 1)[-1]
-    name = _UNSAFE.sub("_", base).strip("._ ") or "upload"
+    """The name used on disk."""
+    name = _UNSAFE.sub("_", _base_name(filename)).strip("._ ") or "upload"
     return name[:100]
+
+
+def _display_name(filename: str | None) -> str:
+    """The name shown to the user: the original one, without folders or control characters.
+
+    Never use it to build a path; `_safe_name` does that.
+    """
+    name = _CONTROL.sub("", _base_name(filename)).strip() or "upload"
+    return name[:_MAX_DISPLAY_NAME]
 
 
 def _store_upload(

@@ -59,6 +59,15 @@ def test_a_known_supplier_reuses_its_plan_and_goes_straight_to_ready(client):
     assert state["answers"] == {"price_includes_vat": "yes", "currency": "ARS"}
 
 
+def test_a_reused_plan_shows_the_original_file_name(client):
+    approved_first_import(client)
+
+    state = upload(client, rows=CLEAN, filename="Lista (2) & más.csv").json()
+
+    assert state["mode"] == "reuse"
+    assert state["file_name"] == "Lista (2) & más.csv"
+
+
 def test_a_moved_column_appears_in_the_structured_change_list(client):
     approved_first_import(client)
     swapped = [[row[1], row[0], row[2], row[3]] for row in CLEAN]

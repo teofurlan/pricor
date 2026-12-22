@@ -233,10 +233,11 @@ def test_uploaded_file_names_cannot_escape_the_upload_directory(tmp_path):
 
 @pytest.mark.parametrize("filename, shown", [
     ("Lista Precios Ñandú.csv", "Lista Precios Ñandú.csv"),
-    ("a<b>:c|e?f*g.csv", "a_b_c_e_f_g.csv"),
-    (r"..\..\evil.csv", "evil.csv"),
+    ("Lista (1) & más, d'Oro.csv", "Lista (1) & más, d'Oro.csv"),
+    ("a<b>:c|e?f*g.csv", "a<b>:c|e?f*g.csv"),
+    (r"..\..\evil (1).csv", "evil (1).csv"),
 ])
-def test_the_import_keeps_a_readable_file_name(tmp_path, filename, shown):
+def test_the_import_shows_the_original_file_name(tmp_path, filename, shown):
     use_case = ImportFirstTime(
         FileSpreadsheetReader(),
         InMemoryImportSessionRepository(),
