@@ -22,6 +22,8 @@ export const es: Record<TextKey, string> = {
   "suggestion.calibrated": "Sugerido automáticamente, confianza {level} ({confidence}).",
   "suggestion.setting": "SU CONFIGURACIÓN",
   "suggestion.detected": "DETECTADO · confirme o cambie",
+  "suggestion.note": "De tu nota",
+  "suggestion.file": "Según el archivo",
 
   "format.title": "Columnas del archivo de productos",
   "format.lede": "Cargue una plantilla con las columnas que espera su sistema de gestión, agregue columnas con +, o ambas cosas. Pricor sugiere de dónde sale cada columna de la plantilla; nada cambia hasta que guarde.",
@@ -185,6 +187,13 @@ export const es: Record<TextKey, string> = {
   "question.custom.chosen": "Su valor: {value}",
   "question.custom.invalidPercent": "Ingrese un porcentaje entre 0 y 100, por ejemplo 10,5.",
   "question.custom.invalidPositive": "Ingrese un número mayor que 0, por ejemplo 12.",
+  "question.custom.invalidDiscounts": "Ingrese uno o más porcentajes entre 0 y 100, por ejemplo 10 o 10+5.",
+  "question.notePrefill.confirm": "Confirmar",
+  "question.notePrefill.hint": "Preseleccionado desde su nota. Confírmelo o elija otra opción.",
+  "question.conflict.title": "Su nota y el archivo dicen cosas distintas",
+  "question.conflict.body": "No se preseleccionó ninguna opción. Elija la que corresponda para esta lista.",
+  "question.conflict.file": "Archivo",
+  "question.conflict.note": "Su nota",
 
   "csvDelimiter.label": "Separador CSV",
   "csvDelimiter.comma": "Coma (,)",

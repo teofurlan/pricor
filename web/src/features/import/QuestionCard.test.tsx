@@ -174,3 +174,101 @@ describe("QuestionCard with grouped options", () => {
     expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 });
+
+describe("QuestionCard with import-note pre-fill and conflicts", () => {
+  const noteSuggestion = {
+    suggested_by: "note",
+    option: "USD",
+    confidence: 0.95,
+    calibrated: false,
+    evidence: [],
+    cites_note: true,
+  };
+
+  it("pre-selects an uncontested note option with a one-tap Confirm button and never auto-submits", async () => {
+    const onAnswer = vi.fn();
+    renderWithI18n(
+      <QuestionCard
+        question={question({ suggestion: noteSuggestion })}
+        answer={undefined}
+        note="Los precios estan en dolares"
+        onAnswer={onAnswer}
+      />,
+      "es",
+    );
+
+    expect(onAnswer).not.toHaveBeenCalled();
+    const usd = screen.getByRole("button", { name: /Dólares estadounidenses/ });
+    expect(usd).toHaveAttribute("data-prefilled", "true");
+    expect(within(usd).getByText("De tu nota")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(onAnswer).toHaveBeenCalledWith("currency", "USD");
+  });
+
+  it("does not offer Remember this when confirming a note-prefilled answer", () => {
+    renderWithI18n(
+      <QuestionCard
+        question={question({ suggestion: noteSuggestion })}
+        answer="USD"
+        note="Los precios estan en dolares"
+        onAnswer={vi.fn()}
+        onRemember={vi.fn()}
+      />,
+      "es",
+    );
+
+    expect(screen.queryByRole("button", { name: "Recordar esto" })).toBeNull();
+  });
+
+  it("shows both sides and pre-selects nothing when the note contradicts the file", async () => {
+    const onAnswer = vi.fn();
+    const vat = question({
+      id: "price_includes_vat",
+      text: { en: "Do prices include VAT?", es: "¿Los precios incluyen IVA?" },
+      options: [
+        { token: "yes", label: { en: "Yes, VAT is included", es: "Sí, incluyen IVA" } },
+        { token: "no", label: { en: "No, net of VAT", es: "No, son sin IVA" } },
+      ],
+      suggestion: null,
+      note_conflict: {
+        note_option: "yes",
+        file_option: "no",
+        file_evidence: [{ column_index: 2, sample: "PRECIO S/IVA" }],
+      },
+    });
+    renderWithI18n(
+      <QuestionCard question={vat} answer={undefined} note="Los precios ya tienen IVA" onAnswer={onAnswer} />,
+      "es",
+    );
+
+    expect(screen.getByText("Su nota y el archivo dicen cosas distintas")).toBeInTheDocument();
+    expect(screen.getByText(/PRECIO S\/IVA/)).toBeInTheDocument();
+    expect(screen.getByText(/Los precios ya tienen IVA/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirmar" })).toBeNull();
+    const yesBtn = screen.getByRole("button", { name: /Sí, incluyen IVA/ });
+    const noBtn = screen.getByRole("button", { name: /No, son sin IVA/ });
+    expect(yesBtn).not.toHaveAttribute("data-prefilled");
+    expect(noBtn).not.toHaveAttribute("data-prefilled");
+    expect(within(yesBtn).getByText("De tu nota")).toBeInTheDocument();
+    expect(within(noBtn).getByText("Según el archivo")).toBeInTheDocument();
+
+    await userEvent.click(noBtn);
+    expect(onAnswer).toHaveBeenCalledWith("price_includes_vat", "no");
+  });
+
+  it("accepts chained constant discount values like 10+5", async () => {
+    const onAnswer = vi.fn();
+    const discounts = question({
+      id: "discounts",
+      text: { en: "Apply a discount?", es: "¿Aplicar descuento?" },
+      options: [{ token: "none", label: { en: "No discount", es: "Sin descuento" } }],
+      allows_custom: true,
+    });
+    renderWithI18n(<QuestionCard question={discounts} answer={undefined} onAnswer={onAnswer} />, "es");
+
+    await userEvent.type(screen.getByLabelText("Otro valor"), "10+5,5");
+    await userEvent.click(screen.getByRole("button", { name: "Usar este valor" }));
+    expect(onAnswer).toHaveBeenCalledWith("discounts", "constant:10+5.5");
+  });
+});

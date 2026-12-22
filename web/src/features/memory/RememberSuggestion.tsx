@@ -8,7 +8,8 @@ export function acceptedModelSuggestion(question: Question, answer: string | und
   return (
     answer !== undefined &&
     answer === question.suggestion?.option &&
-    ["model", "gemma"].includes(question.suggestion.suggested_by)
+    ["model", "gemma"].includes(question.suggestion.suggested_by) &&
+    question.suggestion.cites_note !== true
   );
 }
 
