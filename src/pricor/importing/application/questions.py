@@ -113,6 +113,10 @@ _TEXTS: dict[ParameterId, LocalizedText] = {
         "How many units does each pack contain?",
         "¿Cuántas unidades trae cada bulto?",
     ),
+    ParameterId.DISCOUNTS: _text(
+        "Should a discount be applied to the prices?",
+        "¿Se aplica algún descuento sobre los precios?",
+    ),
     ParameterId.CURRENCY: _text(
         "In which currency are the prices?",
         "¿En qué moneda están los precios?",
@@ -144,6 +148,13 @@ _OPTIONS: dict[ParameterId, tuple[Option, ...]] = {
         _text("Per unit: use the price as it is", "Por unidad: usar el precio tal cual"),
     ),
     ParameterId.UNITS_PER_PACK: _constants(("2", "6", "10", "12", "24", "50", "100")),
+    ParameterId.DISCOUNTS: (
+        Option("none", _text("No discount", "Sin descuento")),
+        Option(
+            "column",
+            _text("Use the discount column from the file", "Usar la columna de descuento del archivo"),
+        ),
+    ),
     ParameterId.CURRENCY: (
         Option("ARS", _text("Argentine pesos (ARS)", "Pesos argentinos (ARS)")),
         Option("USD", _text("US dollars (USD)", "Dólares estadounidenses (USD)")),
@@ -151,7 +162,46 @@ _OPTIONS: dict[ParameterId, tuple[Option, ...]] = {
     ParameterId.FX_CONVERSION: _fx_options(),
 }
 
-_CUSTOM = frozenset({ParameterId.VAT_RATE, ParameterId.UNITS_PER_PACK})
+_CUSTOM = frozenset({ParameterId.VAT_RATE, ParameterId.UNITS_PER_PACK, ParameterId.DISCOUNTS})
+
+
+def discount_label(percents: Sequence[Decimal]) -> LocalizedText:
+    """Format one or more chained discount percentages in English and Spanish."""
+    en = " + ".join(f"{format(p.normalize(), 'f')}%" for p in percents)
+    es = " + ".join(f"{format(p.normalize(), 'f').replace('.', ',')} %" for p in percents)
+    return _text(f"{en} discount", f"Descuento del {es}")
+
+
+def build_discount_question(
+    proposed_token: str | None = None,
+    *,
+    has_discount_column: bool = False,
+    reason: str = "your import note mentions a discount",
+) -> Question:
+    """Build a confirmation question for a discount proposed by the user's import note."""
+    options: list[Option] = []
+    if proposed_token is not None and proposed_token.startswith("constant:"):
+        parsed = parse_value(ParameterId.DISCOUNTS, proposed_token)
+        if isinstance(parsed, ConstantSource) and isinstance(parsed.value, tuple) and parsed.value:
+            options.append(Option(proposed_token, discount_label(parsed.value)))
+    if has_discount_column:
+        options.append(
+            Option(
+                "column",
+                _text(
+                    "Use the discount column from the file",
+                    "Usar la columna de descuento del archivo",
+                ),
+            )
+        )
+    options.append(Option("none", _text("No discount", "Sin descuento")))
+    return Question(
+        ParameterId.DISCOUNTS,
+        _TEXTS[ParameterId.DISCOUNTS],
+        tuple(options),
+        reason,
+        allows_custom=True,
+    )
 
 
 def build_questions(
@@ -220,6 +270,12 @@ def option_groups(question: Question) -> dict[str, str] | None:
         else _DEFAULT_PRIMARY_RATE
     )
     primary = {"keep", MANUAL, default}
+    if suggestion is not None and suggestion.suggested_by == "note":
+        primary.add(suggestion.option)
+    if question.note_conflict is not None:
+        primary.add(question.note_conflict.note_option)
+        if question.note_conflict.file_option is not None:
+            primary.add(question.note_conflict.file_option)
     return {option.token: "primary" if option.token in primary else "more" for option in question.options}
 
 
@@ -247,6 +303,10 @@ def value_token(parameter: ParameterId, value: ParameterValue) -> str | None:
             return "decimal_point"
         case ConstantSource(value=Decimal() as number):
             return f"constant:{format(number.normalize(), 'f')}"
+        case ConstantSource(value=()) if parameter is ParameterId.DISCOUNTS:
+            return "none"
+        case ConstantSource(value=tuple() as percents) if parameter is ParameterId.DISCOUNTS and percents:
+            return "constant:" + "+".join(format(p.normalize(), "f") for p in percents)
         case ConstantSource(value=str() as text):
             return text
         case ColumnSource(value_map=table) if parameter is ParameterId.CURRENCY and table:
