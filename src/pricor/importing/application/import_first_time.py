@@ -125,6 +125,7 @@ class ImportFirstTime:
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
         supplier_markups: SupplierMarkupStore | None = None,
+        parallel_cascade: bool = False,
     ):
         self._reader = reader
         self._repository = repository
@@ -139,6 +140,7 @@ class ImportFirstTime:
         self._memory_top_k = memory_top_k
         self._output_formats = output_formats
         self._supplier_markups = supplier_markups
+        self._parallel_cascade = parallel_cascade
 
     # -- operations ------------------------------------------------------------
 
@@ -650,7 +652,10 @@ class ImportFirstTime:
         if not session.profile.columns:
             raise InvalidInputError("the sheet has no data columns")
         session.decisions, notices, unreachable = run_cascade(
-            self._stages, session.profile, language=session.language
+            self._stages,
+            session.profile,
+            language=session.language,
+            parallel=self._parallel_cascade,
         )
         session.notices = [*session.source_notices, *notices]
         session.model_unreachable = unreachable

@@ -411,6 +411,7 @@ def database_dependencies(
         memory_top_k=shared.memory_top_k,
         output_formats=database.output_format,
         supplier_markups=database.supplier_markups,
+        parallel_cascade=shared.provider == "gemini",
     )
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]

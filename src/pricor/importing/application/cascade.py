@@ -6,6 +6,7 @@ classifiers and settles a column only when both choose the same role. Columns st
 unsettled after the last stage get no role: the user decides.
 """
 
+from concurrent.futures import Future, ThreadPoolExecutor
 import inspect
 import logging
 import time
@@ -254,13 +255,29 @@ def _one_unique_role_suggestion(
     return result, winner
 
 
+def _evaluate_stage(
+    stage: Stage, subset: SheetProfile, language: str
+) -> dict[int, _Outcome]:
+    evaluate = _agreement_outcomes if isinstance(stage, AgreementStage) else _classifier_outcomes
+    with _log_stage_seconds(stage):
+        return evaluate(stage, subset, language)
+
+
 def run_cascade(
-    stages: Sequence[Stage], profile: SheetProfile, language: str = "en"
+    stages: Sequence[Stage],
+    profile: SheetProfile,
+    language: str = "en",
+    *,
+    parallel: bool = False,
 ) -> tuple[dict[int, ColumnDecision], list[Notice], bool]:
     """Classify every column of `profile`.
 
     Returns the decisions, any model notices, and whether a model server could
     not be reached (unavailable or timed out), so callers can avoid waiting on it again.
+
+    When `parallel=True` and at least two runnable stages are present, all runnable stages
+    are dispatched concurrently over the full non-quantity-discount sheet and their outcomes
+    are still applied strictly in stage order (earlier stages' settled decisions take precedence).
     """
     # A conditional quantity discount is never applicable to a unit cost: no stage may settle it
     # as a discount, so those columns skip the stages and wait for the user, with `ignore` suggested.
@@ -276,80 +293,95 @@ def run_cascade(
     unreachable = False
     contested: dict[ColumnRole, int | None] = {role: None for role in _UNIQUE_ROLES}
 
-    for stage in stages:
-        if not remaining:
-            break
-        if stage.skipped_reason is not None:
-            notices.append(_skipped_notice(stage, stage.skipped_reason))
-            continue
-        subset = replace(profile, columns=tuple(remaining))
-        evaluate = _agreement_outcomes if isinstance(stage, AgreementStage) else _classifier_outcomes
-        try:
-            with _log_stage_seconds(stage):
-                outcomes = evaluate(stage, subset, language)
-        except ModelNotInstalledError as error:
-            logger.warning("cascade stage %s skipped (%s): %s", stage.name, type(error).__name__, error)
-            notices.append(_skipped_notice(stage, str(error)))
-            continue
-        except ModelError as error:
-            # The notice reaches the user; without this line a failed model call leaves no trace in the server logs.
-            logger.warning("cascade stage %s failed (%s): %s", stage.name, type(error).__name__, error)
-            notices.append(
-                Notice(
-                    "model_unavailable",
-                    f"stage '{stage.name}' could not classify columns "
-                    f"({type(error).__name__}): {error}",
-                    stage.name,
-                )
-            )
-            unreachable = isinstance(error, ModelUnavailableError | ModelTimeoutError)
-            break
-        remaining_by_index = {column.index: column for column in remaining}
-        outcomes = _reject_numeric_currency(outcomes, remaining_by_index)
-        has_cost = any(decision.role is ColumnRole.COST_PRICE for decision in decisions.values()) or any(
-            item.role is ColumnRole.COST_PRICE for outcome in outcomes.values() for item in outcome.proposals
-        )
-        has_product_col = any(
-            decision.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION) for decision in decisions.values()
-        ) or any(
-            item.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION)
-            for outcome in outcomes.values()
-            for item in outcome.proposals
-        )
-        outcomes = _suppress_retail_price(outcomes, promote_to_cost=(not has_cost and has_product_col))
-        for role in _UNIQUE_ROLES:
-            role_settled = any(decision.role is role for decision in decisions.values())
-            previous_winner = contested[role]
-            outcomes, contested[role] = _one_unique_role_suggestion(
-                outcomes, remaining_by_index, role, role_settled, previous_winner
-            )
-            winner = contested[role]
-            if winner is not None and winner != previous_winner:
-                # A new winner: suggestions for this role kept from earlier stages on any other
-                # column (an earlier winner, or a lone candidate that opened no contest) must go.
-                for index, items in proposals.items():
-                    if index != winner:
-                        proposals[index] = [item for item in items if item.role is not role]
-        undecided = []
-        for column in remaining:
-            outcome = outcomes.get(column.index)
-            if outcome is None:
-                undecided.append(column)
+    runnable_indexes = [i for i, stage in enumerate(stages) if stage.skipped_reason is None]
+    executor: ThreadPoolExecutor | None = None
+    futures: dict[int, Future[dict[int, _Outcome]]] = {}
+    if parallel and remaining and len(runnable_indexes) >= 2:
+        full_subset = replace(profile, columns=tuple(remaining))
+        executor = ThreadPoolExecutor(max_workers=len(runnable_indexes), thread_name_prefix="cascade")
+        for idx in runnable_indexes:
+            futures[idx] = executor.submit(_evaluate_stage, stages[idx], full_subset, language)
+
+    try:
+        for stage_index, stage in enumerate(stages):
+            if not remaining:
+                break
+            if stage.skipped_reason is not None:
+                notices.append(_skipped_notice(stage, stage.skipped_reason))
                 continue
-            proposals[column.index].extend(outcome.proposals)
-            if outcome.settled is not None:
-                answer = outcome.settled
-                decisions[column.index] = ColumnDecision(
-                    column.index,
-                    column.plan_header,
-                    answer.role,
-                    stage.name,
-                    answer.score,
-                    answer.rationale,
+            try:
+                if stage_index in futures:
+                    outcomes = futures[stage_index].result()
+                else:
+                    subset = replace(profile, columns=tuple(remaining))
+                    outcomes = _evaluate_stage(stage, subset, language)
+            except ModelNotInstalledError as error:
+                logger.warning("cascade stage %s skipped (%s): %s", stage.name, type(error).__name__, error)
+                notices.append(_skipped_notice(stage, str(error)))
+                continue
+            except ModelError as error:
+                # The notice reaches the user; without this line a failed model call leaves no trace in the server logs.
+                logger.warning("cascade stage %s failed (%s): %s", stage.name, type(error).__name__, error)
+                notices.append(
+                    Notice(
+                        "model_unavailable",
+                        f"stage '{stage.name}' could not classify columns "
+                        f"({type(error).__name__}): {error}",
+                        stage.name,
+                    )
                 )
-            else:
-                undecided.append(column)
-        remaining = undecided
+                unreachable = isinstance(error, ModelUnavailableError | ModelTimeoutError)
+                break
+            remaining_by_index = {column.index: column for column in remaining}
+            outcomes = {idx: out for idx, out in outcomes.items() if idx in remaining_by_index}
+            outcomes = _reject_numeric_currency(outcomes, remaining_by_index)
+            has_cost = any(decision.role is ColumnRole.COST_PRICE for decision in decisions.values()) or any(
+                item.role is ColumnRole.COST_PRICE for outcome in outcomes.values() for item in outcome.proposals
+            )
+            has_product_col = any(
+                decision.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION) for decision in decisions.values()
+            ) or any(
+                item.role in (ColumnRole.CODE, ColumnRole.DESCRIPTION)
+                for outcome in outcomes.values()
+                for item in outcome.proposals
+            )
+            outcomes = _suppress_retail_price(outcomes, promote_to_cost=(not has_cost and has_product_col))
+            for role in _UNIQUE_ROLES:
+                role_settled = any(decision.role is role for decision in decisions.values())
+                previous_winner = contested[role]
+                outcomes, contested[role] = _one_unique_role_suggestion(
+                    outcomes, remaining_by_index, role, role_settled, previous_winner
+                )
+                winner = contested[role]
+                if winner is not None and winner != previous_winner:
+                    # A new winner: suggestions for this role kept from earlier stages on any other
+                    # column (an earlier winner, or a lone candidate that opened no contest) must go.
+                    for index, items in proposals.items():
+                        if index != winner:
+                            proposals[index] = [item for item in items if item.role is not role]
+            undecided = []
+            for column in remaining:
+                outcome = outcomes.get(column.index)
+                if outcome is None:
+                    undecided.append(column)
+                    continue
+                proposals[column.index].extend(outcome.proposals)
+                if outcome.settled is not None:
+                    answer = outcome.settled
+                    decisions[column.index] = ColumnDecision(
+                        column.index,
+                        column.plan_header,
+                        answer.role,
+                        stage.name,
+                        answer.score,
+                        answer.rationale,
+                    )
+                else:
+                    undecided.append(column)
+            remaining = undecided
+    finally:
+        if executor is not None:
+            executor.shutdown(wait=False, cancel_futures=True)
 
     for column in [*remaining, *held]:
         seen = proposals[column.index]

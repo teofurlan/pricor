@@ -147,10 +147,71 @@ def test_http_429_maps_to_quota_exhausted_unavailable_error():
 def test_http_error_keeps_status_code():
     error = urllib.error.HTTPError("https://api", 503, "Service Unavailable", {}, None)
     transport = FakeTransport(error=error)
-    client = GeminiChatClient(api_key="key", transport=transport)
+    client = GeminiChatClient(api_key="key", transport=transport, retry_backoff_seconds=0.0)
 
     with pytest.raises(ModelUnavailableError, match="503"):
         client.chat_json("s", "u", SCHEMA)
+
+
+def test_http_5xx_retries_and_recovers():
+    calls = []
+
+    def flaky_transport(url, headers, body, timeout):
+        calls.append(url)
+        if len(calls) <= 2:
+            raise urllib.error.HTTPError(url, 503, "Service Unavailable", {}, None)
+        return gemini_reply('{"answer": "recovered"}')
+
+    client = GeminiChatClient(
+        api_key="key",
+        transport=flaky_transport,
+        max_5xx_retries=2,
+        retry_backoff_seconds=0.0,
+    )
+
+    reply = client.chat_json("s", "u", SCHEMA)
+
+    assert reply.content == {"answer": "recovered"}
+    assert len(calls) == 3
+
+
+def test_http_5xx_stops_after_retry_budget_and_sanitizes_detail():
+    import io
+
+    secret = "secret-retry-key"
+    calls = []
+
+    def always_503(url, headers, body, timeout):
+        calls.append(url)
+        body_io = io.BytesIO(f'{{"error": {{"message": "overloaded for {secret}"}}}}'.encode())
+        raise urllib.error.HTTPError(url, 503, "Service Unavailable", {}, body_io)
+
+    client = GeminiChatClient(
+        api_key=secret,
+        transport=always_503,
+        max_5xx_retries=2,
+        retry_backoff_seconds=0.0,
+    )
+
+    with pytest.raises(ModelUnavailableError, match="503") as exc_info:
+        client.chat_json("s", "u", SCHEMA)
+
+    assert len(calls) == 3
+    assert "overloaded" in str(exc_info.value)
+    assert secret not in str(exc_info.value)
+
+
+def test_http_429_does_not_retry():
+    error = urllib.error.HTTPError("https://api", 429, "Too Many Requests", {}, None)
+    transport = FakeTransport(error=error)
+    client = GeminiChatClient(
+        api_key="key", transport=transport, max_5xx_retries=2, retry_backoff_seconds=0.0
+    )
+
+    with pytest.raises(ModelUnavailableError, match="(?i)quota"):
+        client.chat_json("s", "u", SCHEMA)
+
+    assert len(transport.calls) == 1
 
 
 @pytest.mark.parametrize(

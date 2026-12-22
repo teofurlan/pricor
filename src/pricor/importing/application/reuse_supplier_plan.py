@@ -66,6 +66,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
         supplier_markups: SupplierMarkupStore | None = None,
+        parallel_cascade: bool = False,
     ):
         extra = {}
         if id_factory is not None:
@@ -84,6 +85,7 @@ class ReuseSupplierPlan(ImportFirstTime):
             memory_top_k=memory_top_k,
             output_formats=output_formats,
             supplier_markups=supplier_markups,
+            parallel_cascade=parallel_cascade,
             **extra,
         )
         self._plans = plans
