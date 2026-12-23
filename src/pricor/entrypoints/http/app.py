@@ -79,6 +79,10 @@ Endpoints:
                                   workspace needed (422 invalid_input for an unknown event)
     GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import
     GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx&delimiter=comma|semicolon  -> the same, as a file
+    POST /imports/{id}/store-match  multipart: file (the .csv a Tiendanube store exports) -> each
+                                  approved row next to the store product or variant with its exact
+                                  code; the file is not kept (409 before approval, 422
+                                  `not_a_store_export` when needed columns are missing)
 
 Currency conversion: when the prices include a foreign currency the `fx_conversion` question
 asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as
@@ -99,6 +103,12 @@ one by `supplier_code`, in each record's own currency. `threshold` is a ratio (`
 30%, the default). It is a 409 `no_previous_import` for a supplier's first import and a 409
 `invalid_operation` before approval; a bad threshold is a 422. Costs are exact decimal
 strings and `*_pct` fields are percentages rounded to two decimals for display.
+
+The store match returns {import_id, supplier_name, summary, matched: [{row, item, matched_by,
+barcode_differs}], unmatched_rows: [{row, reason, candidates}], unmatched_items: [{item, reason}]}.
+A pair needs a code that is unique on both sides. Row reasons: `not_in_store`,
+`several_store_items`, `several_supplier_rows`. Item reasons: `no_code`, `no_supplier_row`,
+`ambiguous`. `matched_by` lists the store fields that carry the code (`sku`, `barcode`).
 
 Both downloads are attachments (`Content-Disposition`) and exist only for approved
 sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the
@@ -142,7 +152,7 @@ from fastapi import FastAPI
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.assistant.application.ask_assistant import AskAssistant
-from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, supplier_markup, system
+from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, store_match, supplier_markup, system
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _install_error_handlers
@@ -187,6 +197,7 @@ def create_app(
     app.include_router(assistant.build_router(assistant_use_case))
     app.include_router(export.build_router(dependencies.exports))
     app.include_router(price_report.build_router(dependencies))
+    app.include_router(store_match.build_router(dependencies))
     app.include_router(system.build_router(dependencies, warm_up))
 
     if extra_routes is not None:
