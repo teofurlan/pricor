@@ -61,7 +61,7 @@ async function toPreview() {
 
 const stageNames = () => within(screen.getByRole("navigation", { name: /^Step \d of 3$/ })).getAllByRole("listitem").map((item) => item.textContent);
 
-describe("ImportWizard output format drawer", () => {
+describe("output format view", () => {
   it("keeps the progress to 3 stages without an extra Output format stop", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await screen.findByLabelText("Price list file");
@@ -69,14 +69,48 @@ describe("ImportWizard output format drawer", () => {
     expect(screen.queryByRole("region", { name: "Products file columns" })).toBeNull();
   });
 
-  it("shows the saved format count in the sidebar and opens the non-modal format drawer", async () => {
+  it("shows the saved format count in the sidebar and opens the format view", async () => {
     const api = fakeApi(confirmed);
     renderWithI18n(<AppShell api={api} />);
     const trigger = await screen.findByRole("button", { name: "Output format My system (2 cols)" });
     await userEvent.click(trigger);
-    const drawer = await screen.findByRole("complementary", { name: "Export format" });
-    expect(within(drawer).getByRole("region", { name: "Products file columns" })).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole("button", { name: "Close format" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Output format" })).toHaveFocus();
+    expect(await screen.findByRole("region", { name: "Products file columns" })).toBeInTheDocument();
+    expect(trigger).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("complementary", { name: "Export format" })).toBeNull();
+    expect(screen.queryByLabelText("Price list file")).toBeNull();
+  });
+
+  it("returns to the import in progress from the sidebar without asking to discard it", async () => {
+    const api = fakeApi(confirmed);
+    renderWithI18n(<AppShell api={api} />);
+    await toPreview();
+    await userEvent.click(await screen.findByRole("button", { name: "Change" }));
+    await screen.findByRole("region", { name: "Products file columns" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+
+    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.createImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before leaving the view with unsaved edits", async () => {
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Output format My system (2 cols)" }));
+    const name = await screen.findByLabelText("Name of column 1");
+    await userEvent.type(name, " nuevo");
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    const prompt = screen.getByRole("alertdialog");
+    expect(prompt).toHaveFocus();
+    await userEvent.click(within(prompt).getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(name).toHaveValue("Código nuevo");
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByLabelText("Price list file")).toBeInTheDocument();
   });
 
   it("goes straight from Preview to Approve and surfaces a quick Change link before approving", async () => {
@@ -85,7 +119,7 @@ describe("ImportWizard output format drawer", () => {
     expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
     expect(screen.getByText("Export format: Your format (2 columns)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(await screen.findByRole("complementary", { name: "Export format" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Products file columns" })).toBeInTheDocument();
   });
 
   it("lets the user give this supplier its own markup, and holds the signature while it is unsaved", async () => {

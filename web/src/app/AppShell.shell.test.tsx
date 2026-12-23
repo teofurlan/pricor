@@ -44,7 +44,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     expect(screen.queryByLabelText("Price list file")).toBeNull();
   });
 
-  it("offers the sidebar items, the privacy note, and opens the format and notes drawers", async () => {
+  it("offers the sidebar items, the privacy note, and opens the format view and the notes drawer", async () => {
     render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
@@ -58,15 +58,12 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     expect(within(sidebar).getByText("Sus listas no salen de esta computadora.")).toBeInTheDocument();
 
     await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
-    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
-    const closeFormat = screen.getByRole("button", { name: "Cerrar formato" });
-    expect(closeFormat.textContent).not.toContain("Cerrar");
-    await userEvent.click(closeFormat);
+    expect(await screen.findByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
     expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
   });
 
-  it("closes the open right drawer when the other drawer is opened", async () => {
+  it("keeps the notes drawer over the format view", async () => {
     render(<I18nProvider><AppShell api={fakeApi()} /></I18nProvider>);
     const sidebar = await screen.findByRole("navigation", { name: "Principal" });
     const navList = within(sidebar).getByRole("list");
@@ -75,12 +72,11 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
 
     await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
-    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeNull();
+    expect(await screen.findByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();
 
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
     expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Formato de exportación" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();
   });
 
   it("collapses and expands the left sidebar into icon-only mode", async () => {
@@ -146,15 +142,15 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     expect(api.askQuestion).toHaveBeenCalledWith("s1", "currency", "Solo dice $", []);
     expect(await within(assistantDrawer).findByText("En listas locales suele ser pesos argentinos.")).toBeInTheDocument();
 
-    // Opening Format closes Assistant.
+    // Leaving for the Format view closes the per-question Assistant.
     await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
-    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
 
-    // Opening Assistant again closes Format.
-    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    // Back on the import, the Assistant opens again.
+    await userEvent.click(within(navList).getByRole("button", { name: "Cargar lista" }));
+    await userEvent.click(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
     expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Formato de exportación" })).toBeNull();
 
     // Opening Notes closes Assistant.
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));

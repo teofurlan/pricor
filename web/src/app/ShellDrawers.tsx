@@ -1,23 +1,18 @@
 import { useMemo } from "react";
-import type { AssistantApiClient, ApiClient, MemoryApiClient, OutputFormatApiClient } from "../shared/api/client";
-import type { AssistantCitation, AssistantScreen, OutputFormat, SessionState } from "../shared/api/types";
-import { useI18n } from "../shared/i18n";
-import { SideDrawer } from "../shared/ui/organisms/SideDrawer";
+import type { AssistantApiClient, ApiClient, MemoryApiClient } from "../shared/api/client";
+import type { AssistantCitation, AssistantScreen, SessionState } from "../shared/api/types";
 import type { ShellView } from "../shared/ui/organisms/Sidebar";
 import type { StepId } from "../shared/ui/organisms/Stepper";
 import { AssistantContainer } from "../features/assistant";
 import { MemoryPanelContainer } from "../features/memory";
-import { OutputFormatContainer } from "../features/export";
 import type { useDrawers } from "./useDrawers";
 
 interface Props {
   drawers: ReturnType<typeof useDrawers>;
   dataReady: boolean;
   workspaceIdentityKey: string;
-  formatApi: (ApiClient & OutputFormatApiClient) | null;
   memoryApi: (ApiClient & MemoryApiClient) | null;
   assistantApi: (ApiClient & AssistantApiClient) | null;
-  onFormatChange(format: OutputFormat): void;
   view: ShellView;
   step: StepId;
   session: SessionState | null;
@@ -25,14 +20,14 @@ interface Props {
   onOpenCitation(citation: AssistantCitation): void;
 }
 
-/** The format, notes and assistant drawers; each exists only when the API offers it and the data is ready. */
+/** The notes and assistant drawers; each exists only when the API offers it and the data is ready. */
 export function ShellDrawers({
-  drawers, dataReady, workspaceIdentityKey, formatApi, memoryApi, assistantApi, onFormatChange,
+  drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi,
   view, step, session, canOpenCitation, onOpenCitation,
 }: Props) {
-  const { t } = useI18n();
   const assistantScreen: AssistantScreen = useMemo(() => {
     if (view === "home") return "home";
+    if (view === "format") return "other";
     if (step === "upload") return "upload";
     if (step === "header") return "header";
     if (step === "columns") return "roles";
@@ -43,17 +38,6 @@ export function ShellDrawers({
   }, [view, step, session?.status, session?.approved]);
   return (
     <>
-      {formatApi && dataReady && (
-        <SideDrawer
-          open={drawers.formatOpen}
-          label={t("format.drawerTitle")}
-          closeLabel={t("format.drawerClose")}
-          onClose={() => drawers.setFormatOpen(false)}
-          className="format-drawer"
-        >
-          <OutputFormatContainer api={formatApi} onChange={onFormatChange} />
-        </SideDrawer>
-      )}
       {memoryApi && dataReady && (
         <MemoryPanelContainer
           key={`memory:${workspaceIdentityKey}`}
@@ -71,9 +55,9 @@ export function ShellDrawers({
           open={drawers.globalAssistantOpen}
           onClose={() => drawers.setGlobalAssistantOpen(false)}
           screen={assistantScreen}
-          sessionId={view === "home" ? null : session?.id ?? null}
-          supplierName={view === "home" ? null : session?.supplier_name ?? null}
-          fileName={view === "home" ? null : session?.file_name ?? null}
+          sessionId={view !== "upload" ? null : session?.id ?? null}
+          supplierName={view !== "upload" ? null : session?.supplier_name ?? null}
+          fileName={view !== "upload" ? null : session?.file_name ?? null}
           canOpenCitation={canOpenCitation}
           onOpenCitation={onOpenCitation}
         />

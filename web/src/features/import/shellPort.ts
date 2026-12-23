@@ -41,7 +41,6 @@ export interface ImportShellPort {
     assistantOpen: boolean;
     onAssistantOpenChange(next: boolean): void;
     setAssistantOpen: Dispatch<SetStateAction<boolean>>;
-    setFormatOpen: Dispatch<SetStateAction<boolean>>;
     setMemoryOpen: Dispatch<SetStateAction<boolean>>;
     setGlobalAssistantOpen: Dispatch<SetStateAction<boolean>>;
     setHighlightedMemoryId: Dispatch<SetStateAction<string | null>>;

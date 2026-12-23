@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
+import { OutputFormatContainer } from "../features/export";
 import { HomeContainer } from "../features/home";
 import { handoffExpected } from "../shared/lib/handoff";
 import { useI18n } from "../shared/i18n";
 import { AccountAlerts, AccountDialogs } from "./AccountNotices";
+import { FormatView } from "./FormatView";
 import { ShellDrawers } from "./ShellDrawers";
 import { useDrawers, useSidebarCollapsed } from "./useDrawers";
 import { useExportNudge } from "./useExportNudge";
@@ -16,7 +18,7 @@ import { useWorkspaceLink } from "./useWorkspaceLink";
 
 const PRODUCTS_DOWNLOAD = /\/imports\/[^/?#]+\/export(?:[?#]|$)/;
 
-/** The app around the import flow: sidebar, drawers, home, the workspace and Google account, and the funnel events. */
+/** The app around the import flow: sidebar, drawers, home, the output format, the workspace and Google account, and the funnel events. */
 export function AppShell({ api }: { api: ApiClient }) {
   const { t } = useI18n();
   const citationJumpRef = useRef(0);
@@ -37,6 +39,10 @@ export function AppShell({ api }: { api: ApiClient }) {
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
   const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
   const notices = useGoogleNotices();
+  const formatDirtyRef = useRef(false);
+  const trackFormatDirty = useCallback((dirty: boolean) => { formatDirtyRef.current = dirty; }, []);
+  // The way out of the Format view that waits for the discard/stay answer.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
   const port: ImportShellPort = {
     dataReady,
@@ -66,14 +72,13 @@ export function AppShell({ api }: { api: ApiClient }) {
       assistantOpen: drawers.assistantOpen,
       onAssistantOpenChange: drawers.handleAssistantOpenChange,
       setAssistantOpen: drawers.setAssistantOpen,
-      setFormatOpen: drawers.setFormatOpen,
       setMemoryOpen: drawers.setMemoryOpen,
       setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,
       setHighlightedMemoryId: drawers.setHighlightedMemoryId,
     },
     format: {
       summary: formatApi ? approveFormatSummary : undefined,
-      open: formatApi ? drawers.openFormatDrawer : undefined,
+      open: formatApi ? () => navigate("format") : undefined,
       pricedMarkup,
     },
   };
@@ -89,7 +94,22 @@ export function AppShell({ api }: { api: ApiClient }) {
   });
   const { switchDialogRef, googleConflictDialogRef } = useAccountDialogFocus(workspace.switchPrompt, notices.googleConflict);
 
+  /** Runs `leave` now, or asks first when it would drop unsaved format edits. */
+  function guardFormatLeave(leave: () => void) {
+    if (view === "format" && formatDirtyRef.current) setPendingLeave(() => leave);
+    else leave();
+  }
+
   function navigate(target: ShellView) {
+    if (target === "format") {
+      setPendingLeave(null);
+      goTo(target);
+      return;
+    }
+    guardFormatLeave(() => goTo(target));
+  }
+
+  function goTo(target: ShellView) {
     citationJumpRef.current += 1;
     if (target === "home" && api.activity) {
       nudge.hide();
@@ -98,6 +118,19 @@ export function AppShell({ api }: { api: ApiClient }) {
       setView("home");
       return;
     }
+    if (target === "format") {
+      drawers.setAssistantOpen(false);
+      setView("format");
+      return;
+    }
+    // Coming back to an import in progress resumes it; only the Home upload button starts a new file.
+    setView("upload");
+    if (!flow.hasUnsavedWork) flow.select("upload");
+  }
+
+  /** The explicit "new file" action: it asks before discarding an import in progress. */
+  function startNewFile() {
+    citationJumpRef.current += 1;
     setView("upload");
     flow.select("upload");
   }
@@ -116,7 +149,7 @@ export function AppShell({ api }: { api: ApiClient }) {
       <Sidebar
         view={view}
         onNavigate={navigate}
-        onOpenFormat={formatApi ? drawers.openFormatDrawer : undefined}
+        showFormat={formatApi !== null}
         formatHint={sidebarFormatHint}
         onOpenNotes={memoryApi ? drawers.openNotesDrawer : undefined}
         notesCount={drawers.memories.length}
@@ -130,15 +163,17 @@ export function AppShell({ api }: { api: ApiClient }) {
         drawers={drawers}
         dataReady={dataReady}
         workspaceIdentityKey={workspace.workspaceIdentityKey}
-        formatApi={formatApi}
         memoryApi={memoryApi}
         assistantApi={assistantApi}
-        onFormatChange={setSavedFormat}
         view={view}
         step={flow.step}
         session={flow.session}
         canOpenCitation={flow.canOpenCitation}
-        onOpenCitation={flow.openCitation}
+        onOpenCitation={(citation) => {
+          // A note opens over the current view; every other citation leaves it.
+          if (citation.kind === "memory") flow.openCitation(citation);
+          else guardFormatLeave(() => flow.openCitation(citation));
+        }}
       />
       <div className="main">
         {workspace.anonymousHosted && (
@@ -151,10 +186,19 @@ export function AppShell({ api }: { api: ApiClient }) {
           <HomeContainer
             api={api}
             dataReady={dataReady}
-            onUpload={() => navigate("upload")}
-            onOpenFormat={formatApi ? drawers.openFormatDrawer : undefined}
+            onUpload={startNewFile}
+            onOpenFormat={formatApi ? () => navigate("format") : undefined}
             formatHint={sidebarFormatHint}
           />
+) : view === "format" && formatApi ? (
+          <FormatView
+            leaving={pendingLeave && {
+              onDiscard: () => { setPendingLeave(null); formatDirtyRef.current = false; pendingLeave(); },
+              onStay: () => setPendingLeave(null),
+            }}
+          >
+            {dataReady && <OutputFormatContainer key={workspace.workspaceIdentityKey} api={formatApi} onChange={setSavedFormat} onDirtyChange={trackFormatDirty} />}
+          </FormatView>
         ) : (
           <ImportFlow
             flow={flow}

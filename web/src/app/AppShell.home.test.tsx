@@ -115,7 +115,7 @@ describe("Home view (Inicio)", () => {
 
     const formatCard = screen.getByRole("region", { name: "Formato de salida" });
     await userEvent.click(within(formatCard).getByRole("button", { name: /Configurar formato/ }));
-    expect(await screen.findByRole("complementary", { name: "Formato de exportación" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();
   });
 
   it("shows recent approved lists when there are imports but no weekly increases", async () => {

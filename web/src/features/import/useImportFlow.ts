@@ -234,11 +234,13 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     setResetPrompt(false);
   }
 
+  /** An import or queue that a reset would throw away. */
+  const hasUnsavedWork = (session !== null && !session.approved) || (queue !== null && !queueDone);
+
   function select(id: StepId) {
     citationJumpRef.current += 1;
     setError(null);
     if (id === "upload") {
-      const hasUnsavedWork = (session !== null && !session.approved) || (queue !== null && !queueDone);
       if (hasUnsavedWork) {
         setResetPrompt(true);
         return;
@@ -292,7 +294,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const { canOpenCitation, openCitation } = useCitations({
     api, memoryApi: apis.memory, session, view, step, starting, hasActiveQueue, hasActiveQueueRef, creatingImportRef,
     sessionRef, mountedRef, citationJumpRef, workspaceIdentityKeyRef, pendingCitationFilter, previewSetFilter,
-    remember, run, setView, setStep, setFormatOpen: drawers.setFormatOpen, setMemoryOpen: drawers.setMemoryOpen,
+    remember, run, setView, setStep, setMemoryOpen: drawers.setMemoryOpen,
     setAssistantOpen, setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,
     setHighlightedMemoryId: drawers.setHighlightedMemoryId, setApproveTab, setRowsOpen, setReportOpen,
     setFocusPreviewTarget, setPendingCitationFilter,
@@ -306,7 +308,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     api, port,
     // What the shell reads.
     session, step, busy, setBusy, busyCountRef, error, setError, run, select, performResetToUpload, leaveForHome,
-    canOpenCitation, openCitation,
+    canOpenCitation, openCitation, hasUnsavedWork,
     // What the stage renders.
     stageTitleRef, resetDialogRef, resetPrompt, setResetPrompt, setStep,
     queue, queueIndex, queueDone, continueQueueFileAnyway, skipCurrent, startQueue, importFrom, combinedApi, downloadCombined,

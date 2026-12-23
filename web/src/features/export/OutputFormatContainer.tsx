@@ -19,9 +19,11 @@ interface Props {
   api: OutputFormatApiClient;
   /** The stored format after every load or change; null when the standard format applies. */
   onChange?(format: OutputFormat | null): void;
+  /** Must keep the same identity between renders. */
+  onDirtyChange?(dirty: boolean): void;
 }
 
-export function OutputFormatContainer({ api, onChange }: Props) {
+export function OutputFormatContainer({ api, onChange, onDirtyChange }: Props) {
   const [format, setFormat] = useState<OutputFormat | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -94,6 +96,7 @@ export function OutputFormatContainer({ api, onChange }: Props) {
       busy={busy}
       error={failure === null ? null : message(failure)}
       fields={OUTPUT_FIELDS}
+      onDirtyChange={onDirtyChange}
       onUpload={(file) => void change(() => api.uploadOutputFormat(file))}
       onSave={(changes) => void save(changes)}
       onSavePricing={(pricing) => void change(() => api.setOutputPricing(pricing))}
