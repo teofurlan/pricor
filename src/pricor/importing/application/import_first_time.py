@@ -62,7 +62,7 @@ from pricor.shared.ports.import_session import (
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.import_session_repository import ImportSessionRepository, UnfinishedImport
 from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
-from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.output_format import OutputFormatStore, with_supplier_markup
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
 from pricor.shared.ports.price_history import ImportedRecord
@@ -548,8 +548,8 @@ class ImportFirstTime:
             # The download must match what was approved, even if the layout changes later.
             stored = self._output_formats.get()
             markup = self._supplier_markups.get(session.supplier_name) if self._supplier_markups else None
-            if stored and markup is not None:
-                stored = replace(stored, pricing=replace(stored.pricing, markup_percent=markup))
+            if stored:
+                stored = replace(stored, pricing=with_supplier_markup(stored.pricing, markup))
             session.approved_output_format = stored if stored and stored.state == "confirmed" else None
             session.output_format_frozen = True
         try:

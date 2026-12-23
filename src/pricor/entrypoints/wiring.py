@@ -434,7 +434,9 @@ def database_dependencies(
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
-        store_match=MatchStoreExport(use_case.get, TiendanubeExportReader()),
+        store_match=MatchStoreExport(
+            use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups
+        ),
         model_provider=shared.provider,
         demo=shared.demo,
         warm_up=warm_up,

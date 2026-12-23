@@ -104,11 +104,16 @@ one by `supplier_code`, in each record's own currency. `threshold` is a ratio (`
 `invalid_operation` before approval; a bad threshold is a 422. Costs are exact decimal
 strings and `*_pct` fields are percentages rounded to two decimals for display.
 
-The store match returns {import_id, supplier_name, summary, matched: [{row, item, matched_by,
-barcode_differs}], unmatched_rows: [{row, reason, candidates}], unmatched_items: [{item, reason}]}.
+The store match returns {import_id, supplier_name, summary, pricing, matched: [{row, item,
+matched_by, barcode_differs, status, new_price, cost, change_pct, large_change, promotion,
+no_price_reason}], unmatched_rows: [{row, reason, candidates}], unmatched_items: [{item, reason}]}.
 A pair needs a code that is unique on both sides. Row reasons: `not_in_store`,
 `several_store_items`, `several_supplier_rows`. Item reasons: `no_code`, `no_supplier_row`,
 `ambiguous`. `matched_by` lists the store fields that carry the code (`sku`, `barcode`).
+`status` compares the new selling price with the store's: `up`, `down`, `same`, `new` (the store
+has none) or `no_price`, with its reason (`no_markup`, `other_currency`, `no_cost`). A change
+beyond 30 % is `large_change`. `promotion` is `active`, `not_below_price`, `below_cost` or null.
+`pricing` says which markup was used: the one fixed at approval (`frozen`), else the current one.
 
 Both downloads are attachments (`Content-Disposition`) and exist only for approved
 sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the
