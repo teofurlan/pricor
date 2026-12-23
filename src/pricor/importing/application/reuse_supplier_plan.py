@@ -16,11 +16,16 @@ from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.domain.fingerprint import FingerprintComparison, compare_fingerprint
 from pricor.domain.plan_roles import column_roles
-from pricor.domain.profile import profile_sheet
+from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile, profile_sheet
 from pricor.domain.roles import ColumnRole
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.fx_rates import FxRateProvider
-from pricor.shared.ports.import_session import ColumnDecision, ImportSession, PlanChange
+from pricor.shared.ports.import_session import (
+    ColumnDecision,
+    ImportSession,
+    PlanChange,
+    StageProposal,
+)
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
 from pricor.shared.ports.output_format import OutputFormatStore
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
@@ -31,6 +36,7 @@ from pricor.shared.ports.spreadsheet import SpreadsheetReader
 SAVED_PLAN = "saved_plan"  # `decided_by` of a column whose role came from the saved plan
 FIRST_IMPORT = "first_import"
 REUSE = "reuse"
+EMPTY_COLUMN_RATIONALE = "the column is empty, so there is nothing to classify"
 
 _USER_MARK = " (user)"
 
@@ -120,6 +126,8 @@ class ReuseSupplierPlan(ImportFirstTime):
             session.mode = REUSE
             session.based_on_plan_version = stored.version
             session.based_on_approved_at = stored.created_at.isoformat()
+            if not session.header_confirmed:
+                self._apply_saved_header(session, stored)
         self._begin(session, on_progress=on_progress)
         return session
 
@@ -128,16 +136,26 @@ class ReuseSupplierPlan(ImportFirstTime):
     def _is_approved_layout(self, supplier_name: str, rows: Sequence[Sequence[Any]]) -> bool:
         """A doubtful file is fine when every column the saved plan reads is still there."""
         stored = self._plans.latest_for(supplier_name)
-        if stored is None:
-            return False
-        try:
-            profile = profile_sheet(rows, header_row=stored.fingerprint.header_row)
-        except ValueError:  # the saved header row is beyond the end of this file
-            return False
-        comparison = compare_fingerprint(stored.fingerprint, profile)
-        kept = {change.saved_index for change in (*comparison.unchanged, *comparison.moved)}
-        used = set(column_roles(stored.plan))
-        return bool(used) and used <= kept
+        return stored is not None and _saved_layout(stored, rows) is not None
+
+    def _apply_saved_header(self, session: ImportSession, stored: StoredPlan) -> None:
+        """Settle a doubtful header with the choice the user made when approving the plan.
+
+        It only applies when every column the plan reads is still there under that choice;
+        otherwise the user is asked, as in a first import. A column found by its title counts
+        even if its values changed: only that column is asked about later.
+        """
+        profile = _saved_layout(stored, session.rows, titles_suffice=True)
+        if profile is None:
+            return
+        detected = session.profile.header_row
+        if profile.header_row is None and detected is not None:
+            # A header-less layout is matched by position and type alone, so a list that now
+            # comes with titles would match too, with its titles read as a product.
+            if _may_be_titles(stored, profile, detected):
+                return
+        session.profile = profile
+        session.header_confirmed = True
 
     def _saved_plan(self, session: ImportSession) -> StoredPlan | None:
         for stored in self._plans.versions_for(session.supplier_name):
@@ -179,6 +197,14 @@ class ReuseSupplierPlan(ImportFirstTime):
                 if moved
                 else f"unchanged since plan v{version}",
             )
+        # An empty column has nothing to classify, so no model is asked. If the plan read it,
+        # ignoring it would drop a rule (a discount, say) unasked: the user confirms that one.
+        read_before = {
+            change.new_index for change in comparison.retyped if change.saved_index in roles
+        }
+        for column in profile.columns:
+            if column.index not in decisions and column.apparent_type is ColumnType.EMPTY:
+                decisions[column.index] = _empty_decision(column, confirm=column.index in read_before)
         rest = tuple(column for column in profile.columns if column.index not in decisions)
         if rest:
             if on_progress is not None:
@@ -222,6 +248,53 @@ class ReuseSupplierPlan(ImportFirstTime):
             session.plan = None
             session.result = None
             session.questions = ()
+
+
+def _empty_decision(column: ColumnProfile, *, confirm: bool) -> ColumnDecision:
+    """`ignore` for an empty column: settled, or only suggested when the user must confirm it."""
+    proposal = StageProposal("heuristics", ColumnRole.IGNORE, 1.0, EMPTY_COLUMN_RATIONALE)
+    return ColumnDecision(
+        column.index,
+        column.plan_header,
+        None if confirm else ColumnRole.IGNORE,
+        None if confirm else proposal.stage,
+        proposal.score,
+        proposal.rationale,
+        proposals=(proposal,),
+    )
+
+
+def _saved_layout(
+    stored: StoredPlan, rows: Sequence[Sequence[Any]], *, titles_suffice: bool = False
+) -> SheetProfile | None:
+    """`rows` profiled with the saved header row, or `None` if a column the plan reads is gone.
+
+    A column whose values changed kind counts as gone, unless `titles_suffice` and it has a title.
+    """
+    try:
+        profile = profile_sheet(rows, header_row=stored.fingerprint.header_row)
+    except ValueError:  # the saved header row is beyond the end of this file
+        return None
+    comparison = compare_fingerprint(stored.fingerprint, profile)
+    kept = {change.saved_index for change in (*comparison.unchanged, *comparison.moved)}
+    if titles_suffice:
+        kept |= {change.saved_index for change in comparison.retyped if change.header}
+    used = set(column_roles(stored.plan))
+    return profile if used and used <= kept else None
+
+
+def _may_be_titles(stored: StoredPlan, profile: SheetProfile, row_index: int) -> bool:
+    """Whether a row reads as titles: a column the plan reads holds an odd value there.
+
+    Only the first odd values of a column are kept, so one above `row_index` counts as well.
+    """
+    used = set(column_roles(stored.plan))
+    return any(
+        sample.kind == "off_type" and sample.row_index <= row_index
+        for column in profile.columns
+        if column.index in used
+        for sample in column.atypical
+    )
 
 
 def _orphan_issue(change: PlanChange, version: int | None) -> str:
