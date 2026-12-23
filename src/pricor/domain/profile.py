@@ -41,6 +41,15 @@ _TYPE_THRESHOLD = 0.8
 NUMERIC_MAJORITY_THRESHOLD = 0.8
 _MIN_HEADER_CELL_SHARE = 0.8  # share of non-blank cells that must be non-numeric text
 _HEADER_WIDTH_SHARE = 0.7  # a header must be at least this wide relative to the widest candidate
+_MIN_CONTACT_CELL_SHARE = 0.5  # share of contact cells that makes a row a contact line
+_MIN_PHONE_DIGITS = 8
+_CONTACT_LABEL = re.compile(
+    r"(?:whats\s?app|wsp|tel(?:[eé]fonos?|efax)?|cel(?:ular(?:es)?)?|m[oó]vil|fax|e-?mails?|mails?|correo"
+    r"|(?:p[aá]gina\s+|sitio\s+)?web|phones?|contacto)\b",
+    re.IGNORECASE,
+)
+_CONTACT_ADDRESS = re.compile(r"[^\s@]+@[^\s@]+\.[a-z]{2,}|\bwww\.|https?://", re.IGNORECASE)
+_PHONE_BODY = re.compile(r"[\d\s().,/+-]+")
 _TOTAL_LABEL = re.compile(r"(?:sub\s*-?\s*)?total(?:es)?\b", re.IGNORECASE)
 _SECTION_PREFIX = re.compile(
     r"^(?:grupo(?:\s+de\s+productos)?|rubro|categor[ií]a|secci[oó]n|familia|l[ií]nea|subgrupo|category|section|group|family)(?:\s*[:–—]\s*|\s+-\s+|\s+|$)",
@@ -153,6 +162,36 @@ def _header_like(row: Row) -> bool:
     return labels / len(cells) >= _MIN_HEADER_CELL_SHARE
 
 
+def _is_contact_row(row: Row) -> bool:
+    """True for a line of phones, mails or web pages, such as `WHATSAPP: | 011-15-5555-0101`.
+
+    Its cells are text, so it reads like a row of labels. A contact word alone is not enough
+    (a column can be called `Mail`), and neither are bare digits (`1000-4999` is a quantity range).
+    """
+    cells = [normalize_text(display(cell)) for cell in _non_blank(row)]
+    labels = addresses = phones = contact = 0
+    for text in cells:
+        label = _CONTACT_LABEL.match(text)
+        address = _CONTACT_ADDRESS.search(text)
+        rest = text[label.end() :] if label else text
+        phone = (
+            _PHONE_BODY.fullmatch(rest.lstrip(" .:")) is not None
+            and sum(char.isdigit() for char in rest) >= _MIN_PHONE_DIGITS
+        )
+        labels += bool(label)
+        addresses += bool(address)
+        phones += phone
+        contact += bool(label or address or phone)
+    has_contact = addresses > 0 or (labels > 0 and phones > 0)
+    return has_contact and contact / len(cells) >= _MIN_CONTACT_CELL_SHARE
+
+
+def _has_number(row: Row) -> bool:
+    return any(
+        classify_cell(cell).kind in (CellKind.INTEGER, CellKind.DECIMAL) for cell in _non_blank(row)
+    )
+
+
 def _normalize_header(raw: str) -> str:
     return normalize_text(raw).casefold()
 
@@ -163,7 +202,11 @@ def _detect_header(rows: Sequence[Row]) -> tuple[int | None, float, bool]:
     min_width = min(2, widest_sheet)
     window = range(min(HEADER_SEARCH_ROWS, len(rows)))
     candidates = [
-        i for i in window if len(_non_blank(rows[i])) >= max(min_width, 1) and _header_like(rows[i])
+        i
+        for i in window
+        if len(_non_blank(rows[i])) >= max(min_width, 1)
+        and _header_like(rows[i])
+        and not _is_contact_row(rows[i])
     ]
     if not candidates:
         return None, 0.0, True
@@ -194,8 +237,14 @@ def _detect_header(rows: Sequence[Row]) -> tuple[int | None, float, bool]:
         + 0.20 * min(1.0, width / window_width)
     )
 
+    # A second row of labels leaves the choice open. A number that shows up only below the header
+    # marks the row as data, even when the rest is text (code, description, brand and one price);
+    # with a number in both rows, the "header" may be the first product of a headerless list.
+    data_follows = bool(following) and _has_number(following[0]) and not _has_number(rows[best])
     stacked = bool(following) and (
-        _header_like(following[0]) and len(_non_blank(following[0])) >= _HEADER_WIDTH_SHARE * width
+        _header_like(following[0])
+        and not data_follows
+        and len(_non_blank(following[0])) >= _HEADER_WIDTH_SHARE * width
     )
     ambiguous = stacked or confidence < 0.5
     return best, round(confidence, 3), ambiguous
