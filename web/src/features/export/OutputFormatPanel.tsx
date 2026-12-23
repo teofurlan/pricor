@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind } from "../../shared/api/types";
-import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
-import { confidenceLevel } from "../../shared/lib/confidence";
-import { OUTPUT_KINDS, defaultKind, suggestSource } from "./outputKind";
+import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputKind } from "../../shared/api/types";
+import { useI18n, type TextKey } from "../../shared/i18n";
+import { defaultKind, suggestSource } from "./outputKind";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
+import { OutputColumnsTable, nameInputId, type Row } from "./OutputColumnsTable";
 import { FileStyleControl } from "./FileStyleControl";
 import { NO_PRICING, PricingControl, draftFrom, parseMarkup, parseVat, pricingOf, type PricingChange, type PricingDraft } from "./PricingControl";
 
@@ -30,18 +30,6 @@ interface Props {
   onSavePricing(pricing: PricingChange): void;
   /** Whether there are edits that leaving the editor would lose. */
   onDirtyChange?(dirty: boolean): void;
-}
-
-interface Row {
-  key: number;
-  name: string;
-  /** `field:<name>`, `empty` or `constant`. */
-  kind: string;
-  /** How the cell is written. */
-  type: OutputKind;
-  fixed: string;
-  /** The template column this row came from; null for a column added by hand. */
-  template: OutputFormatColumn | null;
 }
 
 /** What the rows are built from; the markup is not part of it. */
@@ -137,10 +125,6 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   }
 
   const available = format?.fields ?? fields;
-  const fieldLabel = (name: string) => {
-    const key = `field.${name}`;
-    return isTextKey(key) ? t(key) : name;
-  };
   // The selling price needs a stored markup; a column that already uses it keeps its option.
   const markupSet = format?.pricing?.markup_percent != null;
   const sellingPrice = format?.selling_price_source ?? SELLING_PRICE_SOURCE;
@@ -168,6 +152,16 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   const dirty = edited || draftInvalid || pricingChanged || styleChanged;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  // A column added at the end of a long table is brought into view, ready for its name.
+  const addedKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (addedKey.current === null) return;
+    const input = document.getElementById(nameInputId(titleId, addedKey.current));
+    addedKey.current = null;
+    input?.scrollIntoView?.({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }, [rows, titleId]);
 
   /** A chosen or dropped file is read at once; there is no separate "read" step. */
   function chooseFile(chosen: File | null) {
@@ -214,7 +208,9 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
 
   function add() {
     const kind = `field:${available[0]}`;
-    setRows((current) => [...current, { key: nextKey(), name: "", kind, type: defaultKind(kind), fixed: "", template: null }]);
+    const key = nextKey();
+    addedKey.current = key;
+    setRows((current) => [...current, { key, name: "", kind, type: defaultKind(kind), fixed: "", template: null }]);
   }
 
   function reset() {
@@ -307,114 +303,42 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
       )}
 
       {!blocked && (
-        <PricingControl
-          draft={draft}
-          onDraft={setDraft}
-          stored={format?.pricing?.markup_percent != null}
-          busy={busy}
-          locked={format === null}
-          onClear={() => onSavePricing(NO_PRICING)}
-        />
-      )}
-
-      {!blocked && format !== null && (
-        <FileStyleControl
-          value={fileStyle}
-          onChange={setFileStyle}
-          templateAvailable={format.template_has_style === true}
-          busy={busy}
-        />
+        <div className="output-format__options">
+          <PricingControl
+            draft={draft}
+            onDraft={setDraft}
+            stored={format?.pricing?.markup_percent != null}
+            busy={busy}
+            locked={format === null}
+            onClear={() => onSavePricing(NO_PRICING)}
+          />
+          {format !== null && (
+            <FileStyleControl
+              value={fileStyle}
+              onChange={setFileStyle}
+              templateAvailable={format.template_has_style === true}
+              busy={busy}
+            />
+          )}
+        </div>
       )}
 
       {!blocked && rows.length > 0 && (
-        <ol className="output-format__columns" aria-label={t("format.columns")}>
-          {rows.map((row, index) => {
-            const label = row.name.trim() || t("format.unnamed", { n: index + 1 });
-            const issue = problems[index];
-            const issueId = `${titleId}-issue-${row.key}`;
-            return (
-              <li key={row.key} className="output-format__column">
-                <span className="output-format__position" aria-hidden="true">{index + 1}</span>
-                <div className="output-format__fields">
-                  <input
-                    className="output-format__name"
-                    aria-label={t("format.nameFor", { n: index + 1 })}
-                    placeholder={t("format.namePlaceholder")}
-                    value={row.name}
-                    maxLength={100}
-                    aria-invalid={issue === "format.error.name" || issue === "format.error.duplicate"}
-                    aria-describedby={issue ? issueId : undefined}
-                    onChange={(event) => edit(row.key, { name: event.target.value })}
-                  />
-                  <div className="output-format__source">
-                    <div className="output-format__field">
-                      <label className="output-format__field-label" htmlFor={`${titleId}-kind-${row.key}`}>{t("format.kindLabel")}</label>
-                      <select
-                        id={`${titleId}-kind-${row.key}`}
-                        aria-label={t("format.kindFor", { name: label })}
-                        value={row.type}
-                        onChange={(event) => chooseType(row, event.target.value as OutputKind)}
-                      >
-                        {OUTPUT_KINDS.map((type) => <option key={type} value={type}>{t(`format.kind.${type}`)}</option>)}
-                      </select>
-                    </div>
-                    <div className="output-format__field">
-                      <label className="output-format__field-label" htmlFor={`${titleId}-source-${row.key}`}>{t("format.sourceLabel")}</label>
-                      <select
-                        id={`${titleId}-source-${row.key}`}
-                        aria-label={t("format.sourceFor", { name: label })}
-                        value={row.kind}
-                        onChange={(event) => chooseSource(row, event.target.value)}
-                      >
-                        <optgroup label={t("format.group.core")}>
-                          {available.filter((field) => ["supplier_code", "description", "unit_cost_net", "currency"].includes(field)).map((field) => (
-                            <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label={t("format.group.extra")}>
-                          {available.filter((field) => !["supplier_code", "description", "unit_cost_net", "currency"].includes(field)).map((field) => (
-                            <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>
-                          ))}
-                          {(markupSet || row.kind === sellingPrice) && <option value={sellingPrice}>{fieldLabel("selling_price")}</option>}
-                          {!markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
-                        </optgroup>
-                        <optgroup label={t("format.group.other")}>
-                          <option value="empty">{t("format.empty")}</option>
-                          <option value="constant">{t("format.fixed")}</option>
-                        </optgroup>
-                      </select>
-                    </div>
-                    {row.kind === "constant" && (
-                      <input
-                        aria-label={t("format.fixedFor", { name: label })}
-                        value={row.fixed}
-                        maxLength={200}
-                        aria-invalid={issue === "format.error.fixed"}
-                        onChange={(event) => edit(row.key, { fixed: event.target.value })}
-                      />
-                    )}
-                  </div>
-                  {row.template && (
-                    <p className="output-format__meta">
-                      {row.template.samples.length > 0 && <span className="cell__samples">{row.template.samples.join(", ")}</span>}
-                      <span>
-                        {row.template.proposal.proposed_by === "gemma"
-                          ? t("format.confidence", { level: t(`confidence.${confidenceLevel(row.template.proposal.confidence)}`) })
-                          : t("format.rule")}
-                      </span>
-                    </p>
-                  )}
-                  {issue && <p id={issueId} className="output-format__issue">{t(issue)}</p>}
-                </div>
-                <div className="output-format__keys">
-                  <button type="button" className="icon-key" aria-label={t("format.moveUp", { name: label })} disabled={busy || index === 0} onClick={() => move(index, -1)}>↑</button>
-                  <button type="button" className="icon-key" aria-label={t("format.moveDown", { name: label })} disabled={busy || index === rows.length - 1} onClick={() => move(index, 1)}>↓</button>
-                  <button type="button" className="icon-key icon-key--danger" aria-label={t("format.removeColumn", { name: label })} disabled={busy} onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>×</button>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <OutputColumnsTable
+          rows={rows}
+          problems={problems}
+          idPrefix={titleId}
+          fields={available}
+          markupSet={markupSet}
+          sellingPrice={sellingPrice}
+          busy={busy}
+          onName={(row, name) => edit(row.key, { name })}
+          onFixed={(row, fixed) => edit(row.key, { fixed })}
+          onType={chooseType}
+          onSource={chooseSource}
+          onMove={move}
+          onRemove={(row) => setRows((current) => current.filter((item) => item.key !== row.key))}
+        />
       )}
 
       {!blocked && (
@@ -422,27 +346,28 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
           <span aria-hidden="true">+ </span>{t("format.add")}
         </Button>
       )}
-
-      <p className={`output-format__state output-format__state--${state}`}>
-        {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : styleOnly ? "format.stylePending" : "format.proposed")}
-      </p>
       {!blocked && rows.length > 0 && <p className="hint">{t("format.exact")}</p>}
 
-      {!blocked && (rows.length > 0 || format) && (
-        <div className="actions">
-          <Button
-            variant="primary"
-            disabled={!canSave}
-            loading={pending.isLoading("save")}
-            onClick={() => { pending.mark("save"); onSave({ columns: columnsChanged ? definitions : null, pricing: pricingChanged ? draftPricing : null, fileStyle: styleChanged ? fileStyle : null }); }}
-          >
-            {t("format.confirm")}
-          </Button>
-          <Button className="button--danger" disabled={busy} loading={pending.isLoading("remove")} onClick={reset}>
-            {t("format.remove")}
-          </Button>
-        </div>
-      )}
+      <div className="output-format__bar">
+        <p className={`output-format__state output-format__state--${state}`} role="status">
+          {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : styleOnly ? "format.stylePending" : "format.proposed")}
+        </p>
+        {!blocked && (rows.length > 0 || format) && (
+          <div className="actions">
+            <Button className="button--danger" disabled={busy} loading={pending.isLoading("remove")} onClick={reset}>
+              {t("format.remove")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canSave}
+              loading={pending.isLoading("save")}
+              onClick={() => { pending.mark("save"); onSave({ columns: columnsChanged ? definitions : null, pricing: pricingChanged ? draftPricing : null, fileStyle: styleChanged ? fileStyle : null }); }}
+            >
+              {t("format.confirm")}
+            </Button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
