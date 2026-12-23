@@ -32,6 +32,8 @@ export const es: Record<TextKey, string> = {
   "format.drop": "Arrastre aquí la plantilla",
   "format.fileHint": "Excel (.xlsx, .xls), CSV o PDF. Se lee apenas la elige.",
   "format.reading": "Leyendo la plantilla…",
+  "format.nameLabel": "Nombre",
+  "format.actions": "Acciones",
   "format.columns": "Columnas del archivo de productos",
   "format.sourceFor": "Origen de {name}",
   "format.fixedFor": "Valor fijo para {name}",

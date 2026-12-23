@@ -50,10 +50,37 @@ const withPricing = (markup: string | null, roundUp: 1 | 10 | 50 | 100 | null = 
 });
 const sellingPrice = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: /Selling price/ });
 
-const rows = () => screen.getAllByRole("listitem");
+/** The column rows, without the header row. */
+const rows = () => screen.getAllByRole("row").slice(1);
 const mismatching = (): OutputFormat => format({ fit: { matched: 1, total: 3, unmatched: ["Stock", "Moneda"], mismatch: true } });
 
 describe("OutputFormatPanel", () => {
+  it("shows one table row per column, with its samples and confidence under the name", () => {
+    renderPanel({ format: confirmed() });
+    const table = screen.getByRole("table", { name: "Products file columns" });
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["#", "Name", "Type", "Pricor field", "Actions"]);
+    expect(rows()).toHaveLength(3);
+    const nameCell = within(rows()[0]).getAllByRole("cell")[1];
+    expect(within(nameCell).getByRole("textbox")).toHaveValue("Código");
+    expect(within(nameCell).getByText("A1, B2")).toBeInTheDocument();
+  });
+
+  it("focuses the name of the column it adds", async () => {
+    renderPanel({ format: confirmed() });
+    await userEvent.click(screen.getByRole("button", { name: "Add column" }));
+    expect(screen.getByRole("textbox", { name: "Name of column 4" })).toHaveFocus();
+  });
+
+  it("keeps save disabled until something in the bar's state changes", async () => {
+    renderPanel({ format: confirmed() });
+    const save = screen.getByRole("button", { name: "Use these columns" });
+    expect(screen.getByRole("status")).toHaveTextContent("In use");
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of column 1" }), "2");
+    expect(screen.getByRole("status")).toHaveTextContent("Not in use yet");
+    expect(save).toBeEnabled();
+  });
+
   it("explains the standard format and uploads a template file", async () => {
     const props = renderPanel();
     expect(screen.getByText(/Pricor's standard columns/)).toBeInTheDocument();
@@ -157,7 +184,7 @@ describe("OutputFormatPanel", () => {
     const props = renderPanel();
     await userEvent.click(screen.getByRole("button", { name: "Add column" }));
     await userEvent.click(screen.getByRole("button", { name: "Use standard columns" }));
-    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryAllByRole("row")).toHaveLength(0);
     expect(props.onRemove).not.toHaveBeenCalled();
   });
 
@@ -237,7 +264,7 @@ describe("OutputFormatPanel", () => {
     it("hides the rows behind an alert that says what was not recognised", () => {
       renderPanel({ format: mismatching() });
       expect(screen.getByRole("alert")).toHaveTextContent("This file does not look like a product list: we recognised 1 of 3 columns. We did not recognise: Stock, Moneda. Is this the right file?");
-      expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+      expect(screen.queryAllByRole("row")).toHaveLength(0);
       expect(screen.queryByRole("button", { name: "Use these columns" })).toBeNull();
     });
 

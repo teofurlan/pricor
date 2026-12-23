@@ -695,24 +695,48 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .workspace-switch p { margin: 0; font-weight: 560; }
 .workspace-switch__actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .output-format__mismatch { display: grid; gap: 12px; padding: 14px 16px; background: var(--red-bg); border: 1px solid var(--red-border); border-radius: 4px; color: var(--red); font-weight: 560; }
-.upload-step .output-format { padding-left: 32px; border-left: 1px solid var(--rule); }
 .output-format__upload { display: grid; gap: 7px; }
 .output-format__upload .button { justify-self: start; }
-.output-format__state { font-size: 0.875rem; font-weight: 600; padding-block: 10px; border-block: 1px solid var(--rule); }
+.output-format__state { font-size: 0.875rem; font-weight: 600; }
 .output-format__state--proposed, .output-format__state--standard { color: var(--muted); }
-.output-format__columns { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.output-format__column { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding-block: 12px; border-bottom: 1px dashed var(--rule); }
-.output-format__position { padding-top: 9px; font: 600 0.75rem var(--figures); color: var(--muted); font-variant-numeric: tabular-nums; }
-.output-format__fields { display: grid; gap: 6px; min-width: 0; }
-.output-format__fields input, .output-format__fields select { width: 100%; font-size: 0.8125rem; padding: 8px; }
+.output-format__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.output-format__table th { padding: 8px 6px; text-align: left; font-size: 0.8125rem; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--rule-strong); }
+.output-format__table td { padding: 10px 6px; vertical-align: top; border-bottom: 1px dashed var(--rule); }
+.output-format__table th:nth-child(1) { width: 40px; }
+.output-format__table th:nth-child(3) { width: 18%; }
+.output-format__table th:nth-child(4) { width: 30%; }
+.output-format__table th:nth-child(5) { width: 128px; }
+.output-format__table input, .output-format__table select { width: 100%; min-width: 0; font-size: 0.8125rem; padding: 8px; }
+.output-format__name-cell > * + *, .output-format__source-cell select + input { margin-top: 6px; }
+.output-format__position { font: 600 0.75rem var(--figures); line-height: 2.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.output-format__card-label { display: none; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 .output-format__name { font-weight: 600; }
-.output-format__source { display: grid; gap: 6px; }
 .output-format__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--muted); }
 .output-format__meta .cell__samples { margin-top: 0; }
 .output-format__issue { font-size: 0.8125rem; color: var(--red); }
 .output-format input[aria-invalid="true"] { border-color: var(--red); }
 .output-format__keys { display: flex; gap: 4px; padding-top: 3px; }
 .output-format__add { justify-self: start; }
+.output-format { container-type: inline-size; }
+.output-format__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 32px; align-items: stretch; }
+/* The bar stays in reach however long the table grows. */
+.output-format__bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 12px; border-top: 1px solid var(--rule-strong); background: var(--ground); }
+.output-format__bar .output-format__state { flex: 1 1 16rem; }
+.output-format input, .output-format select, .output-format button { scroll-margin-bottom: 9rem; }
+/* Narrow editors lay each row out as a card. */
+@container (max-width: 720px) {
+  .output-format__table, .output-format__table tbody { display: block; }
+  .output-format__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .output-format__table tr { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px 10px; padding-block: 12px; border-bottom: 1px dashed var(--rule); }
+  .output-format__table td { padding: 0; border: 0; }
+  .output-format__position { grid-row: 1 / span 4; }
+  .output-format__name-cell, .output-format__kind-cell, .output-format__source-cell, .output-format__keys-cell { grid-column: 2; }
+  .output-format__card-label { display: block; margin-bottom: 4px; }
+  .output-format__bar { gap: 6px; padding-block: 8px; }
+  .output-format__bar .output-format__state { flex-basis: 100%; font-size: 0.8125rem; }
+  .output-format__bar .actions { width: 100%; flex-wrap: nowrap; gap: 8px; }
+  .output-format__bar .button { flex: 1; font-size: 0.8125rem; padding: 6px 8px; }
+}
 .file-style { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 12px 0 14px; border: 0; border-block: 1px dashed var(--rule); }
 .file-style__legend { padding: 0; font-size: 0.875rem; font-weight: 650; }
 .file-style__options { display: flex; flex-wrap: wrap; gap: 8px 20px; }
@@ -813,8 +837,7 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 }
 @media (max-width: 1180px) {
   .upload-step { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
-  .upload-step .output-format { padding-left: 0; border-left: 0; padding-top: 24px; border-top: 1px solid var(--rule); }
-  .question__options { grid-template-columns: 1fr; }
+    .question__options { grid-template-columns: 1fr; }
 }
 @media (max-width: 1023px) {
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 28px; width: 100%; }
@@ -922,7 +945,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 /* The template picker reuses the price-list drop zone, shorter for the narrow column. */
 .output-format .dropzone { aspect-ratio: auto; min-height: 112px; }
 
-.output-format { max-width: 640px; }
+.output-format { max-width: 1000px; }
+.output-format .field--file { order: 0; }
 
 /* Several files: the draft list before starting and the tray of states. */
 /* Chosen files: torn slips of paper side by side, the feed key always last. */

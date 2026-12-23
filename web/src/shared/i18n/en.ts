@@ -29,6 +29,8 @@ export const en = {
   "format.drop": "Drag the template here",
   "format.fileHint": "Excel (.xlsx, .xls), CSV or PDF. It is read as soon as you choose it.",
   "format.reading": "Reading the template…",
+  "format.nameLabel": "Name",
+  "format.actions": "Actions",
   "format.columns": "Products file columns",
   "format.sourceFor": "Source for {name}",
   "format.fixedFor": "Fixed value for {name}",
