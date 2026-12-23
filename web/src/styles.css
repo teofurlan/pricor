@@ -702,13 +702,21 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .output-format__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .output-format__table th { padding: 8px 6px; text-align: left; font-size: 0.8125rem; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--rule-strong); }
 .output-format__table td { padding: 10px 6px; vertical-align: top; border-bottom: 1px dashed var(--rule); }
-.output-format__table th:nth-child(1) { width: 40px; }
+.output-format__table th:nth-child(1) { width: 48px; }
 .output-format__table th:nth-child(3) { width: 18%; }
 .output-format__table th:nth-child(4) { width: 30%; }
 .output-format__table th:nth-child(5) { width: 128px; }
 .output-format__table input, .output-format__table select { width: 100%; min-width: 0; font-size: 0.8125rem; padding: 8px; }
 .output-format__name-cell > * + *, .output-format__source-cell select + input { margin-top: 6px; }
-.output-format__position { font: 600 0.75rem var(--figures); line-height: 2.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.output-format__position { font: 600 0.75rem var(--figures); color: var(--muted); font-variant-numeric: tabular-nums; }
+.output-format__table td.output-format__position { padding-inline: 0; text-align: center; }
+/* Only the handle claims the touch gesture, so the page still scrolls everywhere else. */
+.output-format__handle { display: grid; place-items: center; width: 32px; height: 36px; margin: 0 auto 2px; padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.output-format__handle:hover:not(:disabled) { background: var(--fill-hover); color: var(--ink); }
+.output-format__handle:disabled { opacity: 0.35; cursor: default; }
+.output-format__handle[aria-pressed="true"] { background: var(--accent); color: #fff; cursor: grabbing; }
+.output-format__column--moving { background: var(--accent-soft); }
+@media (pointer: coarse) { .output-format__handle { width: 44px; height: 44px; } }
 .output-format__card-label { display: none; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 .output-format__name { font-weight: 600; }
 .output-format__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--muted); }
@@ -727,7 +735,7 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 @container (max-width: 720px) {
   .output-format__table, .output-format__table tbody { display: block; }
   .output-format__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .output-format__table tr { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px 10px; padding-block: 12px; border-bottom: 1px dashed var(--rule); }
+  .output-format__table tr { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px 10px; padding-block: 12px; border-bottom: 1px dashed var(--rule); }
   .output-format__table td { padding: 0; border: 0; }
   .output-format__position { grid-row: 1 / span 4; }
   .output-format__name-cell, .output-format__kind-cell, .output-format__source-cell, .output-format__keys-cell { grid-column: 2; }
