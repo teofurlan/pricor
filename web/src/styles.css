@@ -803,6 +803,37 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .report__section { margin-top: 16px; }
 .table--report .num { white-space: nowrap; }
 .row--anomaly > * { border-top: 1px solid var(--red); background: var(--red-bg); }
+.store-file { max-width: 640px; }
+.store-file .dropzone { aspect-ratio: auto; min-height: 112px; }
+.store-pricing { display: grid; gap: 4px; max-width: 72ch; }
+.store-pricing__controls { display: grid; gap: 8px; justify-items: start; }
+/* Every group is its own table, so fixed widths keep the figures of one group under those of the next. */
+.table--store { table-layout: fixed; min-width: 800px; }
+.table--store tbody th { overflow-wrap: anywhere; }
+.table--store .col--code { width: 15%; }
+.table--store .col--product { width: 32%; }
+.table--store .col--price { width: 13%; }
+.table--store .col--percent { width: 10%; }
+.store-product, .store-product__variant, .store-product__list, .store-note { display: block; }
+.store-product { font-weight: 560; }
+.store-product__variant, .store-product__list, .store-note { font-size: 0.8125rem; color: var(--muted); }
+.store-note { max-width: 32ch; }
+.store-note + .store-note { margin-top: 4px; }
+.store-note--alert { color: var(--red); font-weight: 600; }
+@media (max-width: 640px) {
+  .table--store { display: block; min-width: 0; }
+  .table--store thead { display: none; }
+  .table--store tbody { display: block; }
+  .table--store tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 12px; border-bottom: 1px solid var(--rule); }
+  .table--store tbody tr:last-child { border-bottom: 0; }
+  .table--store tbody th, .table--store tbody td { grid-column: 1 / -1; padding: 0; border: 0; }
+  .table--store tbody :is(th, td):empty { display: none; }
+  .table--store tbody tr.row--anomaly { background: var(--red-bg); }
+  .table--store tbody tr.row--anomaly > * { background: none; }
+  .table--store tbody td.num { grid-column: auto; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .table--store td.num[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-family: var(--ui); font-size: 0.75rem; font-weight: 400; }
+  .store-note { max-width: none; }
+}
 .anomaly-mark { color: var(--red); white-space: nowrap; font-size: 0.75rem; font-weight: 650; }
 .num--negative { color: var(--green); font-weight: 600; }
 .num--increase { color: var(--amber); }
@@ -885,7 +916,7 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
   .table--preview .cell--cost small { display: block; font-size: 0.625rem; }
   .table--preview .original-cells { margin-top: 4px; display: block; }
   .table--preview .original-cells summary { display: block; }
-  .table--report { min-width: 540px; }
+  .table--report:not(.table--store) { min-width: 540px; }
   .fx__rate { grid-template-columns: 1fr; }
   .downloads { max-width: none; }
   .drawer { position: static; width: 100%; padding: 24px 0; border-left: 0; border-bottom: 1px solid var(--ink); box-shadow: none; transform: none; transition: none; }

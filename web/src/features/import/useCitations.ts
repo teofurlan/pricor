@@ -5,7 +5,7 @@ import type { ShellView } from "../../shared/ui/organisms/Sidebar";
 import type { StepId } from "../../shared/ui/organisms/Stepper";
 import type { usePreview } from "../../shared/lib/usePreview";
 import type { PreviewFocusTarget } from "./PreviewTable";
-import type { PendingCitationFilter } from "./types";
+import type { ApproveTab, PendingCitationFilter } from "./types";
 
 interface Args {
   api: ApiClient;
@@ -31,7 +31,7 @@ interface Args {
   setAssistantOpen: Dispatch<SetStateAction<boolean>>;
   setGlobalAssistantOpen: Dispatch<SetStateAction<boolean>>;
   setHighlightedMemoryId: Dispatch<SetStateAction<string | null>>;
-  setApproveTab: Dispatch<SetStateAction<"files" | "report">>;
+  setApproveTab: Dispatch<SetStateAction<ApproveTab>>;
   setRowsOpen: Dispatch<SetStateAction<boolean>>;
   setReportOpen: Dispatch<SetStateAction<boolean>>;
   setFocusPreviewTarget: Dispatch<SetStateAction<PreviewFocusTarget | null>>;

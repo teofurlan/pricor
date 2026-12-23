@@ -255,6 +255,11 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             assumptions={flow.assumptions}
             tab={flow.approveTab}
             onTabChange={flow.setApproveTab}
+            storeApi={apis.storeUpdate}
+            markupApi={apis.supplierMarkup}
+            storeFile={flow.storeFile?.sessionId === session.id ? flow.storeFile.file : null}
+            onStoreFile={(file) => flow.setStoreFile({ sessionId: session.id, file })}
+            onOpenFormat={port.format.open}
             sheets={flow.sheets}
           />
         )}

@@ -591,3 +591,82 @@ export interface Activity {
   imports: ActivityImport[];
   suppliers: ActivitySupplier[];
 }
+
+/** A row of the signed list, as the store review shows it. */
+export interface StoreListRow {
+  row_number: number;
+  supplier_code: string;
+  description: string;
+  barcode: string | null;
+  unit_cost_net: string;
+  currency: string;
+}
+
+/** A product of the store, or one variant of it. */
+export interface StoreItem {
+  row_number: number;
+  url_id: string;
+  name: string;
+  variant: Array<{ property: string; value: string }>;
+  sku: string;
+  barcode: string;
+  price: string | null;
+  promotional_price: string | null;
+  cost: string | null;
+}
+
+export type StorePriceStatus = "up" | "down" | "same" | "new" | "no_price";
+
+export interface StoreMatchedPair {
+  row: StoreListRow;
+  item: StoreItem;
+  matched_by: Array<"sku" | "barcode">;
+  barcode_differs: boolean;
+  status: StorePriceStatus;
+  new_price: string | null;
+  /** The cost a promotional price is compared with: in pesos, with VAT when prices carry it. */
+  cost: string | null;
+  change_pct: string | null;
+  large_change: boolean;
+  promotion: "active" | "not_below_price" | "below_cost" | null;
+  no_price_reason: "no_markup" | "other_currency" | "no_cost" | null;
+}
+
+export interface StoreUnmatchedRow {
+  row: StoreListRow;
+  reason: "not_in_store" | "several_store_items" | "several_supplier_rows";
+  candidates: StoreItem[];
+}
+
+export interface StoreUnmatchedItem {
+  item: StoreItem;
+  reason: "no_code" | "no_supplier_row" | "ambiguous";
+}
+
+export interface StorePricing {
+  markup_percent: string | null;
+  /** Null without a markup, or when the import was signed before this was recorded. */
+  markup_from: "store" | "supplier" | null;
+  round_up_to: number | null;
+  vat_percent: string | null;
+  /** Fixed when the import was signed; otherwise it is the pricing in force now. */
+  frozen: boolean;
+}
+
+/** A signed list against the products of the store (`POST /imports/{id}/store-match`). */
+export interface StoreReview {
+  import_id: string;
+  supplier_name: string;
+  pricing: StorePricing;
+  summary: Record<StorePriceStatus, number> & {
+    matched: number;
+    unmatched_rows: number;
+    unmatched_items: number;
+    large_changes: number;
+    promotions: number;
+    promotions_below_cost: number;
+  };
+  matched: StoreMatchedPair[];
+  unmatched_rows: StoreUnmatchedRow[];
+  unmatched_items: StoreUnmatchedItem[];
+}

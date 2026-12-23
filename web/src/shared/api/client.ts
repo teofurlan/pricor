@@ -26,6 +26,7 @@ import type {
   Memory,
   ServerConfig,
   SampleListing,
+  StoreReview,
   SupplierMarkup,
   FunnelEvent,
   GoogleResolution,
@@ -120,6 +121,12 @@ export interface SupplierMarkupApiClient {
   getSupplierMarkup(supplier: string): Promise<SupplierMarkup>;
   /** `markup` is text such as "45,5"; null goes back to the store-wide markup. */
   setSupplierMarkup(supplier: string, markup: string | null): Promise<SupplierMarkup>;
+}
+
+/** What a signed list would change in the shop's Tiendanube store. */
+export interface StoreUpdateApiClient {
+  /** `file` is the products CSV exported from the store; the server compares it and does not keep it. */
+  matchStore(id: string, file: File): Promise<StoreReview>;
 }
 
 /** The visitor's private workspace: its personal link, which also sets the workspace cookie. */
@@ -307,7 +314,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -475,6 +482,11 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     listSuppliers: async () => {
       const data = await call<{ suppliers: string[] }>("/suppliers");
       return data.suppliers;
+    },
+    matchStore: (id, file) => {
+      const form = new FormData();
+      form.set("file", file);
+      return call<StoreReview>(`${base(id)}/store-match`, { method: "POST", body: form });
     },
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>

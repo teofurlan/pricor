@@ -6,3 +6,6 @@ export interface PendingCitationFilter {
   filter: PreviewFilter;
   rowNumber: number | null;
 }
+
+/** The views of a signed import. */
+export type ApproveTab = "files" | "report" | "store";

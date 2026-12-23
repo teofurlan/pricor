@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, StoreUpdateApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
@@ -36,6 +36,7 @@ export function AppShell({ api }: { api: ApiClient }) {
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
   const markupApi = typeof (api as Partial<SupplierMarkupApiClient>).getSupplierMarkup === "function" ? (api as ApiClient & SupplierMarkupApiClient) : null;
+  const storeApi = typeof (api as Partial<StoreUpdateApiClient>).matchStore === "function" ? (api as ApiClient & StoreUpdateApiClient) : null;
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
   const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
   const notices = useGoogleNotices();
@@ -43,6 +44,9 @@ export function AppShell({ api }: { api: ApiClient }) {
   const trackFormatDirty = useCallback((dirty: boolean) => { formatDirtyRef.current = dirty; }, []);
   // The way out of the Format view that waits for the discard/stay answer.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+
+  // The Format view was opened from the store price review of a signed list, which has a way back.
+  const [backToReview, setBackToReview] = useState(false);
 
   const port: ImportShellPort = {
     dataReady,
@@ -65,7 +69,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         notices.setGooglePasswordEmail(null);
       },
     },
-    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, supplierMarkup: markupApi },
+    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, supplierMarkup: markupApi, storeUpdate: storeApi },
     memories: drawers.memories,
     setMemories: drawers.setMemories,
     drawers: {
@@ -120,12 +124,13 @@ export function AppShell({ api }: { api: ApiClient }) {
     }
     if (target === "format") {
       drawers.setAssistantOpen(false);
+      if (view !== "format") setBackToReview(view === "upload" && flow.step === "approve" && flow.approveTab === "store");
       setView("format");
       return;
     }
-    // Coming back to an import in progress resumes it; only the Home upload button starts a new file.
+    // Coming back to an import in progress, or to the store price review, resumes it; only the Home upload button starts a new file.
     setView("upload");
-    if (!flow.hasUnsavedWork) flow.select("upload");
+    if (!flow.hasUnsavedWork && !(view === "format" && backToReview)) flow.select("upload");
   }
 
   /** The explicit "new file" action: it asks before discarding an import in progress. */
@@ -192,6 +197,7 @@ export function AppShell({ api }: { api: ApiClient }) {
           />
 ) : view === "format" && formatApi ? (
           <FormatView
+            onBack={backToReview ? () => navigate("upload") : undefined}
             leaving={pendingLeave && {
               onDiscard: () => { setPendingLeave(null); formatDirtyRef.current = false; pendingLeave(); },
               onStay: () => setPendingLeave(null),

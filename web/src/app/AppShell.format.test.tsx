@@ -152,6 +152,46 @@ describe("output format view", () => {
     expect(markups.getSupplierMarkup).not.toHaveBeenCalled();
   });
 
+  it("offers the store comparison once signed, keeps it between tabs and comes back to it from the format view", async () => {
+    const pricing = { markup_percent: null, markup_from: null, round_up_to: null, vat_percent: null, frozen: false };
+    const summary = { matched: 0, unmatched_rows: 0, unmatched_items: 0, up: 0, down: 0, same: 0, new: 0, no_price: 0, large_changes: 0, promotions: 0, promotions_below_cost: 0 };
+    const matchStore = vi.fn().mockResolvedValue({ import_id: "s1", supplier_name: "Ferreteria Ejemplo", pricing, summary, matched: [], unmatched_rows: [], unmatched_items: [] });
+    renderWithI18n(<AppShell api={{ ...fakeApi(confirmed), matchStore } as ApiClient} />);
+    await toPreview();
+    expect(screen.queryByRole("tab", { name: "Tiendanube prices" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Tiendanube prices" }));
+    await userEvent.upload(screen.getByLabelText("Products file exported from Tiendanube"), new File(["x"], "productos.csv"));
+    expect(await screen.findByText("The markup is missing")).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Price changes" }));
+    expect(screen.getByText("The markup is missing")).not.toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Tiendanube prices" }));
+    expect(screen.getByText("The markup is missing")).toBeVisible();
+    expect(matchStore).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Set VAT and rounding" }));
+    expect(await screen.findByRole("region", { name: "Products file columns" })).toBeInTheDocument();
+    // The VAT may have changed, so coming back compares the same file again.
+    await userEvent.click(screen.getByRole("button", { name: "Back to the store prices" }));
+    expect(await screen.findByText("The markup is missing")).toBeVisible();
+    expect(matchStore).toHaveBeenCalledTimes(2);
+    expect(matchStore.mock.calls[1]).toEqual(matchStore.mock.calls[0]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Set VAT and rounding" }));
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    expect(await screen.findByText("The markup is missing")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    expect(await screen.findByLabelText("Price list file")).toBeInTheDocument();
+  });
+
+  it("does not offer the store comparison when the server has none", async () => {
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
+    await toPreview();
+    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    expect(await screen.findByRole("tab", { name: "Price changes" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tiendanube prices" })).toBeNull();
+  });
+
   it("shows standard format label when no custom format is stored", async () => {
     renderWithI18n(<AppShell api={fakeApi(null)} />);
     expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();

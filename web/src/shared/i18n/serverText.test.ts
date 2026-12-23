@@ -97,6 +97,19 @@ describe("describeError", () => {
     expect(describeError(err, "en")).toBe(err.message);
   });
 
+  it.each([
+    ["the file is not a products export of the store; columns missing or repeated: SKU, Precio", "Este archivo no es la exportación de productos de Tiendanube. Faltan o se repiten estas columnas: SKU, Precio."],
+    ["the store export must be the .csv file the store produces", "Cargue el archivo .csv que se descarga desde Tiendanube."],
+    ["row 2 has a barcode that a spreadsheet program rounded (7,79E+12); export the products again and do not save the file from there", "La fila 2 tiene un código de barras que una planilla redondeó (7,79E+12). Exporte los productos de nuevo y no guarde el archivo desde Excel."],
+    ["row 3 has a value in 'Precio' that is not a price such as 15,000.00: '15.000'", "La fila 3 tiene en «Precio» un valor que no se lee como precio: 15.000. Exporte los productos de nuevo y no modifique el archivo."],
+    ["row 4 has no value in 'Identificador de URL'", "La fila 4 no tiene valor en «Identificador de URL». Exporte los productos de nuevo."],
+    ["row 5 has 30 cells and the header has 31", "La fila 5 está incompleta. Exporte los productos de nuevo y no modifique el archivo."],
+    ["the file has no products", "El archivo no tiene productos."],
+  ])("explains why a store's products file was refused: %s", (message, expected) => {
+    expect(describeError({ code: "unreadable_file", message }, "es")).toBe(expected);
+    expect(describeError({ code: "unreadable_file", message }, "en")).toBe(message);
+  });
+
   it("says what went wrong in Spanish for every known code", () => {
     expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "es")).toBe("El servidor rechazó ese dato. Revíselo e intente de nuevo.");
     expect(describeError({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");

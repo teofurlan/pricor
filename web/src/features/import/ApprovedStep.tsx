@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ApiClient, ExportFile, ExportSheet } from "../../shared/api/client";
+import type { ApiClient, ExportFile, ExportSheet, StoreUpdateApiClient, SupplierMarkupApiClient } from "../../shared/api/client";
 import type { PreviewPage, SessionState } from "../../shared/api/types";
 import { Button } from "../../shared/ui/atoms/Button";
 import { useI18n } from "../../shared/i18n";
@@ -7,8 +7,10 @@ import { DownloadList, type DownloadLinks } from "../export";
 import { SaveNoteOffer } from "../memory";
 import { SignInNudge } from "./SignInNudge";
 import { PriceChanges } from "../price-report";
+import { StoreUpdateContainer } from "../store-update";
 import { SheetPreview } from "./ApprovePanel";
 import { RemitoSummary, type Assumption, type Comparison } from "./RemitoSummary";
+import type { ApproveTab } from "./types";
 import type { QueueItem } from "./UploadQueueTray";
 
 interface Props {
@@ -29,8 +31,14 @@ interface Props {
   onHome: () => void;
   comparison: Comparison;
   assumptions: Assumption[];
-  tab: "files" | "report";
-  onTabChange: (tab: "files" | "report") => void;
+  tab: ApproveTab;
+  onTabChange: (tab: ApproveTab) => void;
+  /** Compares the signed list with the shop's store; null when the server does not offer it. */
+  storeApi: StoreUpdateApiClient | null;
+  markupApi: SupplierMarkupApiClient | null;
+  storeFile: File | null;
+  onStoreFile: (file: File) => void;
+  onOpenFormat?: () => void;
   sheets: Partial<Record<ExportFile, ExportSheet>>;
 }
 
@@ -53,6 +61,11 @@ export function ApprovedStep({
   assumptions,
   tab,
   onTabChange,
+  storeApi,
+  markupApi,
+  storeFile,
+  onStoreFile,
+  onOpenFormat,
   sheets,
 }: Props) {
   const { t } = useI18n();
@@ -84,30 +97,38 @@ export function ApprovedStep({
         onReport={() => onTabChange("report")}
       />
       <div className="approve-tabs" role="tablist" aria-label={t("approve.tabs")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "files"}
-          className={`button approve-tab${tab === "files" ? " approve-tab--active" : ""}`}
-          onClick={() => onTabChange("files")}
-        >
-          {t("approve.tab.files")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "report"}
-          className={`button approve-tab${tab === "report" ? " approve-tab--active" : ""}`}
-          onClick={() => onTabChange("report")}
-        >
-          {t("approve.tab.report")}
-        </button>
+        {(["files", "report", ...(storeApi ? ["store" as const] : [])] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            className={`button approve-tab${tab === name ? " approve-tab--active" : ""}`}
+            onClick={() => onTabChange(name)}
+          >
+            {t(`approve.tab.${name}`)}
+          </button>
+        ))}
       </div>
       {tab === "files" && sheets.products && sheets.products.header.length > 0 && <SheetPreview sheet={sheets.products} file="products" />}
       {tab === "files" && sheets.rejected && sheets.rejected.header.length > 0 && <SheetPreview sheet={sheets.rejected} file="rejected" />}
       <div role="tabpanel" hidden={tab !== "report"}>
         <PriceChanges key={session.id} api={api} sessionId={session.id} supplierName={session.supplier_name} />
       </div>
+      {storeApi && (
+        <div role="tabpanel" hidden={tab !== "store"}>
+          <StoreUpdateContainer
+            key={session.id}
+            api={storeApi}
+            markupApi={markupApi}
+            sessionId={session.id}
+            supplier={session.supplier_name}
+            file={storeFile}
+            onFile={onStoreFile}
+            onOpenFormat={onOpenFormat}
+          />
+        </div>
+      )}
     </div>
   );
 }

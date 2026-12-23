@@ -7,7 +7,7 @@ import { useI18n } from "../../shared/i18n";
 import type { PreviewFocusTarget } from "./PreviewTable";
 import { firstStep, stepAfterColumns } from "./steps";
 import type { ImportShellPort } from "./shellPort";
-import type { PendingCitationFilter } from "./types";
+import type { ApproveTab, PendingCitationFilter } from "./types";
 import { useAnswerQueue } from "./useAnswerQueue";
 import { useApproveShortcut } from "./useApproveShortcut";
 import { useCitations } from "./useCitations";
@@ -51,7 +51,9 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const [askedQuestions, setAskedQuestions] = useState<Question[]>([]);
   const [pendingCitationFilter, setPendingCitationFilter] = useState<PendingCitationFilter | null>(null);
   const [focusPreviewTarget, setFocusPreviewTarget] = useState<PreviewFocusTarget | null>(null);
-  const [approveTab, setApproveTab] = useState<"files" | "report">("files");
+  const [approveTab, setApproveTab] = useState<ApproveTab>("files");
+  // Kept here so that a visit to the output format does not lose it.
+  const [storeFile, setStoreFile] = useState<{ sessionId: string; file: File } | null>(null);
   // The remito is the face of stage 3; the row table or comparison report opens only on request.
   const [rowsOpen, setRowsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -320,7 +322,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     rememberSuggestion, saveNote, setManualRate, refreshRate,
     preview, comparison, restoringIgnored, rateChanged, resolutionNotice, planRevision,
     focusPreviewTarget, setFocusPreviewTarget, handleRestoreIgnored, loadRowContext, handleResolveRows,
-    openRows, setRowsOpen, setReportOpen, sheets, links, approve, approveTab, setApproveTab,
+    openRows, setRowsOpen, setReportOpen, sheets, links, approve, approveTab, setApproveTab, storeFile, setStoreFile,
     inspectSheets, askQuestion,
   };
 }

@@ -211,6 +211,17 @@ export function describeNotAPriceList(
   return { headline, detected: sentences.length > 0 ? sentences.join(" ") : null };
 }
 
+/** Why the products file of a store was refused. Keep in step with `store_update/adapters/tiendanube_export_reader.py`. */
+const STORE_FILE_RULES: Array<[RegExp, (...groups: string[]) => string]> = [
+  [/^the file is not a products export of the store; columns missing or repeated: (.+)$/, (columns) => `Este archivo no es la exportación de productos de Tiendanube. Faltan o se repiten estas columnas: ${columns}.`],
+  [/^the store export must be the \.csv file the store produces$/, () => "Cargue el archivo .csv que se descarga desde Tiendanube."],
+  [/^row (\d+) has a barcode that a spreadsheet program rounded \((.+)\)/, (row, code) => `La fila ${row} tiene un código de barras que una planilla redondeó (${code}). Exporte los productos de nuevo y no guarde el archivo desde Excel.`],
+  [/^row (\d+) has a value in '(.+)' that is not a price such as 15,000\.00: ['"](.*)['"]$/, (row, column, value) => `La fila ${row} tiene en «${column}» un valor que no se lee como precio: ${value}. Exporte los productos de nuevo y no modifique el archivo.`],
+  [/^row (\d+) has no value in '(.+)'$/, (row, column) => `La fila ${row} no tiene valor en «${column}». Exporte los productos de nuevo.`],
+  [/^row (\d+) has \d+ cells and the header has \d+$/, (row) => `La fila ${row} está incompleta. Exporte los productos de nuevo y no modifique el archivo.`],
+  [/^the file has no products$/, () => "El archivo no tiene productos."],
+];
+
 /** A failed call for an error banner: the server's message in English, a Spanish sentence in Spanish. */
 export function describeError(error: { code: string; message: string; details?: { verdict?: string; reasons?: string[] } }, language: Language): string {
   if (error.code === "not_a_price_list") {
@@ -244,6 +255,10 @@ export function describeError(error: { code: string; message: string; details?: 
   }
   if (error.message.startsWith("cannot read the PDF")) {
     return "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.";
+  }
+  for (const [pattern, translate] of STORE_FILE_RULES) {
+    const match = pattern.exec(error.message);
+    if (match) return translate(...match.slice(1));
   }
   return SPANISH_ERRORS[error.code] ?? UNEXPECTED_ERROR_ES;
 }
