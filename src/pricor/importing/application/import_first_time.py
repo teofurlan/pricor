@@ -209,7 +209,9 @@ class ImportFirstTime:
         # rows are checked; the PDF text gate before vision stays in the reader.
         if not skip_price_list_check and data.extraction != "pdf_vision":
             assessment = assess_price_list(data.rows)
-            if assessment.verdict != Verdict.PRICE_LIST:
+            if assessment.verdict != Verdict.PRICE_LIST and not self._is_approved_layout(
+                supplier_name, data.rows
+            ):
                 raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
         profile = profile_sheet(data.rows)
         source_notices = (
@@ -238,6 +240,10 @@ class ImportFirstTime:
             source_notices=source_notices,
             note=(note or "").strip() or None,
         )
+
+    def _is_approved_layout(self, supplier_name: str, rows: Sequence[Sequence[Any]]) -> bool:
+        """Whether the user already approved a file with this layout for the supplier."""
+        return False
 
     def _begin(
         self, session: ImportSession, *, on_progress: Callable[[str], None] | None = None

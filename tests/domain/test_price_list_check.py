@@ -41,6 +41,54 @@ def test_a_headerless_list_with_codes_and_prices_is_a_price_list():
     assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
 
 
+def headerless_integer_code_list():
+    """Shaped like a real list: sections, few codes with a leading zero, `$` next to the digits."""
+    rows = []
+    for i in range(12):
+        if i % 4 == 0:
+            rows.append((None, f"SECCION {i}", None))
+        code = f"0{4755 + i}" if i < 2 else 10250 + i * 7
+        rows.append((code, f"Cuaderno tapa dura {i}", f"${1500 + i}.064"))
+    return rows
+
+
+def test_a_headerless_list_with_integer_codes_and_marked_prices_is_a_price_list():
+    assert assess_price_list(headerless_integer_code_list()).verdict == Verdict.PRICE_LIST
+
+
+def test_integer_codes_stored_as_text_count_too():
+    rows = [
+        (None if code is None else str(code), name, price)
+        for code, name, price in headerless_integer_code_list()
+    ]
+    assert assess_price_list(rows).verdict == Verdict.PRICE_LIST
+
+
+@pytest.mark.parametrize(
+    "integers",
+    [
+        pytest.param([1, 2, 1, 3, 1, 2, 1, 1], id="quantities"),
+        pytest.param([2024, 2025] * 4, id="years"),
+        pytest.param(list(range(1, 9)), id="line-numbers"),
+    ],
+)
+def test_other_integers_next_to_amounts_are_not_codes(integers):
+    rows = [(n, f"Concepto de gasto {i}", f"${100 + i},00") for i, n in enumerate(integers)]
+    assessment = assess_price_list(rows)
+    assert assessment.verdict == Verdict.UNSURE
+    assert NO_CODES in assessment.reasons
+
+
+def test_integers_next_to_unmarked_decimals_are_not_enough_to_be_codes():
+    rows = [(31000 + i, f"Alumno {i}", D("7.5")) for i in range(8)]
+    assert assess_price_list(rows).verdict == Verdict.UNSURE
+
+
+def test_integer_codes_without_a_description_column_are_not_enough():
+    rows = [(31000 + i, f"${100 + i},00") for i in range(8)]
+    assert assess_price_list(rows).verdict == Verdict.UNSURE
+
+
 def test_prices_written_as_text_with_a_currency_marker_count():
     rows = [("Articulo", "Precio"), ("Yerba 1 kg", "$ 2.350,00"), ("Azucar 1 kg", "$ 1.200,00")]
     assert assess_price_list(rows).verdict == Verdict.PRICE_LIST

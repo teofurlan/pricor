@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from .cells import CellKind, classify_cell, is_blank
+from .cells import CellKind, classify_cell, display, is_blank
 
 
 class Verdict(StrEnum):
@@ -42,6 +42,10 @@ _MIN_TABLE_ROWS = 3
 _MIN_PRICED_ROWS = 2
 _MIN_PRICED_SHARE = 0.5
 _MIN_CODE_SHARE = 0.3
+# A column of plain integers is read as codes only under these stricter, column-wide conditions.
+_MIN_INTEGER_CODE_DIGITS = 3
+_MIN_INTEGER_CODE_SHARE = 0.8
+_MIN_DISTINCT_CODE_SHARE = 0.9
 _MOSTLY_TEXT_NUMERIC_SHARE = 0.1
 _MOSTLY_TEXT_MIN_CELLS = 10
 
@@ -134,6 +138,48 @@ def _is_code_like(value: Any) -> bool:
     )
 
 
+def _is_integer_code(value: Any) -> bool:
+    shape = classify_cell(value)
+    return (
+        shape.kind == CellKind.INTEGER
+        and not shape.markers
+        and len(display(value).strip().lstrip("+-")) >= _MIN_INTEGER_CODE_DIGITS
+    )
+
+
+def _is_plain_text(value: Any) -> bool:
+    shape = classify_cell(value)
+    return shape.kind == CellKind.TEXT and not shape.markers
+
+
+def _has_integer_code_column(table_rows: Sequence[Sequence[tuple[int, Any]]]) -> bool:
+    """True when a column of mostly distinct integers sits next to a text and a marked price.
+
+    One integer says nothing: it can be a quantity, a year or a line number. The whole column
+    and its neighbours are what make it a product code.
+    """
+    if len(table_rows) < _MIN_TABLE_ROWS:
+        return False
+    columns: dict[int, list[Any]] = {}
+    listed_rows: dict[int, int] = {}
+    for cells in table_rows:
+        marked = {index for index, cell in cells if classify_cell(cell).markers}
+        texts = {index for index, cell in cells if _is_plain_text(cell)}
+        for index, cell in cells:
+            columns.setdefault(index, []).append(cell)
+            if marked - {index} and texts - {index}:
+                listed_rows[index] = listed_rows.get(index, 0) + 1
+    for index, values in columns.items():
+        codes = [cell for cell in values if _is_code_like(cell) or _is_integer_code(cell)]
+        if (
+            listed_rows.get(index, 0) / len(table_rows) >= _MIN_PRICED_SHARE
+            and len(codes) / len(values) >= _MIN_INTEGER_CODE_SHARE
+            and len({display(cell).strip() for cell in codes}) / len(codes) >= _MIN_DISTINCT_CODE_SHARE
+        ):
+            return True
+    return False
+
+
 def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
     """Judge rows read from a spreadsheet or a PDF table."""
     # Keep column positions: a numeric code column must not count as price evidence.
@@ -187,13 +233,16 @@ def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
     table_count = len(table_rows)
     priced_share = priced_rows / table_count if table_count else 0.0
     code_share = coded_rows / table_count if table_count else 0.0
+    has_codes = (
+        code_header or code_share >= _MIN_CODE_SHARE or _has_integer_code_column(table_rows)
+    )
 
     reasons: list[str] = []
     if table_count < _MIN_TABLE_ROWS:
         reasons.append(FEW_ROWS)
     if priced_rows == 0:
         reasons.append(NO_PRICES)
-    if not code_header and code_share < _MIN_CODE_SHARE:
+    if not has_codes:
         reasons.append(NO_CODES)
     mostly_text = (
         len(all_cells) >= _MOSTLY_TEXT_MIN_CELLS
@@ -210,7 +259,7 @@ def assess_price_list(rows: Sequence[Sequence[Any]]) -> PriceListAssessment:
     if (
         priced_rows >= _MIN_PRICED_ROWS
         and priced_share >= _MIN_PRICED_SHARE
-        and (code_header or code_share >= _MIN_CODE_SHARE)
+        and has_codes
     ):
         return PriceListAssessment(Verdict.PRICE_LIST)
     if not filled or (priced_rows == 0 and not price_header):
