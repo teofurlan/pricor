@@ -349,6 +349,89 @@ def test_an_ambiguous_header_waits_for_the_user_and_then_reuses_the_plan(harness
     assert session.status is not SessionStatus.HEADER_CHOICE_REQUIRED
 
 
+# Two label-like rows on top: the detector cannot tell which one is the header.
+STACKED_TOP = ["Lista", "Mayorista", "Noviembre", "Contado"]
+
+
+def approve_with_chosen_header(harness):
+    session = harness.start([STACKED_TOP, *FIRST])
+    assert session.status is SessionStatus.HEADER_CHOICE_REQUIRED
+    harness.use_case.choose_header(session.id, 1)
+    session = harness.answer(session, price_includes_vat="yes", currency="ARS")
+    harness.use_case.approve(session.id)
+
+
+def test_the_saved_header_choice_is_applied_without_asking_again(harness):
+    approve_with_chosen_header(harness)
+
+    session = harness.start([STACKED_TOP, *SECOND])
+
+    assert session.status is SessionStatus.READY_FOR_PREVIEW
+    assert session.profile.header_row == 1
+    assert session.changes == ()
+    assert set(decided_by(session).values()) == {SAVED_PLAN}
+    assert harness.classifier.seen_indexes == []
+
+
+def test_the_saved_header_choice_is_not_applied_when_that_row_no_longer_has_the_headers(harness):
+    approve_with_chosen_header(harness)
+
+    session = harness.start([STACKED_TOP, ["Vigencia", "Desde", "Hasta", "Nota"], *SECOND])
+
+    assert session.status is SessionStatus.HEADER_CHOICE_REQUIRED
+    assert session.mode == "reuse"
+    assert harness.classifier.seen_indexes == []
+
+
+def test_the_saved_header_choice_holds_when_a_titled_column_changes_its_values(harness):
+    approve_with_chosen_header(harness)
+    without_rates = [[*row[:3], row[3] if n == 0 else ""] for n, row in enumerate(SECOND)]
+
+    session = harness.start([STACKED_TOP, *without_rates])
+
+    assert session.profile.header_row == 1
+    assert session.status is SessionStatus.ROLE_CONFIRMATION_REQUIRED
+    assert [column.header for column in session.columns if column.role is None] == ["IVA"]
+
+
+def test_a_forced_first_import_asks_for_the_header_again(harness):
+    approve_with_chosen_header(harness)
+
+    session = harness.start([STACKED_TOP, *SECOND], force_first_import=True)
+
+    assert session.status is SessionStatus.HEADER_CHOICE_REQUIRED
+
+
+# -- empty columns --
+
+
+def test_a_new_empty_column_is_ignored_without_asking_any_model(harness):
+    harness.first_import()
+    with_empty = [[*row, "", "Obs" if n == 0 else ""] for n, row in enumerate(SECOND)]
+
+    session = harness.start(with_empty)
+
+    assert harness.classifier.seen_indexes == []
+    assert [column.role for column in session.columns[4:]] == [R.IGNORE, R.IGNORE]
+    assert session.status is SessionStatus.READY_FOR_PREVIEW
+
+
+def test_a_discount_column_that_arrives_empty_is_never_silently_dropped(harness):
+    discounted = [[*row, "Dto" if n == 0 else "10"] for n, row in enumerate(FIRST)]
+    harness.first_import(discounted)
+    emptied = [[*row, "Dto" if n == 0 else ""] for n, row in enumerate(SECOND)]
+
+    session = harness.start(emptied)
+
+    assert harness.classifier.seen_indexes == []
+    assert session.columns[4].role is None
+    assert session.status is SessionStatus.ROLE_CONFIRMATION_REQUIRED
+    assert session.plan is None
+
+    harness.use_case.set_roles(session.id, {4: R.IGNORE})
+    assert harness.use_case.get(session.id).status is SessionStatus.READY_FOR_PREVIEW
+
+
 # -- forcing a fresh import --
 
 
@@ -436,6 +519,18 @@ def test_a_file_with_the_approved_layout_is_not_rejected_again(harness):
 
     assert session.mode == "reuse"
     assert session.based_on_plan_version == 1
+    assert session.status is SessionStatus.READY_FOR_PREVIEW
+    assert session.profile.header_row is None
+    assert harness.classifier.seen_indexes == []
+
+
+def test_a_headerless_plan_still_asks_when_the_new_file_may_have_a_header(harness):
+    approve_headerless(harness)
+    titled = [["Codigo", "Detalle", "Precio"], ["Interno", "Articulo", "Contado"], *HEADERLESS_NEXT * 3]
+
+    session = harness.start(titled, skip_price_list_check=True)
+
+    assert session.status is SessionStatus.HEADER_CHOICE_REQUIRED
 
 
 @pytest.mark.parametrize(
