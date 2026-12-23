@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ApiError, StoreUpdateApiClient, SupplierMarkupApiClient } from "../../shared/api/client";
-import type { StoreReview } from "../../shared/api/types";
+import type { StoreItem, StoreReview } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { describeError } from "../../shared/i18n/serverText";
 import { toApiError } from "../../shared/lib/usePreview";
@@ -57,6 +57,12 @@ export function StoreUpdateContainer({ api, markupApi, sessionId, supplier, file
   // Coming back with a file already chosen: the pricing may have changed meanwhile, so compare again.
   useEffect(() => { if (file) void compare(file); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function link(code: string, items: StoreItem[]) {
+    if (!file) return;
+    await api.linkStoreItems(sessionId, code, items);
+    await compare(file);
+  }
+
   const again = () => { if (file) void compare(file); };
   const pricing = review?.pricing;
 
@@ -68,6 +74,7 @@ export function StoreUpdateContainer({ api, markupApi, sessionId, supplier, file
       {review && pricing && (
         <StoreReviewView
           review={review}
+          onLink={link}
           pricingControls={!pricing.frozen && (
             <>
               {markupApi && (

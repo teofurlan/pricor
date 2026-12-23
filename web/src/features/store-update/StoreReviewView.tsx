@@ -1,15 +1,18 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
-import type { Language, StoreMatchedPair, StorePricing, StoreReview, StoreUnmatchedItem, StoreUnmatchedRow } from "../../shared/api/types";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Language, StoreItem, StoreMatchedPair, StorePricing, StoreReview, StoreUnmatchedItem, StoreUnmatchedRow } from "../../shared/api/types";
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { formatFigure, formatInteger } from "../../shared/lib/decimalText";
 import { signedPercent } from "../../shared/lib/percent";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
 import { LimitedSection } from "../../shared/ui/molecules/LimitedSection";
-import { filterReview, itemName, needsReview, variantText } from "./storeReview";
+import { LinkEditor } from "./LinkEditor";
+import { filterReview, isLinked, itemName, linkTarget, missingLinks, needsReview, repeatedCodes, storeCatalog, variantText, type LinkTarget } from "./storeReview";
 
 interface Props {
   review: StoreReview;
+  /** Remembers which products a code goes with and compares again; rejects when it was not saved. */
+  onLink(code: string, items: StoreItem[]): Promise<void>;
   /** What changes the pricing; absent when it was fixed at signing. */
   pricingControls?: ReactNode;
   actions: ReactNode;
@@ -31,7 +34,24 @@ function PricingLine({ pricing }: { pricing: StorePricing }) {
   return <p>{parts.join(" ")}</p>;
 }
 
-function Notes({ pair }: { pair: StoreMatchedPair }) {
+/** The link being edited, and how a table opens it. A pair can be in two tables, so the place counts. */
+interface Linking {
+  openAt: string | null;
+  editor(target: LinkTarget): ReactNode;
+  open(place: string): void;
+}
+
+const openerId = (place: string) => `store-link-${place}`;
+
+function LinkButton({ place, code, linking, children }: { place: string; code: string; linking: Linking; children: ReactNode }) {
+  return (
+    <Button id={openerId(place)} variant="link" className="store-link__open" aria-expanded={linking.openAt === place} onClick={() => linking.open(place)}>
+      {children} <span className="sr-only">{code}</span>
+    </Button>
+  );
+}
+
+function Notes({ pair, missing }: { pair: StoreMatchedPair; missing: string[] }) {
   const { t, language } = useI18n();
   const promotional = money(pair.item.promotional_price, language);
   const alerts: string[] = [];
@@ -39,7 +59,9 @@ function Notes({ pair }: { pair: StoreMatchedPair }) {
   if (pair.barcode_differs) alerts.push(t("store.note.barcode"));
   if (pair.promotion === "below_cost") alerts.push(t("store.note.promotion.belowCost", { price: promotional, cost: money(pair.cost, language) }));
   if (pair.promotion === "not_below_price") alerts.push(t("store.note.promotion.notBelowPrice", { price: promotional }));
+  if (missing.length > 0) alerts.push(t("store.note.linkMissing", { missing: missing.join(", ") }));
   const quiet: string[] = [];
+  if (isLinked(pair)) quiet.push(t("store.note.linked"));
   if (pair.no_price_reason) quiet.push(t(`store.noPrice.${pair.no_price_reason}`, { currency: pair.row.currency }));
   if (pair.promotion === "active") quiet.push(t("store.note.promotion.active", { price: promotional }));
   return (
@@ -50,7 +72,7 @@ function Notes({ pair }: { pair: StoreMatchedPair }) {
   );
 }
 
-function PairTable({ pairs }: { pairs: StoreMatchedPair[] }) {
+function PairTable({ section, pairs, review, linking }: { section: string; pairs: StoreMatchedPair[]; review: StoreReview; linking: Linking }) {
   const { t, language } = useI18n();
   return (
     <table className="table table--report table--store">
@@ -68,19 +90,27 @@ function PairTable({ pairs }: { pairs: StoreMatchedPair[] }) {
         {pairs.map((pair) => {
           const direction = pair.status === "up" ? " num--increase" : pair.status === "down" ? " num--negative" : "";
           const variant = variantText(pair.item);
+          const place = `${section}-${pair.item.row_number}`;
+          const linked = isLinked(pair);
           return (
-            <tr key={pair.item.row_number} className={needsReview(pair) ? "row--anomaly" : undefined}>
-              <th scope="row">{pair.row.supplier_code}</th>
-              <td>
-                <span className="store-product">{pair.item.name}</span>
-                {variant && <span className="store-product__variant">{variant}</span>}
-                <span className="store-product__list">{t("store.inList", { name: pair.row.description })}</span>
-              </td>
-              <td className="num" data-label={t("store.col.today")}>{money(pair.item.price, language)}</td>
-              <td className={`num${direction}`} data-label={t("store.col.new")}>{money(pair.new_price, language)}</td>
-              <td className={`num${direction}`} data-label={t("report.col.percent")}>{pair.change_pct === null ? "" : formatFigure(signedPercent(pair.change_pct), language)}</td>
-              <td><Notes pair={pair} /></td>
-            </tr>
+            <Fragment key={pair.item.row_number}>
+              <tr className={needsReview(pair) ? "row--anomaly" : undefined}>
+                <th scope="row">{pair.row.supplier_code}</th>
+                <td>
+                  <span className="store-product">{pair.item.name}</span>
+                  {variant && <span className="store-product__variant">{variant}</span>}
+                  <span className="store-product__list">{t("store.inList", { name: pair.row.description })}</span>
+                </td>
+                <td className="num" data-label={t("store.col.today")}>{money(pair.item.price, language)}</td>
+                <td className={`num${direction}`} data-label={t("store.col.new")}>{money(pair.new_price, language)}</td>
+                <td className={`num${direction}`} data-label={t("report.col.percent")}>{pair.change_pct === null ? "" : formatFigure(signedPercent(pair.change_pct), language)}</td>
+                <td>
+                  <Notes pair={pair} missing={linked ? missingLinks(review, pair.row.supplier_code) : []} />
+                  {linked && <LinkButton place={place} code={pair.row.supplier_code} linking={linking}>{t("store.link.change")}</LinkButton>}
+                </td>
+              </tr>
+              {linking.openAt === place && <tr className="store-link__row"><td colSpan={6}>{linking.editor(linkTarget(review, pair.row))}</td></tr>}
+            </Fragment>
           );
         })}
       </tbody>
@@ -88,8 +118,9 @@ function PairTable({ pairs }: { pairs: StoreMatchedPair[] }) {
   );
 }
 
-function UnmatchedRows({ entries }: { entries: StoreUnmatchedRow[] }) {
+function UnmatchedRows({ entries, review, linking }: { entries: StoreUnmatchedRow[]; review: StoreReview; linking: Linking }) {
   const { t } = useI18n();
+  const repeated = useMemo(() => repeatedCodes(review), [review]);
   return (
     <table className="table table--report table--store">
       <thead>
@@ -100,13 +131,25 @@ function UnmatchedRows({ entries }: { entries: StoreUnmatchedRow[] }) {
         </tr>
       </thead>
       <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.row.row_number}>
-            <th scope="row">{entry.row.supplier_code}</th>
-            <td>{entry.row.description}</td>
-            <td>{t(`store.row.${entry.reason}`, { names: entry.candidates.map(itemName).join(", ") })}</td>
-          </tr>
-        ))}
+        {entries.map((entry) => {
+          const { row } = entry;
+          const place = `row-${row.row_number}`;
+          return (
+            <Fragment key={row.row_number}>
+              <tr>
+                <th scope="row">{row.supplier_code}</th>
+                <td>{row.description}</td>
+                <td>
+                  <span className="store-reason">{t(`store.row.${entry.reason}`, { names: entry.candidates.map(itemName).join(", "), missing: missingLinks(review, row.supplier_code).join(", ") })}</span>
+                  {repeated(row.supplier_code)
+                    ? <span className="store-note">{t("store.link.repeated")}</span>
+                    : <LinkButton place={place} code={row.supplier_code} linking={linking}>{t("store.link.open")}</LinkButton>}
+                </td>
+              </tr>
+              {linking.openAt === place && <tr className="store-link__row"><td colSpan={3}>{linking.editor(linkTarget(review, row, entry.candidates))}</td></tr>}
+            </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -141,15 +184,45 @@ function UnmatchedItems({ entries }: { entries: StoreUnmatchedItem[] }) {
 const STATUS_SECTIONS = ["up", "down", "new", "no_price", "same"] as const;
 
 /** What the signed list would change in the store: a summary, what needs a look, then every group. */
-export function StoreReviewView({ review, pricingControls, actions }: Props) {
+export function StoreReviewView({ review, onLink, pricingControls, actions }: Props) {
   const { t, language } = useI18n();
   const [query, setQuery] = useState("");
   const searchId = useId();
   const shown = useMemo(() => filterReview(review, query), [review, query]);
+  const catalog = useMemo(() => storeCatalog(review), [review]);
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const [linkResult, setLinkResult] = useState("");
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  // The row that was linked moves to another group: keep the keyboard here, without scrolling away.
+  useEffect(() => { if (linkResult) resultRef.current?.focus({ preventScroll: true }); }, [linkResult]);
   const { summary, pricing } = review;
   const toReview = shown.matched.filter(needsReview);
   const empty = shown.matched.length + shown.unmatched_rows.length + shown.unmatched_items.length === 0;
   const count = (value: number) => formatInteger(value, language);
+
+  const linking: Linking = {
+    openAt,
+    open: (place) => {
+      setLinkResult("");
+      setOpenAt((current) => (current === place ? null : place));
+    },
+    editor: (target) => (
+      <LinkEditor
+        key={openAt}
+        target={target}
+        catalog={catalog}
+        onCancel={() => {
+          if (openAt) document.getElementById(openerId(openAt))?.focus();
+          setOpenAt(null);
+        }}
+        onSave={async (items) => {
+          await onLink(target.code, items);
+          setOpenAt(null);
+          setLinkResult(t(items.length ? "store.link.saved" : "store.link.removed", { code: target.code }));
+        }}
+      />
+    ),
+  };
 
   const lines = [
     { mark: "↑", label: t("store.sum.up"), value: summary.up, tone: " report__summary-line--increase" },
@@ -213,24 +286,25 @@ export function StoreReviewView({ review, pricingControls, actions }: Props) {
       {empty && query.trim() !== "" && <p className="empty-state">{t("store.search.empty", { query: query.trim() })}</p>}
       {toReview.length > 0 && (
         <LimitedSection title={t("store.review", { count: count(toReview.length) })} lede={t("store.review.lede")} count={toReview.length}>
-          {(visible) => <PairTable pairs={toReview.slice(0, visible)} />}
+          {(visible) => <PairTable section="review" pairs={toReview.slice(0, visible)} review={review} linking={linking} />}
         </LimitedSection>
       )}
       {STATUS_SECTIONS.map((status) => {
         const pairs = shown.matched.filter((pair) => pair.status === status);
         return pairs.length > 0 && (
           <LimitedSection key={status} title={t(`store.status.${status}`, { count: count(pairs.length) })} count={pairs.length}>
-            {(visible) => <PairTable pairs={pairs.slice(0, visible)} />}
+            {(visible) => <PairTable section={status} pairs={pairs.slice(0, visible)} review={review} linking={linking} />}
           </LimitedSection>
         );
       })}
+      <p ref={resultRef} role="status" tabIndex={-1} className="store-link__result">{linkResult}</p>
       {shown.unmatched_rows.length > 0 && (
         <LimitedSection
           title={t("store.unmatchedRows", { count: count(shown.unmatched_rows.length) })}
           lede={t("store.unmatchedRows.lede")}
           count={shown.unmatched_rows.length}
         >
-          {(visible) => <UnmatchedRows entries={shown.unmatched_rows.slice(0, visible)} />}
+          {(visible) => <UnmatchedRows entries={shown.unmatched_rows.slice(0, visible)} review={review} linking={linking} />}
         </LimitedSection>
       )}
       {shown.unmatched_items.length > 0 && (

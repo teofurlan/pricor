@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../shared/api/client";
-import type { StoreItem, StoreMatchedPair, StoreReview } from "../../shared/api/types";
+import type { StoreItem, StoreItemId, StoreMatchedPair, StoreReview } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { StoreUpdateContainer } from "./StoreUpdateContainer";
 
@@ -28,7 +28,7 @@ function review(overrides: Partial<StoreReview> = {}): StoreReview {
   return {
     import_id: "s1", supplier_name: "Norte",
     pricing: { markup_percent: "50", markup_from: "supplier", round_up_to: 100, vat_percent: "21", frozen: true },
-    matched, unmatched_rows: [], unmatched_items: [],
+    matched, unmatched_rows: [], unmatched_items: [], missing_links: [],
     summary: {
       matched: matched.length, unmatched_rows: overrides.unmatched_rows?.length ?? 0, unmatched_items: overrides.unmatched_items?.length ?? 0,
       up: count("up"), down: count("down"), same: count("same"), new: count("new"), no_price: count("no_price"),
@@ -42,7 +42,10 @@ const NO_MARKUP = { markup_percent: null, markup_from: null, round_up_to: null, 
 const file = new File(["x"], "productos.csv", { type: "text/csv" });
 
 function setup(answer: StoreReview | Error = review(), language: "en" | "es" = "en") {
-  const api = { matchStore: vi.fn(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer))) };
+  const api = {
+    matchStore: vi.fn(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer))),
+    linkStoreItems: vi.fn((_id: string, _code: string, _items: StoreItemId[]) => Promise.resolve()),
+  };
   const markupApi = {
     getSupplierMarkup: vi.fn().mockResolvedValue({ supplier: "Norte", markup_percent: null, store_markup_percent: null }),
     setSupplierMarkup: vi.fn().mockResolvedValue({ supplier: "Norte", markup_percent: "50", store_markup_percent: null }),
@@ -187,5 +190,131 @@ describe("StoreUpdateContainer", () => {
     await choose();
     await userEvent.click(await screen.findByRole("button", { name: "Compare again" }));
     await waitFor(() => expect(api.matchStore).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("linking by hand", () => {
+  const size = (value: string, row_number: number) => item({ row_number, url_id: "remera", name: "Remera", sku: "", variant: [{ property: "Talle", value }] });
+  const [small, large] = [size("S", 10), size("L", 11)];
+  const pinza = item({ row_number: 12, url_id: "pinza", name: "Pinza", sku: "" });
+  const gorra = item({ row_number: 13, url_id: "gorra", name: "Gorra de camión", sku: "G1" });
+  const listRow = (code: string, row_number: number) => ({ ...row(code), row_number });
+  const loose = (items: StoreItem[]) => items.map((entry) => ({ item: entry, reason: "no_code" as const }));
+  const unlinked = () => review({
+    matched: [pair("G1", { item: gorra, row: listRow("G1", 4) })],
+    unmatched_rows: [
+      { row: listRow("X", 5), reason: "not_in_store", candidates: [] },
+      { row: listRow("Y", 6), reason: "several_store_items", candidates: [small, large] },
+    ],
+    unmatched_items: loose([small, large, pinza]),
+  });
+  const linkedPair = (code: string, entry: StoreItem) => pair(code, { item: entry, row: listRow(code, 5), matched_by: ["link"] });
+  const editor = () => within(screen.getByRole("group", { name: /^Products for/ }));
+  const open = async (code: string) => userEvent.click(await screen.findByRole("button", { name: `Link by hand ${code}` }));
+
+  it("searches the store's products, saves several and compares again", async () => {
+    const { api } = setup(unlinked());
+    await choose();
+    await open("X");
+    expect(editor().getByRole("searchbox")).toHaveFocus();
+    expect(editor().queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(editor().getByRole("button", { name: "Save link" })).toBeDisabled();
+
+    await userEvent.type(editor().getByRole("searchbox"), "talle remera");
+    await userEvent.click(editor().getByRole("checkbox", { name: /Talle: S/ }));
+    await userEvent.clear(editor().getByRole("searchbox"));
+    await userEvent.type(editor().getByRole("searchbox"), "pinza");
+    expect(editor().getByRole("checkbox", { name: /Talle: S/ })).toBeChecked(); // still in view
+    await userEvent.click(editor().getByRole("checkbox", { name: /Pinza/ }));
+
+    api.matchStore.mockResolvedValueOnce(review({ matched: [linkedPair("X", small), linkedPair("X", pinza)] }));
+    await userEvent.click(editor().getByRole("button", { name: "Save link" }));
+    expect(api.linkStoreItems).toHaveBeenCalledWith("s1", "X", [small, pinza]);
+    expect(await screen.findByText("Link saved for X.")).toHaveFocus();
+    expect(api.matchStore).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("group", { name: /^Products for/ })).not.toBeInTheDocument();
+    expect(within(await section(/^Going up \(2\)$/)).getAllByText("Linked by hand")).toHaveLength(2);
+  });
+
+  it("offers first the products the code points to, and warns about one that goes with another code", async () => {
+    setup(unlinked());
+    await choose();
+    await open("Y");
+    expect(editor().getAllByRole("checkbox")).toHaveLength(2);
+    await userEvent.type(editor().getByRole("searchbox"), "camion");
+    expect(editor().getByRole("listitem")).toHaveTextContent("Goes with G1 today");
+    await userEvent.click(editor().getByRole("checkbox", { name: /Gorra/ }));
+    expect(editor().getByRole("checkbox", { name: /Gorra/ }).closest("li")).toHaveTextContent("It will no longer go with G1");
+    await userEvent.click(editor().getByRole("checkbox", { name: /Gorra/ }));
+    await userEvent.clear(editor().getByRole("searchbox"));
+    await userEvent.type(editor().getByRole("searchbox"), "zzz");
+    expect(editor().getByText("No product in your store matches “zzz”.")).toBeInTheDocument();
+  });
+
+  it("changes or removes a link", async () => {
+    const { api } = setup(review({ matched: [linkedPair("X", small), linkedPair("X", large)], unmatched_items: loose([pinza]) }));
+    await choose();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Change link X" }))[0]);
+    expect(editor().getAllByRole("checkbox", { checked: true })).toHaveLength(2);
+    await userEvent.click(editor().getByRole("checkbox", { name: /Talle: L/ }));
+    await userEvent.click(editor().getByRole("button", { name: "Save link" }));
+    expect(api.linkStoreItems).toHaveBeenLastCalledWith("s1", "X", [small]);
+
+    await screen.findByText("Link saved for X.");
+    await userEvent.click(screen.getAllByRole("button", { name: "Change link X" })[0]);
+    await userEvent.click(editor().getByRole("button", { name: "Remove link" }));
+    expect(api.linkStoreItems).toHaveBeenLastCalledWith("s1", "X", []);
+    expect(await screen.findByText("Link removed for X. It is matched by its code again.")).toBeInTheDocument();
+  });
+
+  it("keeps what was chosen when saving fails, and Escape gives the focus back", async () => {
+    const { api } = setup(unlinked());
+    await choose();
+    await open("Y");
+    await userEvent.click(editor().getByRole("checkbox", { name: /Talle: S/ }));
+    api.linkStoreItems.mockRejectedValueOnce(new ApiError(0, "network_error", "The Pricor server cannot be reached."));
+    await userEvent.click(editor().getByRole("button", { name: "Save link" }));
+    expect(await editor().findByRole("alert")).toBeInTheDocument();
+    expect(editor().getByRole("checkbox", { name: /Talle: S/ })).toBeChecked();
+    expect(api.matchStore).toHaveBeenCalledTimes(1);
+
+    await userEvent.type(editor().getByRole("searchbox"), "{Escape}");
+    expect(screen.queryByRole("group", { name: /^Products for/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link by hand Y" })).toHaveFocus();
+  });
+
+  it("says when a linked product left the store, and lets the user drop that link", async () => {
+    const { api } = setup(review({
+      matched: [linkedPair("X", small)],
+      unmatched_rows: [
+        { row: listRow("W", 7), reason: "link_not_in_store", candidates: [] },
+        { row: listRow("V", 8), reason: "linked_to_another_code", candidates: [small] },
+      ],
+      unmatched_items: [{ item: pinza, reason: "linked_code_not_in_list" }],
+      missing_links: [
+        { supplier_code: "W", url_id: "martillo", variant: [] },
+        { supplier_code: "X", url_id: "remera", variant: [{ property: "Talle", value: "L" }] },
+      ],
+    }));
+    await choose();
+    expect(await section(/^Going up/)).toHaveTextContent("Another linked product is no longer in the store: remera (Talle: L)");
+    const rows = await section(/^Rows of the list without a match/);
+    expect(rows).toHaveTextContent("The linked product is no longer in the store: martillo");
+    expect(rows).toHaveTextContent("The product with this code is linked by hand to another one: Remera (Talle: S)");
+    expect(await section(/^Store products without a match/)).toHaveTextContent("Linked by hand to a code that is not in this list");
+
+    await open("W");
+    await userEvent.click(editor().getByRole("button", { name: "Remove link" }));
+    expect(api.linkStoreItems).toHaveBeenCalledWith("s1", "W", []);
+  });
+
+  it("does not offer a link for a code that several rows share", async () => {
+    setup(review({
+      matched: [pair("R", { row: listRow("R", 3) })],
+      unmatched_rows: [{ row: listRow("r", 9), reason: "not_in_store", candidates: [] }],
+    }));
+    await choose();
+    expect(await section(/^Rows of the list without a match/)).toHaveTextContent("This code is on several rows of the list, so it cannot be linked.");
+    expect(screen.queryByRole("button", { name: /^Link by hand/ })).not.toBeInTheDocument();
   });
 });
