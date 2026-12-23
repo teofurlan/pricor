@@ -1,19 +1,13 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { Language, PriceReport, ReportChange, ReportProduct } from "../../shared/api/types";
 import { formatFigure, formatInteger } from "../../shared/lib/decimalText";
+import { foldText } from "../../shared/lib/foldText";
 import { percentToRatio, ratioToPercent, signedPercent } from "../../shared/lib/percent";
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { CsvDelimiterControl } from "../../shared/ui/molecules/CsvDelimiterControl";
+import { LimitedSection } from "../../shared/ui/molecules/LimitedSection";
 import { TapeFigure } from "../../shared/ui/atoms/TapeFigure";
-
-const ROW_LIMIT = 50;
-const BATCH_STEP = 100;
-const SHOW_ALL_CAP = 200;
-
-function foldText(text: string): string {
-  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
 
 function matchesItem(item: { supplier_code: string; description?: string }, needle: string): boolean {
   return foldText(item.supplier_code).includes(needle) || (item.description ? foldText(item.description).includes(needle) : false);
@@ -31,43 +25,6 @@ interface Props {
 const money = (value: string, currency: string, language: Language) => formatFigure(`${value} ${currency}`, language);
 const signedMoney = (value: string, currency: string, language: Language) =>
   money(value.startsWith("-") ? value : `+${value}`, currency, language);
-
-function Section({
-  title,
-  lede,
-  count,
-  children,
-}: {
-  title: string;
-  lede?: string;
-  count: number;
-  children(visible: number): ReactNode;
-}) {
-  const { t, language } = useI18n();
-  const headingId = useId();
-  const [limit, setLimit] = useState(ROW_LIMIT);
-  const visible = Math.min(count, limit);
-  const remaining = count - visible;
-  const nextStep = count <= SHOW_ALL_CAP ? remaining : Math.min(BATCH_STEP, remaining);
-  return (
-    <section className="stack report__section" aria-labelledby={headingId}>
-      <h3 id={headingId} className="subtitle">
-        {title}
-      </h3>
-      {lede && <p className="hint">{lede}</p>}
-      <div className="table-wrap">{children(visible)}</div>
-      {remaining > 0 && (
-        <div className="actions">
-          <Button onClick={() => setLimit((current) => current + nextStep)}>
-            {count <= SHOW_ALL_CAP
-              ? t("report.showAll", { count: formatInteger(count, language) })
-              : t("report.showMore", { count: formatInteger(nextStep, language), remaining: formatInteger(remaining, language) })}
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
 
 function ChangeTable({ rows, showPercent = true }: { rows: ReportChange[]; showPercent?: boolean }) {
   const { t, language } = useI18n();
@@ -265,47 +222,47 @@ export function PriceReportView({ report, csvUrl, xlsxUrl, busy, onThreshold }: 
       ) : (
         <>
       {anomalies.length > 0 ? (
-        <Section
+        <LimitedSection
           title={t("report.anomalies", { count: formatInteger(anomalies.length, language) })}
           lede={t("report.anomalies.lede", { threshold })}
           count={anomalies.length}
         >
           {(visible) => <ChangeTable rows={anomalies.slice(0, visible)} />}
-        </Section>
+        </LimitedSection>
       ) : !needle ? (
         <p className="lede">{t("report.noAnomalies", { threshold })}</p>
       ) : null}
       {increases.length > 0 && (
-        <Section title={t("report.increases", { count: formatInteger(increases.length, language) })} count={increases.length}>
+        <LimitedSection title={t("report.increases", { count: formatInteger(increases.length, language) })} count={increases.length}>
           {(visible) => <ChangeTable rows={increases.slice(0, visible)} />}
-        </Section>
+        </LimitedSection>
       )}
       {decreases.length > 0 && (
-        <Section title={t("report.decreases", { count: formatInteger(decreases.length, language) })} count={decreases.length}>
+        <LimitedSection title={t("report.decreases", { count: formatInteger(decreases.length, language) })} count={decreases.length}>
           {(visible) => <ChangeTable rows={decreases.slice(0, visible)} />}
-        </Section>
+        </LimitedSection>
       )}
       {fromZero.length > 0 && (
-        <Section
+        <LimitedSection
           title={t("report.fromZero", { count: formatInteger(fromZero.length, language) })}
           lede={t("report.fromZero.lede")}
           count={fromZero.length}
         >
           {(visible) => <ChangeTable rows={fromZero.slice(0, visible)} showPercent={false} />}
-        </Section>
+        </LimitedSection>
       )}
       {newProducts.length > 0 && (
-        <Section title={t("report.newProducts", { count: formatInteger(newProducts.length, language) })} count={newProducts.length}>
+        <LimitedSection title={t("report.newProducts", { count: formatInteger(newProducts.length, language) })} count={newProducts.length}>
           {(visible) => <ProductTable rows={newProducts.slice(0, visible)} />}
-        </Section>
+        </LimitedSection>
       )}
       {discontinued.length > 0 && (
-        <Section title={t("report.discontinued", { count: formatInteger(discontinued.length, language) })} count={discontinued.length}>
+        <LimitedSection title={t("report.discontinued", { count: formatInteger(discontinued.length, language) })} count={discontinued.length}>
           {(visible) => <ProductTable rows={discontinued.slice(0, visible)} />}
-        </Section>
+        </LimitedSection>
       )}
       {currencyChanged.length > 0 && (
-        <Section
+        <LimitedSection
           title={t("report.currencyChanged", { count: formatInteger(currencyChanged.length, language) })}
           lede={t("report.currencyChanged.lede")}
           count={currencyChanged.length}
@@ -332,10 +289,10 @@ export function PriceReportView({ report, csvUrl, xlsxUrl, busy, onThreshold }: 
               </tbody>
             </table>
           )}
-        </Section>
+        </LimitedSection>
       )}
       {ambiguousCodes.length > 0 && (
-        <Section
+        <LimitedSection
           title={t("report.ambiguous", { count: formatInteger(ambiguousCodes.length, language) })}
           lede={t("report.ambiguous.lede")}
           count={ambiguousCodes.length}
@@ -353,7 +310,7 @@ export function PriceReportView({ report, csvUrl, xlsxUrl, busy, onThreshold }: 
               ))}
             </ul>
           )}
-        </Section>
+        </LimitedSection>
       )}
         </>
       )}

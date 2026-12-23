@@ -12,10 +12,14 @@ interface Props {
   storeMarkup: string | null;
   /** A markup is being typed or saved: signing now would use the previous one. */
   onEditing(editing: boolean): void;
+  /** The markup was saved or cleared. */
+  onSaved?(): void;
+  /** Replaces the note under the field, which by default is about signing. */
+  hint?: string;
 }
 
 /** Loads and saves the markup of one supplier for `SupplierMarkupBar`. */
-export function SupplierMarkupContainer({ api, supplier, storeMarkup, onEditing }: Props) {
+export function SupplierMarkupContainer({ api, supplier, storeMarkup, onEditing, onSaved, hint }: Props) {
   const { language } = useI18n();
   const [markup, setMarkup] = useState<SupplierMarkup | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -44,6 +48,7 @@ export function SupplierMarkupContainer({ api, supplier, storeMarkup, onEditing 
     try {
       setMarkup(await api.setSupplierMarkup(supplier, percent));
       setDraft(null);
+      onSaved?.();
     } catch (caught) {
       setFailure(caught);
     } finally {
@@ -58,5 +63,5 @@ export function SupplierMarkupContainer({ api, supplier, storeMarkup, onEditing 
 
   const error = failure === null ? null : describeFailure(failure, language);
   if (!markup) return error ? <p role="alert" className="output-format__issue">{error}</p> : null;
-  return <SupplierMarkupBar markup={markup} draft={draft} busy={busy} error={error} onDraft={edit} onSave={(percent) => void save(percent)} />;
+  return <SupplierMarkupBar markup={markup} draft={draft} busy={busy} error={error} hint={hint} onDraft={edit} onSave={(percent) => void save(percent)} />;
 }

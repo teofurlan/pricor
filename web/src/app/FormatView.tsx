@@ -5,11 +5,13 @@ import { Button } from "../shared/ui/atoms/Button";
 interface Props {
   /** Set while a way out of the view waits for the user to answer. */
   leaving: { onDiscard(): void; onStay(): void } | null;
+  /** Back to the store price review; absent when the view was opened from anywhere else. */
+  onBack?: () => void;
   children: ReactNode;
 }
 
 /** The output format editor as a place of its own in the main area. */
-export function FormatView({ leaving, children }: Props) {
+export function FormatView({ leaving, onBack, children }: Props) {
   const { t } = useI18n();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -25,6 +27,7 @@ export function FormatView({ leaving, children }: Props) {
   return (
     <main className="stage">
       <h1 ref={titleRef} tabIndex={-1} className="stage__title">{t("nav.format")}</h1>
+      {onBack && <div className="actions"><Button onClick={onBack}>{t("format.backToStore")}</Button></div>}
       {leaving && (
         <div
           ref={dialogRef}
