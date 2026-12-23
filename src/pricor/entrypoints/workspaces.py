@@ -341,7 +341,7 @@ class WorkspaceRegistry:
                         "SELECT name FROM sqlite_master WHERE type = 'table'"
                     ).fetchall()
                 }
-                for table in ("sessions", "plans", "memories", "output_format", "supplier_markups"):
+                for table in ("sessions", "plans", "memories", "output_format", "supplier_markups", "store_links"):
                     if table in tables:
                         count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                         if count > 0:

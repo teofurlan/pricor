@@ -35,6 +35,29 @@ class SupplierMarkupBody(BaseModel):
     markup_percent: StrictStr | StrictInt | None  # required: null clears it
 
 
+class StoreVariantBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    property: StrictStr
+    value: StrictStr
+
+
+class StoreItemBody(BaseModel):
+    """A product or variant, named as `store-match` returns it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url_id: Annotated[str, StringConstraints(strict=True, min_length=1)]
+    variant: list[StoreVariantBody] = Field(max_length=10)
+
+
+class StoreLinksBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    supplier_code: Annotated[str, StringConstraints(strict=True, min_length=1)]
+    items: list[StoreItemBody] = Field(max_length=500)  # required: an empty list removes the links
+
+
 class OutputStyleBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

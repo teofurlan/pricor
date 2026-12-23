@@ -30,6 +30,7 @@ from pricor.domain.contract import ContractRecord
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
 from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
+from pricor.domain.store_match import StoreLink
 from pricor.importing.ports.fx_rates import CachedQuote
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
@@ -188,6 +189,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ],
     ),
+    (
+        10,
+        [
+            # The key is the store's item, so linking it to another code moves it.
+            """create table store_links (
+                supplier_key text not null,
+                url_id text not null,
+                variant text not null,
+                code_key text not null,
+                supplier_code text not null,
+                primary key (supplier_key, url_id, variant)
+            )""",
+            "create index store_links_code on store_links (supplier_key, code_key)",
+        ],
+    ),
 )
 
 
@@ -220,6 +236,7 @@ class SqliteDatabase:
         self.fx_quotes = SqliteFxQuoteCache(self)
         self.output_format = SqliteOutputFormatStore(self)
         self.supplier_markups = SqliteSupplierMarkupStore(self)
+        self.store_links = SqliteStoreLinkStore(self)
 
     def close(self) -> None:
         with self._lock:
@@ -395,6 +412,43 @@ class SqliteSupplierMarkupStore:
     def delete(self, supplier: str) -> None:
         with self._db.transaction() as connection:
             connection.execute("delete from supplier_markups where supplier_key = ?", (lookup_key(supplier),))
+
+
+# -- links with the store's products ------------------------------------------------
+
+
+class SqliteStoreLinkStore:
+    def __init__(self, database: SqliteDatabase):
+        self._db = database
+
+    def list(self, supplier: str) -> tuple[StoreLink, ...]:
+        with self._db.transaction() as connection:
+            rows = connection.execute(
+                "select supplier_code, url_id, variant from store_links where supplier_key = ? order by rowid",
+                (lookup_key(supplier),),
+            ).fetchall()
+        return tuple(
+            StoreLink(code, url_id, tuple((name, value) for name, value in json.loads(variant)))
+            for code, url_id, variant in rows
+        )
+
+    def replace(
+        self, supplier: str, supplier_code: str, items: Sequence[tuple[str, tuple[tuple[str, str], ...]]]
+    ) -> None:
+        supplier_key, code_key = lookup_key(supplier), lookup_key(supplier_code)
+        with self._db.transaction() as connection:
+            connection.execute(
+                "delete from store_links where supplier_key = ? and code_key = ?", (supplier_key, code_key)
+            )
+            connection.executemany(
+                "insert into store_links (supplier_key, url_id, variant, code_key, supplier_code) "
+                "values (?, ?, ?, ?, ?) on conflict(supplier_key, url_id, variant) do update set "
+                "code_key = excluded.code_key, supplier_code = excluded.supplier_code",
+                [
+                    (supplier_key, url_id, json.dumps(variant, ensure_ascii=False), code_key, supplier_code)
+                    for url_id, variant in items
+                ],
+            )
 
 
 # -- sessions -----------------------------------------------------------------------

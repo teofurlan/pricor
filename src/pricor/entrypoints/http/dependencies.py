@@ -17,6 +17,7 @@ from pricor.importing.ports.plan_repository import PlanRepository
 from pricor.shared.ports.price_history import PriceHistory
 from pricor.importing.ports.question_helper import QuestionHelper
 from pricor.shared.ports.spreadsheet import SpreadsheetReader
+from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
 
 
@@ -37,6 +38,7 @@ class ApiDependencies:
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
     supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
     store_match: MatchStoreExport | None = None  # match with the shop's store; unavailable if None
+    store_links: LinkStoreProducts | None = None  # links made by hand; unavailable if None
     model_provider: str = "ollama"
     demo: bool = False
     warm_up: Callable[[], None] | None = None  # run once in the background at startup

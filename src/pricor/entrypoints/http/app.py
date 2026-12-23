@@ -83,6 +83,9 @@ Endpoints:
                                   approved row next to the store product or variant with its exact
                                   code; the file is not kept (409 before approval, 422
                                   `not_a_store_export` when needed columns are missing)
+    PUT  /imports/{id}/store-links  {"supplier_code", "items": [{"url_id", "variant"}]} -> the same
+                                  body; links the code to those products by hand, for this and
+                                  the supplier's next lists; an empty list removes its links
 
 Currency conversion: when the prices include a foreign currency the `fx_conversion` question
 asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as

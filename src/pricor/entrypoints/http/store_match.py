@@ -1,4 +1,4 @@
-"""An approved import against the shop's store products: `/imports/{id}/store-match`."""
+"""An approved import against the shop's store products: `/imports/{id}/store-match` and `store-links`."""
 
 import shutil
 import tempfile
@@ -14,6 +14,7 @@ from pricor.domain.price_report import percent_text
 from pricor.domain.store_match import ListRow, MatchedPair
 from pricor.domain.store_review import PriceReview, PriceStatus, Promotion
 from pricor.entrypoints.http.dependencies import ApiDependencies
+from pricor.entrypoints.http.schemas import StoreLinksBody
 from pricor.entrypoints.http.uploads import _store_upload
 from pricor.shared.application.errors import InvalidOperationError
 from pricor.store_update.application.match_store_export import StoreComparison
@@ -38,12 +39,16 @@ def _row(row: ListRow) -> dict[str, Any]:
     }
 
 
+def _variant(variant: tuple[tuple[str, str], ...]) -> list[dict[str, str]]:
+    return [{"property": name, "value": value} for name, value in variant]
+
+
 def _item(item: StoreItem) -> dict[str, Any]:
     return {
         "row_number": item.row_number,
         "url_id": item.url_id,
         "name": item.name,
-        "variant": [{"property": name, "value": value} for name, value in item.variant],
+        "variant": _variant(item.variant),
         "sku": item.sku,
         "barcode": item.barcode,
         "price": _money(item.price),
@@ -115,6 +120,10 @@ def store_match_body(comparison: StoreComparison) -> dict[str, Any]:
         "unmatched_items": [
             {"item": _item(entry.item), "reason": entry.reason.value} for entry in match.unmatched_items
         ],
+        "missing_links": [
+            {"supplier_code": link.supplier_code, "url_id": link.url_id, "variant": _variant(link.variant)}
+            for link in match.missing_links
+        ],
     }
 
 
@@ -134,5 +143,15 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             return store_match_body(dependencies.store_match.match(session_id, path))
         finally:
             shutil.rmtree(directory, ignore_errors=True)
+
+    @router.put("/imports/{session_id}/store-links")
+    def link_products(session_id: str, body: StoreLinksBody) -> dict[str, Any]:
+        if dependencies.store_links is None:
+            raise InvalidOperationError("linking products of a store is not available")
+        items = [
+            (item.url_id, tuple((entry.property, entry.value) for entry in item.variant)) for item in body.items
+        ]
+        dependencies.store_links.set(session_id, body.supplier_code, items)
+        return body.model_dump()
 
     return router
