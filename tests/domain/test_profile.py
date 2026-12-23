@@ -66,6 +66,58 @@ def test_stacked_header_like_rows_are_ambiguous():
     assert profile.header_ambiguous
 
 
+CATALOG_HEADER = ("CODIGO", "DESCRIPCION", "MARCA", "RUBRO", "PRECIO SUGERIDO")
+CATALOG_ROWS = [
+    (f"A{i}C", f"ABRAZADERA N {i}", "MARCA X", "ABRAZADERAS", Decimal("291.679") + i) for i in range(9, 20)
+]
+
+
+@pytest.mark.parametrize(
+    "contact",
+    [
+        ("WHATSAPP: ", "011-15-5555-0101", " 011-15-5555-0102", "011-15-5555-0103"),
+        ("MAIL: ", "ventas@example.com", "info@example.com", "pagos@example.com"),
+        ("Tel. 4444-5555", "Cel: 11 5555-0101", "www.example.com", "Horario de 8 a 17"),
+        ("Teléfonos", "4444-5555", "4444-5556", "4444-5557"),
+    ],
+)
+def test_contact_row_above_the_header_is_not_the_header(contact):
+    rows = [("DISTRIBUIDORA",), contact, (None,), CATALOG_HEADER, *CATALOG_ROWS]
+    profile = profile_sheet(rows)
+    assert profile.header_row == 3
+    assert not profile.header_ambiguous
+
+
+def test_contact_row_without_a_real_header_is_not_guessed():
+    rows = [("WHATSAPP:", "011-15-5555-0101", "011-15-5555-0102"), (1, "Tornillo", 10), (2, "Tuerca", 20)]
+    profile = profile_sheet(rows)
+    assert profile.header_row is None
+    assert profile.header_ambiguous
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        ("Código", "Descripción", "Precio", "Consultas: ventas@example.com"),
+        ("Código", "Descripción", "1000-4999", "5000-9999"),
+        ("Cliente", "Teléfono", "Mail", "Web"),
+    ],
+)
+def test_header_that_mentions_contact_words_or_ranges_is_kept(header):
+    profile = profile_sheet([header, ("A1", "Tornillo", 10, 9), ("A2", "Tuerca", 20, 18)])
+    assert profile.header_row == 0
+
+
+def test_first_data_row_with_one_number_is_not_a_second_header():
+    profile = profile_sheet([CATALOG_HEADER, *CATALOG_ROWS])
+    assert profile.header_row == 0
+    assert not profile.header_ambiguous
+
+
+def test_product_row_of_a_headerless_list_is_not_accepted_without_asking():
+    assert profile_sheet(CATALOG_ROWS).header_ambiguous
+
+
 def test_duplicate_headers_are_flagged():
     rows = [("Código", "Precio", " precio "), ("A1", "1,5", "2,5")]
     profile = profile_sheet(rows)
