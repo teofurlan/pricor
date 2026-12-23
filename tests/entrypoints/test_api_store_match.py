@@ -1,9 +1,12 @@
 """`POST /imports/{id}/store-match`: an approved list against the store's products export."""
 
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 
 from pricor.entrypoints.api import ApiDependencies, create_app
+from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.store_update.adapters.tiendanube_export_reader import TiendanubeExportReader
 from pricor.store_update.application.match_store_export import MatchStoreExport
 
@@ -49,6 +52,11 @@ def test_an_approved_list_is_matched_with_the_store(flow, client, tmp_path):
     assert body["supplier_name"] == "Ferreteria Ejemplo"
     assert body["summary"] == {
         "matched": 1, "unmatched_rows": len(body["unmatched_rows"]), "unmatched_items": 4,
+        "up": 0, "down": 0, "same": 0, "new": 0, "no_price": 1,
+        "large_changes": 0, "promotions": 1, "promotions_below_cost": 0,
+    }  # fmt: skip
+    assert body["pricing"] == {
+        "markup_percent": None, "markup_from": None, "round_up_to": None, "vat_percent": None, "frozen": False,
     }  # fmt: skip
     assert body["matched"] == [{
         "row": {
@@ -62,6 +70,8 @@ def test_an_approved_list_is_matched_with_the_store(flow, client, tmp_path):
         },
         "matched_by": ["sku"],
         "barcode_differs": False,
+        "status": "no_price", "new_price": None, "cost": "1000.00", "change_pct": None,
+        "large_change": False, "promotion": "active", "no_price_reason": "no_markup",
     }]  # fmt: skip
     reasons = {entry["row"]["supplier_code"]: entry for entry in body["unmatched_rows"]}
     assert (reasons["A2"]["reason"], reasons["A2"]["candidates"]) == ("not_in_store", [])
@@ -73,6 +83,24 @@ def test_an_approved_list_is_matched_with_the_store(flow, client, tmp_path):
         ("arandela", "ambiguous"), ("arandela", "ambiguous"), ("pinza", "no_code"), ("sierra", "no_supplier_row"),
     ]  # fmt: skip
     assert list(tmp_path.iterdir()) == []  # the store's file is not kept
+
+
+def test_with_a_markup_every_pair_carries_its_new_price(flow, tmp_path):
+    database = SqliteDatabase(":memory:")
+    database.supplier_markups.save("Ferreteria Ejemplo", Decimal("25"))
+    matcher = MatchStoreExport(
+        flow.use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups
+    )
+    app = create_app(ApiDependencies(flow.use_case, store_match=matcher, upload_dir=tmp_path))
+    body = send(TestClient(app), flow.approved().id).json()
+    database.close()
+
+    assert body["pricing"]["markup_percent"] == "25"
+    assert body["pricing"]["markup_from"] == "supplier"
+    assert (body["summary"]["down"], body["summary"]["no_price"]) == (1, 0)
+    [pair] = body["matched"]
+    assert (pair["status"], pair["new_price"], pair["change_pct"]) == ("down", "1250.00", "-16.67")
+    assert (pair["large_change"], pair["promotion"], pair["no_price_reason"]) == (False, "active", None)
 
 
 def test_the_list_must_be_approved_first(flow, client):

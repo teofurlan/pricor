@@ -7,7 +7,7 @@ user confirms every column. Field order matches the complete products file.
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Protocol
 
@@ -132,6 +132,15 @@ class Pricing:
     markup_percent: Decimal | None = None
     round_up_to: int | None = None
     vat_percent: Decimal | None = None
+    # Which markup it is, "store" or "supplier"; None without one, or when it was not recorded.
+    markup_from: str | None = None
+
+
+def with_supplier_markup(pricing: Pricing, supplier_percent: Decimal | None) -> Pricing:
+    """The pricing of one supplier's lists: its own markup replaces the store-wide one."""
+    if supplier_percent is not None:
+        return replace(pricing, markup_percent=supplier_percent, markup_from="supplier")
+    return replace(pricing, markup_from=None if pricing.markup_percent is None else "store")
 
 
 def validate_pricing(
@@ -151,6 +160,13 @@ def validate_pricing(
     return Pricing(markup_percent, round_up_to, vat_percent)
 
 
+def add_vat(amount: Decimal, pricing: Pricing, vat_rate: Decimal | None = None) -> Decimal:
+    """The amount with VAT when it is on; the product's own rate wins over the store's."""
+    if pricing.vat_percent is None:
+        return amount
+    return amount * (1 + (pricing.vat_percent if vat_rate is None else vat_rate) / 100)
+
+
 def selling_price(cost: Decimal, pricing: Pricing, vat_rate: Decimal | None = None) -> Decimal | None:
     """Net cost plus markup, plus VAT when it is on; None without a markup.
 
@@ -159,9 +175,7 @@ def selling_price(cost: Decimal, pricing: Pricing, vat_rate: Decimal | None = No
     """
     if pricing.markup_percent is None:
         return None
-    price = cost * (1 + pricing.markup_percent / 100)
-    if pricing.vat_percent is not None:
-        price *= 1 + (pricing.vat_percent if vat_rate is None else vat_rate) / 100
+    price = add_vat(cost * (1 + pricing.markup_percent / 100), pricing, vat_rate)
     if pricing.round_up_to is not None:
         step = Decimal(pricing.round_up_to)
         price = (price / step).to_integral_value(rounding=ROUND_CEILING) * step
