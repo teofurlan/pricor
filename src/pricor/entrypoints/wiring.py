@@ -123,6 +123,8 @@ from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
+from pricor.store_update.adapters.tiendanube_export_reader import TiendanubeExportReader
+from pricor.store_update.application.match_store_export import MatchStoreExport
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
@@ -432,6 +434,7 @@ def database_dependencies(
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
+        store_match=MatchStoreExport(use_case.get, TiendanubeExportReader()),
         model_provider=shared.provider,
         demo=shared.demo,
         warm_up=warm_up,

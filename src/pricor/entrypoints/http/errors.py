@@ -30,6 +30,7 @@ from pricor.shared.ports.spreadsheet import (
     TooManyRowsError,
     UnsupportedFormatError,
 )
+from pricor.store_update.ports.store_export_reader import NotAStoreExportError
 
 events_logger = logging.getLogger("pricor.events")
 
@@ -41,6 +42,8 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 def _spreadsheet_status(error: SpreadsheetError) -> tuple[int, str]:
     if isinstance(error, NotAPriceListError):
         return 422, "not_a_price_list"
+    if isinstance(error, NotAStoreExportError):
+        return 422, "not_a_store_export"
     if isinstance(error, UnsupportedFormatError):
         return 415, "unsupported_format"
     if isinstance(error, FileTooLargeError):
