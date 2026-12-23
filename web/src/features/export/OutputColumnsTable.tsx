@@ -2,6 +2,7 @@ import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import type { OutputFormatColumn, OutputKind } from "../../shared/api/types";
 import { confidenceLevel } from "../../shared/lib/confidence";
 import { OUTPUT_KINDS } from "./outputKind";
+import { useColumnReorder } from "./useColumnReorder";
 
 /** A column as it is being edited. */
 export interface Row {
@@ -36,6 +37,7 @@ interface Props {
   onType(row: Row, type: OutputKind): void;
   onSource(row: Row, kind: string): void;
   onMove(index: number, offset: number): void;
+  onMoveTo(key: number, index: number): void;
   onRemove(row: Row): void;
 }
 
@@ -43,8 +45,10 @@ interface Props {
  * The columns of the products file, one row each, in file order. The explicit roles keep the table
  * semantics where narrow screens lay each row out as a card.
  */
-export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet, sellingPrice, busy, onName, onFixed, onType, onSource, onMove, onRemove }: Props) {
+export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet, sellingPrice, busy, onName, onFixed, onType, onSource, onMove, onMoveTo, onRemove }: Props) {
   const { t } = useI18n();
+  const reorder = useColumnReorder(rows, onMoveTo);
+  const helpId = `${idPrefix}-reorder-help`;
   const fieldLabel = (name: string) => {
     const key = `field.${name}`;
     return isTextKey(key) ? t(key) : name;
@@ -54,6 +58,9 @@ export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet
     .map((field) => <option key={field} value={`field:${field}`}>{fieldLabel(field)}</option>);
 
   return (
+    <>
+    <p id={helpId} className="sr-only">{t("format.reorder.help")}</p>
+    <p className="sr-only" aria-live="assertive">{reorder.announcement}</p>
     <table className="output-format__table" role="table" aria-label={t("format.columns")}>
       <thead role="rowgroup">
         <tr role="row">
@@ -64,14 +71,21 @@ export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet
           <th role="columnheader" scope="col"><span className="sr-only">{t("format.actions")}</span></th>
         </tr>
       </thead>
-      <tbody role="rowgroup">
+      <tbody role="rowgroup" ref={reorder.bodyRef}>
         {rows.map((row, index) => {
           const label = row.name.trim() || t("format.unnamed", { n: index + 1 });
           const issue = problems[index];
           const issueId = `${idPrefix}-issue-${row.key}`;
           return (
-            <tr key={row.key} role="row" className="output-format__column">
-              <td role="cell" className="output-format__position">{index + 1}</td>
+            <tr key={row.key} role="row" data-column-key={row.key} className={`output-format__column${reorder.activeKey === row.key ? " output-format__column--moving" : ""}`}>
+              <td role="cell" className="output-format__position">
+                <button type="button" className="output-format__handle" aria-label={t("format.reorder.handle", { name: label })} aria-describedby={helpId} disabled={busy || rows.length < 2} {...reorder.handleProps(row, index)}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    {[3, 8, 13].map((y) => <g key={y}><circle cx="5.5" cy={y} r="1.4" /><circle cx="10.5" cy={y} r="1.4" /></g>)}
+                  </svg>
+                </button>
+                <span>{index + 1}</span>
+              </td>
               <td role="cell" className="output-format__name-cell">
                 <input
                   id={nameInputId(idPrefix, row.key)}
@@ -138,5 +152,6 @@ export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet
         })}
       </tbody>
     </table>
+    </>
   );
 }

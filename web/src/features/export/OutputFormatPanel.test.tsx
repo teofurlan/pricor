@@ -55,6 +55,44 @@ const rows = () => screen.getAllByRole("row").slice(1);
 const mismatching = (): OutputFormat => format({ fit: { matched: 1, total: 3, unmatched: ["Stock", "Moneda"], mismatch: true } });
 
 describe("OutputFormatPanel", () => {
+  const order = () => screen.getAllByRole("textbox", { name: /^Name of column/ }).map((input) => (input as HTMLInputElement).value);
+
+  it("moves a column with the keyboard through its handle and announces it", async () => {
+    const props = renderPanel({ format: confirmed() });
+    screen.getByRole("button", { name: "Reorder Moneda" }).focus();
+    await userEvent.keyboard("{Enter}{ArrowUp}{ArrowUp}");
+    expect(order()).toEqual(["Moneda", "Código", "Stock"]);
+    expect(screen.getByText("Moneda moved to position 1 of 3.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder Moneda" })).toHaveFocus();
+    await userEvent.keyboard(" ");
+    expect(screen.getByText("Moneda dropped at position 1 of 3.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use these columns" }));
+    expect(vi.mocked(props.onSave).mock.calls[0][0].columns?.map((column) => column.name)).toEqual(["Moneda", "Código", "Stock"]);
+  });
+
+  it("puts a picked-up column back on Escape", async () => {
+    renderPanel({ format: confirmed() });
+    screen.getByRole("button", { name: "Reorder Código" }).focus();
+    await userEvent.keyboard("{Enter}{ArrowDown}{Escape}");
+    expect(order()).toEqual(["Código", "Stock", "Moneda"]);
+    expect(screen.getByRole("button", { name: "Reorder Código" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("moves a column as the pointer drags its handle past the others", () => {
+    renderPanel({ format: confirmed() });
+    // jsdom lays nothing out: give each row 50px in its current order.
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const index = [...document.querySelectorAll("[data-column-key]")].indexOf(this);
+      return { top: index * 50, height: 50 } as DOMRect;
+    });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Reorder Moneda" }), { button: 0 });
+    fireEvent(window, new MouseEvent("pointermove", { clientY: 10 }));
+    expect(order()).toEqual(["Moneda", "Código", "Stock"]);
+    fireEvent(window, new MouseEvent("pointerup"));
+    expect(screen.getByText("Moneda dropped at position 1 of 3.")).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
   it("shows one table row per column, with its samples and confidence under the name", () => {
     renderPanel({ format: confirmed() });
     const table = screen.getByRole("table", { name: "Products file columns" });

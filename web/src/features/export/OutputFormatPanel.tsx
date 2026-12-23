@@ -206,6 +206,15 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
     });
   }
 
+  function moveTo(key: number, index: number) {
+    setRows((current) => {
+      const next = current.filter((row) => row.key !== key);
+      const moved = current.find((row) => row.key === key);
+      if (moved) next.splice(index, 0, moved);
+      return next;
+    });
+  }
+
   function add() {
     const kind = `field:${available[0]}`;
     const key = nextKey();
@@ -337,6 +346,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
           onType={chooseType}
           onSource={chooseSource}
           onMove={move}
+          onMoveTo={moveTo}
           onRemove={(row) => setRows((current) => current.filter((item) => item.key !== row.key))}
         />
       )}
