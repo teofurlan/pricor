@@ -95,6 +95,24 @@ describe("output format view", () => {
     expect(api.createImport).toHaveBeenCalledTimes(1);
   });
 
+  it("asks before leaving the view with unsaved edits", async () => {
+    renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Output format My system (2 cols)" }));
+    const name = await screen.findByLabelText("Name of column 1");
+    await userEvent.type(name, " nuevo");
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    const prompt = screen.getByRole("alertdialog");
+    expect(prompt).toHaveFocus();
+    await userEvent.click(within(prompt).getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(name).toHaveValue("Código nuevo");
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByLabelText("Price list file")).toBeInTheDocument();
+  });
+
   it("goes straight from Preview to Approve and surfaces a quick Change link before approving", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await toPreview();

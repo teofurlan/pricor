@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FileStyle, OutputColumnDefinition, OutputFormat, OutputFormatColumn, OutputKind } from "../../shared/api/types";
 import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import { confidenceLevel } from "../../shared/lib/confidence";
@@ -28,6 +28,8 @@ interface Props {
   onRemove(): void;
   /** Removes the store-wide markup on cost at once. */
   onSavePricing(pricing: PricingChange): void;
+  /** Whether there are edits that leaving the editor would lose. */
+  onDirtyChange?(dirty: boolean): void;
 }
 
 interface Row {
@@ -92,7 +94,7 @@ function problem(row: Row, earlier: Row[]): TextKey | null {
  * each column comes from), adds columns by hand, or both. The file has exactly these columns,
  * in this order, and only once the user saves them.
  */
-export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing }: Props) {
+export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing, onDirtyChange }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"upload" | "save" | "remove">(busy);
   const fileId = useId();
@@ -160,6 +162,12 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
   );
   const styleChanged = format !== null && fileStyle !== storedStyle;
   const canSave = !busy && columnsValid && !draftInvalid && (columnsChanged || pricingChanged || styleChanged);
+
+  // A proposal the server already holds survives leaving; only what was changed here would be lost.
+  const edited = JSON.stringify(rowsFrom(format, () => 0).map(definition)) !== JSON.stringify(definitions);
+  const dirty = edited || draftInvalid || pricingChanged || styleChanged;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   /** A chosen or dropped file is read at once; there is no separate "read" step. */
   function chooseFile(chosen: File | null) {

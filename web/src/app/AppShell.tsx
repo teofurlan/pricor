@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
@@ -39,6 +39,10 @@ export function AppShell({ api }: { api: ApiClient }) {
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
   const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
   const notices = useGoogleNotices();
+  const formatDirtyRef = useRef(false);
+  const trackFormatDirty = useCallback((dirty: boolean) => { formatDirtyRef.current = dirty; }, []);
+  // The way out of the Format view that waits for the discard/stay answer.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
   const port: ImportShellPort = {
     dataReady,
@@ -90,7 +94,22 @@ export function AppShell({ api }: { api: ApiClient }) {
   });
   const { switchDialogRef, googleConflictDialogRef } = useAccountDialogFocus(workspace.switchPrompt, notices.googleConflict);
 
+  /** Runs `leave` now, or asks first when it would drop unsaved format edits. */
+  function guardFormatLeave(leave: () => void) {
+    if (view === "format" && formatDirtyRef.current) setPendingLeave(() => leave);
+    else leave();
+  }
+
   function navigate(target: ShellView) {
+    if (target === "format") {
+      setPendingLeave(null);
+      goTo(target);
+      return;
+    }
+    guardFormatLeave(() => goTo(target));
+  }
+
+  function goTo(target: ShellView) {
     citationJumpRef.current += 1;
     if (target === "home" && api.activity) {
       nudge.hide();
@@ -150,7 +169,11 @@ export function AppShell({ api }: { api: ApiClient }) {
         step={flow.step}
         session={flow.session}
         canOpenCitation={flow.canOpenCitation}
-        onOpenCitation={flow.openCitation}
+        onOpenCitation={(citation) => {
+          // A note opens over the current view; every other citation leaves it.
+          if (citation.kind === "memory") flow.openCitation(citation);
+          else guardFormatLeave(() => flow.openCitation(citation));
+        }}
       />
       <div className="main">
         {workspace.anonymousHosted && (
@@ -168,8 +191,13 @@ export function AppShell({ api }: { api: ApiClient }) {
             formatHint={sidebarFormatHint}
           />
 ) : view === "format" && formatApi ? (
-          <FormatView>
-            {dataReady && <OutputFormatContainer key={workspace.workspaceIdentityKey} api={formatApi} onChange={setSavedFormat} />}
+          <FormatView
+            leaving={pendingLeave && {
+              onDiscard: () => { setPendingLeave(null); formatDirtyRef.current = false; pendingLeave(); },
+              onStay: () => setPendingLeave(null),
+            }}
+          >
+            {dataReady && <OutputFormatContainer key={workspace.workspaceIdentityKey} api={formatApi} onChange={setSavedFormat} onDirtyChange={trackFormatDirty} />}
           </FormatView>
         ) : (
           <ImportFlow
