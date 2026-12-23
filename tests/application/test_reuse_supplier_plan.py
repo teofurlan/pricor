@@ -396,3 +396,69 @@ def test_the_override_reaches_the_reader_when_reusing_a_plan(harness):
     harness.start(NOT_A_LIST, skip_price_list_check=True)
 
     assert harness.reader.skip_flags == [True]
+
+
+# Integer codes and prices without a currency marker: the check alone cannot tell this is a list.
+HEADERLESS = [
+    ["10257", "Cuaderno rayado", "1.210,00"],
+    ["10264", "Lapiz negro", "968,00"],
+    ["10271", "Goma de borrar", "121,00"],
+    ["10278", "Regla 30 cm", "60,50"],
+]
+HEADERLESS_NEXT = [
+    ["10257", "Cuaderno rayado", "1.331,00"],
+    ["10264", "Lapiz negro", "968,00"],
+    ["10271", "Goma de borrar", "133,10"],
+    ["10285", "Tijera escolar", "1.815,00"],
+]
+
+
+def approve_headerless(harness):
+    session = harness.start(HEADERLESS, skip_price_list_check=True)
+    harness.use_case.choose_header(session.id, None)
+    harness.use_case.set_roles(session.id, {0: R.CODE, 1: R.DESCRIPTION, 2: R.COST_PRICE})
+    session = harness.answer(session, price_includes_vat="no", currency="ARS")
+    assert session.status is SessionStatus.READY_FOR_PREVIEW
+    harness.use_case.approve(session.id)
+
+
+def test_a_doubtful_file_of_an_unknown_supplier_is_rejected(harness):
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    with pytest.raises(NotAPriceListError):
+        harness.start(HEADERLESS)
+
+
+def test_a_file_with_the_approved_layout_is_not_rejected_again(harness):
+    approve_headerless(harness)
+
+    session = harness.start(HEADERLESS_NEXT)
+
+    assert session.mode == "reuse"
+    assert session.based_on_plan_version == 1
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param(NOT_A_LIST, id="other-content"),
+        pytest.param([row[:2] for row in HEADERLESS_NEXT], id="price-column-missing"),
+        pytest.param([], id="empty"),
+    ],
+)
+def test_a_file_without_the_approved_layout_is_still_rejected(harness, rows):
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    approve_headerless(harness)
+
+    with pytest.raises(NotAPriceListError):
+        harness.start(rows)
+
+
+def test_a_saved_header_row_beyond_the_new_file_is_still_rejected(harness):
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    harness.first_import([["Lista"], [None], *FIRST])
+
+    with pytest.raises(NotAPriceListError):
+        harness.start([["Hola", "mundo"]])

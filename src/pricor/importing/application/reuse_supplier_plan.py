@@ -9,12 +9,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from pricor.importing.application.cascade import Stage, run_cascade
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.domain.fingerprint import FingerprintComparison, compare_fingerprint
 from pricor.domain.plan_roles import column_roles
+from pricor.domain.profile import profile_sheet
 from pricor.domain.roles import ColumnRole
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.fx_rates import FxRateProvider
@@ -122,6 +124,20 @@ class ReuseSupplierPlan(ImportFirstTime):
         return session
 
     # -- internals -------------------------------------------------------------
+
+    def _is_approved_layout(self, supplier_name: str, rows: Sequence[Sequence[Any]]) -> bool:
+        """A doubtful file is fine when every column the saved plan reads is still there."""
+        stored = self._plans.latest_for(supplier_name)
+        if stored is None:
+            return False
+        try:
+            profile = profile_sheet(rows, header_row=stored.fingerprint.header_row)
+        except ValueError:  # the saved header row is beyond the end of this file
+            return False
+        comparison = compare_fingerprint(stored.fingerprint, profile)
+        kept = {change.saved_index for change in (*comparison.unchanged, *comparison.moved)}
+        used = set(column_roles(stored.plan))
+        return bool(used) and used <= kept
 
     def _saved_plan(self, session: ImportSession) -> StoredPlan | None:
         for stored in self._plans.versions_for(session.supplier_name):
