@@ -9,6 +9,7 @@ from pricor.domain.store_match import (
     ListRow,
     MatchedBy,
     RowReason,
+    StoreLink,
     match_store,
 )
 
@@ -19,6 +20,14 @@ def row(number, code, barcode=None):
 
 def item(number, sku="", barcode="", url="product"):
     return StoreItem(number, url, "Name", (), sku, barcode, Decimal("20"), None, None, ())
+
+
+def variant(number, value, sku="", url="product"):
+    return StoreItem(number, url, "Name", (("Talle", value),), sku, "", Decimal("20"), None, None, ())
+
+
+def link(code, item):
+    return StoreLink(code, item.url_id, item.variant)
 
 
 def pairs(match):
@@ -140,3 +149,112 @@ def test_everything_is_listed_once_and_in_file_order():
     assert pairs(match) == [(2, 4), (3, 2)]
     assert [entry.row.row_number for entry in match.unmatched_rows] == [4, 5]
     assert left_items(match) == [(3, ItemReason.NO_SUPPLIER_ROW), (5, ItemReason.NO_CODE)]
+
+
+# -- links made by hand --
+
+
+def test_a_link_pairs_what_the_codes_do_not():
+    pinza = item(2, url="pinza")
+    match = match_store([row(5, "P-1")], [pinza], [link(" p-1 ", pinza)])
+
+    assert pairs(match) == [(5, 2)]
+    assert match.pairs[0].matched_by == (MatchedBy.LINK,)
+    assert (match.unmatched_rows, match.unmatched_items, match.missing_links) == ((), (), ())
+
+
+def test_one_code_can_be_linked_to_several_variants():
+    small, medium, large = (variant(n, v, sku="A3") for n, v in ((2, "S"), (3, "M"), (4, "L")))
+    match = match_store([row(5, "A3")], [small, medium, large], [link("A3", large), link("A3", small)])
+
+    assert pairs(match) == [(5, 2), (5, 4)]
+    assert match.pairs[0].matched_by == (MatchedBy.LINK, MatchedBy.SKU)
+    assert left_items(match) == [(3, ItemReason.AMBIGUOUS)]  # the user left it out
+
+
+def test_a_link_replaces_the_match_by_code():
+    exact, chosen = item(2, sku="A1", url="exact"), item(3, url="chosen")
+    match = match_store([row(5, "A1")], [exact, chosen], [link("A1", chosen)])
+
+    assert pairs(match) == [(5, 3)]
+    assert left_items(match) == [(2, ItemReason.AMBIGUOUS)]
+
+
+def test_a_linked_item_is_not_offered_to_the_row_that_has_its_code():
+    taken = item(2, sku="B1", url="taken")
+    match = match_store([row(5, "A1"), row(6, "B1")], [taken], [link("A1", taken)])
+
+    assert pairs(match) == [(5, 2)]
+    assert unmatched(match) == [(6, RowReason.LINKED_TO_ANOTHER_CODE, [2])]
+
+
+def test_a_link_settles_which_item_is_left_for_the_other_row():
+    first, second = item(2, sku="B1", url="first"), item(3, sku="B1", url="second")
+    match = match_store([row(5, "A1"), row(6, "B1")], [first, second], [link("A1", first)])
+
+    assert pairs(match) == [(5, 2), (6, 3)]
+
+
+def test_a_link_of_a_code_that_is_not_in_the_list_still_holds_its_item():
+    held = item(2, sku="B1", url="held")
+    match = match_store([row(6, "B1")], [held], [link("A1", held)])
+
+    assert pairs(match) == []
+    assert unmatched(match) == [(6, RowReason.LINKED_TO_ANOTHER_CODE, [2])]
+    assert left_items(match) == [(2, ItemReason.LINKED_CODE_NOT_IN_LIST)]
+    assert match.missing_links == ()
+
+
+def test_a_link_whose_product_left_the_store_is_not_applied():
+    exact, gone = item(2, sku="A1", url="exact"), item(9, url="gone")
+    match = match_store([row(5, "A1")], [exact], [link("A1", gone)])
+
+    # Its code matches another product, but the user had said it was a different one.
+    assert pairs(match) == []
+    assert unmatched(match) == [(5, RowReason.LINK_NOT_IN_STORE, [2])]
+    assert left_items(match) == [(2, ItemReason.AMBIGUOUS)]
+    assert match.missing_links == (link("A1", gone),)
+
+
+def test_a_renamed_variant_is_not_the_linked_one():
+    match = match_store([row(5, "A1")], [variant(2, "Small")], [link("A1", variant(2, "S"))])
+
+    assert unmatched(match) == [(5, RowReason.LINK_NOT_IN_STORE, [])]
+
+
+def test_the_links_still_in_the_store_apply_when_another_one_left():
+    small, large = variant(2, "S"), variant(3, "L")
+    match = match_store([row(5, "A1")], [small], [link("A1", small), link("A1", large)])
+
+    assert pairs(match) == [(5, 2)]
+    assert match.missing_links == (link("A1", large),)
+
+
+def test_a_linked_code_on_several_rows_is_not_applied():
+    linked = item(2, url="linked")
+    match = match_store([row(5, "A1"), row(6, "A1")], [linked], [link("A1", linked)])
+
+    assert pairs(match) == []
+    assert unmatched(match) == [
+        (5, RowReason.SEVERAL_SUPPLIER_ROWS, [2]), (6, RowReason.SEVERAL_SUPPLIER_ROWS, [2]),
+    ]  # fmt: skip
+    assert left_items(match) == [(2, ItemReason.AMBIGUOUS)]
+
+
+def test_a_link_to_an_item_the_export_repeats_is_not_applied():
+    first, again = item(2, url="same"), item(3, url="same")
+    match = match_store([row(5, "A1")], [first, again], [link("A1", first)])
+
+    assert pairs(match) == []
+    assert unmatched(match) == [(5, RowReason.SEVERAL_STORE_ITEMS, [2, 3])]
+    assert left_items(match) == [(2, ItemReason.AMBIGUOUS), (3, ItemReason.AMBIGUOUS)]
+
+
+def test_every_row_and_item_is_reported_with_links_too():
+    items = [item(2, sku="A1", url="a"), item(3, sku="B1", url="b"), item(4, url="c"), item(5, sku="Z", url="d")]
+    rows = [row(1, "A1"), row(2, "B1"), row(3, "C1"), row(4, "D1")]
+    match = match_store(rows, items, [link("C1", items[0]), link("D1", item(9, url="gone"))])
+
+    assert {p.row.row_number for p in match.pairs} | {u.row.row_number for u in match.unmatched_rows} == {1, 2, 3, 4}
+    seen = [p.item.row_number for p in match.pairs] + [u.item.row_number for u in match.unmatched_items]
+    assert sorted(seen) == [2, 3, 4, 5]

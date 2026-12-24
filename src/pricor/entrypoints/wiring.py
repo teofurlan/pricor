@@ -124,6 +124,7 @@ from pricor.export.application.manage_supplier_markup import ManageSupplierMarku
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.store_update.adapters.tiendanube_export_reader import TiendanubeExportReader
+from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
@@ -435,8 +436,10 @@ def database_dependencies(
         ),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
         store_match=MatchStoreExport(
-            use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups
+            use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups,
+            database.store_links,
         ),
+        store_links=LinkStoreProducts(use_case.get, database.store_links),
         model_provider=shared.provider,
         demo=shared.demo,
         warm_up=warm_up,
