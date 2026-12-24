@@ -21,3 +21,16 @@ describe("matchStore", () => {
     await expect(createApiClient(fetchImpl).matchStore("s1", new File(["x"], "a.csv"))).rejects.toMatchObject({ code: "not_a_store_export" });
   });
 });
+
+describe("linkStoreItems", () => {
+  it("sends only what identifies each product", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    const variant = [{ property: "Talle", value: "S" }];
+    const item = { url_id: "remera", variant, name: "Remera", sku: "R1" };
+    await createApiClient(fetchImpl).linkStoreItems("a/b", "00123", [item]);
+
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect([url, init.method]).toEqual(["/imports/a%2Fb/store-links", "PUT"]);
+    expect(JSON.parse(init.body as string)).toEqual({ supplier_code: "00123", items: [{ url_id: "remera", variant }] });
+  });
+});

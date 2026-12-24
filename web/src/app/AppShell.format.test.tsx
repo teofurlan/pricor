@@ -155,7 +155,7 @@ describe("output format view", () => {
   it("offers the store comparison once signed, keeps it between tabs and comes back to it from the format view", async () => {
     const pricing = { markup_percent: null, markup_from: null, round_up_to: null, vat_percent: null, frozen: false };
     const summary = { matched: 0, unmatched_rows: 0, unmatched_items: 0, up: 0, down: 0, same: 0, new: 0, no_price: 0, large_changes: 0, promotions: 0, promotions_below_cost: 0 };
-    const matchStore = vi.fn().mockResolvedValue({ import_id: "s1", supplier_name: "Ferreteria Ejemplo", pricing, summary, matched: [], unmatched_rows: [], unmatched_items: [] });
+    const matchStore = vi.fn().mockResolvedValue({ import_id: "s1", supplier_name: "Ferreteria Ejemplo", pricing, summary, matched: [], unmatched_rows: [], unmatched_items: [], missing_links: [] });
     renderWithI18n(<AppShell api={{ ...fakeApi(confirmed), matchStore } as ApiClient} />);
     await toPreview();
     expect(screen.queryByRole("tab", { name: "Tiendanube prices" })).toBeNull();

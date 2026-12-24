@@ -620,7 +620,8 @@ export type StorePriceStatus = "up" | "down" | "same" | "new" | "no_price";
 export interface StoreMatchedPair {
   row: StoreListRow;
   item: StoreItem;
-  matched_by: Array<"sku" | "barcode">;
+  /** "link" when the user paired them by hand. */
+  matched_by: Array<"link" | "sku" | "barcode">;
   barcode_differs: boolean;
   status: StorePriceStatus;
   new_price: string | null;
@@ -634,14 +635,17 @@ export interface StoreMatchedPair {
 
 export interface StoreUnmatchedRow {
   row: StoreListRow;
-  reason: "not_in_store" | "several_store_items" | "several_supplier_rows";
+  reason: "not_in_store" | "several_store_items" | "several_supplier_rows" | "linked_to_another_code" | "link_not_in_store";
   candidates: StoreItem[];
 }
 
 export interface StoreUnmatchedItem {
   item: StoreItem;
-  reason: "no_code" | "no_supplier_row" | "ambiguous";
+  reason: "no_code" | "no_supplier_row" | "ambiguous" | "linked_code_not_in_list";
 }
+
+/** What tells one product or variant from the others in the store. */
+export type StoreItemId = Pick<StoreItem, "url_id" | "variant">;
 
 export interface StorePricing {
   markup_percent: string | null;
@@ -669,4 +673,6 @@ export interface StoreReview {
   matched: StoreMatchedPair[];
   unmatched_rows: StoreUnmatchedRow[];
   unmatched_items: StoreUnmatchedItem[];
+  /** Links of codes in this list to products that are no longer in the store. */
+  missing_links: Array<StoreItemId & { supplier_code: string }>;
 }

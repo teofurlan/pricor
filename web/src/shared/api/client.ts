@@ -26,7 +26,7 @@ import type {
   Memory,
   ServerConfig,
   SampleListing,
-  StoreReview,
+  StoreItemId, StoreReview,
   SupplierMarkup,
   FunnelEvent,
   GoogleResolution,
@@ -127,6 +127,11 @@ export interface SupplierMarkupApiClient {
 export interface StoreUpdateApiClient {
   /** `file` is the products CSV exported from the store; the server compares it and does not keep it. */
   matchStore(id: string, file: File): Promise<StoreReview>;
+  /**
+   * Makes `items` the only products linked by hand to a code of the list; none removes its links.
+   * They are remembered for the supplier's next lists.
+   */
+  linkStoreItems(id: string, supplierCode: string, items: StoreItemId[]): Promise<void>;
 }
 
 /** The visitor's private workspace: its personal link, which also sets the workspace cookie. */
@@ -487,6 +492,10 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       const form = new FormData();
       form.set("file", file);
       return call<StoreReview>(`${base(id)}/store-match`, { method: "POST", body: form });
+    },
+    linkStoreItems: async (id, supplierCode, items) => {
+      const body = { supplier_code: supplierCode, items: items.map(({ url_id, variant }) => ({ url_id, variant })) };
+      await call<unknown>(`${base(id)}/store-links`, json("PUT", body));
     },
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>
