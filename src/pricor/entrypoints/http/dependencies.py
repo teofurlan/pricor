@@ -19,6 +19,7 @@ from pricor.importing.ports.question_helper import QuestionHelper
 from pricor.shared.ports.spreadsheet import SpreadsheetReader
 from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
+from pricor.store_update.application.prepare_store_update import PrepareStoreUpdate
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class ApiDependencies:
     supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
     store_match: MatchStoreExport | None = None  # match with the shop's store; unavailable if None
     store_links: LinkStoreProducts | None = None  # links made by hand; unavailable if None
+    store_update: PrepareStoreUpdate | None = None  # the file for the store; unavailable if None
     model_provider: str = "ollama"
     demo: bool = False
     warm_up: Callable[[], None] | None = None  # run once in the background at startup

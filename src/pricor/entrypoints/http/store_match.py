@@ -1,22 +1,29 @@
-"""An approved import against the shop's store products: `/imports/{id}/store-match` and `store-links`."""
+"""An approved import against the shop's store products.
 
+`/imports/{id}/store-match`, `store-links` and `store-update`.
+"""
+
+import json
 import shutil
 import tempfile
 from collections import Counter
-from decimal import Decimal
+from collections.abc import Iterator
+from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Form, Response, UploadFile
 
 from pricor.domain.store_export import StoreItem
 from pricor.domain.price_report import percent_text
 from pricor.domain.store_match import ListRow, MatchedPair
 from pricor.domain.store_review import PriceReview, PriceStatus, Promotion
 from pricor.entrypoints.http.dependencies import ApiDependencies
+from pricor.entrypoints.http.presenters import _download
 from pricor.entrypoints.http.schemas import StoreLinksBody
 from pricor.entrypoints.http.uploads import _store_upload
-from pricor.shared.application.errors import InvalidOperationError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.store_update.application.match_store_export import StoreComparison
 
 STORE_EXPORT_EXTENSIONS = frozenset({".csv"})
@@ -127,22 +134,49 @@ def store_match_body(comparison: StoreComparison) -> dict[str, Any]:
     }
 
 
+def _approved_prices(text: str) -> dict[int, Decimal]:
+    """`{"2": "1250.00"}`: prices travel as text, so none is rounded on the way."""
+    try:
+        approved = json.loads(text)
+        prices = {int(row_number): _price(written) for row_number, written in approved.items()}
+    except (ValueError, AttributeError, TypeError, InvalidOperation, RecursionError) as error:
+        raise InvalidInputError("`prices` must be an object of row numbers and price texts") from error
+    return prices
+
+
+def _price(written: Any) -> Decimal:
+    if not isinstance(written, str) or not (price := Decimal(written)).is_finite():
+        raise ValueError(written)
+    return price
+
+
 def build_router(dependencies: ApiDependencies) -> APIRouter:
     router = APIRouter()
+
+    @contextmanager
+    def uploaded(file: UploadFile) -> Iterator[Path]:
+        """The store's file on disk, only while it is being used."""
+        parent = None if dependencies.upload_dir is None else str(dependencies.upload_dir)
+        directory = Path(tempfile.mkdtemp(prefix="pricor-store-", dir=parent))
+        try:
+            yield _store_upload(file, directory, dependencies.max_upload_bytes, STORE_EXPORT_EXTENSIONS)
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
 
     @router.post("/imports/{session_id}/store-match")
     def match_store(session_id: str, file: UploadFile = File(...)) -> dict[str, Any]:
         if dependencies.store_match is None:
             raise InvalidOperationError("matching with a store is not available")
-        parent = None if dependencies.upload_dir is None else str(dependencies.upload_dir)
-        directory = Path(tempfile.mkdtemp(prefix="pricor-store-", dir=parent))
-        try:
-            path = _store_upload(
-                file, directory, dependencies.max_upload_bytes, STORE_EXPORT_EXTENSIONS
-            )
+        with uploaded(file) as path:
             return store_match_body(dependencies.store_match.match(session_id, path))
-        finally:
-            shutil.rmtree(directory, ignore_errors=True)
+
+    @router.post("/imports/{session_id}/store-update")
+    def update_store(session_id: str, file: UploadFile = File(...), prices: str = Form(...)) -> Response:
+        if dependencies.store_update is None:
+            raise InvalidOperationError("updating a store is not available")
+        approved = _approved_prices(prices)
+        with uploaded(file) as path:
+            return _download(dependencies.store_update.prepare(session_id, path, approved))
 
     @router.put("/imports/{session_id}/store-links")
     def link_products(session_id: str, body: StoreLinksBody) -> dict[str, Any]:

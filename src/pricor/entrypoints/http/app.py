@@ -86,6 +86,11 @@ Endpoints:
     PUT  /imports/{id}/store-links  {"supplier_code", "items": [{"url_id", "variant"}]} -> the same
                                   body; links the code to those products by hand, for this and
                                   the supplier's next lists; an empty list removes its links
+    POST /imports/{id}/store-update  multipart: file (the same export) and prices, a JSON object
+                                  {"<item row_number>": "<new_price>"} with what the user approved
+                                  -> the CSV to import in the store: the products with an approved
+                                  price, with nothing else changed (409 `store_review_changed` when
+                                  a price is not the one `store-match` gives now)
 
 Currency conversion: when the prices include a foreign currency the `fx_conversion` question
 asks whether to convert to ARS and with which rate (`keep`, `<rate_type>:<side>` such as
