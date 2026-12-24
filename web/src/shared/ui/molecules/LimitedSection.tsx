@@ -12,11 +12,14 @@ export function LimitedSection({
   title,
   lede,
   count,
+  tools,
   children,
 }: {
   title: string;
   lede?: string;
   count: number;
+  /** Actions on the whole table, shown before it. */
+  tools?: ReactNode;
   children(visible: number): ReactNode;
 }) {
   const { t, language } = useI18n();
@@ -31,6 +34,7 @@ export function LimitedSection({
         {title}
       </h3>
       {lede && <p className="hint">{lede}</p>}
+      {tools && <div className="actions">{tools}</div>}
       <div className="table-wrap">{children(visible)}</div>
       {remaining > 0 && (
         <div className="actions">

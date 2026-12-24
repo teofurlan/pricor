@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../shared/api/client";
 import type { StoreItem, StoreItemId, StoreMatchedPair, StoreReview } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
@@ -45,6 +45,7 @@ function setup(answer: StoreReview | Error = review(), language: "en" | "es" = "
   const api = {
     matchStore: vi.fn(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer))),
     linkStoreItems: vi.fn((_id: string, _code: string, _items: StoreItemId[]) => Promise.resolve()),
+    updateStore: vi.fn((_id: string, _file: File, _prices: Record<number, string>) => Promise.resolve({ blob: new Blob(["x"]), fileName: "pricor-norte-s1-tiendanube.csv" })),
   };
   const markupApi = {
     getSupplierMarkup: vi.fn().mockResolvedValue({ supplier: "Norte", markup_percent: null, store_markup_percent: null }),
@@ -316,5 +317,120 @@ describe("linking by hand", () => {
     await choose();
     expect(await section(/^Rows of the list without a match/)).toHaveTextContent("This code is on several rows of the list, so it cannot be linked.");
     expect(screen.queryByRole("button", { name: /^Link by hand/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("the file for the store", () => {
+  const change = (code: string, row_number: number, overrides: Partial<StoreMatchedPair> = {}) =>
+    pair(code, { item: item({ row_number, sku: code, name: `Tienda ${code}` }), row: { ...row(code), row_number }, ...overrides });
+  const mixed = () => review({
+    matched: [
+      change("A", 2),
+      change("B", 3, { status: "down", new_price: "900.00" }),
+      change("C", 4, { large_change: true, new_price: "2000.00" }),
+      change("D", 5, { status: "new", new_price: "50.00" }),
+      change("E", 6, { status: "same", new_price: "1000.00", barcode_differs: true }),
+      change("F", 7, { status: "no_price", new_price: null, no_price_reason: "no_cost" }),
+    ],
+  });
+  let saved: Array<{ name: string; blob: Blob }>;
+  beforeEach(() => {
+    saved = [];
+    let last: Blob;
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn((blob: Blob) => { last = blob; return "blob:x"; }), revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push({ name: this.download, blob: last }); });
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  const panel = () => section(/^File for Tiendanube$/);
+  const download = async () => userEvent.click(within(await panel()).getByRole("button", { name: "Download the file" }));
+  const tick = (code: string, region: HTMLElement) => userEvent.click(within(region).getByRole("checkbox", { name: `Include ${code} Tienda ${code}` }));
+
+  it("carries every change except the ones to review, until they are ticked", async () => {
+    const { api } = setup(mixed());
+    await choose();
+    expect(await panel()).toHaveTextContent("New prices in the file: 3 of 4");
+    expect(await panel()).toHaveTextContent("To review and not included: 1");
+    await download();
+    expect(api.updateStore).toHaveBeenLastCalledWith("s1", file, { 2: "1200.00", 3: "900.00", 5: "50.00" });
+    expect(saved.map(({ name }) => name)).toEqual(["pricor-norte-s1-tiendanube.csv"]);
+
+    await tick("C", await section(/^To review/));
+    await tick("A", await section(/^Going up/));
+    expect(within(await section(/^Going up/)).getByRole("checkbox", { name: "Include C Tienda C" })).toBeChecked(); // the same choice in both tables
+    expect(await panel()).not.toHaveTextContent("To review and not included");
+    await download();
+    expect(api.updateStore).toHaveBeenLastCalledWith("s1", file, { 3: "900.00", 4: "2000.00", 5: "50.00" });
+  });
+
+  it("offers no choice for a product whose price does not change", async () => {
+    setup(mixed());
+    await choose();
+    expect(within(await section(/^No change/)).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(await section(/^Matched, without/)).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(await section(/^To review \(2\)$/)).getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  it("includes or leaves out everything to review at once", async () => {
+    setup(mixed());
+    await choose();
+    const toReview = within(await section(/^To review/));
+    await userEvent.click(toReview.getByRole("button", { name: "Include all in this group" }));
+    expect(await panel()).toHaveTextContent("New prices in the file: 4 of 4");
+    await userEvent.click(toReview.getByRole("button", { name: "Leave out all in this group" }));
+    expect(await panel()).toHaveTextContent("New prices in the file: 3 of 4");
+  });
+
+  it("forgets a choice when comparing again gives another price", async () => {
+    const { api } = setup(mixed());
+    await choose();
+    await tick("C", await section(/^To review/));
+    await tick("A", await section(/^Going up/));
+    api.matchStore.mockResolvedValueOnce(review({ matched: [change("A", 2), change("C", 4, { large_change: true, new_price: "2500.00" })] }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare again" }));
+    await waitFor(async () => expect(await panel()).toHaveTextContent("New prices in the file: 0 of 2"));
+    expect(within(await panel()).getByRole("button", { name: "Download the file" })).toBeDisabled();
+  });
+
+  it("says how to import it without duplicating products or bringing back old stock", async () => {
+    setup(mixed());
+    await choose();
+    expect(await panel()).toHaveTextContent("Modificar productos ya existentes");
+    expect(await panel()).toHaveTextContent("ignore the Stock column");
+  });
+
+  it("is not offered when nothing changes", async () => {
+    setup(review({ matched: [pair("R1", { status: "same" })] }));
+    await choose();
+    await section(/^Prices in your store$/);
+    expect(screen.queryByRole("region", { name: "File for Tiendanube" })).not.toBeInTheDocument();
+  });
+
+  it("explains in Spanish why the file was refused", async () => {
+    const { api } = setup(mixed(), "es");
+    await choose("Archivo de productos exportado de Tiendanube");
+    const spanish = within(await section(/^Archivo para Tiendanube$/));
+    api.updateStore.mockRejectedValueOnce(new ApiError(409, "store_review_changed", "the new price of row 2 is not the one you reviewed; compare again"));
+    await userEvent.click(spanish.getByRole("button", { name: "Descargar el archivo" }));
+    expect(await spanish.findByRole("alert")).toHaveTextContent("Los precios cambiaron desde que los revisó. Compare de nuevo y revíselos antes de descargar el archivo.");
+    expect(saved).toEqual([]);
+  });
+
+  it("downloads the rows without a match with their reason", async () => {
+    setup(review({ unmatched_rows: [
+      { row: { ...row("00123", "=Caño; 1/2"), row_number: 8, barcode: "779" }, reason: "not_in_store", candidates: [] },
+      { row: { ...row("Y"), row_number: 9 }, reason: "several_store_items", candidates: [item({ name: "Gorra" }), item({ name: "Media" })] },
+    ] }));
+    await choose();
+    await userEvent.click(within(await section(/^Rows of the list without a match/)).getByRole("button", { name: "Download all the rows without a match (CSV)" }));
+    expect(saved[0].name).toBe("pricor-norte-s1-unmatched.csv");
+    const bytes = new Uint8Array(await saved[0].blob.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // Excel needs it to read the accents
+    expect(new TextDecoder().decode(bytes)).toBe([
+      "Row,Code,Barcode,Description,Net cost,Currency,Reason",
+      "8,00123,779,'=Caño; 1/2,800.00,ARS,No product in the store has this code",
+      '9,Y,,Producto Y,800.00,ARS,"Several store products have it: Gorra, Media"',
+      "",
+    ].join("\r\n"));
   });
 });

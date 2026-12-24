@@ -6,6 +6,27 @@ export function needsReview(pair: StoreMatchedPair): boolean {
   return pair.large_change || pair.barcode_differs || pair.promotion === "below_cost" || pair.promotion === "not_below_price";
 }
 
+/** The user's own yes or no for a new price. It holds only while the match and the price stay the same. */
+export type Choices = ReadonlyMap<string, boolean>;
+const choiceKey = ({ item, row, new_price }: StoreMatchedPair) => JSON.stringify([item.row_number, row.supplier_code, new_price]);
+
+/** Whether the store's price would be another one. */
+export const isChange = (pair: StoreMatchedPair) => pair.status === "up" || pair.status === "down" || pair.status === "new";
+
+/** Every change goes in the store's file, except the ones to review: those wait for a yes. */
+export const isIncluded = (pair: StoreMatchedPair, choices: Choices) => isChange(pair) && (choices.get(choiceKey(pair)) ?? !needsReview(pair));
+
+export function choose(choices: Choices, pairs: StoreMatchedPair[], included: boolean): Choices {
+  return new Map([...choices, ...pairs.map((pair): [string, boolean] => [choiceKey(pair), included])]);
+}
+
+/** The new prices the user approves, by row of the store's file. */
+export function approvedPrices(review: StoreReview, choices: Choices): Record<number, string> {
+  const prices: Record<number, string> = {};
+  for (const pair of review.matched) if (pair.new_price !== null && isIncluded(pair, choices)) prices[pair.item.row_number] = pair.new_price;
+  return prices;
+}
+
 /** "Remera (Talle: S, Color: Azul)": the name the shop knows the product or variant by. */
 export function itemName(item: StoreItem): string {
   const variant = variantText(item);

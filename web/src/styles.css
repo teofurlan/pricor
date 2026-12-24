@@ -810,8 +810,15 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 /* Every group is its own table, so fixed widths keep the figures of one group under those of the next. */
 .table--store { table-layout: fixed; min-width: 800px; }
 .table--store tbody th { overflow-wrap: anywhere; }
-.table--store .col--code { width: 15%; }
-.table--store .col--product { width: 32%; }
+.table--store .col--include { width: 76px; }
+.table--store .col--code { width: 13%; }
+.table--store .col--product { width: 28%; }
+.store-include { display: inline-flex; align-items: center; gap: 8px; min-width: 24px; min-height: 24px; cursor: pointer; }
+.store-include__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.store-update { display: grid; gap: 12px; justify-items: start; margin-top: 24px; }
+.store-update__count { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.store-update__steps { max-width: 72ch; margin: 0; padding-left: 20px; font-size: 0.875rem; color: var(--muted); }
+.store-update__steps li + li { margin-top: 4px; }
 .table--store .col--price { width: 13%; }
 .table--store .col--percent { width: 10%; }
 .store-product, .store-product__variant, .store-product__list, .store-note, .store-reason { display: block; }
@@ -849,6 +856,8 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
   .table--store tbody td.num { grid-column: auto; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .table--store td.num[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-family: var(--ui); font-size: 0.75rem; font-weight: 400; }
   .store-note { max-width: none; }
+  .store-include { min-height: 44px; }
+  .store-include__label { position: static; width: auto; height: auto; clip-path: none; }
   .table--store .store-link__row > td { padding: 0; }
   .store-link { padding: 12px; }
   .store-link__option { grid-template-columns: auto minmax(0, 1fr) auto; }

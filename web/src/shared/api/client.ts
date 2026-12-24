@@ -132,6 +132,11 @@ export interface StoreUpdateApiClient {
    * They are remembered for the supplier's next lists.
    */
   linkStoreItems(id: string, supplierCode: string, items: StoreItemId[]): Promise<void>;
+  /**
+   * The CSV to import in the store: the same `file` with only these new prices, by row of the file.
+   * It is refused with `store_review_changed` when a price is not the one the review gives now.
+   */
+  updateStore(id: string, file: File, prices: Record<number, string>): Promise<{ blob: Blob; fileName: string }>;
 }
 
 /** The visitor's private workspace: its personal link, which also sets the workspace cookie. */
@@ -337,6 +342,19 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  /** A file the server makes for a request, with the name it gives it. */
+  async function download(path: string, init: RequestInit, fallbackName: string): Promise<{ blob: Blob; fileName: string }> {
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${path}`, init);
+    } catch {
+      throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
+    }
+    if (!response.ok) await fail(response);
+    const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "");
+    return { blob: await response.blob(), fileName: named?.[1] ?? fallbackName };
+  }
+
   const base = (id: string) => `/imports/${encodeURIComponent(id)}`;
 
   return {
@@ -470,17 +488,12 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
         "/workspace/password-reset/confirm",
         json("POST", { token, password }),
       ),
-    async downloadCombined(sessionIds, format, kind, delimiter) {
-      let response: Response;
-      try {
-        response = await fetchImpl(`${baseUrl}/imports/combined-export`, json("POST", { session_ids: sessionIds, format, kind, ...(format === "csv" && delimiter === "semicolon" ? { delimiter } : {}) }));
-      } catch {
-        throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
-      }
-      if (!response.ok) await fail(response);
-      const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "");
-      return { blob: await response.blob(), fileName: named?.[1] ?? `pricor-combined-${kind}.${format}` };
-    },
+    downloadCombined: (sessionIds, format, kind, delimiter) =>
+      download(
+        "/imports/combined-export",
+        json("POST", { session_ids: sessionIds, format, kind, ...(format === "csv" && delimiter === "semicolon" ? { delimiter } : {}) }),
+        `pricor-combined-${kind}.${format}`,
+      ),
     recordEvent: (event, group) => call<void>("/events", json("POST", { event, group })),
     warmUp: () => requestWarmUp(fetchImpl, baseUrl),
     listSamples: () => call<SampleListing[]>("/samples"),
@@ -496,6 +509,12 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     linkStoreItems: async (id, supplierCode, items) => {
       const body = { supplier_code: supplierCode, items: items.map(({ url_id, variant }) => ({ url_id, variant })) };
       await call<unknown>(`${base(id)}/store-links`, json("PUT", body));
+    },
+    updateStore: (id, file, prices) => {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("prices", JSON.stringify(prices));
+      return download(`${base(id)}/store-update`, { method: "POST", body: form }, "pricor-tiendanube.csv");
     },
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>

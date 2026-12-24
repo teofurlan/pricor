@@ -3,6 +3,7 @@ import type { ApiError, StoreUpdateApiClient, SupplierMarkupApiClient } from "..
 import type { StoreItem, StoreReview } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { describeError } from "../../shared/i18n/serverText";
+import { saveBlob } from "../../shared/lib/saveBlob";
 import { toApiError } from "../../shared/lib/usePreview";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
@@ -63,6 +64,12 @@ export function StoreUpdateContainer({ api, markupApi, sessionId, supplier, file
     await compare(file);
   }
 
+  async function download(prices: Record<number, string>) {
+    if (!file) return;
+    const update = await api.updateStore(sessionId, file, prices);
+    saveBlob(update.blob, update.fileName);
+  }
+
   const again = () => { if (file) void compare(file); };
   const pricing = review?.pricing;
 
@@ -75,6 +82,7 @@ export function StoreUpdateContainer({ api, markupApi, sessionId, supplier, file
         <StoreReviewView
           review={review}
           onLink={link}
+          onDownload={download}
           pricingControls={!pricing.frozen && (
             <>
               {markupApi && (
