@@ -171,6 +171,7 @@ const SPANISH_ERRORS: Record<string, string> = {
   unsupported_format: "Ese tipo de archivo no se puede leer. Use Excel (.xls, .xlsx), CSV o PDF.",
   file_too_large: "El archivo es demasiado grande.",
   too_many_rows: "El archivo tiene demasiadas filas.",
+  store_review_changed: "Los precios cambiaron desde que los revisó. Compare de nuevo y revíselos antes de descargar el archivo.",
   unreadable_file: "No se pudo leer el archivo. Revise que no esté dañado ni vacío.",
   internal_error: "Algo falló dentro de Pricor. Intente de nuevo.",
 };
@@ -219,6 +220,7 @@ const STORE_FILE_RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^row (\d+) has a value in '(.+)' that is not a price such as 15,000\.00: ['"](.*)['"]$/, (row, column, value) => `La fila ${row} tiene en «${column}» un valor que no se lee como precio: ${value}. Exporte los productos de nuevo y no modifique el archivo.`],
   [/^row (\d+) has no value in '(.+)'$/, (row, column) => `La fila ${row} no tiene valor en «${column}». Exporte los productos de nuevo.`],
   [/^row (\d+) has \d+ cells and the header has \d+$/, (row) => `La fila ${row} está incompleta. Exporte los productos de nuevo y no modifique el archivo.`],
+  [/^the update has (\d+) rows and the store takes (\d+) per import$/, (rows, limit) => `El archivo tendría ${rows} filas y Tiendanube acepta ${limit} por importación. Incluya menos productos.`],
   [/^the file has no products$/, () => "El archivo no tiene productos."],
 ];
 

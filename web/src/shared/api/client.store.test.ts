@@ -34,3 +34,26 @@ describe("linkStoreItems", () => {
     expect(JSON.parse(init.body as string)).toEqual({ supplier_code: "00123", items: [{ url_id: "remera", variant }] });
   });
 });
+
+describe("updateStore", () => {
+  const file = new File(["x"], "productos.csv");
+
+  it("sends the store's file with the approved prices and returns the new one", async () => {
+    const headers = { "Content-Disposition": 'attachment; filename="pricor-norte-s1-tiendanube.csv"' };
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("csv", { status: 200, headers }));
+    const { blob, fileName } = await createApiClient(fetchImpl).updateStore("a/b", file, { 2: "1250.00" });
+
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect([url, init.method]).toEqual(["/imports/a%2Fb/store-update", "POST"]);
+    expect((init.body as FormData).get("file")).toBeInstanceOf(File);
+    expect((init.body as FormData).get("prices")).toBe('{"2":"1250.00"}');
+    expect([await blob.text(), fileName]).toEqual(["csv", "pricor-norte-s1-tiendanube.csv"]);
+  });
+
+  it("reports why it was refused", async () => {
+    const body = JSON.stringify({ error: { code: "store_review_changed", message: "compare again" } });
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(body, { status: 409 }));
+
+    await expect(createApiClient(fetchImpl).updateStore("s1", file, {})).rejects.toMatchObject({ code: "store_review_changed" });
+  });
+});

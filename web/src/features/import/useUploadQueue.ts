@@ -2,6 +2,7 @@ import { useRef, useState, type MutableRefObject } from "react";
 import type { ApiClient, ApiError, CombinedExportApiClient, ExportFile } from "../../shared/api/client";
 import type { ImportProgressStage, Language, SessionState } from "../../shared/api/types";
 import { describeFailure } from "../../shared/i18n/serverText";
+import { saveBlob } from "../../shared/lib/saveBlob";
 import type { QueueDraft } from "./UploadForm";
 import type { QueueItem } from "./UploadQueueTray";
 
@@ -115,14 +116,7 @@ export function useUploadQueue({
         track("downloaded");
         triggerExportNudge(nudgeScope);
       }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      saveBlob(blob, fileName);
     });
 
   function resetQueue() {
