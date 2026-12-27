@@ -106,13 +106,28 @@ describe("ColumnsTable duplicate roles", () => {
     expect(onConfirm).toHaveBeenCalledWith({ 0: "ignore", 1: "code" });
   });
 
-  it("hides retail_price from the role picker in both English and Spanish", () => {
-    const { unmount } = renderWithI18n(<ColumnsTable columns={[column({ index: 0, header: "PVP" })]} issues={[]} busy={false} onConfirm={vi.fn()} />);
-    expect(screen.queryByRole("option", { name: /Suggested retail price/ })).not.toBeInTheDocument();
+  it("offers the suggested retail price as an optional role in English and Spanish", async () => {
+    const onConfirm = vi.fn();
+    const pvp = column({ index: 0, header: "PVP", role: "ignore" });
+    const { unmount } = renderWithI18n(<ColumnsTable columns={[pvp]} issues={[]} busy={false} onConfirm={onConfirm} />, "es");
+    const optional = screen.getByRole("group", { name: "Opcionales" });
+    expect(within(optional).getByRole("option", { name: "Precio de venta sugerido" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox"), "retail_price");
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar columnas" }));
+    expect(onConfirm).toHaveBeenCalledWith({ 0: "retail_price" });
     unmount();
 
-    renderWithI18n(<ColumnsTable columns={[column({ index: 0, header: "PVP" })]} issues={[]} busy={false} onConfirm={vi.fn()} />, "es");
-    expect(screen.queryByRole("option", { name: /Precio de venta sugerido/ })).not.toBeInTheDocument();
+    renderWithI18n(<ColumnsTable columns={[pvp]} issues={[]} busy={false} onConfirm={vi.fn()} />);
+    expect(screen.getByRole("option", { name: "Suggested retail price" })).toBeInTheDocument();
+  });
+
+  it("warns when two columns carry the suggested retail price", () => {
+    const columns = [
+      column({ index: 0, header: "PVP", role: "retail_price" }),
+      column({ index: 1, header: "Precio venta", role: "retail_price" }),
+    ];
+    renderWithI18n(<ColumnsTable columns={columns} issues={[]} busy={false} onConfirm={vi.fn()} />);
+    expect(screen.getAllByText("Another column is also Suggested retail price")).toHaveLength(2);
   });
 
   it("offers unit_price as an optional role and renders its suggestion in English and Spanish", async () => {

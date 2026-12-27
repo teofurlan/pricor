@@ -66,9 +66,7 @@ export function ConfidenceMeter({
  * bare select sizes itself to its longest option.
  */
 const REQUIRED_ROLES: readonly ColumnRole[] = ["code", "description", "cost_price"];
-const OPTIONAL_ROLES: readonly ColumnRole[] = COLUMN_ROLES.filter(
-  (role) => !REQUIRED_ROLES.includes(role) && role !== "retail_price",
-);
+const OPTIONAL_ROLES: readonly ColumnRole[] = COLUMN_ROLES.filter((role) => !REQUIRED_ROLES.includes(role));
 
 export function RolePicker({
   label,
