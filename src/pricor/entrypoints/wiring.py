@@ -124,8 +124,10 @@ from pricor.export.application.manage_supplier_markup import ManageSupplierMarku
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
 from pricor.store_update.adapters.tiendanube_export_reader import TiendanubeExportReader
+from pricor.store_update.adapters.tiendanube_update_writer import TiendanubeUpdateWriter
 from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
+from pricor.store_update.application.prepare_store_update import PrepareStoreUpdate
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
@@ -419,6 +421,10 @@ def database_dependencies(
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
     )
+    store_match = MatchStoreExport(
+        use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups,
+        database.store_links,
+    )  # fmt: skip
     return with_default_exports(ApiDependencies(
         use_case,
         web_dist=web_dist,
@@ -435,10 +441,8 @@ def database_dependencies(
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
-        store_match=MatchStoreExport(
-            use_case.get, TiendanubeExportReader(), database.output_format, database.supplier_markups,
-            database.store_links,
-        ),
+        store_match=store_match,
+        store_update=PrepareStoreUpdate(store_match, TiendanubeUpdateWriter()),
         store_links=LinkStoreProducts(use_case.get, database.store_links),
         model_provider=shared.provider,
         demo=shared.demo,

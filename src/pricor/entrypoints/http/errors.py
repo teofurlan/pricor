@@ -30,6 +30,7 @@ from pricor.shared.ports.spreadsheet import (
     TooManyRowsError,
     UnsupportedFormatError,
 )
+from pricor.store_update.application.prepare_store_update import StoreReviewChangedError
 from pricor.store_update.ports.store_export_reader import NotAStoreExportError
 
 events_logger = logging.getLogger("pricor.events")
@@ -77,6 +78,8 @@ def error_response_parts(error: Exception) -> tuple[int, dict[str, Any]]:
         return 409, {"error": {"code": "no_previous_import", "message": str(error)}}
     if isinstance(error, NoAcceptedRowsError):
         return 409, {"error": {"code": "no_accepted_rows", "message": str(error)}}
+    if isinstance(error, StoreReviewChangedError):
+        return 409, {"error": {"code": "store_review_changed", "message": str(error)}}
     if isinstance(error, InvalidOperationError):
         return 409, {"error": {"code": "invalid_operation", "message": str(error)}}
     if isinstance(error, InvalidInputError):
@@ -148,6 +151,10 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(NoAcceptedRowsError)
     async def no_accepted_rows(_: Request, error: NoAcceptedRowsError) -> JSONResponse:
         return _error(409, "no_accepted_rows", str(error))
+
+    @app.exception_handler(StoreReviewChangedError)
+    async def store_review_changed(_: Request, error: StoreReviewChangedError) -> JSONResponse:
+        return _error(409, "store_review_changed", str(error))
 
     @app.exception_handler(InvalidOperationError)
     async def conflict(_: Request, error: InvalidOperationError) -> JSONResponse:

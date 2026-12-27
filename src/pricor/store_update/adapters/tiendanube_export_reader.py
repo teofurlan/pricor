@@ -34,6 +34,7 @@ PROMOTIONAL_PRICE = "Precio promocional"
 SKU = "SKU"
 BARCODE = "Código de barras"
 COST = "Costo"
+STOCK = "Stock"
 _NEEDED = (URL_ID, NAME, PRICE, PROMOTIONAL_PRICE, SKU, BARCODE)
 _PROPERTIES = tuple(
     (f"Nombre de propiedad {number}", f"Valor de propiedad {number}") for number in (1, 2, 3)
@@ -52,8 +53,11 @@ class TiendanubeExportReader:
         self.max_rows = max_rows
 
     def read(self, path: Path) -> StoreExport:
-        text, encoding = _decode(self._load(path))
-        delimiter, columns = _layout(text)
+        return self.parse(self.load(path), path.name)
+
+    def parse(self, data: bytes, name: str) -> StoreExport:
+        text, encoding = decode(data)
+        delimiter, columns = layout(text)
         records = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
         rows: list[tuple[int, tuple[str, ...]]] = []
         try:
@@ -69,18 +73,18 @@ class TiendanubeExportReader:
                 if len(rows) > self.max_rows:
                     raise TooManyRowsError(f"the file has more than {self.max_rows} rows")
         except csv.Error as error:
-            raise SpreadsheetError(f"cannot read {path.name}: {error}") from error
+            raise SpreadsheetError(f"cannot read {name}: {error}") from error
         if not rows:
             raise SpreadsheetError("the file has no products")
 
         names: dict[str, str] = {}
         for _, cells in rows:
-            if name := cells[columns[NAME]].strip():
-                names.setdefault(cells[columns[URL_ID]].strip(), name)
+            if product := cells[columns[NAME]].strip():
+                names.setdefault(cells[columns[URL_ID]].strip(), product)
         items = tuple(_item(row_number, cells, columns, names) for row_number, cells in rows)
         return StoreExport(header, items, encoding, delimiter)
 
-    def _load(self, path: Path) -> bytes:
+    def load(self, path: Path) -> bytes:
         if path.suffix.lower() != ".csv":
             raise UnsupportedFormatError("the store export must be the .csv file the store produces")
         try:
@@ -94,7 +98,7 @@ class TiendanubeExportReader:
             raise SpreadsheetError(f"cannot read {path.name}: {error.strerror}") from error
 
 
-def _decode(data: bytes) -> tuple[str, str]:
+def decode(data: bytes) -> tuple[str, str]:
     for encoding in ("utf-8-sig" if data.startswith(_BOM) else "utf-8", "cp1252"):
         try:
             return data.decode(encoding), encoding
@@ -103,14 +107,14 @@ def _decode(data: bytes) -> tuple[str, str]:
     raise SpreadsheetError("cannot decode the file as text")
 
 
-def _layout(text: str) -> tuple[str, dict[str, int]]:
+def layout(text: str) -> tuple[str, dict[str, int]]:
     """The delimiter under which the needed columns appear, and where each column is."""
     first_line = text.split("\n", 1)[0].rstrip("\r")
     closest: tuple[str, ...] = _NEEDED
     for delimiter in _DELIMITERS:
         header = next(csv.reader([first_line], delimiter=delimiter), [])
         names = [name.strip() for name in header]
-        known = (*_NEEDED, COST, *(name for pair in _PROPERTIES for name in pair))
+        known = (*_NEEDED, COST, STOCK, *(name for pair in _PROPERTIES for name in pair))
         wrong = tuple(
             name for name in known if names.count(name) > 1 or (name in _NEEDED and name not in names)
         )
