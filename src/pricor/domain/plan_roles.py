@@ -15,6 +15,7 @@ from .plan import (
     MapValues,
     NormalizeText,
     ParseNumber,
+    ParseRetailPrice,
     ParseUnitPrice,
     ParseVatRate,
     PerUnit,
@@ -42,6 +43,8 @@ def _used(step) -> tuple[ColumnRef, ColumnRole] | None:
             return column, ColumnRole.COST_PRICE
         case ParseUnitPrice(column=column):
             return column, ColumnRole.UNIT_PRICE
+        case ParseRetailPrice(column=column):
+            return column, ColumnRole.RETAIL_PRICE
         case ParseVatRate(column=column):
             return column, ColumnRole.VAT_RATE
         case ApplyDiscounts(source=ColumnDiscounts(column=column)):

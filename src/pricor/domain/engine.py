@@ -34,6 +34,7 @@ from .plan import (
     MapValues,
     NormalizeText,
     ParseNumber,
+    ParseRetailPrice,
     ParseUnitPrice,
     ParseVatRate,
     PerUnit,
@@ -109,7 +110,7 @@ def _normalize_header(header: str) -> str:
 def _referenced_columns(plan: ImportPlan) -> list[ColumnRef]:
     refs: list[ColumnRef] = []
     for step in plan.steps:
-        if isinstance(step, NormalizeText | ParseNumber | ParseUnitPrice | MapValues):
+        if isinstance(step, NormalizeText | ParseNumber | ParseUnitPrice | ParseRetailPrice | MapValues):
             refs.append(step.column)
         elif isinstance(step, ApplyDiscounts) and isinstance(step.source, ColumnDiscounts):
             refs.append(step.source.column)
@@ -230,6 +231,8 @@ class _RowRun:
             self._parse_number(step)
         elif isinstance(step, ParseUnitPrice):
             self._parse_unit_price(step)
+        elif isinstance(step, ParseRetailPrice):
+            self._parse_retail_price(step)
         elif isinstance(step, ParseVatRate):
             self._parse_vat_rate(step)
         elif isinstance(step, ApplyDiscounts):
@@ -267,18 +270,29 @@ class _RowRun:
         self.trace.append(TraceStep("parse_number", self.cost))
 
     def _parse_unit_price(self, step: ParseUnitPrice) -> None:
+        self.unit_price = self._optional_price(step)
+
+    def _parse_retail_price(self, step: ParseRetailPrice) -> None:
+        price = self._optional_price(step)
+        if price is not None:
+            # A formula cell carries float noise (518.0383999999999) its sheet shows as 518.04.
+            self.fields[TargetField.SUGGESTED_RETAIL_PRICE] = price.quantize(
+                self._quantum(), rounding=ROUND_HALF_UP, context=_CONTEXT
+            )
+
+    def _optional_price(self, step: ParseUnitPrice | ParseRetailPrice) -> Decimal | None:
+        """A price kept next to the cost: blank means none, an unreadable one rejects the row."""
         raw = _cell(self.row, step.column.index)
         if not raw.strip():
-            return
+            return None
+        native = _native_number(self.row, step.column.index)
+        if native is not None:
+            return native
         try:
-            native = _native_number(self.row, step.column.index)
-            self.unit_price = (
-                native
-                if native is not None
-                else parse_number(raw, step.decimal_sep, step.thousands_sep)
-            )
+            return parse_number(raw, step.decimal_sep, step.thousands_sep)
         except CellError as error:
             self._reject(step.column, str(error))
+            return None
 
     def _parse_vat_rate(self, step: ParseVatRate) -> None:
         raw = _cell(self.row, step.column.index)
@@ -371,8 +385,11 @@ class _RowRun:
             else:
                 self._round()
 
+    def _quantum(self) -> Decimal:
+        return Decimal(1).scaleb(-self.plan.rounding.decimals)
+
     def _round(self) -> None:
-        quantum = Decimal(1).scaleb(-self.plan.rounding.decimals)
+        quantum = self._quantum()
         unrounded = self.cost
         try:
             rounded = self.cost.quantize(quantum, rounding=ROUND_HALF_UP, context=_CONTEXT)

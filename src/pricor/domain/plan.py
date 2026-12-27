@@ -28,6 +28,7 @@ MAX_ROUNDING_DECIMALS = 8
 class Operation(StrEnum):
     PARSE_NUMBER = "parse_number"
     PARSE_UNIT_PRICE = "parse_unit_price"
+    PARSE_RETAIL_PRICE = "parse_retail_price"
     PARSE_VAT_RATE = "parse_vat_rate"
     APPLY_DISCOUNTS = "apply_discounts"
     STRIP_VAT = "strip_vat"
@@ -127,6 +128,16 @@ class ParseUnitPrice:
 
 
 @dataclass(frozen=True)
+class ParseRetailPrice:
+    """Keep the supplier's suggested retail price, rounded; it never takes part in the cost."""
+
+    column: ColumnRef
+    decimal_sep: str
+    thousands_sep: str
+    op = Operation.PARSE_RETAIL_PRICE
+
+
+@dataclass(frozen=True)
 class ParseVatRate:
     """Keep the product's VAT rate without touching a cost that already excludes it."""
 
@@ -182,6 +193,7 @@ Step = (
     NormalizeText
     | ParseNumber
     | ParseUnitPrice
+    | ParseRetailPrice
     | ParseVatRate
     | ApplyDiscounts
     | StripVat
@@ -344,8 +356,11 @@ def _parse_normalize_text(step: dict, path: str, problems: _Problems) -> Step | 
 
 
 def _parse_number_step(
-    step: dict, path: str, problems: _Problems, cls: type[ParseNumber] | type[ParseUnitPrice]
-) -> ParseNumber | ParseUnitPrice | None:
+    step: dict,
+    path: str,
+    problems: _Problems,
+    cls: type[ParseNumber] | type[ParseUnitPrice] | type[ParseRetailPrice],
+) -> ParseNumber | ParseUnitPrice | ParseRetailPrice | None:
     if not _check_keys(
         step, {"column", "decimal_sep", "thousands_sep"}, {"op"}, path, problems, "parameter"
     ):
@@ -371,6 +386,10 @@ def _parse_parse_number(step: dict, path: str, problems: _Problems) -> Step | No
 
 def _parse_parse_unit_price(step: dict, path: str, problems: _Problems) -> Step | None:
     return _parse_number_step(step, path, problems, ParseUnitPrice)
+
+
+def _parse_parse_retail_price(step: dict, path: str, problems: _Problems) -> Step | None:
+    return _parse_number_step(step, path, problems, ParseRetailPrice)
 
 
 def _parse_parse_vat_rate(step: dict, path: str, problems: _Problems) -> Step | None:
@@ -525,6 +544,7 @@ _STEP_PARSERS = {
     Operation.NORMALIZE_TEXT: _parse_normalize_text,
     Operation.PARSE_NUMBER: _parse_parse_number,
     Operation.PARSE_UNIT_PRICE: _parse_parse_unit_price,
+    Operation.PARSE_RETAIL_PRICE: _parse_parse_retail_price,
     Operation.PARSE_VAT_RATE: _parse_parse_vat_rate,
     Operation.APPLY_DISCOUNTS: _parse_apply_discounts,
     Operation.STRIP_VAT: _parse_strip_vat,
@@ -563,7 +583,11 @@ def _check_plan_consistency(steps: tuple[Step, ...], problems: _Problems) -> Non
         problems.add("steps", f"cost pipeline steps are out of order; required order: {names}")
     if Operation.PARSE_NUMBER not in {s.op for s in steps}:
         problems.add("steps", "plan must include a parse_number step to produce unit_cost_net")
-    for operation in (Operation.PARSE_UNIT_PRICE, Operation.PARSE_VAT_RATE):
+    for operation in (
+        Operation.PARSE_UNIT_PRICE,
+        Operation.PARSE_RETAIL_PRICE,
+        Operation.PARSE_VAT_RATE,
+    ):
         if sum(1 for s in steps if s.op is operation) > 1:
             problems.add("steps", f"{operation.value} appears more than once")
 
@@ -692,7 +716,7 @@ def _step_dict(step: Step) -> dict[str, Any]:
     match step:
         case NormalizeText():
             data |= {"column": _column_dict(step.column), "to": step.to.value}
-        case ParseNumber() | ParseUnitPrice():
+        case ParseNumber() | ParseUnitPrice() | ParseRetailPrice():
             data |= {
                 "column": _column_dict(step.column),
                 "decimal_sep": step.decimal_sep,

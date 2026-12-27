@@ -1,3 +1,6 @@
+import csv
+import io
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -168,3 +171,54 @@ def test_get_suppliers_lists_distinct_approved_suppliers_sorted(client):
     response = client.get("/suppliers")
     assert response.status_code == 200
     assert response.json() == {"suppliers": ["Distribuidora Norte", "Ferreteria Ejemplo"]}
+
+
+# -- suggested retail price (#148) --
+
+RETAIL_ROWS = [
+    ["Codigo", "Descripcion", "Precio lista", "Precio venta"],
+    ["A1", "Tornillo", "1.210,00", "1.999,90"],
+    ["A2", "Tuerca", "968,00", "1.500,50"],
+    ["A3", "Arandela", "121,00", "200,00"],
+    ["A4", "Clavo", "60,50", ""],
+]
+
+
+def exported(client, session_id):
+    response = client.get(f"/imports/{session_id}/export", params={"format": "csv"})
+    assert response.status_code == 200
+    return list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"), newline="")))
+
+
+def test_a_confirmed_retail_price_is_exported_and_kept_on_the_next_list(client):
+    state = upload(client, rows=RETAIL_ROWS).json()
+    assert state["columns"][3]["role"] != "retail_price"  # a model never decides this role
+    state = client.put(
+        f"/imports/{state['id']}/roles", json={"roles": {"3": "retail_price"}}
+    ).json()
+    answer(client, state["id"], "price_includes_vat", "no")
+    answer(client, state["id"], "currency", "ARS")
+    assert client.post(f"/imports/{state['id']}/approve").status_code == 200
+
+    rows = exported(client, state["id"])
+    assert [row["suggested_retail_price"] for row in rows] == ["1999.90", "1500.50", "200.00", ""]
+    assert [row["unit_cost_net"] for row in rows] == ["1210.00", "968.00", "121.00", "60.50"]
+
+    moved = [[row[3], row[0], row[1], row[2]] for row in RETAIL_ROWS]
+    reused = upload(client, rows=moved).json()
+
+    assert reused["mode"] == "reuse"
+    assert reused["status"] == "ready_for_preview"
+    assert [column["role"] for column in reused["columns"]] == [
+        "retail_price",
+        "code",
+        "description",
+        "cost_price",
+    ]
+    assert client.post(f"/imports/{reused['id']}/approve").status_code == 200
+    assert [row["suggested_retail_price"] for row in exported(client, reused["id"])] == [
+        "1999.90",
+        "1500.50",
+        "200.00",
+        "",
+    ]
