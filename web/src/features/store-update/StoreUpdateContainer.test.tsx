@@ -392,11 +392,11 @@ describe("the file for the store", () => {
     expect(within(await panel()).getByRole("button", { name: "Download the file" })).toBeDisabled();
   });
 
-  it("says how to import it without duplicating products or bringing back old stock", async () => {
+  it("says how to import it without duplicating products or overwriting live stock", async () => {
     setup(mixed());
     await choose();
     expect(await panel()).toHaveTextContent("Modificar productos ya existentes");
-    expect(await panel()).toHaveTextContent("ignore the Stock column");
+    expect(await panel()).toHaveTextContent("Stock column is left empty");
   });
 
   it("is not offered when nothing changes", async () => {

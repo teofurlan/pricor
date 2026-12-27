@@ -444,7 +444,7 @@ export const en = {
   "store.update.waiting": "To review and not included: {count}. Tick the ones that are right.",
   "store.update.download": "Download the file",
   "store.update.how.existing": "Import it with the option “Modificar productos ya existentes”. Without it, Tiendanube may duplicate products.",
-  "store.update.how.stock": "It also carries the stock from when you exported it. Import it right away, or ignore the Stock column when importing.",
+  "store.update.how.stock": "The Stock column is left empty so Tiendanube keeps your store's current stock.",
   "store.update.how.excel": "Do not open and save it in Excel first.",
   "store.unmatched.download": "Download all the rows without a match (CSV)",
   "store.unmatched.row": "Row",

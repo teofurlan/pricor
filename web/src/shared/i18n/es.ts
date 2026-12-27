@@ -447,7 +447,7 @@ export const es: Record<TextKey, string> = {
   "store.update.waiting": "Para revisar y sin incluir: {count}. Marque los que estén bien.",
   "store.update.download": "Descargar el archivo",
   "store.update.how.existing": "Impórtelo con la opción «Modificar productos ya existentes». Sin ella, Tiendanube puede duplicar productos.",
-  "store.update.how.stock": "También lleva el stock del momento en que exportó los productos. Impórtelo enseguida o ignore la columna Stock al importar.",
+  "store.update.how.stock": "La columna Stock va vacía para que Tiendanube mantenga el stock actual de su tienda.",
   "store.update.how.excel": "No lo abra ni lo guarde antes en Excel.",
   "store.unmatched.download": "Descargar todas las filas sin coincidencia (CSV)",
   "store.unmatched.row": "Fila",
