@@ -34,6 +34,7 @@ PROMOTIONAL_PRICE = "Precio promocional"
 SKU = "SKU"
 BARCODE = "Código de barras"
 COST = "Costo"
+STOCK = "Stock"
 _NEEDED = (URL_ID, NAME, PRICE, PROMOTIONAL_PRICE, SKU, BARCODE)
 _PROPERTIES = tuple(
     (f"Nombre de propiedad {number}", f"Valor de propiedad {number}") for number in (1, 2, 3)
@@ -113,7 +114,7 @@ def layout(text: str) -> tuple[str, dict[str, int]]:
     for delimiter in _DELIMITERS:
         header = next(csv.reader([first_line], delimiter=delimiter), [])
         names = [name.strip() for name in header]
-        known = (*_NEEDED, COST, *(name for pair in _PROPERTIES for name in pair))
+        known = (*_NEEDED, COST, STOCK, *(name for pair in _PROPERTIES for name in pair))
         wrong = tuple(
             name for name in known if names.count(name) > 1 or (name in _NEEDED and name not in names)
         )
