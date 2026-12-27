@@ -51,6 +51,19 @@ def test_optional_columns_get_their_roles():
     }
 
 
+def test_the_suggested_retail_price_column_keeps_its_role():
+    plan = plan_with(
+        {
+            "op": "parse_retail_price",
+            "column": ref(3, "PVP"),
+            "decimal_sep": ",",
+            "thousands_sep": ".",
+        }
+    )
+
+    assert column_roles(plan)[3] is R.RETAIL_PRICE
+
+
 def test_barcode_and_mapped_columns_get_their_roles():
     plan = plan_with(
         {"op": "normalize_text", "column": ref(3, "EAN"), "to": "barcode"},

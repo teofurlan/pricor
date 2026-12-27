@@ -170,6 +170,14 @@ def build_plan(assignments: Sequence[RoleAssignment], parameters: PlanParameters
                 "unit_price_column", f"{len(unit_prices)} columns were identified as the unit price"
             )
         )
+    retail_prices = by_role[ColumnRole.RETAIL_PRICE]
+    if len(retail_prices) > 1:
+        missing.append(
+            UnresolvedParameter(
+                "retail_price_column",
+                f"{len(retail_prices)} columns were identified as the retail price",
+            )
+        )
     barcodes = by_role[ColumnRole.BARCODE]
     if len(barcodes) > 1:
         missing.append(
@@ -200,19 +208,9 @@ def build_plan(assignments: Sequence[RoleAssignment], parameters: PlanParameters
             }
         )
     if len(unit_prices) == 1 and separators:
-        unit_fmt = unit_prices[0].number_format
-        if unit_fmt is not None and not unit_fmt.ambiguous and unit_fmt.decimal_sep is not None:
-            u_dec, u_thou = unit_fmt.decimal_sep, unit_fmt.thousands_sep or ""
-        else:
-            u_dec, u_thou = separators
-        steps.append(
-            {
-                "op": "parse_unit_price",
-                "column": _ref(unit_prices[0]),
-                "decimal_sep": u_dec,
-                "thousands_sep": u_thou,
-            }
-        )
+        steps.append(_side_price_step("parse_unit_price", unit_prices[0], separators))
+    if len(retail_prices) == 1 and separators:
+        steps.append(_side_price_step("parse_retail_price", retail_prices[0], separators))
 
     _discount_step(steps, parameters.discounts, discount_column)
     _vat_steps(steps, parameters, vat_column, missing)
@@ -234,6 +232,22 @@ def build_plan(assignments: Sequence[RoleAssignment], parameters: PlanParameters
         }
     )
     return PlanBuild(plan)
+
+
+def _side_price_step(
+    op: str, column: ColumnProfile, cost_separators: tuple[str, str]
+) -> dict[str, Any]:
+    """Read a price kept next to the cost with its own number format, or the cost's if unclear."""
+    decimal_sep, thousands_sep = cost_separators
+    fmt = column.number_format
+    if fmt is not None and not fmt.ambiguous and fmt.decimal_sep is not None:
+        decimal_sep, thousands_sep = fmt.decimal_sep, fmt.thousands_sep or ""
+    return {
+        "op": op,
+        "column": _ref(column),
+        "decimal_sep": decimal_sep,
+        "thousands_sep": thousands_sep,
+    }
 
 
 def _first(columns: list[ColumnProfile]) -> ColumnProfile | None:

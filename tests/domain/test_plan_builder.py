@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from pricor.domain.engine import execute_numbered_rows
+from pricor.domain.engine import PlanIncompatibleError, execute_numbered_rows
 from pricor.domain.plan import PlanValidationError, parse_plan, plan_to_dict
 from pricor.domain.plan_builder import (
     ColumnSource,
@@ -431,3 +431,94 @@ def test_a_plan_reads_the_rate_only_once():
 
     with pytest.raises(PlanValidationError, match="parse_vat_rate appears more than once"):
         parse_plan(data)
+
+
+RETAIL_ROLES = [R.CODE, R.DESCRIPTION, R.COST_PRICE, R.DISCOUNT, R.RETAIL_PRICE]
+RETAIL_HEADERS = ["Código", "Descripción", "Precio lista", "Bonif.", "Precio venta"]
+
+
+def run_retail_rows(*prices, roles=RETAIL_ROLES, **overrides):
+    rows = [[f"A{i}", f"PRODUCTO {i}", "$ 1.210,00", "10", price] for i, price in enumerate(prices, 1)]
+    options = {
+        "vat_source": ConstantSource(Decimal(21)),
+        "units_source": ConstantSource(Decimal(10)),
+        "confirmations": (),
+        **overrides,
+    }
+    profile, result = build(roles=roles, rows=rows, headers=RETAIL_HEADERS, **options)
+    headers, numbered = engine_input([RETAIL_HEADERS, *rows], profile)
+    return result, execute_numbered_rows(result.plan, headers, numbered)
+
+
+def test_the_suggested_retail_price_is_kept_as_listed_and_never_touches_the_cost():
+    _, run = run_retail_rows("$ 1.999,90", "$ 2.500,00")
+    _, without = run_retail_rows("$ 1.999,90", "$ 2.500,00", roles=[*RETAIL_ROLES[:4], R.IGNORE])
+
+    assert run.rejected == ()
+    assert [row.record.suggested_retail_price for row in run.accepted] == [
+        Decimal("1999.90"),
+        Decimal("2500.00"),
+    ]
+    assert [row.record.unit_cost_net for row in run.accepted] == [Decimal("90.00")] * 2
+    assert [row.trace for row in run.accepted] == [row.trace for row in without.accepted]
+    assert {row.record.suggested_retail_price for row in without.accepted} == {None}
+
+
+def test_a_blank_suggested_retail_price_leaves_the_product_without_one():
+    _, run = run_retail_rows("$ 1.999,90", " ")
+
+    assert run.rejected == ()
+    assert run.accepted[1].record.suggested_retail_price is None
+
+
+def test_an_unreadable_suggested_retail_price_goes_to_review():
+    _, run = run_retail_rows("$ 1.999,90", "$ 2.500,00", "$ 3.100,50", "#N/A")
+
+    assert len(run.accepted) == 3
+    assert run.rejected[0].reasons == ("Precio venta: not a number: '#N/A'",)
+
+
+def test_the_suggested_retail_price_is_read_with_its_own_number_format():
+    _, run = run_retail_rows("1,999.90", "2,500.00")
+
+    assert run.accepted[0].record.suggested_retail_price == Decimal("1999.90")
+    assert run.accepted[0].record.unit_cost_net == Decimal("90.00")
+
+
+def test_two_suggested_retail_price_columns_must_be_reduced_to_one():
+    _, result = build(roles=[*GOLDEN_ROLES[:4], R.RETAIL_PRICE, R.RETAIL_PRICE])
+
+    assert result.plan is None
+    issue = next(item for item in result.unresolved if item.parameter == "retail_price_column")
+    assert issue.reason == "2 columns were identified as the retail price"
+
+
+def test_a_plan_with_a_suggested_retail_price_survives_saving():
+    result, _ = run_retail_rows("$ 1.999,90")
+
+    assert parse_plan(plan_to_dict(result.plan)) == result.plan
+
+
+def test_a_plan_reads_the_suggested_retail_price_only_once():
+    result, _ = run_retail_rows("$ 1.999,90")
+    data = plan_to_dict(result.plan)
+    data["steps"].append(next(s for s in data["steps"] if s["op"] == "parse_retail_price"))
+
+    with pytest.raises(PlanValidationError, match="parse_retail_price appears more than once"):
+        parse_plan(data)
+
+
+def test_a_renamed_suggested_retail_price_column_makes_the_plan_incompatible():
+    result, _ = run_retail_rows("$ 1.999,90")
+
+    with pytest.raises(PlanIncompatibleError, match="expects 'Precio venta'"):
+        execute_numbered_rows(result.plan, [*RETAIL_HEADERS[:4], "Otra"], [])
+
+
+def test_the_suggested_retail_price_of_a_formula_cell_is_rounded_like_the_cost():
+    result, _ = run_retail_rows("$ 1.999,90")
+    row = ["A1", "PRODUCTO 1", 1210.0, "10", 518.0383999999999]
+
+    run = execute_numbered_rows(result.plan, RETAIL_HEADERS, [(2, row)])
+
+    assert run.accepted[0].record.suggested_retail_price == Decimal("518.04")
