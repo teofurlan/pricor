@@ -165,7 +165,7 @@ from fastapi import FastAPI
 
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.assistant.application.ask_assistant import AskAssistant
-from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, store_match, supplier_markup, system
+from pricor.entrypoints.http import assistant, export, imports, memory, output_format, price_report, store_match, supplier_markup, system, usage
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.errors import _install_error_handlers
@@ -212,6 +212,8 @@ def create_app(
     app.include_router(price_report.build_router(dependencies))
     app.include_router(store_match.build_router(dependencies))
     app.include_router(system.build_router(dependencies, warm_up))
+    if dependencies.read_usage is not None:
+        app.include_router(usage.build_router(dependencies.read_usage))
 
     if extra_routes is not None:
         extra_routes(app)

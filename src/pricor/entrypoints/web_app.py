@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 DEFAULT_WEB_DIST = Path(__file__).resolve().parent.parent / "web_dist"
 
 # Paths owned by the API: an unknown one is a JSON 404, never the HTML shell.
-_API_PREFIXES = frozenset({"imports", "docs", "redoc", "openapi.json"})
+_API_PREFIXES = frozenset({"imports", "usage", "docs", "redoc", "openapi.json"})
 
 _NOT_BUILT = (
     "Pricor is running, but the web app has not been built yet.\n"

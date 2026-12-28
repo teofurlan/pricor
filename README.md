@@ -83,6 +83,7 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_FX_TIMEOUT` | `10` (seconds per DolarAPI request) |
 | `PRICOR_WORKSPACES_DIR` | unset (local single-database mode; set a directory to enable private per-visitor workspaces for hosted demo mode) |
 | `PRICOR_WORKSPACES_BUCKET` | unset (when set with `PRICOR_WORKSPACES_DIR`, backs up and restores each workspace's SQLite file in that Google Cloud Storage bucket under `workspaces/<sha256>.sqlite`, and keeps daily usage totals in `usage/daily.json`; without a bucket the totals go to `_usage.json` in the workspaces folder) |
+| `PRICOR_ADMIN_EMAIL` | unset (when set with `PRICOR_WORKSPACES_DIR` and `PRICOR_GOOGLE_CLIENT_ID`, that Google account can read the daily usage totals at `GET /usage` with its ID token as a bearer token) |
 | `PRICOR_WORKSPACES_MAX_OPEN` | `16` (maximum workspaces kept open in memory before closing the least recently used idle one) |
 | `PRICOR_GOOGLE_CLIENT_ID` | unset (when set with `PRICOR_WORKSPACES_DIR`, enables optional "Continue with Google" OIDC sign-in to link a visitor's private workspace to their Google account) |
 | `PRICOR_SMTP_HOST` | unset (when unset, password reset links are written to the server log and nothing fails; when set, sends reset emails via generic SMTP before answering; every reset request is answered 3 seconds after it arrives, so the timing does not reveal which emails have accounts) |
