@@ -699,10 +699,7 @@ class ImportFirstTime:
         if any(column.role is None for column in session.columns):
             return
 
-        assignments = [
-            RoleAssignment(column, session.decisions[column.index].role)
-            for column in session.profile.columns
-        ]
+        assignments = session.role_assignments
         parameters = PlanParameters(
             supplier=session.supplier_name,
             confirmations=tuple(

@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from pricor.shared.application.errors import InvalidInputError, QuestionNotFoundError
 from pricor.importing.application.questions import build_questions, decorate, question_for
-from pricor.domain.plan_builder import PlanParameters, RoleAssignment, build_plan
+from pricor.domain.plan_builder import PlanParameters, build_plan
 from pricor.domain.roles import ColumnRole as R
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.model_errors import ModelUnavailableError
@@ -54,16 +54,12 @@ def _question(session: ImportSession, question_id: str) -> Question:
         for answered, token in session.answers.items():
             if answered != parameter:
                 parameters = with_answer(parameters, answered, parse_value(answered, token))
-        assignments = [
-            RoleAssignment(column, session.decisions[column.index].role)
-            for column in session.profile.columns
-        ]
-        built = build_plan(assignments, parameters)
+        built = build_plan(session.role_assignments, parameters)
         questions, _ = build_questions(built.unresolved)
         base = next((q for q in questions if q.id == parameter), base)
     if not base.reason:
         base = replace(base, reason="Previously answered in this import.")
-    return decorate((base,), session.proposal)[0]
+    return decorate((base,), session.proposal, session.role_assignments)[0]
 
 
 class AskAboutQuestion:

@@ -25,6 +25,7 @@ from pricor.domain.roles import ColumnRole
 from pricor.importing.application.note_conflicts import detect_file_signal, detected_map_agrees
 from pricor.shared.ports.plan_advisor import (
     CURRENCY_MAP_PREFIX,
+    ParameterHypothesis,
     ParameterId,
     ParameterValue,
     PlanProposal,
@@ -395,6 +396,23 @@ def note_driven_questions(
     return tuple(extra)
 
 
+def _unsupported_per_pack(
+    hypothesis: ParameterHypothesis, assignments: Sequence[RoleAssignment]
+) -> bool:
+    """True for a "the price is per pack" guess that nothing but the model backs.
+
+    Accepting it divides every cost by the pack size, and a units-per-pack column does not say
+    what the price is for: lists priced per unit have one too. It takes a price header that says
+    so, or a saved memory the header does not contradict. The question itself is still asked.
+    """
+    if hypothesis.parameter is not ParameterId.PRICE_IS_PER_PACK or hypothesis.value is not True:
+        return False
+    signal = detect_file_signal(ParameterId.PRICE_IS_PER_PACK, assignments)
+    if signal is None:
+        return not hypothesis.memory_refs
+    return signal[0] != "yes"
+
+
 def decorate(
     questions: Sequence[Question],
     proposal: PlanProposal | None,
@@ -413,7 +431,10 @@ def decorate(
         hypothesis = hypotheses.get(question.id)
         if hypothesis is not None:
             cites_note = _cites_note(proposal, hypothesis.memory_refs)
-            if question.id in _NOTE_ONLY_PARAMETERS and not cites_note:
+            if not cites_note and (
+                question.id in _NOTE_ONLY_PARAMETERS
+                or _unsupported_per_pack(hypothesis, assignments)
+            ):
                 hypothesis = None
         if hypothesis is not None:
             cites_note = _cites_note(proposal, hypothesis.memory_refs)
