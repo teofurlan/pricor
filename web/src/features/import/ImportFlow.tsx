@@ -171,6 +171,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             finalCosts={flow.finalCosts}
             reopenId={flow.reopenId}
             assistantOpen={drawers.assistantOpen}
+            onOpenGeneralAssistant={drawers.openGeneralAssistant}
             onAssistantOpenChange={drawers.onAssistantOpenChange}
             onAnswer={flow.answer}
             onContinue={async () => {

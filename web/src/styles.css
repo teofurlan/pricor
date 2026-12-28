@@ -499,7 +499,6 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .assistant-drawer { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 20px; }
 .assistant-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 .assistant-panel__header { flex: none; display: grid; gap: 10px; }
-.assistant-panel__question { padding: 12px 14px; background: var(--surface-subtle); border-radius: var(--radius-field); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
 .ask { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .ask__messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
 .ask__thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -518,6 +517,11 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .ask__status { margin-top: auto; }
 .ask__label { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .ask__form { flex: none; display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.ask__reference { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 12px; background: var(--surface-subtle); border: 1px solid var(--rule); border-radius: var(--radius-field); font-size: 0.8125rem; line-height: 1.4; }
+.ask__reference p { flex: 1; min-width: 0; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.ask__reference p span { color: var(--muted); font-weight: 600; }
+.ask__reference-remove { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.ask__reference-remove:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
 .ask__row { display: flex; gap: 10px; align-items: center; }
 .ask__row input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 12px; }
 .ask__error { padding: 12px 14px; border: 1px solid var(--red-border); border-radius: 14px; background: var(--red-bg); color: var(--red); font-size: 0.875rem; font-weight: 560; }

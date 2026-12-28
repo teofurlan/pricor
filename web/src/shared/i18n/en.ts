@@ -328,6 +328,8 @@ export const en = {
   "ask.open": "Have doubts? Ask the assistant",
   "ask.drawerTitle": "Assistant",
   "ask.drawerClose": "Close assistant",
+  "ask.reference": "About:",
+  "ask.referenceRemove": "Remove the reference and ask about something else",
   "ask.label": "Ask the assistant about this question",
   "ask.placeholder": "For example: what changes if I choose the other option?",
   "ask.send": "Ask",
