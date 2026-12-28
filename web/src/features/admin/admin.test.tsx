@@ -74,7 +74,7 @@ describe("AdminContainer", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Salir" }));
 
-    expect(screen.getByText(/Ingrese con la cuenta de Google/)).toBeInTheDocument();
+    expect(screen.getByText(/Ingresá con la cuenta de Google/)).toBeInTheDocument();
   });
 
   it.each([
@@ -93,7 +93,7 @@ describe("AdminContainer", () => {
     await act(async () => answer(settle));
 
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByText(/Ingrese con la cuenta de Google/)).toBeInTheDocument();
+    expect(screen.getByText(/Ingresá con la cuenta de Google/)).toBeInTheDocument();
   });
 
   it("is off on a server without Google sign-in", async () => {
