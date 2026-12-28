@@ -35,6 +35,13 @@ const imageUrl = new URL("/og-image.png", Astro.site).href;
     <meta name="theme-color" content="#f5f5f7" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    {/* Page changes cross-fade. Inline because both pages must opt in before the new one is shown: from a
+        stylesheet the browser can read the rule too late, abort the transition and log an uncaught error. */}
+    <style is:inline>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition { navigation: auto; }
+      }
+    </style>
     <slot name="head" />
   </head>
   <body>
