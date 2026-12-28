@@ -18,6 +18,7 @@ from pathlib import Path
 from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
+events_logger = logging.getLogger("pricor.events")
 
 ACCOUNT_BACKUP_KEY = "_accounts"
 
@@ -196,6 +197,11 @@ def _reset_token_hash(raw_token: str) -> str:
 
 def _credential_version(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()
+
+
+def _record_account_created() -> None:
+    """Count a sign-up in the usage record, with nothing that identifies the account."""
+    events_logger.info("pricor_event event=account_created group=-")
 
 
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
@@ -539,13 +545,12 @@ class WorkspaceAccountStore:
                     "SELECT workspace_key FROM workspace_accounts WHERE google_sub = ?",
                     (sub,),
                 ).fetchone()
-                if prev is None and not allow_unconfirmed_password_email:
-                    pwd_exists = conn.execute(
-                        "SELECT 1 FROM password_accounts WHERE email = ?",
-                        (normalized,),
-                    ).fetchone()
-                    if pwd_exists is not None:
-                        raise PasswordConfirmationRequiredError(normalized)
+                pwd_exists = conn.execute(
+                    "SELECT 1 FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if prev is None and pwd_exists is not None and not allow_unconfirmed_password_email:
+                    raise PasswordConfirmationRequiredError(normalized)
 
                 self._assert_workspace_available(
                     conn, key, normalized, allow_google_reassign=allow_reassign
@@ -579,6 +584,8 @@ class WorkspaceAccountStore:
                         (token, key, now, old_key, normalized),
                     )
             self._backup_quietly()
+        if prev is None and pwd_exists is None:
+            _record_account_created()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
     def link_google_to_password_account(
@@ -682,6 +689,7 @@ class WorkspaceAccountStore:
                     (normalized, password_hash, token, key, now, now),
                 )
             self._backup_quietly()
+        _record_account_created()
         return PasswordAccount(
             email=normalized,
             token=token,
