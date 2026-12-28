@@ -55,7 +55,6 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
       "Formato de salida Estándar",
       "Notas",
     ]);
-    expect(within(sidebar).getByText("Sus listas no salen de esta computadora.")).toBeInTheDocument();
 
     await userEvent.click(within(navList).getByRole("button", { name: /Formato de salida/ }));
     expect(await screen.findByRole("region", { name: "Columnas del archivo de productos" })).toBeInTheDocument();

@@ -255,7 +255,7 @@ describe("AuthContainer (/ingresar)", () => {
 
     const localApi = makeApi(LOCAL_CONFIG);
     mountAuth(localApi);
-    expect(await screen.findByRole("heading", { name: "Pricor corre en tu computadora" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No hace falta iniciar sesión" })).toBeInTheDocument();
   });
 
   it("reads and scrubs #reset tokens from window.location.hash and surfaces invalid_input cleanly", async () => {

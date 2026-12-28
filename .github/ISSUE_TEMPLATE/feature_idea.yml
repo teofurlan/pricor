@@ -27,7 +27,7 @@ body:
       options:
         - label: Deterministic math only (no model output is ever executed)
         - label: Explicit user confirmation before applying cost-changing assumptions
-        - label: Works locally by default (no mandatory external service)
+        - label: Keeps each visitor's workspace private and says where lists are processed
         - label: Keeps the adding-machine-tape visual language (Impeccable)
 
   - type: textarea

@@ -434,13 +434,13 @@ describe("ImportWizard", () => {
   it("shows local upload lede text by default", () => {
     const api = fakeApi();
     renderWithI18n(<AppShell api={api} />);
-    expect(screen.getByText("Your files stay on this computer, and the original file is never modified.")).toBeInTheDocument();
+    expect(screen.getByText("The original file is never modified.")).toBeInTheDocument();
   });
 
   it("shows local upload lede text in Spanish by default", () => {
     const api = fakeApi();
     renderWithI18n(<AppShell api={api} />, "es");
-    expect(screen.getByText("Sus archivos no salen de esta computadora y el original nunca se modifica.")).toBeInTheDocument();
+    expect(screen.getByText("El archivo original nunca se modifica.")).toBeInTheDocument();
   });
 
   it("shows hosted upload lede text in hosted mode", () => {
@@ -450,7 +450,7 @@ describe("ImportWizard", () => {
         <AppShell api={api} />
       </ServerConfigProvider>,
     );
-    expect(screen.getByText("Web trial version: the list is processed on Pricor's server with cloud assistance. Pricor can also be installed on your store's PC so data stays 100% local.")).toBeInTheDocument();
+    expect(screen.getByText("Web trial version: the list is processed on Pricor's server with cloud assistance.")).toBeInTheDocument();
   });
 
   it("shows hosted upload lede text in Spanish in hosted mode", () => {
@@ -461,7 +461,7 @@ describe("ImportWizard", () => {
       </ServerConfigProvider>,
       "es",
     );
-    expect(screen.getByText("Versión de prueba en la web: la lista se procesa en el servidor de Pricor con asistencia automática en la nube. También puede instalarse en la PC del comercio para trabajar 100% local.")).toBeInTheDocument();
+    expect(screen.getByText("Versión de prueba en la web: la lista se procesa en el servidor de Pricor con asistencia automática en la nube.")).toBeInTheDocument();
   });
 
   it("says the processor is working while a slow call is pending", async () => {

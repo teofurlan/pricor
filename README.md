@@ -1,6 +1,6 @@
 # Pricor
 
-Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine stores into one normalized catalog that the store's own system can import. Local models propose what each column means and suggest answers to what the file does not say; a deterministic engine runs the resulting plan with exact decimal math, so no model ever touches the numbers.
+Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine stores into one normalized catalog that the store's own system can import. Models propose what each column means and suggest answers to what the file does not say; a deterministic engine runs the resulting plan with exact decimal math, so no model ever touches the numbers.
 
 > The models fill the form, the engine does the math, you sign.
 
@@ -8,34 +8,29 @@ Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine store
 
 ## How it works
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/pricor-filter-dark.png">
-  <img alt="Pricor as a local filter in front of the system a shop already uses: deterministic profile, Laya, Gemma 4 and the user, then an exact Decimal engine" src="docs/media/pricor-filter.png">
-</picture>
-
 1. **Profile.** Deterministic code finds the header row, number formats and column types.
-2. **Classify.** A cascade proposes a role for each column: the fine-tuned Laya classifier (optional), then Gemma 4 E4B through Ollama, then you. A stage settles a column only at or above its calibrated confidence; everything else moves on.
+2. **Classify.** A cascade proposes a role for each column: the fine-tuned Laya classifier (optional), then a Gemma or Gemini model, then you. A stage settles a column only at or above its calibrated confidence; everything else moves on.
 3. **Ask.** Deterministic questions cover what the file does not say: VAT included, price per pack, discounts, currency and exchange rate. Gemma may suggest an answer; nothing is applied until you answer.
 4. **Calculate.** A closed catalog of operations runs with Python `Decimal`. The preview shows every step from the original cell to the final cost.
 5. **Approve and export.** You get the products file plus a rejected-rows report. The approved plan is saved per supplier, so next week's list reuses it and only moved, new or missing columns are asked again.
 
 Around that flow: a price-change report between consecutive lists, an output format defined from your own template, and semantic memory for notes you choose to keep.
 
-Everything runs on your computer. The only outbound request is an optional one to [DolarAPI](https://dolarapi.com) for the USD→ARS rate when a list needs converting, and that rate can be typed by hand instead.
+Pricor is a web app: lists are processed on its server with cloud models (Gemini API). When a list needs a USD→ARS conversion, the rate can come from [DolarAPI](https://dolarapi.com) or be typed by hand.
 
 **Status:** a research prototype. It has been tested on public lists from six Argentine distributors, not yet with a store using it every week. The classifier comparison and its limits are in [docs/benchmark.md](docs/benchmark.md); on that data most uncertain columns still go to the user, which is the intended behavior.
 
-## Hosted demo
+## Use it
 
-You can try Pricor in the browser without installing anything at **[pricor-5j263sdefq-uc.a.run.app](https://pricor-5j263sdefq-uc.a.run.app)** (Google Cloud Run).
+Open Pricor in the browser, with nothing to install, at **[pricor-5j263sdefq-uc.a.run.app](https://pricor-5j263sdefq-uc.a.run.app)** (Google Cloud Run).
 
 - Each visitor gets an isolated private workspace backed by its own SQLite database and a personal link (`/#w=...`) to resume later; files are never shared across visitors.
 - After an idle period, the first import can take up to about a minute while the Laya column classifier warms up on CPU.
 - Hosted mode (`PRICOR_WORKSPACES_DIR`) enables a lightweight per-IP rate limit by default so public endpoints cannot be flooded; local installs leave it off unless configured.
 
-## Quick start
+## Development setup
 
-Requires Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 22 with npm, and [Ollama](https://ollama.com) with the `gemma4:e4b` model pulled (`bge-m3` too for semantic memory).
+This section is for working on the code; the product is the web app. It runs the models locally. Requires Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 22 with npm, and [Ollama](https://ollama.com) with the `gemma4:e4b` model pulled (`bge-m3` too for semantic memory).
 
 ```text
 # 1. Start Ollama with flash attention off (gemma4:e4b crashes with it on the tested setup)
@@ -202,7 +197,7 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 
 ### Semantic memory
 
-Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from a local model (`ollama pull bge-m3`).
+Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from the Gemini API in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).
 
 - `GET /memories` lists memories.
 - `POST /memories` creates a note with `{"text": "...", "supplier_name": "..."}` or saves an accepted Gemma suggestion with `{"session_id": "...", "question_id": "..."}`.

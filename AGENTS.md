@@ -2,6 +2,24 @@
 
 Product context lives in `PRODUCT.md`. The workflow (issue, branch, small PR, green CI) and the architecture rules (hexagonal backend sliced by feature, feature-based frontend) are in `CONTRIBUTING.md`; follow them for every change. The visual world of the web app is described in the Impeccable surface brief `.impeccable/surfaces/web-src.md`, which is kept locally and not tracked in git; when it is missing (for example in a fresh clone), treat the existing `web/src/styles.css` tokens and components as the reference.
 
+## Keep documents and copy up to date
+
+A change is not done until the text that describes it is true. Before opening a PR, check this table and update the affected files **in the same PR**, without waiting to be asked. If a change needs no update, say so in the PR.
+
+| When a change touches | Update |
+|---|---|
+| What the product does: a feature, page, supported file or export format, scope | `PRODUCT.md`, `README.md`, landing page and `/archivos` (`web/src/features/landing/`, `web/src/pages/`), in-app assistant knowledge (`src/pricor/assistant/`) |
+| Where lists are processed, what is stored or sent, models or providers | `PRODUCT.md`, `README.md`, privacy and waiting copy in `web/src/shared/i18n/es.ts` and `en.ts` |
+| Any user-facing text | Both `es.ts` and `en.ts` |
+| Environment variables, setup, commands, deploy | `README.md`, the docstring in `src/pricor/entrypoints/wiring.py`, `Dockerfile`, `.github/workflows/` |
+| HTTP API | `README.md` ("HTTP API"), the docstring in `src/pricor/entrypoints/http/app.py` |
+| Code structure or architecture rules | `CONTRIBUTING.md`, `docs/architecture/` (both files) |
+| Product principles or workflow | `.github/ISSUE_TEMPLATE/`, `CONTRIBUTING.md`, this file |
+| Column classifier, thresholds | `docs/benchmark.md` |
+| Screens shown in screenshots or demo media | `web/src/features/landing/SCREENSHOTS.md` and its images, `docs/media/` |
+
+Pricor is offered as a web product only: do not describe a local install or promise that uploaded lists stay on the user's computer. The exception is price signs (`/carteles`), where the file is read in the browser. When a new kind of document appears, add it to this table.
+
 ## Web UI changes go through Impeccable
 
 Every change under `web/` that affects what the user sees (components, styles, copy, layout, states) goes through the Impeccable skill (`/impeccable`), so the interface follows one standard instead of generic AI defaults.
