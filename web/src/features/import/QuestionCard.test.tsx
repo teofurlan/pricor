@@ -206,7 +206,7 @@ describe("QuestionCard with import-note pre-fill and conflicts", () => {
     expect(onAnswer).toHaveBeenCalledWith("currency", "USD");
   });
 
-  it("does not offer Remember this when confirming a note-prefilled answer", () => {
+  it("does not offer to save a note when confirming a note-prefilled answer", () => {
     renderWithI18n(
       <QuestionCard
         question={question({ suggestion: noteSuggestion })}
@@ -218,7 +218,7 @@ describe("QuestionCard with import-note pre-fill and conflicts", () => {
       "es",
     );
 
-    expect(screen.queryByRole("button", { name: "Recordar esto" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Guardar como nota" })).toBeNull();
   });
 
   it("shows both sides and pre-selects nothing when the note contradicts the file", async () => {

@@ -13,7 +13,7 @@ export function acceptedModelSuggestion(question: Question, answer: string | und
   );
 }
 
-/** "Remember this" for an accepted Gemma suggestion; nothing is remembered without this press. */
+/** "Save as a note" for an accepted Gemma suggestion; nothing is remembered without this press. */
 export function RememberSuggestion({ questionId, disabled = false, onRemember }: {
   questionId: string;
   disabled?: boolean;
