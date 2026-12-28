@@ -56,3 +56,32 @@ def test_google_link_sharing_a_password_account_email_is_not_counted(tmp_path, c
     store.link("sub-1", "ada@example.com", "token-a")
 
     assert event_lines(caplog) == [CREATED]
+
+
+def test_unlinking_and_linking_google_again_counts_once(tmp_path, caplog):
+    store = make_store(tmp_path, caplog)
+    linked = store.link("sub-1", "ada@example.com", "token-a")
+
+    store.unlink_by_workspace_key(linked.workspace_key)
+    store.link("sub-1", "ada@example.com", "token-a")
+
+    assert event_lines(caplog) == [CREATED]
+
+
+def test_adding_a_password_to_a_google_account_is_not_a_new_account(tmp_path, caplog):
+    store = make_store(tmp_path, caplog)
+    store.link("sub-1", "ada@example.com", "token-a")
+
+    store.create_password_account("ada@example.com", "a-long-password", "token-a")
+
+    assert event_lines(caplog) == [CREATED]
+
+
+def test_a_password_after_unlinking_google_is_not_a_new_account(tmp_path, caplog):
+    store = make_store(tmp_path, caplog)
+    linked = store.link("sub-1", "ada@example.com", "token-a")
+
+    store.unlink_by_workspace_key(linked.workspace_key)
+    store.create_password_account("ada@example.com", "a-long-password", "token-a")
+
+    assert event_lines(caplog) == [CREATED]
