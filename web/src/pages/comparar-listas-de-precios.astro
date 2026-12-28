@@ -1,0 +1,85 @@
+---
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { tStatic as t } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/landing/compare.css";
+
+// Formulas for Excel in Spanish with Argentine regional settings (";" separator).
+const PREVIOUS = '=BUSCARX(A2;Anterior!A:A;Anterior!C:C;"Nuevo")';
+const PREVIOUS_OLD = '=SI.ERROR(BUSCARV(A2;Anterior!A:C;3;FALSO);"Nuevo")';
+const CHANGE = '=SI(D2="Nuevo";"";SI.ERROR(SI(C2="";"Revisar";(C2-D2)/D2);"Revisar"))';
+const GONE = '=SI(ESNUMERO(COINCIDIR(A2;Nueva!A:A;0));"";"Ya no está")';
+---
+
+<Page title={t("compare.meta.title")} description={t("compare.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band compare">
+      <h1 class="section-title">{t("compare.title")}</h1>
+      <p class="section-body">{t("compare.lede")}</p>
+
+      <section>
+        <h2>{t("compare.before.title")}</h2>
+        <ul>
+          <li>{t("compare.before.sheets")}</li>
+          <li>{t("compare.before.columns")}</li>
+          <li>{t("compare.before.sameKind")}</li>
+          <li>{t("compare.before.text")}</li>
+          <li>{t("compare.before.spaces")}</li>
+          <li>{t("compare.before.duplicates")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("compare.previous.title")}</h2>
+        <p>{t("compare.previous.body")}</p>
+        <pre tabindex="0"><code>{PREVIOUS}</code></pre>
+        <p>{t("compare.previous.old")}</p>
+        <pre tabindex="0"><code>{PREVIOUS_OLD}</code></pre>
+      </section>
+
+      <section>
+        <h2>{t("compare.change.title")}</h2>
+        <p>{t("compare.change.body")}</p>
+        <pre tabindex="0"><code>{CHANGE}</code></pre>
+        <p>{t("compare.change.review")}</p>
+      </section>
+
+      <section>
+        <h2>{t("compare.gone.title")}</h2>
+        <p>{t("compare.gone.body")}</p>
+        <pre tabindex="0"><code>{GONE}</code></pre>
+        <p>{t("compare.gone.fill")}</p>
+      </section>
+
+      <section>
+        <h2>{t("compare.review.title")}</h2>
+        <p>{t("compare.review.sort")}</p>
+        <p>{t("compare.review.ends")}</p>
+      </section>
+
+      <section>
+        <h2>{t("compare.heavy.title")}</h2>
+        <p>{t("compare.heavy.body")}</p>
+      </section>
+
+      <section>
+        <h2>{t("compare.pricor.title")}</h2>
+        <p>{t("compare.pricor.intro")}</p>
+        <ul>
+          <li>{t("compare.pricor.cost")}</li>
+          <li>{t("compare.pricor.changes")}</li>
+          <li>{t("compare.pricor.threshold")}</li>
+          <li>{t("compare.pricor.apart")}</li>
+          <li>{t("compare.pricor.files")}</li>
+          <li>{t("compare.pricor.download")}</li>
+        </ul>
+        <p>{t("compare.pricor.first")}</p>
+        <p>{t("compare.pricor.account")}</p>
+        <p><a class="cta cta--large" href="/app">{t("compare.cta")}</a></p>
+      </section>
+    </main>
+  </div>
+</Page>
