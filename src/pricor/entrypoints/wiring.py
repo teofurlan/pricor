@@ -25,6 +25,8 @@ Environment variables:
     PRICOR_WORKSPACES_BUCKET Google Cloud Storage bucket to back up and restore workspace SQLite
                            files and the daily usage totals across restarts
                                                                        (default: off, local disk only)
+    PRICOR_ADMIN_EMAIL     Google account allowed to read the usage totals at `GET /usage`;
+                           needs PRICOR_GOOGLE_CLIENT_ID      (default: off)
     PRICOR_WORKSPACES_MAX_OPEN workspaces kept open in memory, least recently used closed first
                            (default 16)
     PRICOR_GOOGLE_CLIENT_ID OAuth client ID for optional "Continue with Google" workspace linking
@@ -62,6 +64,7 @@ from starlette.types import ASGIApp
 
 from pricor.usage.adapters.file_usage_totals import FileUsageTotals
 from pricor.usage.adapters.gcs_usage_totals import GcsUsageTotals
+from pricor.usage.application.read_usage import ReadUsage
 from pricor.usage.application.record_usage import RecordUsage
 from pricor.usage.ports.usage_totals import UsageTotals
 from pricor.importing.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
@@ -497,6 +500,15 @@ def usage_totals_from_env(env: Mapping[str, str], directory: Path) -> UsageTotal
     return FileUsageTotals(directory / "_usage.json")
 
 
+def admin_email_from_env(env: Mapping[str, str], google_client_id: str | None) -> str | None:
+    value = env.get("PRICOR_ADMIN_EMAIL", "").strip()
+    if not value:
+        return None
+    if google_client_id is None:
+        raise ValueError("PRICOR_GOOGLE_CLIENT_ID is required when PRICOR_ADMIN_EMAIL is set")
+    return value
+
+
 def google_client_id_from_env(env: Mapping[str, str]) -> str | None:
     value = env.get("PRICOR_GOOGLE_CLIENT_ID", "").strip()
     return value or None
@@ -609,9 +621,16 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         directory, open_workspace, backup, workspaces_max_open_from_env(env)
     )
     google_client_id = google_client_id_from_env(env)
-    record_usage = RecordUsage(usage_totals_from_env(env, directory))
+    usage_totals = usage_totals_from_env(env, directory)
+    record_usage = RecordUsage(usage_totals)
     accounts = WorkspaceAccountStore(directory, backup, record_usage=record_usage)
     google_verifier = GoogleOidcVerifier(google_client_id) if google_client_id else None
+    admin_email = admin_email_from_env(env, google_client_id)
+    read_usage = (
+        ReadUsage(usage_totals, google_verifier, admin_email)
+        if google_verifier and admin_email
+        else None
+    )
     mailer = password_reset_mailer_from_env(env)
     public_url = public_url_from_env(env)
     if isinstance(mailer, SmtpPasswordResetMailer):
@@ -627,6 +646,7 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         warm_up=shared.warm_up,
         google_client_id=google_client_id,
         record_usage=record_usage,
+        read_usage=read_usage,
     ))
     return create_workspace_app(
         public,

@@ -22,3 +22,11 @@ def test_hosted_app_keeps_visits_and_sign_ups(tmp_path):
 
     (day,) = FileUsageTotals(tmp_path / "_usage.json").read().values()
     assert day == {"visit": 1, "account_created": 1}
+
+
+def test_hosted_app_offers_usage_only_with_an_administrator(tmp_path):
+    env = {"PRICOR_WORKSPACES_DIR": str(tmp_path)}
+    admin = {**env, "PRICOR_ADMIN_EMAIL": "owner@example.com", "PRICOR_GOOGLE_CLIENT_ID": "client"}
+
+    assert client_for(workspace_app_from_env(env, tmp_path)).get("/usage").status_code == 404
+    assert client_for(workspace_app_from_env(admin, tmp_path)).get("/usage").status_code == 401

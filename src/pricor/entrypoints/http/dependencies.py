@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from pricor.usage.application.read_usage import ReadUsage
 from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
@@ -50,3 +51,4 @@ class ApiDependencies:
     plans: PlanRepository | None = None  # saved supplier plans; falls back to use_case._plans
     activity: RecentActivity | None = None  # home-screen activity; unavailable if None
     record_usage: Callable[[str], None] | None = None  # daily usage totals; log lines only if None
+    read_usage: ReadUsage | None = None  # `GET /usage` for the administrator; no route if None
