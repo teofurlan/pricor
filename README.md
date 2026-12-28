@@ -71,6 +71,11 @@ All settings are environment variables; every one has a working default.
 | Variable | Default |
 |---|---|
 | `PRICOR_DB` | `%LOCALAPPDATA%\Pricor\pricor.db` on Windows, `$XDG_DATA_HOME/pricor/pricor.db` if set, otherwise `./pricor.db` |
+| `PRICOR_MODEL_PROVIDER` | `ollama` (`ollama`, `gemini` or `openrouter`; the hosted app sets its own in the `Dockerfile`) |
+| `PRICOR_OPENROUTER_API_KEY` | unset (required when the provider is `openrouter`) |
+| `PRICOR_OPENROUTER_MODEL` | `openai/gpt-6-luna` (any [OpenRouter](https://openrouter.ai/models) model that reads images, supports structured output and lets reasoning be turned off) |
+| `PRICOR_OPENROUTER_EMBED_MODEL` | `google/gemini-embedding-001` (saved notes are only found with the embedding model that stored them) |
+| `PRICOR_OPENROUTER_TIMEOUT` | `60` (seconds per model call) |
 | `PRICOR_OLLAMA_URL` | `http://localhost:11434` |
 | `PRICOR_OLLAMA_MODEL` | `gemma4:e4b` |
 | `PRICOR_OLLAMA_TIMEOUT` | `180` (seconds per model call) |
@@ -107,6 +112,14 @@ All settings are environment variables; every one has a working default.
 If Ollama is down, slow or returns something invalid, the import continues with the stages that still work (Laya or the keyword heuristics): the user confirms the uncertain columns, every open plan parameter is asked, and the session shows a `model_unavailable` notice.
 
 The confidence thresholds that decide which columns are shown to the user are calibrated on a validation set (`src/pricor/entrypoints/thresholds.json`); a stage without a calibrated threshold keeps a 0.75 placeholder. Method, results and limits are in [docs/benchmark.md](docs/benchmark.md).
+
+**OpenRouter and data retention.** Every request to OpenRouter asks for zero-data-retention endpoints and denies data collection, but `zdr: true` still lets through endpoints that keep prompts to prevent abuse, unless the account forbids it. A hosted deployment also has to set, in the [account privacy page](https://openrouter.ai/settings/privacy):
+
+- "Require ZDR for": **All models**. "Verified ZDR only" leaves GPT-6 Luna without any endpoint.
+- Safety Retention exceptions: **OpenAI off**, so GPT-6 Luna runs only on Azure, and **Google on**, because the embedding model used for notes has no other endpoint.
+- Every Data Training option off.
+
+Checked against the live service on 2026-12-28.
 
 ### Storage (SQLite)
 
@@ -241,7 +254,7 @@ The backend follows a hexagonal (ports-and-adapters) architecture sliced by feat
 | `src/pricor/memory` | Semantic memory management, SQLite memory store and embedders |
 | `src/pricor/assistant` | In-app assistant use case and Gemma adapter |
 | `src/pricor/workspaces` | Hosted-workspace adapters: Google OIDC sign-in, SMTP password reset and GCS backup |
-| `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/Ollama) and CSV/XLSX writing helpers |
+| `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/OpenRouter/Ollama) and CSV/XLSX writing helpers |
 | `src/pricor/entrypoints` | FastAPI HTTP routers, CLI, web host and `wiring.py` (composition root) |
 | `web` | Astro + React + TypeScript front end organized by feature (English and Spanish) |
 | `tools` | Corpus download, Laya training and the benchmark |

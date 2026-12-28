@@ -2,7 +2,7 @@
 
 Environment variables:
 
-    PRICOR_MODEL_PROVIDER  ollama | gemini                 (default ollama)
+    PRICOR_MODEL_PROVIDER  ollama | gemini | openrouter    (default ollama)
     PRICOR_OLLAMA_URL      base URL of the Ollama server   (default http://localhost:11434)
     PRICOR_OLLAMA_MODEL    model name                      (default gemma4:e4b)
     PRICOR_OLLAMA_TIMEOUT  seconds per model call          (default 180)
@@ -10,6 +10,11 @@ Environment variables:
     PRICOR_GEMINI_MODEL    Gemini/Gemma chat model         (default gemma-4-26b-a4b-it)
     PRICOR_GEMINI_EMBED_MODEL Gemini embedding model       (default gemini-embedding-001)
     PRICOR_GEMINI_TIMEOUT  seconds per Gemini model call   (default 60)
+    PRICOR_OPENROUTER_API_KEY OpenRouter API key           (required when provider is openrouter)
+    PRICOR_OPENROUTER_MODEL chat model; it must read images, support structured output and let
+                           reasoning be turned off         (default openai/gpt-6-luna)
+    PRICOR_OPENROUTER_EMBED_MODEL embedding model          (default google/gemini-embedding-001)
+    PRICOR_OPENROUTER_TIMEOUT seconds per OpenRouter call  (default 60)
     PRICOR_DEMO            enable demo mode: 1/true/yes    (default false)
     PRICOR_PRELOAD_MODELS  load Laya in the background at startup: 1/true/yes (default false)
     PRICOR_EMBED_MODEL     embedding model                 (default bge-m3)
@@ -73,6 +78,17 @@ from pricor.shared.adapters.gemini_client import (
     DEFAULT_MODEL as DEFAULT_GEMINI_MODEL,
     DEFAULT_TIMEOUT_SECONDS as DEFAULT_GEMINI_TIMEOUT_SECONDS,
     GeminiChatClient,
+)
+from pricor.shared.adapters.openrouter_client import (
+    DEFAULT_MODEL as DEFAULT_OPENROUTER_MODEL,
+    OpenRouterChatClient,
+)
+from pricor.shared.adapters.openrouter_http import (
+    DEFAULT_TIMEOUT_SECONDS as DEFAULT_OPENROUTER_TIMEOUT_SECONDS,
+)
+from pricor.memory.adapters.openrouter_embedder import (
+    DEFAULT_MODEL as DEFAULT_OPENROUTER_EMBED_MODEL,
+    OpenRouterEmbedder,
 )
 from pricor.memory.adapters.gemini_embedder import (
     DEFAULT_MODEL as DEFAULT_GEMINI_EMBED_MODEL,
@@ -187,20 +203,43 @@ def gemini_client_from_env(env: Mapping[str, str]) -> GeminiChatClient:
     )
 
 
-PROVIDERS = ("ollama", "gemini")
+def openrouter_client_from_env(env: Mapping[str, str]) -> OpenRouterChatClient:
+    api_key = (env.get("PRICOR_OPENROUTER_API_KEY") or "").strip()
+    if not api_key:
+        raise ValueError(
+            "PRICOR_OPENROUTER_API_KEY is required when PRICOR_MODEL_PROVIDER is 'openrouter'"
+        )
+    try:
+        timeout = float(env.get("PRICOR_OPENROUTER_TIMEOUT", DEFAULT_OPENROUTER_TIMEOUT_SECONDS))
+    except ValueError as error:
+        raise ValueError("PRICOR_OPENROUTER_TIMEOUT must be a number of seconds") from error
+    return OpenRouterChatClient(
+        api_key=api_key,
+        model=env.get("PRICOR_OPENROUTER_MODEL") or DEFAULT_OPENROUTER_MODEL,
+        timeout=timeout,
+    )
+
+
+PROVIDERS = ("ollama", "gemini", "openrouter")
+HOSTED_PROVIDERS = ("gemini", "openrouter")
 
 
 def model_provider_from_env(env: Mapping[str, str]) -> str:
     """`PRICOR_MODEL_PROVIDER`, ignoring case and spaces; blank or unset means `ollama`."""
     provider = (env.get("PRICOR_MODEL_PROVIDER") or "").strip().lower() or "ollama"
     if provider not in PROVIDERS:
-        raise ValueError(f"PRICOR_MODEL_PROVIDER must be 'ollama' or 'gemini', got {provider!r}")
+        raise ValueError(
+            f"PRICOR_MODEL_PROVIDER must be one of: {', '.join(PROVIDERS)}; got {provider!r}"
+        )
     return provider
 
 
 def chat_client_from_env(env: Mapping[str, str]) -> ChatClient:
-    if model_provider_from_env(env) == "gemini":
+    provider = model_provider_from_env(env)
+    if provider == "gemini":
         return gemini_client_from_env(env)
+    if provider == "openrouter":
+        return openrouter_client_from_env(env)
     return ollama_client_from_env(env)
 
 
@@ -210,6 +249,13 @@ def embedder_from_env(env: Mapping[str, str], chat_client: ChatClient) -> Embedd
         return GeminiEmbedder(
             api_key=env.get("PRICOR_GEMINI_API_KEY", "").strip(),
             model=env.get("PRICOR_GEMINI_EMBED_MODEL", DEFAULT_GEMINI_EMBED_MODEL),
+            timeout=chat_client.timeout,
+            base_url=chat_client.base_url,
+        )
+    if isinstance(chat_client, OpenRouterChatClient):
+        return OpenRouterEmbedder(
+            api_key=env.get("PRICOR_OPENROUTER_API_KEY", "").strip(),
+            model=env.get("PRICOR_OPENROUTER_EMBED_MODEL") or DEFAULT_OPENROUTER_EMBED_MODEL,
             timeout=chat_client.timeout,
             base_url=chat_client.base_url,
         )
@@ -283,12 +329,13 @@ def build_stages(
 
     laya = LayaColumnClassifier(model_path, device)
     heuristics = HeuristicColumnClassifier()
-    is_gemini_without_explicit_cal = (
-        model_provider_from_env(env) == "gemini" and not env.get("PRICOR_CALIBRATION")
+    # The shipped threshold was calibrated on the local model.
+    is_hosted_without_explicit_cal = (
+        model_provider_from_env(env) in HOSTED_PROVIDERS and not env.get("PRICOR_CALIBRATION")
     )
 
     def classifier_stage(name: str, classifier, skipped_reason: str | None = None) -> ClassifierStage:
-        if name == "gemma" and is_gemini_without_explicit_cal:
+        if name == "gemma" and is_hosted_without_explicit_cal:
             return ClassifierStage(name, classifier, UNCALIBRATED_THRESHOLD, False, skipped_reason)
         threshold, calibrated = calibration.threshold_for(name)
         return ClassifierStage(name, classifier, threshold, calibrated, skipped_reason)
@@ -424,7 +471,7 @@ def database_dependencies(
         memory_top_k=shared.memory_top_k,
         output_formats=database.output_format,
         supplier_markups=database.supplier_markups,
-        parallel_cascade=shared.provider == "gemini",
+        parallel_cascade=shared.provider in HOSTED_PROVIDERS,
     )
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]

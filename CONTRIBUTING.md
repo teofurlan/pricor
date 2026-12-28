@@ -25,7 +25,7 @@ The backend (`src/pricor/`) follows hexagonal architecture (ports and adapters).
 | `domain` | Deterministic price math, plans, parsing, FX, price report | Python standard library only. No I/O. |
 | `application` | Use cases | `domain`, `ports` |
 | `ports` | Interfaces the use cases need (classifiers, stores, exporters, FX rates, model clients) | `domain` |
-| `adapters` | Implementations of ports (SQLite, openpyxl, PDF readers, Gemini, Ollama, Laya, DolarAPI, GCS) | `domain`, `ports` |
+| `adapters` | Implementations of ports (SQLite, openpyxl, PDF readers, Gemini, OpenRouter, Ollama, Laya, DolarAPI, GCS) | `domain`, `ports` |
 | `entrypoints` | HTTP API, CLI and `wiring.py`, the composition root and the only place that picks concrete adapters | everything |
 
 These rules are enforced by `tests/test_layering.py`, which runs in CI.

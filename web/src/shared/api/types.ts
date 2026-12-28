@@ -27,7 +27,7 @@ export interface UploadLimits {
 }
 
 export interface ServerConfig {
-  model_provider: "ollama" | "gemini";
+  model_provider: "ollama" | "gemini" | "openrouter";
   demo: boolean;
   /** True when each visitor gets a private workspace (`GET /workspace`). */
   workspaces?: boolean;
