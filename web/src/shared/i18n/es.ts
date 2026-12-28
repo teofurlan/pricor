@@ -885,8 +885,8 @@ export const es: Record<TextKey, string> = {
 
   "account.signOut": "Cerrar sesión",
   "account.signingOut": "Cerrando sesión…",
-  "account.keeps": "Tus datos quedan guardados en la cuenta.",
-  "account.signOutError": "No pudimos cerrar la sesión. Probá de nuevo.",
+  "account.keeps": "Sus datos quedan guardados en la cuenta.",
+  "account.signOutError": "No se pudo cerrar la sesión.",
   "nudge.signIn": "Iniciar sesión",
   "nudge.anonymousLine": "Tu trabajo vive en este navegador",
   "nudge.export.label": "Crear una cuenta",
