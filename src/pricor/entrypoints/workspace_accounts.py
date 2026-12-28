@@ -199,6 +199,11 @@ def _credential_version(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()
 
 
+def _was_unlinked(conn: sqlite3.Connection, key: str) -> bool:
+    row = conn.execute("SELECT 1 FROM unlinked_workspaces WHERE workspace_key = ?", (key,)).fetchone()
+    return row is not None
+
+
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
     with (
         contextlib.closing(sqlite3.connect(source_path)) as source,
@@ -386,6 +391,8 @@ class WorkspaceAccountStore:
                 )
                 """
             )
+            # Workspaces whose Google account was unlinked: signing in there again is not a sign-up.
+            conn.execute("CREATE TABLE IF NOT EXISTS unlinked_workspaces (workspace_key TEXT PRIMARY KEY)")
             self._revoked_keys = {
                 str(row[0])
                 for row in conn.execute("SELECT workspace_key FROM revoked_workspaces").fetchall()
@@ -559,6 +566,7 @@ class WorkspaceAccountStore:
                     conn, key, normalized, allow_google_reassign=allow_reassign
                 )
                 old_key = str(prev[0]) if prev is not None else None
+                is_new = prev is None and pwd_exists is None and not _was_unlinked(conn, key)
 
                 conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
@@ -587,7 +595,7 @@ class WorkspaceAccountStore:
                         (token, key, now, old_key, normalized),
                     )
             self._backup_quietly()
-        if prev is None and pwd_exists is None:
+        if is_new:
             self._record_account_created()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
@@ -654,6 +662,8 @@ class WorkspaceAccountStore:
                     (key,),
                 )
                 deleted = cursor.rowcount > 0
+                if deleted:
+                    conn.execute("INSERT OR IGNORE INTO unlinked_workspaces VALUES (?)", (key,))
             if deleted:
                 self._backup_quietly()
         return deleted
@@ -683,6 +693,7 @@ class WorkspaceAccountStore:
                     raise AccountEmailExistsError("an account with this email already exists")
 
                 self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
+                is_new = existing_google is None and not _was_unlinked(conn, key)
 
                 conn.execute(
                     """
@@ -692,7 +703,8 @@ class WorkspaceAccountStore:
                     (normalized, password_hash, token, key, now, now),
                 )
             self._backup_quietly()
-        self._record_account_created()
+        if is_new:
+            self._record_account_created()
         return PasswordAccount(
             email=normalized,
             token=token,

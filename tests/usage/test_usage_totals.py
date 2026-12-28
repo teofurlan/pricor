@@ -1,10 +1,14 @@
 import json
 import logging
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
 from google.api_core.exceptions import PreconditionFailed
 
+from pricor.usage.adapters import gcs_usage_totals
 from pricor.usage.adapters.file_usage_totals import FileUsageTotals
 from pricor.usage.adapters.gcs_usage_totals import GcsUsageTotals
 from pricor.usage.application.record_usage import RecordUsage
@@ -15,29 +19,44 @@ class FakeBlob:
         self._bucket = bucket
         self.generation = bucket.generation
 
-    def download_as_bytes(self, *, if_generation_match, timeout):
+    def download_as_bytes(self, *, if_generation_match, timeout, retry):
+        self._bucket.request(timeout, retry)
         if if_generation_match != self._bucket.generation:
             raise PreconditionFailed("changed")
         return self._bucket.data
 
-    def upload_from_string(self, data, *, content_type, if_generation_match, timeout):
+    def upload_from_string(self, data, *, content_type, if_generation_match, timeout, retry):
+        self._bucket.request(timeout, retry)
         self._bucket.before_upload()
-        if if_generation_match != self._bucket.generation:
-            raise PreconditionFailed("changed")
-        self._bucket.data = data.encode()
-        self._bucket.generation += 1
+        with self._bucket.lock:
+            if if_generation_match != self._bucket.generation:
+                raise PreconditionFailed("changed")
+            self._bucket.data = data.encode()
+            self._bucket.generation += 1
 
 
 class FakeBucket:
-    def __init__(self):
+    def __init__(self, latency=0.0):
         self.data = b""
         self.generation = 0
         self.before_upload = lambda: None
+        self.lock = threading.Lock()
+        self.latency = latency
+        self.error = None
+
+    def request(self, timeout, retry):
+        # The library's own retries last up to two minutes, whatever the timeout says.
+        assert retry is None
+        assert 0 < timeout <= 5
+        time.sleep(self.latency)
+        if self.error is not None:
+            raise self.error
 
     def bucket(self, name):
         return self
 
-    def get_blob(self, name, *, timeout):
+    def get_blob(self, name, *, timeout, retry):
+        self.request(timeout, retry)
         return FakeBlob(self) if self.generation else None
 
     def blob(self, name):
@@ -87,6 +106,70 @@ def test_gcs_write_that_lost_the_race_is_retried_without_overwriting():
     ours.add("2026-12-28", "visit")
 
     assert ours.read() == {"2026-12-28": {"approved": 1, "visit": 1}}
+
+
+def test_simultaneous_events_from_two_instances_are_all_counted():
+    bucket = FakeBucket(latency=0.01)
+    instances = [GcsUsageTotals("bucket", client=bucket) for _ in range(2)]
+
+    with ThreadPoolExecutor(max_workers=60) as pool:
+        list(pool.map(lambda n: instances[n % 2].add("2026-12-28", "visit"), range(60)))
+
+    assert instances[0].read() == {"2026-12-28": {"visit": 60}}
+
+
+def test_events_that_could_not_be_saved_go_with_the_next_one():
+    bucket = FakeBucket()
+    totals = GcsUsageTotals("bucket", client=bucket)
+    bucket.error = OSError("bucket unreachable")
+    with pytest.raises(OSError):
+        totals.add("2026-12-28", "visit")
+
+    bucket.error = None
+    totals.add("2026-12-28", "approved")
+
+    assert totals.read() == {"2026-12-28": {"visit": 1, "approved": 1}}
+
+
+def test_a_slow_bucket_holds_one_request_not_all():
+    bucket = FakeBucket()
+    totals = GcsUsageTotals("bucket", client=bucket)
+    writing, release = threading.Event(), threading.Event()
+
+    def stuck():
+        writing.set()
+        release.wait(10)
+
+    bucket.before_upload = stuck
+    first = threading.Thread(target=totals.add, args=("2026-12-28", "visit"))
+    first.start()
+    assert writing.wait(10)
+
+    totals.add("2026-12-28", "visit")  # returns while the first one is still writing
+    assert first.is_alive()
+
+    release.set()
+    first.join(10)
+    assert totals.read() == {"2026-12-28": {"visit": 2}}
+
+
+def test_endless_conflicts_give_up_in_time_and_keep_the_event(monkeypatch):
+    monkeypatch.setattr(gcs_usage_totals, "BUDGET_SECONDS", 0.2)
+    bucket = FakeBucket()
+    totals = GcsUsageTotals("bucket", client=bucket)
+
+    def conflict():
+        raise PreconditionFailed("changed")
+
+    bucket.before_upload = conflict
+    started = time.monotonic()
+    with pytest.raises(PreconditionFailed):
+        totals.add("2026-12-28", "visit")
+    assert time.monotonic() - started < 2
+
+    bucket.before_upload = lambda: None
+    totals.add("2026-12-28", "visit")
+    assert totals.read() == {"2026-12-28": {"visit": 2}}
 
 
 def test_unreadable_totals_are_never_overwritten(tmp_path):

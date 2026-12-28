@@ -13,7 +13,7 @@ class UsageTotals(Protocol):
         """Every day recorded so far."""
 
 
-def count(totals: DailyTotals, day: str, event: str) -> DailyTotals:
+def count(totals: DailyTotals, day: str, event: str, times: int = 1) -> DailyTotals:
     events = totals.setdefault(day, {})
-    events[event] = events.get(event, 0) + 1
+    events[event] = events.get(event, 0) + times
     return totals
