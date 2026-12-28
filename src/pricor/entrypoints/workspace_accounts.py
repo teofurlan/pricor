@@ -18,6 +18,7 @@ from pathlib import Path
 from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
+events_logger = logging.getLogger("pricor.events")
 
 ACCOUNT_BACKUP_KEY = "_accounts"
 
@@ -196,6 +197,16 @@ def _reset_token_hash(raw_token: str) -> str:
 
 def _credential_version(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()
+
+
+def _record_account_created() -> None:
+    """Count a sign-up in the usage record, with nothing that identifies the account."""
+    events_logger.info("pricor_event event=account_created group=-")
+
+
+def _was_unlinked(conn: sqlite3.Connection, key: str) -> bool:
+    row = conn.execute("SELECT 1 FROM unlinked_workspaces WHERE workspace_key = ?", (key,)).fetchone()
+    return row is not None
 
 
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
@@ -377,6 +388,8 @@ class WorkspaceAccountStore:
                 )
                 """
             )
+            # Workspaces whose Google account was unlinked: signing in there again is not a sign-up.
+            conn.execute("CREATE TABLE IF NOT EXISTS unlinked_workspaces (workspace_key TEXT PRIMARY KEY)")
             self._revoked_keys = {
                 str(row[0])
                 for row in conn.execute("SELECT workspace_key FROM revoked_workspaces").fetchall()
@@ -539,18 +552,18 @@ class WorkspaceAccountStore:
                     "SELECT workspace_key FROM workspace_accounts WHERE google_sub = ?",
                     (sub,),
                 ).fetchone()
-                if prev is None and not allow_unconfirmed_password_email:
-                    pwd_exists = conn.execute(
-                        "SELECT 1 FROM password_accounts WHERE email = ?",
-                        (normalized,),
-                    ).fetchone()
-                    if pwd_exists is not None:
-                        raise PasswordConfirmationRequiredError(normalized)
+                pwd_exists = conn.execute(
+                    "SELECT 1 FROM password_accounts WHERE email = ?",
+                    (normalized,),
+                ).fetchone()
+                if prev is None and pwd_exists is not None and not allow_unconfirmed_password_email:
+                    raise PasswordConfirmationRequiredError(normalized)
 
                 self._assert_workspace_available(
                     conn, key, normalized, allow_google_reassign=allow_reassign
                 )
                 old_key = str(prev[0]) if prev is not None else None
+                is_new = prev is None and pwd_exists is None and not _was_unlinked(conn, key)
 
                 conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ? AND google_sub != ?",
@@ -579,6 +592,8 @@ class WorkspaceAccountStore:
                         (token, key, now, old_key, normalized),
                     )
             self._backup_quietly()
+        if is_new:
+            _record_account_created()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
     def link_google_to_password_account(
@@ -644,6 +659,8 @@ class WorkspaceAccountStore:
                     (key,),
                 )
                 deleted = cursor.rowcount > 0
+                if deleted:
+                    conn.execute("INSERT OR IGNORE INTO unlinked_workspaces VALUES (?)", (key,))
             if deleted:
                 self._backup_quietly()
         return deleted
@@ -673,6 +690,7 @@ class WorkspaceAccountStore:
                     raise AccountEmailExistsError("an account with this email already exists")
 
                 self._assert_workspace_available(conn, key, normalized, allow_google_reassign=False)
+                is_new = existing_google is None and not _was_unlinked(conn, key)
 
                 conn.execute(
                     """
@@ -682,6 +700,8 @@ class WorkspaceAccountStore:
                     (normalized, password_hash, token, key, now, now),
                 )
             self._backup_quietly()
+        if is_new:
+            _record_account_created()
         return PasswordAccount(
             email=normalized,
             token=token,
