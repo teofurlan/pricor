@@ -82,7 +82,7 @@ def test_create_user_note_trims_and_embeds_explicit_text(managed):
     assert embedder.calls == [["VAT is included"]]
 
 
-def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_english_text(managed):
+def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_spanish_text(managed):
     use_case, store, embedder, sessions = managed
     question = Question(
         ParameterId.PRICE_INCLUDES_VAT,
@@ -108,7 +108,8 @@ def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_english_t
 
     assert (
         created.text
-        == "Acme: Do the prices in this list already include VAT? -> Yes, VAT is included"
+        == "Acme: ¿Los precios de esta lista ya incluyen IVA y quiere descontarlo? "
+        "Sí, incluyen IVA: descontarlo para obtener el costo sin IVA (Responsable Inscripto)"
     )
     assert created.supplier_name == "Acme"
     assert created.source == "accepted_suggestion"

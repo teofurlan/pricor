@@ -147,7 +147,7 @@ def test_invalid_memory_text_is_422(api, payload):
     assert response.json()["error"]["code"] == "invalid_memory_text"
 
 
-def test_an_accepted_gemma_suggestion_uses_the_session_and_exact_english_text(api):
+def test_an_accepted_gemma_suggestion_uses_the_session_and_exact_spanish_text(api):
     client, imports, _ = api
     item = question()
     imports.sessions["s1"] = SimpleNamespace(
@@ -165,7 +165,8 @@ def test_an_accepted_gemma_suggestion_uses_the_session_and_exact_english_text(ap
     assert response.status_code == 201
     assert (
         response.json()["text"]
-        == "Acme: Do the prices in this list already include VAT? -> Yes, VAT is included"
+        == "Acme: ¿Los precios de esta lista ya incluyen IVA y quiere descontarlo? "
+        "Sí, incluyen IVA: descontarlo para obtener el costo sin IVA (Responsable Inscripto)"
     )
     assert response.json()["source"] == "accepted_suggestion"
 

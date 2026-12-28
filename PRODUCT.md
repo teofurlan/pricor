@@ -25,7 +25,7 @@ Open-weight models run locally and only interpret the file: they propose column 
 - **First import:** upload a list, confirm the header row and column roles (Laya, then Gemma, then the user), answer the plan questions (VAT included, price per pack, discounts, currency, exchange rate), review a per-step preview of original against transformed values, approve, and export CSV/XLSX plus a rejected-rows report.
 - **Reuse:** the next list from the same supplier reuses the saved plan. Moved, new or missing columns are flagged, and only what changed is asked again.
 - **Price report:** compare consecutive lists to see increases, decreases, new and discontinued products, and anomalies with an adjustable threshold.
-- **Memory:** notes the user writes, or Gemma suggestions they accept ("Remember this"), are retrieved as context for later imports. Suggestions cite the notes they used, and a Memory panel lets the user view, edit and delete them.
+- **Memory:** notes the user writes, or Gemma suggestions they accept ("Save as a note"), are retrieved as context for later imports. Suggestions cite the notes they used, and a Memory panel lets the user view, edit and delete them.
 
 ## Capabilities and Constraints
 

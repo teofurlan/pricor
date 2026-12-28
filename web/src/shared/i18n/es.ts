@@ -164,7 +164,7 @@ export const es: Record<TextKey, string> = {
   "memory.citation": "Según sus notas guardadas:",
   "memory.citation.note": "Según su nota:",
   "memory.deleted": "una nota que fue eliminada",
-  "memory.remember": "Recordar esto",
+  "memory.remember": "Guardar como nota",
   "memory.saved": "Guardado en notas",
   "memory.saveNote": "Guardar esta nota para {supplier}",
 

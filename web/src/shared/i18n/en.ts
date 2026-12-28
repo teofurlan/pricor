@@ -161,7 +161,7 @@ export const en = {
   "memory.citation": "Based on your saved notes:",
   "memory.citation.note": "Based on your note:",
   "memory.deleted": "a note that was deleted",
-  "memory.remember": "Remember this",
+  "memory.remember": "Save as a note",
   "memory.saved": "Saved to notes",
   "memory.saveNote": "Save this note for {supplier}",
 

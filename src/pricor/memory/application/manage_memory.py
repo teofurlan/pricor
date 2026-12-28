@@ -13,6 +13,7 @@ from pricor.shared.application.errors import (
     QuestionNotFoundError,
 )
 from pricor.importing.application.questions import decorate, question_for
+from pricor.memory.application.suggestion_note import in_spanish, suggestion_note
 from pricor.memory.ports.embedder import Embedder
 from pricor.shared.ports.import_session import ImportSession
 from pricor.memory.ports.memory import Memory, MemorySource, MemoryStore
@@ -92,11 +93,11 @@ class ManageMemory:
             raise AcceptedSuggestionConflictError(
                 "the accepted Gemma suggestion has no labeled question option"
             )
-        text = f"{session.supplier_name}: {question.text.en} -> {option.label.en}"
+        text = suggestion_note(session.supplier_name, question, option)
         return self._create(text, session.supplier_name, "accepted_suggestion")
 
     def list(self) -> list[Memory]:
-        return self._store.list()
+        return [in_spanish(memory) for memory in self._store.list()]
 
     def edit(self, memory_id: str, text: str) -> Memory:
         normalized = _validated_text(text)
@@ -119,7 +120,8 @@ class ManageMemory:
         normalized = query.strip()
         if not normalized or k <= 0:
             return []
-        return self._store.search(self._embed_one(normalized), k)
+        found = self._store.search(self._embed_one(normalized), k)
+        return [in_spanish(memory) for memory in found]
 
     def _create(
         self, text: str, supplier_name: str | None, source: MemorySource

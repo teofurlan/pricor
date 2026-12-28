@@ -67,12 +67,12 @@ describe("ImportWizard memory", () => {
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save as a note" }));
     expect(api.rememberSuggestion).toHaveBeenCalledWith("s1", "currency");
     expect(await screen.findByText("Saved to notes")).toBeInTheDocument();
   });
 
-  it("does not offer Remember this when the user rejected the suggestion", async () => {
+  it("does not offer Save as a note when the user rejected the suggestion", async () => {
     const rejected = session({ status: "ready_for_preview", answers: { currency: "ARS" }, questions: [] });
     const api = fakeApi({ createImport: vi.fn().mockResolvedValue(asking), answer: vi.fn().mockResolvedValue(rejected) });
     renderWithI18n(<AppShell api={api} />);
@@ -82,7 +82,7 @@ describe("ImportWizard memory", () => {
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     const history = await screen.findByRole("list", { name: "Answered questions" });
     expect(within(history).getByText("Argentine pesos (ARS)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remember this" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save as a note" })).toBeNull();
   });
 
   it("shows the server message when remembering is rejected", async () => {
@@ -97,7 +97,7 @@ describe("ImportWizard memory", () => {
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
     await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Remember this" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save as a note" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The recorded answer is not the suggestion.");
   });
 
