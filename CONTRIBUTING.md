@@ -39,6 +39,7 @@ src/pricor/
   export/         application/, adapters/ (CSV/XLSX export, output format templates)
   price_report/   application/, ports/, adapters/ (price-change reports, recent activity)
   store_update/   application/, ports/, adapters/ (price update of an online store: reading its products export, matching by code)
+  usage/          application/, ports/, adapters/ (daily totals of anonymous usage events)
   memory/         application/, ports/, adapters/ (semantic memory, embedders, memory store)
   assistant/      application/, ports/, adapters/ (in-app assistant)
   workspaces/     ports/, adapters/ (Google sign-in, password reset mailer, GCS workspace backup)

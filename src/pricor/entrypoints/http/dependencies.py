@@ -49,3 +49,4 @@ class ApiDependencies:
     google_client_id: str | None = None  # optional OAuth client ID for Google Sign-In
     plans: PlanRepository | None = None  # saved supplier plans; falls back to use_case._plans
     activity: RecentActivity | None = None  # home-screen activity; unavailable if None
+    record_usage: Callable[[str], None] | None = None  # daily usage totals; log lines only if None

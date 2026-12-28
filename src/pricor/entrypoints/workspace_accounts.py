@@ -199,11 +199,6 @@ def _credential_version(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()
 
 
-def _record_account_created() -> None:
-    """Count a sign-up in the usage record, with nothing that identifies the account."""
-    events_logger.info("pricor_event event=account_created group=-")
-
-
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
     with (
         contextlib.closing(sqlite3.connect(source_path)) as source,
@@ -221,7 +216,9 @@ class WorkspaceAccountStore:
         backup: WorkspaceBackup,
         *,
         clock: Callable[[], datetime] | None = None,
+        record_usage: Callable[[str], None] | None = None,
     ) -> None:
+        self._record_usage = record_usage
         self._directory = Path(directory)
         self._path = self._directory / "_accounts.sqlite"
         self._pending_path = self._directory / "_accounts.pending.sqlite"
@@ -232,6 +229,12 @@ class WorkspaceAccountStore:
         self._restore_failed = False
         self._needs_reconcile = False
         self._revoked_keys: set[str] = set()
+
+    def _record_account_created(self) -> None:
+        """Count a sign-up in the usage record, with nothing that identifies the account."""
+        events_logger.info("pricor_event event=account_created group=-")
+        if self._record_usage is not None:
+            self._record_usage("account_created")
 
     def _restore(self, *, strict: bool = False) -> bool:
         """Restore `_accounts.sqlite` from backup; distinguishes absent (False) from error."""
@@ -585,7 +588,7 @@ class WorkspaceAccountStore:
                     )
             self._backup_quietly()
         if prev is None and pwd_exists is None:
-            _record_account_created()
+            self._record_account_created()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
     def link_google_to_password_account(
@@ -689,7 +692,7 @@ class WorkspaceAccountStore:
                     (normalized, password_hash, token, key, now, now),
                 )
             self._backup_quietly()
-        _record_account_created()
+        self._record_account_created()
         return PasswordAccount(
             email=normalized,
             token=token,
