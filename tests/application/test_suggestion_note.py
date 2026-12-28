@@ -43,7 +43,7 @@ def test_every_english_note_pricor_could_have_saved_reads_like_a_new_one(questio
     [
         (
             "Do the prices in this list already include VAT? -> No, prices are net of VAT",
-            "¿Los precios de esta lista ya incluyen IVA y quiere descontarlo? No, son precios sin IVA",
+            "¿Los precios de esta lista ya incluyen IVA y querés descontarlo? No, son precios sin IVA",
         ),
         (
             "In which currency are the prices? -> Euros (EUR)",

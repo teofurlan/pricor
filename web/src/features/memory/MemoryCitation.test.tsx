@@ -30,12 +30,12 @@ describe("MemoryCitation", () => {
 describe("MemoryCitation note", () => {
   it("quotes the note only when the suggestion cites it", () => {
     const { rerender } = renderWithI18n(<MemoryCitation memories={[]} note="Precios en dólares" citesNote />, "es");
-    expect(screen.getByText("Según su nota:")).toBeInTheDocument();
+    expect(screen.getByText("Según tu nota:")).toBeInTheDocument();
     expect(screen.getByText("Precios en dólares")).toBeInTheDocument();
     rerender(<MemoryCitation memories={[]} note="Precios en dólares" citesNote={false} />);
-    expect(screen.queryByText("Según su nota:")).toBeNull();
+    expect(screen.queryByText("Según tu nota:")).toBeNull();
     rerender(<MemoryCitation memories={[]} note="  " citesNote />);
-    expect(screen.queryByText("Según su nota:")).toBeNull();
+    expect(screen.queryByText("Según tu nota:")).toBeNull();
   });
 
   it("truncates a long note", () => {

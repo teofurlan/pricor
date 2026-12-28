@@ -24,7 +24,7 @@ describe("ColumnsTable quantity discounts", () => {
     expect(
       within(row).getByText("Descuento por cantidad: depende de cuánto se compre, no se aplica al costo unitario"),
     ).toBeInTheDocument();
-    expect(within(row).getByText("Falta su confirmación")).toBeInTheDocument();
+    expect(within(row).getByText("Falta tu confirmación")).toBeInTheDocument();
   });
 
   it("explains it in English and accepting the suggestion assigns ignore", async () => {

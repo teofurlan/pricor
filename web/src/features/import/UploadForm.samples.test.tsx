@@ -30,7 +30,7 @@ describe("UploadForm sample picker", () => {
       "es",
     );
 
-    expect(await screen.findByText("¿No tiene una lista a mano? Pruebe con un ejemplo")).toBeInTheDocument();
+    expect(await screen.findByText("¿No tenés una lista a mano? Probá con un ejemplo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Distribuidora Ejemplo, semana 1/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /semana 2 \(simulada\)/ })).toBeInTheDocument();
     expect(screen.getByText("Unos 300 productos.")).toBeInTheDocument();

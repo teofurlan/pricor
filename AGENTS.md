@@ -10,7 +10,7 @@ A change is not done until the text that describes it is true. Before opening a 
 |---|---|
 | What the product does: a feature, page, supported file or export format, scope | `PRODUCT.md`, `README.md`, landing page and `/archivos` (`web/src/features/landing/`, `web/src/pages/`), in-app assistant knowledge (`src/pricor/assistant/`) |
 | Where lists are processed, what is stored or sent, models or providers | `PRODUCT.md`, `README.md`, privacy and waiting copy in `web/src/shared/i18n/es.ts` and `en.ts` |
-| Any user-facing text | Both `es.ts` and `en.ts` |
+| Any user-facing text | Both `es.ts` and `en.ts`; Spanish always in voseo (see below) |
 | Environment variables, setup, commands, deploy | `README.md`, the docstring in `src/pricor/entrypoints/wiring.py`, `Dockerfile`, `.github/workflows/` |
 | HTTP API | `README.md` ("HTTP API"), the docstring in `src/pricor/entrypoints/http/app.py` |
 | Code structure or architecture rules | `CONTRIBUTING.md`, `docs/architecture/` (both files) |
@@ -19,6 +19,8 @@ A change is not done until the text that describes it is true. Before opening a 
 | Screens shown in screenshots or demo media | `web/src/features/landing/SCREENSHOTS.md` and its images, `docs/media/` |
 
 Pricor is offered as a web product only: do not describe a local install or promise that uploaded lists stay on the user's computer. The exception is price signs (`/carteles`), where the file is read in the browser. When a new kind of document appears, add it to this table.
+
+All user-facing Spanish addresses the reader as "vos" ("revisá", "tu lista"), never "usted" or "tú": the web app, public pages, translated server messages, emails, assistant guides and the language named in the model prompts. `web/src/shared/i18n/register.test.ts` and `tests/application/test_spanish_register.py` check it.
 
 ## Web UI changes go through Impeccable
 

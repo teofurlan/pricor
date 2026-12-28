@@ -121,7 +121,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
 
     // Inline chat is not shown in the card by default; trigger button is visible.
-    expect(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "¿Tenés dudas? Consultar al asistente" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Consultar al asistente sobre esta pregunta")).toBeNull();
 
     const sidebar = screen.getByRole("navigation", { name: "Principal" });
@@ -131,7 +131,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));
     expect(await screen.findByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    await userEvent.click(screen.getByRole("button", { name: "¿Tenés dudas? Consultar al asistente" }));
     const assistantDrawer = await screen.findByRole("complementary", { name: "Asistente" });
     expect(screen.queryByRole("complementary", { name: /Notas y reglas guardadas/ })).toBeNull();
     expect(within(assistantDrawer).getByText("¿En qué moneda están los precios?")).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
 
     // Back on the import, the Assistant opens again.
     await userEvent.click(within(navList).getByRole("button", { name: "Cargar lista" }));
-    await userEvent.click(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    await userEvent.click(await screen.findByRole("button", { name: "¿Tenés dudas? Consultar al asistente" }));
     expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
 
     // Removing the question reference moves to the assistant that is not tied to it.
@@ -157,7 +157,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     await userEvent.click(within(reopened).getByRole("button", { name: "Quitar la referencia y consultar otra cosa" }));
     expect(await screen.findByRole("complementary", { name: "Asistente de Pricor" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    await userEvent.click(screen.getByRole("button", { name: "¿Tenés dudas? Consultar al asistente" }));
 
     // Opening Notes closes Assistant.
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));

@@ -34,11 +34,11 @@ describe("private workspace panel", () => {
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
   });
 
-  it("shows the Google sign-in strip in Spanish (usted) when google_client_id is configured", async () => {
+  it("shows the Google sign-in strip in Spanish (voseo) when google_client_id is configured", async () => {
     mount(api({ model_provider: "gemini", demo: true, workspaces: true, google_client_id: "g-123" }), "es");
 
     expect(await screen.findByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
-    expect(screen.getByText(/sus proveedores y formatos se guardan en este navegador/i)).toBeInTheDocument();
+    expect(screen.getByText(/tus proveedores y formatos se guardan en este navegador/i)).toBeInTheDocument();
     expect(screen.queryByDisplayValue(LINK)).not.toBeInTheDocument();
   });
 

@@ -52,7 +52,7 @@ describe("NoticeList", () => {
     expect(notice).toHaveTextContent("Sin asistencia automática");
     expect(notice).not.toHaveTextContent("La detección automática no pudo clasificar todas las columnas.");
     expect(notice).not.toHaveTextContent("Detalle técnico");
-    expect(notice).not.toHaveTextContent("Puede continuar normalmente");
+    expect(notice).not.toHaveTextContent("Podés continuar normalmente");
   });
 
   it("uses stage-level title for another stage that was skipped or failed", () => {
@@ -116,6 +116,6 @@ describe("NoticeList", () => {
 
     renderWithI18n(<NoticeList compact notices={[pdfNotice]} />, "es");
     expect(screen.getByRole("status")).toHaveTextContent("PDF leído visualmente");
-    expect(screen.getByRole("status")).toHaveTextContent("Revise los códigos y precios en la vista previa");
+    expect(screen.getByRole("status")).toHaveTextContent("Revisá los códigos y precios en la vista previa");
   });
 });

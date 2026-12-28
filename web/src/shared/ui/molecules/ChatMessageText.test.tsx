@@ -12,8 +12,8 @@ describe("ChatMessageText", () => {
       "- **Responsable Inscripto**: descuenta IVA.",
       "- *Monotributista*: mantiene el precio.",
       "",
-      "1. Revise un producto.",
-      "2. Confirme la opción.",
+      "1. Revisá un producto.",
+      "2. Confirmá la opción.",
     ].join("\n");
 
     const { container } = render(<ChatMessageText text={sample} />);

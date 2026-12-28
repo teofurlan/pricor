@@ -34,7 +34,7 @@ _ROLE_LABELS = {
     "unit_cost_net": "el costo unitario",
 }
 
-UNKNOWN_REASON_ES = "Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original."
+UNKNOWN_REASON_ES = "Esta fila tiene un problema que no pudimos describir. Revisá sus valores en el archivo original."
 
 # JavaScript's `.` skips every line terminator and its `\w` is ASCII-only; match both here.
 _ANY = r"[^\n\r\u2028\u2029]"

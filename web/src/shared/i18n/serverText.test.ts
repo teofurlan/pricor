@@ -16,7 +16,7 @@ describe("localizeServerText", () => {
     ["the price is per pack but no units-per-pack source is known", "el precio es por bulto, pero no se sabe cuántas unidades trae cada bulto"],
     ["the currency of the prices is not known", "no se sabe en qué moneda están los precios"],
     ["a currency column exists but its values are not all recognized as currencies", "hay una columna de moneda, pero no todos sus valores se reconocen como monedas"],
-    ["a currency column exists; its values were read as 'U$S' -> USD, '$' -> ARS and need the user's confirmation", "hay una columna de moneda; sus valores se leyeron como 'U$S' -> USD, '$' -> ARS y hace falta su confirmación"],
+    ["a currency column exists; its values were read as 'U$S' -> USD, '$' -> ARS and need the user's confirmation", "hay una columna de moneda; sus valores se leyeron como 'U$S' -> USD, '$' -> ARS y hace falta tu confirmación"],
     ["the confirmed currency map does not cover: 'EUR'", "la tabla de monedas confirmada no cubre: 'EUR'"],
     ["the prices include USD; it is not known whether to convert them to ARS", "los precios incluyen USD; no se sabe si convertirlos a ARS"],
     ["the prices include USD, EUR; one exchange rate cannot convert more than one currency", "los precios incluyen USD, EUR; una sola cotización no puede convertir más de una moneda"],
@@ -24,7 +24,7 @@ describe("localizeServerText", () => {
     ["4 value(s) such as '1.250' read as either thousands groups or decimals, and nothing else settles it", "4 valor(es) como '1.250' se pueden leer como miles o como decimales, y nada más lo resuelve"],
     ["conflicting evidence: ',' is decimal in '1,5' but '.' is decimal in '2.5'", "la evidencia se contradice: ',' es decimal en '1,5' pero '.' es decimal en '2.5'"],
     ["no separators in any value", "ningún valor tiene separadores"],
-    ["the discount column 'Desc' that plan v2 applies is no longer in the file; assign the discount role to another column or start again as a first import", "la columna de descuento 'Desc' que aplica el plan v2 ya no está en el archivo; asigne el rol de descuento a otra columna o empiece de nuevo como primera importación"],
+    ["the discount column 'Desc' that plan v2 applies is no longer in the file; assign the discount role to another column or start again as a first import", "la columna de descuento 'Desc' que aplica el plan v2 ya no está en el archivo; asigná el rol de descuento a otra columna o empezá de nuevo como primera importación"],
     ["CODIGO: supplier_code is empty", "CODIGO: el código de producto está vacío"],
     ["DESC: unreadable discount: '10%'", "DESC: descuento ilegible: '10%'"],
     ["DTO: conditional quantity discount '10% x  10 UN' cannot be applied to a unit cost", "DTO: el descuento por cantidad condicional '10% x  10 UN' no se puede aplicar a un costo unitario"],
@@ -76,7 +76,7 @@ describe("localizeReason", () => {
 
   it("never shows an unknown reason in English under Spanish", () => {
     const shown = localizeReason("something the engine never said before", "es");
-    expect(shown).toBe("Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original.");
+    expect(shown).toBe("Esta fila tiene un problema que no pudimos describir. Revisá sus valores en el archivo original.");
     expect(localizeReason("something the engine never said before", "en")).toBe("something the engine never said before");
   });
 });
@@ -92,18 +92,18 @@ describe("describeError", () => {
       message: "LISTA_000.xlsx is encrypted (password-protected); remove the password first",
     };
     expect(describeError(err, "es")).toBe(
-      "El archivo «LISTA_000.xlsx» está protegido con contraseña. Ábralo en Excel, quítele la contraseña y vuelva a cargarlo.",
+      "El archivo «LISTA_000.xlsx» está protegido con contraseña. Abrilo en Excel, quitale la contraseña y volvé a cargarlo.",
     );
     expect(describeError(err, "en")).toBe(err.message);
   });
 
   it.each([
     ["the file is not a products export of the store; columns missing or repeated: SKU, Precio", "Este archivo no es la exportación de productos de Tiendanube. Faltan o se repiten estas columnas: SKU, Precio."],
-    ["the store export must be the .csv file the store produces", "Cargue el archivo .csv que se descarga desde Tiendanube."],
-    ["row 2 has a barcode that a spreadsheet program rounded (7,79E+12); export the products again and do not save the file from there", "La fila 2 tiene un código de barras que una planilla redondeó (7,79E+12). Exporte los productos de nuevo y no guarde el archivo desde Excel."],
-    ["row 3 has a value in 'Precio' that is not a price such as 15,000.00: '15.000'", "La fila 3 tiene en «Precio» un valor que no se lee como precio: 15.000. Exporte los productos de nuevo y no modifique el archivo."],
-    ["row 4 has no value in 'Identificador de URL'", "La fila 4 no tiene valor en «Identificador de URL». Exporte los productos de nuevo."],
-    ["row 5 has 30 cells and the header has 31", "La fila 5 está incompleta. Exporte los productos de nuevo y no modifique el archivo."],
+    ["the store export must be the .csv file the store produces", "Cargá el archivo .csv que se descarga desde Tiendanube."],
+    ["row 2 has a barcode that a spreadsheet program rounded (7,79E+12); export the products again and do not save the file from there", "La fila 2 tiene un código de barras que una planilla redondeó (7,79E+12). Exportá los productos de nuevo y no guardes el archivo desde Excel."],
+    ["row 3 has a value in 'Precio' that is not a price such as 15,000.00: '15.000'", "La fila 3 tiene en «Precio» un valor que no se lee como precio: 15.000. Exportá los productos de nuevo y no modifiques el archivo."],
+    ["row 4 has no value in 'Identificador de URL'", "La fila 4 no tiene valor en «Identificador de URL». Exportá los productos de nuevo."],
+    ["row 5 has 30 cells and the header has 31", "La fila 5 está incompleta. Exportá los productos de nuevo y no modifiques el archivo."],
     ["the file has no products", "El archivo no tiene productos."],
   ])("explains why a store's products file was refused: %s", (message, expected) => {
     expect(describeError({ code: "unreadable_file", message }, "es")).toBe(expected);
@@ -111,12 +111,12 @@ describe("describeError", () => {
   });
 
   it("says what went wrong in Spanish for every known code", () => {
-    expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "es")).toBe("El servidor rechazó ese dato. Revíselo e intente de nuevo.");
-    expect(describeError({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");
+    expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "es")).toBe("El servidor rechazó ese dato. Revisalo e intentá de nuevo.");
+    expect(describeError({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empezá una nueva.");
   });
 
   it("falls back to a generic Spanish sentence, without the English message, for an unknown code", () => {
-    expect(describeError({ code: "teapot", message: "short and stout" }, "es")).toBe("Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.");
+    expect(describeError({ code: "teapot", message: "short and stout" }, "es")).toBe("Ocurrió un error inesperado. Intentá de nuevo; si sigue pasando, volvé a cargar la página.");
   });
 });
 
@@ -139,7 +139,7 @@ describe("localizeNotice", () => {
     ],
     [
       "semantic memory could not be retrieved (EmbedderUnavailableError): no vector",
-      "No se pudieron consultar sus notas guardadas.",
+      "No se pudieron consultar tus notas guardadas.",
       "EmbedderUnavailableError: no vector",
     ],
   ])("gives a Spanish sentence for %j and keeps the technical detail apart", (english, sentence, detail) => {
@@ -158,7 +158,7 @@ describe("combined export with different output formats", () => {
       code: "invalid_operation",
       message: "these files were approved with different output formats; export them separately or approve them again with the same format",
     }, "es");
-    expect(text).toBe("Estos archivos se aprobaron con formatos de salida distintos. Descárguelos por separado o vuelva a aprobarlos con el mismo formato.");
+    expect(text).toBe("Estos archivos se aprobaron con formatos de salida distintos. Descargalos por separado o volvé a aprobarlos con el mismo formato.");
   });
 });
 
@@ -167,17 +167,17 @@ describe("PDF error translations", () => {
     [
       "unsupported_format",
       "unsupported file type",
-      "Ese tipo de archivo no se puede leer. Use Excel (.xls, .xlsx), CSV o PDF.",
+      "Ese tipo de archivo no se puede leer. Usá Excel (.xls, .xlsx), CSV o PDF.",
     ],
     [
       "unreadable_file",
       "this PDF has no readable table and the visual reader is currently unavailable",
-      "Este PDF es escaneado o no tiene una tabla legible, y el lector visual no está disponible ahora. Intente de nuevo más tarde o cargue un archivo Excel o CSV.",
+      "Este PDF es escaneado o no tiene una tabla legible, y el lector visual no está disponible ahora. Intentá de nuevo más tarde o cargá un archivo Excel o CSV.",
     ],
     [
       "unreadable_file",
       "the PDF has no readable table and no vision model is configured",
-      "Este PDF no tiene una tabla estructurada y no hay un lector visual configurado. Cargue un archivo Excel o CSV.",
+      "Este PDF no tiene una tabla estructurada y no hay un lector visual configurado. Cargá un archivo Excel o CSV.",
     ],
     [
       "unreadable_file",
@@ -197,7 +197,7 @@ describe("PDF error translations", () => {
     [
       "unreadable_file",
       "cannot read the PDF broken.pdf",
-      "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.",
+      "No se pudo leer el archivo PDF. Revisá que no esté dañado ni protegido con contraseña.",
     ],
   ])("translates %s (%s) in Spanish", (code, message, expected) => {
     expect(describeError({ code, message }, "es")).toBe(expected);
@@ -228,7 +228,7 @@ describe("not_a_price_list", () => {
 });
 
 describe("error fallbacks", () => {
-  const generic = "Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.";
+  const generic = "Ocurrió un error inesperado. Intentá de nuevo; si sigue pasando, volvé a cargar la página.";
 
   it("never leaks the English message of an unknown error in Spanish", () => {
     expect(describeError({ code: "something_new", message: "boom: kaput" }, "es")).toBe(generic);
@@ -240,7 +240,7 @@ describe("error fallbacks", () => {
   });
 
   it("describes any thrown value: API errors through their code, the rest as a generic message in Spanish", () => {
-    expect(describeFailure({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empiece una nueva.");
+    expect(describeFailure({ code: "session_not_found", message: "no session" }, "es")).toBe("Esta importación ya no existe. Empezá una nueva.");
     expect(describeFailure(new Error("Network down"), "es")).toBe(generic);
     expect(describeFailure("a string", "es")).toBe(generic);
   });

@@ -54,7 +54,7 @@ describe("QuestionCard", () => {
   it("shows a typed value the way the interface language writes it", () => {
     const vat = question({ id: "vat_rate", allows_custom: true });
     const { unmount } = renderWithI18n(<QuestionCard question={vat} answer="constant:10.5" onAnswer={vi.fn()} />, "es");
-    expect(screen.getByText("Su valor: 10,5 %")).toBeInTheDocument();
+    expect(screen.getByText("Tu valor: 10,5 %")).toBeInTheDocument();
     unmount();
     renderWithI18n(<QuestionCard question={vat} answer="constant:10.5" onAnswer={vi.fn()} />);
     expect(screen.getByText("Your value: 10.5%")).toBeInTheDocument();
@@ -242,7 +242,7 @@ describe("QuestionCard with import-note pre-fill and conflicts", () => {
       "es",
     );
 
-    expect(screen.getByText("Su nota y el archivo dicen cosas distintas")).toBeInTheDocument();
+    expect(screen.getByText("Tu nota y el archivo dicen cosas distintas")).toBeInTheDocument();
     expect(screen.getByText(/PRECIO S\/IVA/)).toBeInTheDocument();
     expect(screen.getByText(/Los precios ya tienen IVA/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar" })).toBeNull();

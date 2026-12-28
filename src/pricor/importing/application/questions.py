@@ -103,7 +103,7 @@ _TEXTS: dict[ParameterId, LocalizedText] = {
     ),
     ParameterId.PRICE_INCLUDES_VAT: _text(
         "Do the prices in this list already include VAT?",
-        "¿Los precios de esta lista ya incluyen IVA y quiere descontarlo?",
+        "¿Los precios de esta lista ya incluyen IVA y querés descontarlo?",
     ),
     ParameterId.VAT_RATE: _text(
         "Which VAT rate is included in the prices?",

@@ -98,47 +98,47 @@ _STOPWORDS = frozenset(
 _SCREEN_GUIDES: dict[str, dict[str, str]] = {
     "home": {
         "en": "Home screen: start a new supplier import, revisit recent imports, or open saved memories and output format.",
-        "es": "Pantalla de inicio: puedes iniciar una nueva importación, revisar importaciones recientes o abrir memorias y formato de salida.",
+        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir memorias y formato de salida.",
     },
     "upload": {
         "en": "Upload step: choose a supplier name and upload a CSV, Excel, or PDF price list.",
-        "es": "Paso de carga: ingresa el proveedor y sube una lista de precios en CSV, Excel o PDF.",
+        "es": "Paso de carga: ingresá el proveedor y subí una lista de precios en CSV, Excel o PDF.",
     },
     "header": {
         "en": "Header confirmation step: pick the row that contains the column headers, or indicate that the sheet has no header row.",
-        "es": "Paso de encabezado: elige la fila que contiene los nombres de columnas o indica que la hoja no tiene encabezado.",
+        "es": "Paso de encabezado: elegí la fila que contiene los nombres de columnas o indicá que la hoja no tiene encabezado.",
     },
     "roles": {
         "en": "Column roles step: assign or confirm each column's role (supplier code, description, cost price, VAT, pack units, discount, currency, or ignore).",
-        "es": "Paso de columnas: asigna o confirma el rol de cada columna (código, descripción, precio de costo, IVA, unidades por bulto, descuento, moneda o ignorar).",
+        "es": "Paso de columnas: asigná o confirmá el rol de cada columna (código, descripción, precio de costo, IVA, unidades por bulto, descuento, moneda o ignorar).",
     },
     "questions": {
         "en": "Questions step: answer the remaining configuration questions (VAT, currency, number format, packs, discounts) so Pricor can build the import plan.",
-        "es": "Paso de preguntas: responde las preguntas pendientes (IVA, moneda, formato numérico, bultos, descuentos) para armar el plan de importación.",
+        "es": "Paso de preguntas: respondé las preguntas pendientes (IVA, moneda, formato numérico, bultos, descuentos) para armar el plan de importación.",
     },
     "fx": {
         "en": "Exchange rate step: refresh the live rate or enter a manual exchange rate to convert foreign-currency prices.",
-        "es": "Paso de tipo de cambio: actualiza la cotización automática o ingresa un tipo de cambio manual para convertir precios en moneda extranjera.",
+        "es": "Paso de tipo de cambio: actualizá la cotización automática o ingresá un tipo de cambio manual para convertir precios en moneda extranjera.",
     },
     "preview": {
         "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, and approve the import when ready.",
-        "es": "Vista previa: revisa filas aceptadas y rechazadas, inspecciona el cálculo de costos, corrige o ignora filas rechazadas y aprueba la importación.",
+        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas y aprobá la importación.",
     },
     "approved": {
         "en": "Approved import: the plan and result are frozen; you can export products, download rejected rows, or inspect price changes against the previous import.",
-        "es": "Importación aprobada: el plan y el resultado quedaron congelados; puedes exportar productos, bajar filas rechazadas o ver cambios de precios.",
+        "es": "Importación aprobada: el plan y el resultado quedaron congelados; podés exportar productos, bajar filas rechazadas o ver cambios de precios.",
     },
     "memory": {
         "en": "Memories screen: view, add, edit, or delete saved notes and accepted suggestions that Pricor reuses across imports.",
-        "es": "Pantalla de memorias: consulta, agrega, edita o elimina notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
+        "es": "Pantalla de memorias: consultá, agregá, editá o eliminá notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
     },
     "output_format": {
         "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",
-        "es": "Formato de salida: configura las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos.",
+        "es": "Formato de salida: configurá las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos.",
     },
     "other": {
         "en": "General Pricor screen: ask about any step, active import, product price history, saved plan, or memory note.",
-        "es": "Pantalla general de Pricor: puedes consultar sobre cualquier paso, la importación activa, historial de productos, planes guardados o memorias.",
+        "es": "Pantalla general de Pricor: podés consultar sobre cualquier paso, la importación activa, historial de productos, planes guardados o memorias.",
     },
 }
 
@@ -165,7 +165,7 @@ _STATUS_NEXT_STEP: dict[SessionStatus, dict[str, str]] = {
     },
     SessionStatus.APPROVED: {
         "en": "This import is already approved; export products, export rejected rows, or review the price-change report.",
-        "es": "Esta importación ya está aprobada; puedes exportar productos, exportar rechazadas o ver el reporte de cambios de precio.",
+        "es": "Esta importación ya está aprobada; podés exportar productos, exportar rechazadas o ver el reporte de cambios de precio.",
     },
 }
 

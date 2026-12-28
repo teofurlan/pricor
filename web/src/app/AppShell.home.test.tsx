@@ -85,7 +85,7 @@ describe("Home view (Inicio)", () => {
     expect(rows[1]).toHaveTextContent("$ 15.904,00");
     expect(within(card).queryByText(/Producto viejo/)).toBeNull();
 
-    const suppliers = screen.getByRole("region", { name: "Sus proveedores" });
+    const suppliers = screen.getByRole("region", { name: "Tus proveedores" });
     expect(within(suppliers).getByText("Bulonera Rosario").closest("li")).toHaveTextContent("25/10/2026");
     expect(within(suppliers).getByText("Distribución Masiva").closest("li")).toHaveTextContent("20/10/2026");
     expect(screen.queryByText(/Pregúntele/)).toBeNull();
@@ -106,7 +106,7 @@ describe("Home view (Inicio)", () => {
       getOutputFormat: vi.fn().mockResolvedValue(null),
     } as ApiClient;
     renderApp(api);
-    expect(await screen.findByText("Cargue su primera lista de precios para empezar.")).toBeInTheDocument();
+    expect(await screen.findByText("Cargá tu primera lista de precios para empezar.")).toBeInTheDocument();
     expect(screen.queryByText(/Esta semana subieron/)).toBeNull();
     expect(screen.getByRole("button", { name: /Cargar lista nueva/ })).toBeInTheDocument();
 
@@ -123,7 +123,7 @@ describe("Home view (Inicio)", () => {
       imports: [approved("a", "Bulonera Rosario", 10, null)],
       suppliers: [{ supplier_name: "Bulonera Rosario", last_approved_at: daysAgo(10) }],
     })));
-    expect(await screen.findByText("Esta semana no cargó listas nuevas.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta semana no cargaste listas nuevas.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Lo que más subió" })).toBeNull();
 
     const recent = screen.getByRole("region", { name: "Últimas listas aprobadas" });
@@ -133,7 +133,7 @@ describe("Home view (Inicio)", () => {
 
   it("shows a loading state distinct from empty and error while /activity is pending", () => {
     renderApp(withActivity(() => new Promise(() => {})));
-    expect(screen.getByRole("status")).toHaveTextContent("Buscando su actividad reciente…");
+    expect(screen.getByRole("status")).toHaveTextContent("Buscando tu actividad reciente…");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("region", { name: "Cómo funciona" })).toBeNull();
   });

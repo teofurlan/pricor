@@ -137,7 +137,7 @@ def test_combined_exports_use_spanish_headers_and_respect_custom_output_format()
 RAW_REASONS = ("Costo: not a number: 'abc'", "missing code")
 SPANISH_REASONS = (
     "Costo: no es un número: 'abc'; Esta fila tiene un problema que no pudimos describir. "
-    "Revise sus valores en el archivo original."
+    "Revisá sus valores en el archivo original."
 )
 
 
