@@ -130,23 +130,6 @@ def test_request_schema_closes_the_parameter_vocabulary():
 BAD = {
     "unknown-parameter-id": {"hypotheses": [hypothesis("run_shell", "yes")], "questions": []},
     "unknown-question-id": {"hypotheses": [], "questions": [question("drop_table")]},
-    "unknown-option-value": {
-        "hypotheses": [],
-        "questions": [
-            question(options=[{"label": "a", "value": "yes"}, {"label": "b", "value": "maybe"}])
-        ],
-    },
-    "option-for-other-parameter": {
-        "hypotheses": [],
-        "questions": [
-            question(options=[{"label": "a", "value": "ARS"}, {"label": "b", "value": "USD"}])
-        ],
-    },
-    "code-like-value": {
-        "hypotheses": [hypothesis("vat_rate", "constant:__import__('os').system('x')")],
-        "questions": [],
-    },
-    "vat-out-of-range": {"hypotheses": [hypothesis("vat_rate", "constant:500")], "questions": []},
     "single-option": {
         "hypotheses": [],
         "questions": [question(options=[{"label": "only", "value": "yes"}])],
@@ -367,15 +350,49 @@ def test_advisor_rejects_file_value_without_conflicts_with_file_and_bad_conflict
     with pytest.raises(ModelSchemaError, match="conflicts_with_file"):
         propose(bad_flag, user_note="note")
 
-    bad_token = {
-        "hypotheses": [
-            {
-                **hypothesis(memory_refs=[1]),
-                "conflicts_with_file": True,
-                "file_value": "maybe",
-            },
-        ],
-        "questions": [],
-    }
-    with pytest.raises(ModelSchemaError, match="file_value"):
-        propose(bad_token, user_note="note")
+
+
+def _options(*values):
+    return [{"label": value, "value": value} for value in values]
+
+
+BAD_TOKEN_QUESTIONS = {
+    "bare-number": question("vat_rate", options=_options("constant:10.5", "21")),
+    "answer-for-another-parameter": question("vat_rate", options=_options("column", "no")),
+    "unknown-token": question(options=_options("yes", "maybe")),
+    "code-like": question("vat_rate", options=_options("column", "constant:__import__('os')")),
+}
+
+
+@pytest.mark.parametrize("bad", list(BAD_TOKEN_QUESTIONS.values()), ids=list(BAD_TOKEN_QUESTIONS))
+def test_a_bad_option_token_drops_only_its_question(bad):
+    reply = {"hypotheses": [hypothesis()], "questions": [bad, question("price_is_per_pack")]}
+
+    _, proposal = propose(reply)
+
+    assert [q.id for q in proposal.questions] == [ParameterId.PRICE_IS_PER_PACK]
+    assert [h.parameter for h in proposal.hypotheses] == [ParameterId.PRICE_IS_PER_PACK]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        hypothesis("vat_rate", "21"),
+        hypothesis("vat_rate", "constant:500"),
+        {**hypothesis("vat_rate", "constant:21"), "conflicts_with_file": True, "file_value": "no"},
+    ],
+    ids=["bare-number", "out-of-range", "bad-file-value"],
+)
+def test_a_bad_hypothesis_token_drops_only_that_hypothesis(bad):
+    reply = {"hypotheses": [bad, hypothesis()], "questions": [question()]}
+
+    _, proposal = propose(reply)
+
+    assert [h.parameter for h in proposal.hypotheses] == [ParameterId.PRICE_IS_PER_PACK]
+    assert [q.id for q in proposal.questions] == [ParameterId.PRICE_INCLUDES_VAT]
+
+
+def test_system_prompt_requires_exact_value_tokens():
+    client, _ = propose()
+
+    assert "constant:21, never 21" in client.calls[0]["system"]

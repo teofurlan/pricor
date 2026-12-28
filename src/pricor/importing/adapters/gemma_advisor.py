@@ -2,10 +2,13 @@
 
 Gemma proposes parameter hypotheses and questions; it never writes the plan.
 Its reply is validated strictly against the schema and the closed vocabularies
-(`ParameterId`, value tokens): an unknown parameter, option value or key makes
-the whole proposal fail with `ModelSchemaError`. Nothing is guessed or repaired.
+(`ParameterId`, value tokens): an unknown parameter or key makes the whole
+proposal fail with `ModelSchemaError`. An unknown value token only drops the
+question or hypothesis that carries it, so one slip does not waste a long model
+call. Nothing is guessed or repaired.
 """
 
+import logging
 from typing import Any
 
 from pricor.domain.profile import SheetProfile
@@ -32,6 +35,8 @@ from pricor.shared.adapters.model_output import (
     expect_unit_interval,
     fail,
 )
+
+logger = logging.getLogger(__name__)
 
 _IDS = [parameter.value for parameter in ParameterId]
 _MAX_OPTIONS = 6
@@ -105,6 +110,7 @@ def advisor_system(language: str) -> str:
         "Parameters (closed set) and the value tokens allowed for each:\n"
         + "\n".join(f"- {pid.value}: {VALUE_TOKENS[pid]}" for pid in ParameterId)
         + "\nRules:\n"
+        "- Copy value tokens exactly, keeping the constant: prefix: write constant:21, never 21.\n"
         "- A hypothesis is your best guess for one parameter, with the columns and sample "
         "values that support it and your own confidence between 0 and 1.\n"
         "- Ask a question (2 to 6 options, each with one allowed value token) only when the "
@@ -160,12 +166,15 @@ def _parameter(raw: Any, path: str) -> ParameterId:
 
 
 def _value(parameter: ParameterId, raw: Any, path: str):
+    """The typed value of a token, or None when the token is not allowed."""
     if not isinstance(raw, str):
         raise fail(path, "must be a string token")
     try:
         return parse_value(parameter, raw)
-    except ValueError as error:
-        raise fail(path, str(error)) from error
+    except ValueError:
+        # The path only: the token is untrusted model output.
+        logger.warning("plan advisor sent an invalid value token at %s; item dropped", path)
+        return None
 
 
 def _memory_refs(raw: Any, path: str, memory_count: int) -> tuple[int, ...]:
@@ -184,6 +193,7 @@ def _hypotheses(
 ) -> tuple[ParameterHypothesis, ...]:
     items = expect_list(raw, "$.hypotheses", max_items=len(_IDS))
     result: dict[ParameterId, ParameterHypothesis] = {}
+    seen: set[ParameterId] = set()
     for position, item in enumerate(items):
         path = f"$.hypotheses[{position}]"
         keys = ("parameter", "value", "confidence", "evidence")
@@ -193,8 +203,9 @@ def _hypotheses(
                     keys = (*keys, optional)
         obj = expect_object(item, path, keys)
         parameter = _parameter(obj["parameter"], f"{path}.parameter")
-        if parameter in result:
+        if parameter in seen:
             raise fail(path, f"more than one hypothesis for '{parameter.value}'")
+        seen.add(parameter)
         conflicts_raw = obj.get("conflicts_with_file", False)
         if not isinstance(conflicts_raw, bool):
             raise fail(f"{path}.conflicts_with_file", "must be a boolean")
@@ -203,27 +214,32 @@ def _hypotheses(
             if not conflicts_raw:
                 raise fail(f"{path}.file_value", "only allowed when conflicts_with_file is true")
             file_value = _value(parameter, obj["file_value"], f"{path}.file_value")
-        result[parameter] = ParameterHypothesis(
+        value = _value(parameter, obj["value"], f"{path}.value")
+        hypothesis = ParameterHypothesis(
             parameter,
-            _value(parameter, obj["value"], f"{path}.value"),
+            value,
             expect_unit_interval(obj["confidence"], f"{path}.confidence"),
             _evidence(obj["evidence"], f"{path}.evidence", valid_columns),
             _memory_refs(obj.get("memory_refs", []), f"{path}.memory_refs", memory_count),
             conflicts_with_file=conflicts_raw,
             file_value=file_value,
         )
+        if value is not None and ("file_value" not in obj or file_value is not None):
+            result[parameter] = hypothesis
     return tuple(result.values())
 
 
 def _questions(raw: Any, valid_columns: set[int]) -> tuple[PlanQuestion, ...]:
     items = expect_list(raw, "$.questions", max_items=len(_IDS))
     result: dict[ParameterId, PlanQuestion] = {}
+    seen: set[ParameterId] = set()
     for position, item in enumerate(items):
         path = f"$.questions[{position}]"
         obj = expect_object(item, path, ("id", "text", "options", "evidence"))
         parameter = _parameter(obj["id"], f"{path}.id")
-        if parameter in result:
+        if parameter in seen:
             raise fail(path, f"more than one question for '{parameter.value}'")
+        seen.add(parameter)
         raw_options = expect_list(
             obj["options"], f"{path}.options", min_items=2, max_items=_MAX_OPTIONS
         )
@@ -238,12 +254,15 @@ def _questions(raw: Any, valid_columns: set[int]) -> tuple[PlanQuestion, ...]:
                 raise fail(option_path, f"duplicate option value {option['value']!r}")
             tokens.add(option["value"])
             options.append(QuestionOption(label, value))
-        result[parameter] = PlanQuestion(
+        question = PlanQuestion(
             parameter,
             expect_text(obj["text"], f"{path}.text"),
             tuple(options),
             _evidence(obj["evidence"], f"{path}.evidence", valid_columns),
         )
+        # A question with one option less would be a different question: drop it whole.
+        if all(option.value is not None for option in options):
+            result[parameter] = question
     return tuple(result.values())
 
 
