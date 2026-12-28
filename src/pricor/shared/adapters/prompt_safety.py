@@ -12,7 +12,10 @@ DATA_END = "SHEET_DATA>>>"
 MAX_VALUE_LENGTH = 60
 MAX_SAMPLES = 5
 # Languages the model may be asked to write in, with the wording used in prompts.
-LANGUAGES = {"en": "English", "es": "Spanish (neutral, professional)"}
+LANGUAGES = {
+    "en": "English",
+    "es": 'Argentine Spanish (professional; address the reader as "vos", never "usted" or "tú")',
+}
 _DELIMITER_RUN = re.compile(r"[<>]{3,}")
 
 UNTRUSTED_RULES = (

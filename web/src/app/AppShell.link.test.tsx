@@ -104,12 +104,12 @@ describe("opening a personal link (U6d)", () => {
     expect(window.location.hash).toBe("");
   });
 
-  it("is in Spanish with the usted register", async () => {
+  it("is in Spanish with voseo", async () => {
     openWithHash(TOKEN);
     mount(api(CONFIG, { currentWorkspace: vi.fn().mockResolvedValue({ link: link(OTHER) }) }), "es");
 
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "Este enlace abre otro espacio privado. Si cambia, su espacio actual solo podrá recuperarse con su propio enlace.",
+      "Este enlace abre otro espacio privado. Si cambiás, tu espacio actual solo podrá recuperarse con su propio enlace.",
     );
     expect(screen.getByRole("button", { name: "Cambiar de espacio" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quedarme en el actual" })).toBeInTheDocument();
@@ -326,7 +326,7 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
     expect(screen.queryByText("Your suppliers are saved to user@example.com")).not.toBeInTheDocument();
   });
 
-  it("renders conflict dialog and Google verification error in Spanish (usted)", async () => {
+  it("renders conflict dialog and Google verification error in Spanish (voseo)", async () => {
     installGooglePrompt("cred-es");
     const googleSignIn = vi
       .fn()
@@ -341,13 +341,13 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "No pudimos verificar su cuenta de Google. Intente de nuevo.",
+      "No pudimos verificar tu cuenta de Google. Intentá de nuevo.",
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(
-      "Su cuenta de Google (user@example.com) ya tiene otro espacio guardado. ¿Quiere abrir el espacio de su cuenta o guardar el espacio actual en su cuenta?",
+      "Tu cuenta de Google (user@example.com) ya tiene otro espacio guardado. ¿Querés abrir el espacio de tu cuenta o guardar el espacio actual en tu cuenta?",
     );
     expect(screen.getByRole("button", { name: "Abrir el espacio de mi cuenta" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Guardar el espacio actual en mi cuenta" })).toBeInTheDocument();

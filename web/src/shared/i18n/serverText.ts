@@ -44,7 +44,7 @@ const RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^the price is per pack but no units-per-pack source is known$/, () => "el precio es por bulto, pero no se sabe cuántas unidades trae cada bulto"],
   [/^the currency of the prices is not known$/, () => "no se sabe en qué moneda están los precios"],
   [/^a currency column exists but its values are not all recognized as currencies$/, () => "hay una columna de moneda, pero no todos sus valores se reconocen como monedas"],
-  [/^a currency column exists; its values were read as (.+) and need the user's confirmation$/, (map) => `hay una columna de moneda; sus valores se leyeron como ${map} y hace falta su confirmación`],
+  [/^a currency column exists; its values were read as (.+) and need the user's confirmation$/, (map) => `hay una columna de moneda; sus valores se leyeron como ${map} y hace falta tu confirmación`],
   [/^the confirmed currency map does not cover: (.+)$/, (values) => `la tabla de monedas confirmada no cubre: ${values}`],
   [/^the prices include (.+); it is not known whether to convert them to (\w+)$/, (codes, target) => `los precios incluyen ${codes}; no se sabe si convertirlos a ${target}`],
   [/^the prices include (.+); one exchange rate cannot convert more than one currency$/, (codes) => `los precios incluyen ${codes}; una sola cotización no puede convertir más de una moneda`],
@@ -55,14 +55,14 @@ const RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^no separators in any value$/, () => "ningún valor tiene separadores"],
   [/^native numeric cells carry no separators$/, () => "las celdas numéricas nativas no tienen separadores"],
   [/^no values$/, () => "no hay valores"],
-  [/^the discount column (.+) that plan v(\d+) applies is no longer in the file; assign the discount role to another column or start again as a first import$/, (name, version) => `la columna de descuento ${name} que aplica el plan v${version} ya no está en el archivo; asigne el rol de descuento a otra columna o empiece de nuevo como primera importación`],
+  [/^the discount column (.+) that plan v(\d+) applies is no longer in the file; assign the discount role to another column or start again as a first import$/, (name, version) => `la columna de descuento ${name} que aplica el plan v${version} ya no está en el archivo; asigná el rol de descuento a otra columna o empezá de nuevo como primera importación`],
   [/^(.+): (.+) is empty$/, (column, roleName) => `${column}: ${role(roleName)} está vacío`],
   [/^(.+): conditional quantity discount '([^']*)' cannot be applied to a unit cost$/, (column, value) => `${column}: el descuento por cantidad condicional '${value}' no se puede aplicar a un costo unitario`],
   [/^(.+): unreadable discount: '([^']*)'$/, (column, value) => `${column}: descuento ilegible: '${value}'`],
   [/^retail price is not used to compute unit cost$/, () => "el precio de venta sugerido no se usa para calcular el costo unitario"],
   [/^quantity discount: its values depend on how much is bought, so no stage settles it as a discount$/, () => "descuento por cantidad: sus valores dependen de cuánto se compra, así que no se aplica automáticamente"],
-  [/^your import note mentions a discount$/, () => "su nota de importación menciona un descuento"],
-  [/^your import note states prices are per pack$/, () => "su nota de importación indica que el precio es por bulto"],
+  [/^your import note mentions a discount$/, () => "tu nota de importación menciona un descuento"],
+  [/^your import note states prices are per pack$/, () => "tu nota de importación indica que el precio es por bulto"],
   [/^no keyword in the header and the values match no role$/, () => "el título no coincide con ninguna palabra clave y los valores no corresponden a un rol conocido"],
 ];
 
@@ -115,7 +115,7 @@ const REASON_RULES: ReasonRule[] = [
   reasonRule("vat_rate is not available", () => "no hay alícuota de IVA disponible"),
 ];
 
-const UNKNOWN_REASON_ES = "Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original.";
+const UNKNOWN_REASON_ES = "Esta fila tiene un problema que no pudimos describir. Revisá sus valores en el archivo original.";
 
 /**
  * Why a row was rejected, for display. In Spanish a reason the rules do not know becomes a
@@ -140,7 +140,7 @@ const NOTICE_RULES: Array<[RegExp, (...groups: string[]) => { text: string; deta
   [/^stage '(.+?)' could not classify columns \((\w+)\): ([\s\S]*)$/, (stage, kind, message) => ({ text: "La detección automática no pudo clasificar todas las columnas.", detail: `${stage} (${kind}): ${message}` })],
   [/^stage '(.+?)' was skipped: ([\s\S]*)$/, (stage, reason) => ({ text: "Se omitió un paso automático opcional.", detail: `${stage}: ${reason}` })],
   [/^the plan advisor could not help \((\w+)\): ([\s\S]*)$/, (kind, message) => ({ text: "El asistente no pudo sugerir respuestas para esta lista.", detail: `${kind}: ${message}` })],
-  [/^semantic memory could not be retrieved \((\w+)\): ([\s\S]*)$/, (kind, message) => ({ text: "No se pudieron consultar sus notas guardadas.", detail: `${kind}: ${message}` })],
+  [/^semantic memory could not be retrieved \((\w+)\): ([\s\S]*)$/, (kind, message) => ({ text: "No se pudieron consultar tus notas guardadas.", detail: `${kind}: ${message}` })],
 ];
 
 /** A session notice: the server's text in English; in Spanish a sentence plus its technical detail. */
@@ -155,28 +155,28 @@ export function localizeNotice(message: string, language: Language): { text: str
 }
 
 const SPANISH_ERRORS: Record<string, string> = {
-  invalid_input: "El servidor rechazó ese dato. Revíselo e intente de nuevo.",
-  invalid_request: "El servidor no entendió el pedido. Revise los datos e intente de nuevo.",
-  invalid_operation: "Ese paso no se puede hacer ahora. Revise el paso actual de la importación.",
+  invalid_input: "El servidor rechazó ese dato. Revisalo e intentá de nuevo.",
+  invalid_request: "El servidor no entendió el pedido. Revisá los datos e intentá de nuevo.",
+  invalid_operation: "Ese paso no se puede hacer ahora. Revisá el paso actual de la importación.",
   application_error: "El servidor no pudo completar el pedido con esos datos.",
-  session_not_found: "Esta importación ya no existe. Empiece una nueva.",
+  session_not_found: "Esta importación ya no existe. Empezá una nueva.",
   question_not_found: "Esa pregunta ya no está abierta en esta importación.",
   output_format_not_found: "Todavía no hay columnas propias guardadas.",
   memory_not_found: "Esa nota ya no existe.",
-  invalid_memory_text: "La nota no es válida. Revise el texto e intente de nuevo.",
-  accepted_suggestion_conflict: "Esa sugerencia ya no coincide con su respuesta, así que no se guardó.",
-  model_unavailable: "Los modelos locales no responden ahora. Puede seguir respondiendo usted.",
+  invalid_memory_text: "La nota no es válida. Revisá el texto e intentá de nuevo.",
+  accepted_suggestion_conflict: "Esa sugerencia ya no coincide con tu respuesta, así que no se guardó.",
+  model_unavailable: "Los modelos locales no responden ahora. Podés seguir respondiendo vos.",
   memory_unavailable: "La memoria no está disponible ahora.",
   embedder_unavailable: "El modelo que busca en la memoria no está disponible ahora.",
-  unsupported_format: "Ese tipo de archivo no se puede leer. Use Excel (.xls, .xlsx), CSV o PDF.",
+  unsupported_format: "Ese tipo de archivo no se puede leer. Usá Excel (.xls, .xlsx), CSV o PDF.",
   file_too_large: "El archivo es demasiado grande.",
   too_many_rows: "El archivo tiene demasiadas filas.",
-  store_review_changed: "Los precios cambiaron desde que los revisó. Compare de nuevo y revíselos antes de descargar el archivo.",
-  unreadable_file: "No se pudo leer el archivo. Revise que no esté dañado ni vacío.",
-  internal_error: "Algo falló dentro de Pricor. Intente de nuevo.",
+  store_review_changed: "Los precios cambiaron desde que los revisaste. Compará de nuevo y revisalos antes de descargar el archivo.",
+  unreadable_file: "No se pudo leer el archivo. Revisá que no esté dañado ni vacío.",
+  internal_error: "Algo falló dentro de Pricor. Intentá de nuevo.",
 };
 
-const UNEXPECTED_ERROR_ES = "Ocurrió un error inesperado. Intente de nuevo; si sigue pasando, vuelva a cargar la página.";
+const UNEXPECTED_ERROR_ES = "Ocurrió un error inesperado. Intentá de nuevo; si sigue pasando, volvé a cargar la página.";
 
 const SPANISH_NOT_FOUND: Record<string, string> = {
   no_prices: "precios",
@@ -215,12 +215,12 @@ export function describeNotAPriceList(
 /** Why the products file of a store was refused. Keep in step with `store_update/adapters/tiendanube_export_reader.py`. */
 const STORE_FILE_RULES: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^the file is not a products export of the store; columns missing or repeated: (.+)$/, (columns) => `Este archivo no es la exportación de productos de Tiendanube. Faltan o se repiten estas columnas: ${columns}.`],
-  [/^the store export must be the \.csv file the store produces$/, () => "Cargue el archivo .csv que se descarga desde Tiendanube."],
-  [/^row (\d+) has a barcode that a spreadsheet program rounded \((.+)\)/, (row, code) => `La fila ${row} tiene un código de barras que una planilla redondeó (${code}). Exporte los productos de nuevo y no guarde el archivo desde Excel.`],
-  [/^row (\d+) has a value in '(.+)' that is not a price such as 15,000\.00: ['"](.*)['"]$/, (row, column, value) => `La fila ${row} tiene en «${column}» un valor que no se lee como precio: ${value}. Exporte los productos de nuevo y no modifique el archivo.`],
-  [/^row (\d+) has no value in '(.+)'$/, (row, column) => `La fila ${row} no tiene valor en «${column}». Exporte los productos de nuevo.`],
-  [/^row (\d+) has \d+ cells and the header has \d+$/, (row) => `La fila ${row} está incompleta. Exporte los productos de nuevo y no modifique el archivo.`],
-  [/^the update has (\d+) rows and the store takes (\d+) per import$/, (rows, limit) => `El archivo tendría ${rows} filas y Tiendanube acepta ${limit} por importación. Incluya menos productos.`],
+  [/^the store export must be the \.csv file the store produces$/, () => "Cargá el archivo .csv que se descarga desde Tiendanube."],
+  [/^row (\d+) has a barcode that a spreadsheet program rounded \((.+)\)/, (row, code) => `La fila ${row} tiene un código de barras que una planilla redondeó (${code}). Exportá los productos de nuevo y no guardes el archivo desde Excel.`],
+  [/^row (\d+) has a value in '(.+)' that is not a price such as 15,000\.00: ['"](.*)['"]$/, (row, column, value) => `La fila ${row} tiene en «${column}» un valor que no se lee como precio: ${value}. Exportá los productos de nuevo y no modifiques el archivo.`],
+  [/^row (\d+) has no value in '(.+)'$/, (row, column) => `La fila ${row} no tiene valor en «${column}». Exportá los productos de nuevo.`],
+  [/^row (\d+) has \d+ cells and the header has \d+$/, (row) => `La fila ${row} está incompleta. Exportá los productos de nuevo y no modifiques el archivo.`],
+  [/^the update has (\d+) rows and the store takes (\d+) per import$/, (rows, limit) => `El archivo tendría ${rows} filas y Tiendanube acepta ${limit} por importación. Incluí menos productos.`],
   [/^the file has no products$/, () => "El archivo no tiene productos."],
 ];
 
@@ -232,13 +232,13 @@ export function describeError(error: { code: string; message: string; details?: 
   }
   if (language !== "es") return error.message;
   if (error.message.startsWith("these files were approved with different output formats")) {
-    return "Estos archivos se aprobaron con formatos de salida distintos. Descárguelos por separado o vuelva a aprobarlos con el mismo formato.";
+    return "Estos archivos se aprobaron con formatos de salida distintos. Descargalos por separado o volvé a aprobarlos con el mismo formato.";
   }
   if (error.message.includes("visual reader is currently unavailable")) {
-    return "Este PDF es escaneado o no tiene una tabla legible, y el lector visual no está disponible ahora. Intente de nuevo más tarde o cargue un archivo Excel o CSV.";
+    return "Este PDF es escaneado o no tiene una tabla legible, y el lector visual no está disponible ahora. Intentá de nuevo más tarde o cargá un archivo Excel o CSV.";
   }
   if (error.message.includes("no vision model is configured")) {
-    return "Este PDF no tiene una tabla estructurada y no hay un lector visual configurado. Cargue un archivo Excel o CSV.";
+    return "Este PDF no tiene una tabla estructurada y no hay un lector visual configurado. Cargá un archivo Excel o CSV.";
   }
   const pageLimitMatch = /^scanned PDF has (\d+) pages; the limit for visual extraction is (\d+)$/.exec(error.message);
   if (pageLimitMatch) {
@@ -253,10 +253,10 @@ export function describeError(error: { code: string; message: string; details?: 
   }
   const encryptedMatch = /^(.+) is encrypted \(password-protected\); remove the password first$/i.exec(error.message);
   if (encryptedMatch) {
-    return `El archivo «${encryptedMatch[1]}» está protegido con contraseña. Ábralo en Excel, quítele la contraseña y vuelva a cargarlo.`;
+    return `El archivo «${encryptedMatch[1]}» está protegido con contraseña. Abrilo en Excel, quitale la contraseña y volvé a cargarlo.`;
   }
   if (error.message.startsWith("cannot read the PDF")) {
-    return "No se pudo leer el archivo PDF. Revise que no esté dañado ni protegido con contraseña.";
+    return "No se pudo leer el archivo PDF. Revisá que no esté dañado ni protegido con contraseña.";
   }
   for (const [pattern, translate] of STORE_FILE_RULES) {
     const match = pattern.exec(error.message);

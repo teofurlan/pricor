@@ -46,7 +46,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 
 - Name: **Pricor** (price + order).
 - Line: "The models fill the form, the engine does the math, you sign."
-- Spanish interface.
+- Spanish interface, addressing the reader as "vos" everywhere.
 
 ## Evidence on Hand
 

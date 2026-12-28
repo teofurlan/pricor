@@ -14,7 +14,7 @@ beforeEach(() => onEvent.mockClear());
 const paper = () => document.querySelector<HTMLElement>(".signs-print")!;
 const printed = () => [...paper().querySelectorAll(".sign__name")].map((name) => name.textContent);
 const paste = async (text: string) => {
-  fireEvent.change(screen.getByLabelText(/copie las celdas/), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText(/copiá las celdas/), { target: { value: text } });
   await userEvent.click(screen.getByRole("button", { name: "Usar lo que pegué" }));
 };
 const choose = (file: File) =>
@@ -122,7 +122,7 @@ describe("PriceSignsContainer", () => {
   it("explains an old Excel file and then accepts a CSV", async () => {
     start();
     await choose(new File(["x"], "lista.xls"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("guárdelo como .xlsx");
+    expect(await screen.findByRole("alert")).toHaveTextContent("guardalo como .xlsx");
     await choose(new File(["Producto;Precio\nYerba;4.390"], "lista.csv"));
     expect(await screen.findByRole("heading", { name: "lista.csv" })).toBeInTheDocument();
     expect(printed()).toEqual(["Yerba"]);

@@ -165,7 +165,7 @@ def test_an_accepted_gemma_suggestion_uses_the_session_and_exact_spanish_text(ap
     assert response.status_code == 201
     assert (
         response.json()["text"]
-        == "Acme: ¿Los precios de esta lista ya incluyen IVA y quiere descontarlo? "
+        == "Acme: ¿Los precios de esta lista ya incluyen IVA y querés descontarlo? "
         "Sí, incluyen IVA: descontarlo para obtener el costo sin IVA (Responsable Inscripto)"
     )
     assert response.json()["source"] == "accepted_suggestion"

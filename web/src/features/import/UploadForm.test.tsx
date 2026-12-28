@@ -101,14 +101,14 @@ describe("UploadForm", () => {
     renderWithI18n(<UploadForm busy={false} onSubmit={vi.fn()} />, "es");
     const dropzone = document.querySelector(".dropzone");
     expect(dropzone).toBeInTheDocument();
-    expect(within(dropzone as HTMLElement).getByText("Arrastre su lista de precios aquí")).toBeInTheDocument();
+    expect(within(dropzone as HTMLElement).getByText("Arrastrá tu lista de precios aquí")).toBeInTheDocument();
     expect(within(dropzone as HTMLElement).getByText("o")).toBeInTheDocument();
     expect(within(dropzone as HTMLElement).getByText("Seleccionar archivo")).toBeInTheDocument();
     expect(within(dropzone as HTMLElement).getByText("Excel (.xls, .xlsx), CSV o PDF · hasta 20 MB")).toBeInTheDocument();
 
     const file = new File(["col1,col2"], "test.csv", { type: "text/csv" });
     fireEvent.dragOver(dropzone!, { dataTransfer: { files: [file] } });
-    expect(within(dropzone as HTMLElement).getByText("Suéltela para leerla")).toBeInTheDocument();
+    expect(within(dropzone as HTMLElement).getByText("Soltala para leerla")).toBeInTheDocument();
   });
 
   it("shows a chosen file as a tile with its type mark, name, extension and size, then the key to change it", async () => {

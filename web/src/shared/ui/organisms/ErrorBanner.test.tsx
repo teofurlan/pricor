@@ -27,7 +27,7 @@ describe("ErrorBanner supported-files link", () => {
 describe("ErrorBanner", () => {
   it("says what went wrong in Spanish instead of the server's English message", () => {
     renderWithI18n(<ErrorBanner error={new ApiError(404, "session_not_found", "session 's1' does not exist")} />, "es");
-    expect(screen.getByRole("alert")).toHaveTextContent("Esta importación ya no existe. Empiece una nueva.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Esta importación ya no existe. Empezá una nueva.");
   });
 
   it("renders nothing without an error", () => {

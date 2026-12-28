@@ -200,14 +200,14 @@ describe("output format view", () => {
     expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
   });
 
-  it("speaks to the user as usted in Spanish", async () => {
+  it("addresses the user as vos in Spanish", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />, "es");
     expect(await screen.findByRole("button", { name: "Formato de salida Mi sistema (2 col.)" })).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    expect(await screen.findByText("Formato de exportación: Su formato (2 columnas)")).toBeInTheDocument();
+    expect(await screen.findByText("Formato de exportación: Tu formato (2 columnas)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cambiar" })).toBeInTheDocument();
   });
 

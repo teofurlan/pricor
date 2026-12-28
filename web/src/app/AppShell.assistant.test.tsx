@@ -277,7 +277,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
 
     // Open per-question help first.
-    await userEvent.click(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    await userEvent.click(await screen.findByRole("button", { name: "¿Tenés dudas? Consultar al asistente" }));
     expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
 
     // Opening global assistant closes per-question help.
@@ -287,7 +287,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
 
     // Re-opening per-question help closes global assistant.
-    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
+    await userEvent.click(screen.getByRole("button", { name: "¿Tenés dudas? Consultar al asistente" }));
     expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Asistente de Pricor" })).toBeNull();
   });

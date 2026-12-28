@@ -412,7 +412,7 @@ describe("the file for the store", () => {
     const spanish = within(await section(/^Archivo para Tiendanube$/));
     api.updateStore.mockRejectedValueOnce(new ApiError(409, "store_review_changed", "the new price of row 2 is not the one you reviewed; compare again"));
     await userEvent.click(spanish.getByRole("button", { name: "Descargar el archivo" }));
-    expect(await spanish.findByRole("alert")).toHaveTextContent("Los precios cambiaron desde que los revisó. Compare de nuevo y revíselos antes de descargar el archivo.");
+    expect(await spanish.findByRole("alert")).toHaveTextContent("Los precios cambiaron desde que los revisaste. Compará de nuevo y revisalos antes de descargar el archivo.");
     expect(saved).toEqual([]);
   });
 

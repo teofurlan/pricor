@@ -29,6 +29,6 @@
   {"raw": "IVA: unreadable VAT rate: 'veintiuno'", "es": "IVA: alícuota de IVA ilegible: 'veintiuno'"},
   {"raw": "IVA: VAT rate out of range (0-100): '120'", "es": "IVA: alícuota de IVA fuera de rango (0-100): '120'"},
   {"raw": "vat_rate is not available", "es": "no hay alícuota de IVA disponible"},
-  {"raw": "missing code", "es": "Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original."},
-  {"raw": "Costo: something the engine never said", "es": "Esta fila tiene un problema que no pudimos describir. Revise sus valores en el archivo original."}
+  {"raw": "missing code", "es": "Esta fila tiene un problema que no pudimos describir. Revisá sus valores en el archivo original."},
+  {"raw": "Costo: something the engine never said", "es": "Esta fila tiene un problema que no pudimos describir. Revisá sus valores en el archivo original."}
 ]

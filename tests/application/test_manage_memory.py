@@ -108,7 +108,7 @@ def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_spanish_t
 
     assert (
         created.text
-        == "Acme: ¿Los precios de esta lista ya incluyen IVA y quiere descontarlo? "
+        == "Acme: ¿Los precios de esta lista ya incluyen IVA y querés descontarlo? "
         "Sí, incluyen IVA: descontarlo para obtener el costo sin IVA (Responsable Inscripto)"
     )
     assert created.supplier_name == "Acme"

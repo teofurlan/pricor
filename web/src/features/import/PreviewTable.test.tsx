@@ -18,9 +18,9 @@ describe("PreviewTable calculation tape", () => {
     expect(screen.getByText(/Click a row to inspect its step-by-step calculation/)).toBeVisible();
   });
 
-  it("says it in Spanish with usted", () => {
+  it("says it in Spanish with voseo", () => {
     renderWithI18n(<PreviewTable page={page()} busy={false} onPage={vi.fn()} />, "es");
-    expect(screen.getByText(/Haga clic en una fila para ver el detalle del cálculo/)).toBeVisible();
+    expect(screen.getByText(/Hacé clic en una fila para ver el detalle del cálculo/)).toBeVisible();
   });
 
   it("opens the first row on its own and follows the row the user picks", async () => {

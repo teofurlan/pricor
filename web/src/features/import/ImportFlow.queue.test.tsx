@@ -268,7 +268,7 @@ describe("ImportWizard with several files", () => {
     expect(screen.queryByRole("button", { name: "Download the combined file" })).toBeNull();
   });
 
-  it("speaks Spanish with usted", async () => {
+  it("speaks Spanish with voseo", async () => {
     const createImport = vi.fn().mockResolvedValueOnce(ready("s1", "Ferreteria")).mockResolvedValueOnce(ready("s2", "acme"));
     const approve = vi.fn().mockResolvedValueOnce(approvedOf("s1", "Ferreteria")).mockResolvedValueOnce(approvedOf("s2", "acme"));
     renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />, "es");

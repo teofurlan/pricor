@@ -231,7 +231,7 @@ describe("ImportWizard remito", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Pricing rules for this list" })).toBeInTheDocument();
   });
 
-  it("speaks to the user as usted in Spanish", async () => {
+  it("addresses the user as vos in Spanish", async () => {
     renderWithI18n(<AppShell api={fakeApi()} />, "es");
     await userEvent.upload(screen.getByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));

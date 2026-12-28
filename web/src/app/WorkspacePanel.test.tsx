@@ -87,7 +87,7 @@ describe("WorkspacePanel", () => {
       />,
       "es",
     );
-    expect(screen.getByText(/sus proveedores y formatos se guardan en este navegador/i)).toBeInTheDocument();
+    expect(screen.getByText(/tus proveedores y formatos se guardan en este navegador/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
 
     rerender(
@@ -99,7 +99,7 @@ describe("WorkspacePanel", () => {
       />,
       "es",
     );
-    expect(screen.getByText("Sus proveedores se guardan en ana@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Tus proveedores se guardan en ana@example.com")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desvincular cuenta" })).toBeInTheDocument();
   });
 });
