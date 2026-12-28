@@ -43,6 +43,7 @@ textarea.signs-control { resize: vertical; font-family: var(--figures); font-siz
 .signs-list li + li { border-top: 1px solid var(--rule); }
 .signs-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px 8px 4px; cursor: pointer; }
 .signs-row:hover { background: var(--ground); }
+.signs-row--all { border-bottom: 1px solid var(--rule); }
 .signs-row__name { overflow-wrap: anywhere; line-height: 1.35; }
 .signs-row__price { font-family: var(--figures); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .signs input[type="checkbox"], .signs input[type="radio"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }

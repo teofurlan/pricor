@@ -30,26 +30,37 @@ export function ProductPicker({ extraction: { products, skipped }, selected, onS
     onSelect(next);
   };
 
+  // The master box acts on what the search shows, as Gmail's does: any mark there clears them.
+  const marked = matches.reduce((count, product) => count + (selected.has(product.id) ? 1 : 0), 0);
+  const allMarked = marked > 0 && marked === matches.length;
+  const toggleAll = () => {
+    const next = new Set(selected);
+    for (const { id: product } of matches) {
+      if (marked) next.delete(product);
+      else next.add(product);
+    }
+    onSelect(next);
+  };
+
   return (
     <div className="signs-products">
       <label className="signs-label" htmlFor={`${id}-search`}>{t("signs.products.search")}</label>
       <input id={`${id}-search`} type="search" className="signs-control" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <div className="signs-actions">
-        <p className="signs-count" role="status">
-          {t("signs.products.count", { selected: n(selected.size), total: n(products.length) })}
-        </p>
-        <button
-          type="button"
-          className="signs-link"
+      <label className="signs-row signs-row--all">
+        <input
+          type="checkbox"
+          aria-label={t(marked ? "signs.products.clear" : "signs.products.selectAll", { n: n(matches.length) })}
           disabled={matches.length === 0}
-          onClick={() => onSelect(new Set([...selected, ...matches.map((product) => product.id)]))}
-        >
-          {t("signs.products.selectAll", { n: n(matches.length) })}
-        </button>
-        <button type="button" className="signs-link" disabled={selected.size === 0} onClick={() => onSelect(new Set())}>
-          {t("signs.products.clear")}
-        </button>
-      </div>
+          checked={allMarked}
+          ref={(box) => {
+            if (box) box.indeterminate = marked > 0 && !allMarked;
+          }}
+          onChange={toggleAll}
+        />
+        <span className="signs-count" role="status">
+          {t("signs.products.count", { selected: n(selected.size), total: n(products.length) })}
+        </span>
+      </label>
       {matches.length === 0 ? (
         <p className="signs-hint">{t(products.length ? "signs.products.noMatch" : "signs.products.none")}</p>
       ) : (

@@ -76,6 +76,20 @@ describe("PriceSignsContainer", () => {
     expect(within(paper()).getByText("$ 3.000")).toBeInTheDocument();
   });
 
+  it("marks and clears everything from one box, which shows a partial selection", async () => {
+    start();
+    await paste("Producto\tPrecio\nYerba\t4.390\nArroz\t900");
+    const all = () => screen.getByRole<HTMLInputElement>("checkbox", { name: /de la búsqueda/ });
+    expect(all()).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Arroz/ }));
+    expect(all()).not.toBeChecked();
+    expect(all().indeterminate).toBe(true);
+    await userEvent.click(all());
+    expect(printed()).toEqual([]);
+    await userEvent.click(all());
+    expect(printed()).toEqual(["Yerba", "Arroz"]);
+  });
+
   it("starts a long list unticked, finds products without accents, and stops above the limit", async () => {
     start();
     const rows = Array.from({ length: MAX_SIGNS + 1 }, (_, i) => `${i ? `Caja ${i}` : "Lámpara"}\t100`);
@@ -83,11 +97,12 @@ describe("PriceSignsContainer", () => {
     expect(printed()).toEqual([]);
     expect(screen.getByRole("button", { name: /Imprimir/ })).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Buscar/), "lampara");
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(1));
-    await userEvent.click(screen.getByRole("button", { name: /Marcar los 1 / }));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(2));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Marcar los 1 / }));
     expect(printed()).toEqual(["Lámpara"]);
     await userEvent.clear(screen.getByLabelText(/Buscar/));
-    await userEvent.click(await screen.findByRole("button", { name: /Marcar los 601 / }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Desmarcar los 601 / }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Marcar los 601 / }));
     expect(screen.getByText(/hasta 600 carteles/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Imprimir/ })).toBeDisabled();
   });

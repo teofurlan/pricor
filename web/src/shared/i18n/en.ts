@@ -1030,7 +1030,7 @@ export const en = {
   "signs.products.search": "Search by name or code",
   "signs.products.count": "{selected} of {total} ticked",
   "signs.products.selectAll": "Tick the {n} found",
-  "signs.products.clear": "Untick all",
+  "signs.products.clear": "Untick the {n} in the search",
   "signs.products.noMatch": "No product matches the search.",
   "signs.products.none": "No products have a readable price. Check the chosen columns.",
   "signs.products.more": "Showing {n} of {total}.",
