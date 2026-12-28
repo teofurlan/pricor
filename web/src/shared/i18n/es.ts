@@ -883,6 +883,10 @@ export const es: Record<TextKey, string> = {
   "auth.error.googleFailed": "No pudimos verificar tu cuenta de Google. Intentá de nuevo.",
   "auth.error.generic": "No pudimos completar la operación. Revisá tu conexión e intentá de nuevo.",
 
+  "account.signOut": "Cerrar sesión",
+  "account.signingOut": "Cerrando sesión…",
+  "account.keeps": "Tus datos quedan guardados en la cuenta.",
+  "account.signOutError": "No pudimos cerrar la sesión. Probá de nuevo.",
   "nudge.signIn": "Iniciar sesión",
   "nudge.anonymousLine": "Tu trabajo vive en este navegador",
   "nudge.export.label": "Crear una cuenta",

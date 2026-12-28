@@ -6,6 +6,17 @@ import { t } from "./text";
 <header class="topbar">
   <div class="topbar__inner">
     <a class="topbar__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="top" /></a>
-    <a class="topbar__signin" href="/ingresar">{t("landing.nav.signIn")}</a>
+    <a class="topbar__signin" href="/ingresar" data-signed-out>{t("landing.nav.signIn")}</a>
+    <div class="topbar__account" data-signed-in data-msg-error={t("account.signOutError")} data-msg-busy={t("account.signingOut")} hidden>
+      <span class="topbar__email" data-email></span>
+      <button type="button" class="topbar__signin" data-sign-out>{t("account.signOut")}</button>
+      <span class="topbar__error" role="alert" data-error></span>
+    </div>
   </div>
 </header>
+
+<script>
+  import { initAccountHeader } from "./accountHeader";
+
+  initAccountHeader();
+</script>

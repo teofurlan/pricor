@@ -12,6 +12,8 @@ import { ShellDrawers } from "./ShellDrawers";
 import { useDrawers, useSidebarCollapsed } from "./useDrawers";
 import { useExportNudge } from "./useExportNudge";
 import { useFunnel } from "./useFunnel";
+import { leaveToLanding } from "../shared/lib/leaveToLanding";
+import { SidebarAccount } from "../shared/ui/organisms/SidebarAccount";
 import { useAccountDialogFocus, useGoogleAccount, useGoogleNotices } from "./useGoogleAccount";
 import { useOutputFormat } from "./useOutputFormat";
 import { useWorkspaceLink } from "./useWorkspaceLink";
@@ -140,6 +142,19 @@ export function AppShell({ api }: { api: ApiClient }) {
     flow.select("upload");
   }
 
+  /** Ends the session and returns to the landing, asking first about unsaved format edits. */
+  function signOut() {
+    return new Promise<void>((resolve, reject) => {
+      const leave = () => {
+        workspace.workspaceApi!.signOut!().then(() => { leaveToLanding(); resolve(); }, reject);
+      };
+      if (view === "format" && formatDirtyRef.current) {
+        resolve();
+        setPendingLeave(() => leave);
+      } else leave();
+    });
+  }
+
   const keepWorkspace = () => { workspace.setSwitchPrompt(false); workspace.continueWithWorkspace(); };
 
   return (
@@ -163,6 +178,9 @@ export function AppShell({ api }: { api: ApiClient }) {
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
         hosted={workspace.workspaceOn}
+        account={workspace.workspaceAccount && workspace.workspaceApi?.signOut ? (
+          <SidebarAccount email={workspace.workspaceAccount.email} collapsed={sidebarCollapsed} onSignOut={signOut} />
+        ) : undefined}
       />
       <ShellDrawers
         drawers={drawers}
