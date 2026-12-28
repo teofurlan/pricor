@@ -1,0 +1,11 @@
+/* Price list comparison guide (/comparar-listas-de-precios): a reading column in the landing's Sereno world. */
+
+.compare { max-width: 760px; }
+.compare section { margin-top: clamp(40px, 5vw, 56px); }
+.compare h2 { font-size: clamp(1.375rem, 2.2vw, 1.625rem); line-height: 1.2; letter-spacing: -0.012em; font-weight: 700; }
+.compare section p, .compare ul { margin: 12px 0 0; max-width: 65ch; font-size: 1.0625rem; line-height: 1.55; }
+.compare ul { padding-left: 1.3em; }
+.compare li + li { margin-top: 10px; }
+.compare pre { margin: 12px 0 0; padding: 14px 16px; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius-field); font-family: var(--figures); font-size: 0.875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.compare pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.compare .cta { margin-top: 12px; }
