@@ -10,7 +10,7 @@ describe("NotAPriceListNotice", () => {
     renderWithI18n(<NotAPriceListNotice error={error} fileName="lista.csv" busy={false} onContinueAnyway={vi.fn()} />, "es");
 
     const link = screen.getByRole("link", { name: /Qué archivos puede usar Pricor/ });
-    expect(link).toHaveAttribute("href", "/archivos");
+    expect(link).toHaveAttribute("href", "/archivos/");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });

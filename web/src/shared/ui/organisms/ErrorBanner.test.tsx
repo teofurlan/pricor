@@ -11,7 +11,7 @@ describe("ErrorBanner supported-files link", () => {
       renderWithI18n(<ErrorBanner error={new ApiError(422, code, "x")} />, "es");
 
       const link = screen.getByRole("link", { name: /Qué archivos puede usar Pricor/ });
-      expect(link).toHaveAttribute("href", "/archivos");
+      expect(link).toHaveAttribute("href", "/archivos/");
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
     },

@@ -1,7 +1,7 @@
 import { useI18n } from "../../i18n";
 
 /** Where the page that explains which files Pricor can use lives (built from `pages/archivos.astro`). */
-export const SUPPORTED_FILES_PATH = "/archivos";
+export const SUPPORTED_FILES_PATH = "/archivos/";
 
 /** Error codes caused by the file itself, where the supported-files page is the next step. */
 const FILE_PROBLEMS = new Set(["unsupported_format", "unreadable_file", "file_too_large", "too_many_rows"]);

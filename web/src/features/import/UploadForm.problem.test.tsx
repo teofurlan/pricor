@@ -15,7 +15,7 @@ describe("UploadForm file problem", () => {
     await chooseWithSheetFailure(new ApiError(415, "unsupported_format", "unsupported"));
 
     const link = await screen.findByRole("link", { name: "Qué archivos puede usar Pricor" });
-    expect(link).toHaveAttribute("href", "/archivos");
+    expect(link).toHaveAttribute("href", "/archivos/");
     expect(link).toHaveAttribute("target", "_blank");
   });
 
