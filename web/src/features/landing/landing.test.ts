@@ -1,5 +1,5 @@
 import { appAssetUrls, preloadApp } from "./preload";
-import { pointOnWire, scrollProgress, stepFor, wirePath } from "./mapping";
+import { pointOnWire, scrollProgress, stepFor, wirePath, pinOffset } from "./mapping";
 import { CELL, columnOrigin, initTexture, samplePrices, snapToCell } from "./texture";
 
 describe("appAssetUrls", () => {
@@ -139,5 +139,19 @@ describe("initTexture", () => {
     movePointer();
     expect(layer.classList.contains("is-aware")).toBe(true);
     still.set(true);
+  });
+});
+
+describe("mapping pin", () => {
+  it("sticks at the top when the stage fits the viewport", () => {
+    expect(pinOffset(815, 815, 65, 320)).toBe(0);
+  });
+
+  it("scrolls on until the bottom of a taller stage shows", () => {
+    expect(pinOffset(1064, 815, 65, 323)).toBe(-249);
+  });
+
+  it("keeps the supplier lists below the top bar on short screens", () => {
+    expect(pinOffset(1064, 760, 65, 323)).toBe(-258);
   });
 });

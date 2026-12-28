@@ -16,6 +16,15 @@ export function scrollProgress(top: number, height: number, viewportHeight: numb
   return Math.min(1, Math.max(0, -top / travel));
 }
 
+/**
+ * Where the stage sticks, in px from the top of the viewport (0 or negative). A stage taller
+ * than the viewport scrolls on until its bottom shows, but never so far that the supplier
+ * lists slide under the top bar.
+ */
+export function pinOffset(stageHeight: number, viewportHeight: number, barHeight: number, listsTop: number): number {
+  return Math.min(0, Math.max(viewportHeight - stageHeight, barHeight - listsTop));
+}
+
 /** The step shown for a progress: 0 before anything connects, `steps` once all are done. */
 export function stepFor(progress: number, steps: number): number {
   return Math.min(steps, Math.floor(progress * (steps + 1)));
@@ -89,12 +98,22 @@ export function initMapping(section: HTMLElement): void {
 
   const page = section.closest<HTMLElement>(".landing");
 
+  const stage = section.querySelector<HTMLElement>(".mapping__stage");
+  const sources = section.querySelector<HTMLElement>(".tree__sources");
+  const bar = page?.querySelector<HTMLElement>(".topbar");
+
   function render(): void {
     frame = 0;
+    const stageBox = stage?.getBoundingClientRect();
+    const stageHeight = stageBox?.height || window.innerHeight;
+    const listsTop = stageBox && sources ? sources.getBoundingClientRect().top - stageBox.top : 0;
+    const pin = pinOffset(stageHeight, window.innerHeight, bar?.offsetHeight ?? 0, listsTop);
+    section.style.setProperty("--pin", `${pin}px`);
+    section.style.setProperty("--stage-height", `${stageHeight}px`);
     const box = section.getBoundingClientRect();
     // While the stage is pinned, the page's moving decoration holds still with it.
-    page?.classList.toggle("is-pinned", live.matches && box.top <= 0 && box.bottom >= window.innerHeight);
-    const step = stepFor(scrollProgress(box.top, box.height, window.innerHeight), steps);
+    page?.classList.toggle("is-pinned", live.matches && box.top <= pin && box.bottom >= pin + stageHeight);
+    const step = stepFor(scrollProgress(box.top - pin, box.height, stageHeight), steps);
     if (step === shown) return;
     shown = step;
     for (const part of parts) part.classList.toggle("is-on", Number(part.dataset.at) <= step);
@@ -112,6 +131,7 @@ export function initMapping(section: HTMLElement): void {
       render();
       window.addEventListener("scroll", onScroll, { passive: true });
       window.addEventListener("resize", onScroll, { passive: true });
+      void document.fonts?.ready.then(onScroll);
     } else {
       page?.classList.remove("is-pinned");
       window.removeEventListener("scroll", onScroll);

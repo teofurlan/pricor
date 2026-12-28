@@ -136,7 +136,7 @@ noscript .composer__status { color: var(--muted); }
 .mapping { position: relative; }
 .mapping__stage { max-width: var(--measure); margin: 0 auto; padding: clamp(48px, 6vw, 88px) var(--gutter); }
 /* 220vh: about a fifth of a screen of scrolling per step, short enough that a wheel in notches keeps it moving. */
-.mapping.is-live { height: 220vh; }
+.mapping.is-live { height: calc(var(--stage-height, 100vh) + 120vh); }
 /* Progress: one segment per step and a hint, shown only while the stage is pinned and unfinished. */
 .mapping__progress { display: none; align-items: center; gap: 14px; margin-top: 18px; color: var(--muted); font-size: 0.9375rem; }
 .mapping.is-live .mapping__progress { display: flex; }
@@ -145,7 +145,7 @@ noscript .composer__status { color: var(--muted); }
 .mapping__seg.is-on { background: var(--accent); }
 .mapping__hint { transition: opacity 360ms var(--ease-out); }
 .mapping.is-done .mapping__hint { opacity: 0; }
-.mapping.is-live .mapping__stage { position: sticky; top: 0; min-height: 100vh; display: grid; align-content: center; padding-top: 76px; padding-bottom: 28px; }
+.mapping.is-live .mapping__stage { position: sticky; top: var(--pin, 0px); min-height: 100vh; display: grid; align-content: center; padding-top: 76px; padding-bottom: 28px; }
 .mapping__head { max-width: 720px; }
 
 /* Two lists, each with its own headers; curved wires carry every supplier column down to the store's. */
