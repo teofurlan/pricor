@@ -50,6 +50,8 @@ interface Props {
   initialReopened?: string | null;
   /** Controlled open state for the right-side assistant drawer (for mutual exclusion with other drawers). */
   assistantOpen?: boolean;
+  /** Opens the assistant that is not tied to a question. */
+  onOpenGeneralAssistant?(): void;
   onAssistantOpenChange?(open: boolean): void;
 }
 
@@ -73,6 +75,7 @@ export function QuestionsPanel({
   finalCosts,
   initialReopened = null,
   assistantOpen,
+  onOpenGeneralAssistant,
   onAssistantOpenChange,
 }: Props) {
   const { t, language } = useI18n();
@@ -328,7 +331,6 @@ export function QuestionsPanel({
             <section className="assistant-panel" aria-labelledby="assistant-panel-title">
               <header className="assistant-panel__header">
                 <h2 id="assistant-panel-title" className="subtitle">{t("ask.drawerTitle")}</h2>
-                <p className="assistant-panel__question">{current.text[language]}</p>
               </header>
               <AskGemma
                 key={current.id}
@@ -336,6 +338,8 @@ export function QuestionsPanel({
                 pending={asking[current.id] ?? false}
                 error={askErrors[current.id] ?? null}
                 onAsk={(message) => void ask(current.id, message)}
+                reference={current.text[language]}
+                onRemoveReference={onOpenGeneralAssistant}
               />
             </section>
           )}

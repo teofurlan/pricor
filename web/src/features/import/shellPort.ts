@@ -41,6 +41,8 @@ export interface ImportShellPort {
   drawers: {
     assistantOpen: boolean;
     onAssistantOpenChange(next: boolean): void;
+    /** Undefined when the API has no general assistant. */
+    openGeneralAssistant: (() => void) | undefined;
     setAssistantOpen: Dispatch<SetStateAction<boolean>>;
     setMemoryOpen: Dispatch<SetStateAction<boolean>>;
     setGlobalAssistantOpen: Dispatch<SetStateAction<boolean>>;

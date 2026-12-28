@@ -331,6 +331,8 @@ export const es: Record<TextKey, string> = {
   "ask.open": "¿Tiene dudas? Consultar al asistente",
   "ask.drawerTitle": "Asistente",
   "ask.drawerClose": "Cerrar asistente",
+  "ask.reference": "Sobre:",
+  "ask.referenceRemove": "Quitar la referencia y consultar otra cosa",
   "ask.label": "Consultar al asistente sobre esta pregunta",
   "ask.placeholder": "Por ejemplo: ¿qué cambia si elijo la otra opción?",
   "ask.send": "Consultar",

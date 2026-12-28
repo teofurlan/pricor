@@ -77,6 +77,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     drawers: {
       assistantOpen: drawers.assistantOpen,
       onAssistantOpenChange: drawers.handleAssistantOpenChange,
+      openGeneralAssistant: assistantApi ? drawers.toggleGlobalAssistantDrawer : undefined,
       setAssistantOpen: drawers.setAssistantOpen,
       setMemoryOpen: drawers.setMemoryOpen,
       setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,

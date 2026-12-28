@@ -113,6 +113,7 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     const api = fakeApi();
     api.createImport = vi.fn().mockResolvedValue(session({ questions: [question()] }));
     api.askQuestion = vi.fn().mockResolvedValue({ reply: "En listas locales suele ser pesos argentinos.", suggested_option: "ARS" });
+    Object.assign(api, { askAssistant: vi.fn() });
 
     render(<I18nProvider><AppShell api={api} /></I18nProvider>);
     await userEvent.upload(await screen.findByLabelText("Archivo de la lista de precios"), new File(["a,b"], "lista.csv"));
@@ -151,6 +152,13 @@ describe("ImportWizard shell (Sereno, Spanish only)", () => {
     await userEvent.click(within(navList).getByRole("button", { name: "Cargar lista" }));
     await userEvent.click(await screen.findByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
     expect(await screen.findByRole("complementary", { name: "Asistente" })).toBeInTheDocument();
+
+    // Removing the question reference moves to the assistant that is not tied to it.
+    const reopened = screen.getByRole("complementary", { name: "Asistente" });
+    await userEvent.click(within(reopened).getByRole("button", { name: "Quitar la referencia y consultar otra cosa" }));
+    expect(await screen.findByRole("complementary", { name: "Asistente de Pricor" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Asistente" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "¿Tiene dudas? Consultar al asistente" }));
 
     // Opening Notes closes Assistant.
     await userEvent.click(within(navList).getByRole("button", { name: "Notas" }));

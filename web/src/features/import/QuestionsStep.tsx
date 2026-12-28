@@ -19,6 +19,7 @@ interface Props {
   finalCosts: Array<string | null> | undefined;
   reopenId: string | null;
   assistantOpen: boolean;
+  onOpenGeneralAssistant?: () => void;
   onAssistantOpenChange: (open: boolean) => void;
   onAnswer: (questionId: string, option: string) => void;
   onContinue: () => void | Promise<void>;
@@ -45,6 +46,7 @@ export function QuestionsStep({
   finalCosts,
   reopenId,
   assistantOpen,
+  onOpenGeneralAssistant,
   onAssistantOpenChange,
   onAnswer,
   onContinue,
@@ -73,6 +75,7 @@ export function QuestionsStep({
         finalCosts={finalCosts}
         initialReopened={reopenId}
         assistantOpen={assistantOpen}
+        onOpenGeneralAssistant={onOpenGeneralAssistant}
         onAssistantOpenChange={onAssistantOpenChange}
       />
       {session.fx && (

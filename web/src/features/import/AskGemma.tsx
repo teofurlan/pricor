@@ -10,10 +10,14 @@ interface Props {
   pending: boolean;
   error: string | null;
   onAsk(message: string): void;
+  /** The question this conversation is about, shown beside the field. */
+  reference?: string;
+  /** Leaves the question to talk about something else; without it the reference stays. */
+  onRemoveReference?(): void;
 }
 
 /** A side conversation about one question. Gemma may explain or suggest; the keys still decide. */
-export function AskGemma({ thread, pending, error, onAsk }: Props) {
+export function AskGemma({ thread, pending, error, onAsk, reference, onRemoveReference }: Props) {
   const { t } = useI18n();
   const { hosted } = useServerConfig();
   const [message, setMessage] = useState("");
@@ -51,6 +55,16 @@ export function AskGemma({ thread, pending, error, onAsk }: Props) {
       </div>
       <form className="ask__form" onSubmit={submit}>
         <label htmlFor={fieldId} className="ask__label">{t("ask.label")}</label>
+        {reference && (
+          <div className="ask__reference">
+            <p><span>{t("ask.reference")}</span> {reference}</p>
+            {onRemoveReference && (
+              <button type="button" className="ask__reference-remove" aria-label={t("ask.referenceRemove")} title={t("ask.referenceRemove")} onClick={onRemoveReference}>
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="ask__row">
           <input id={fieldId} value={message} maxLength={500} placeholder={t("ask.placeholder")} onChange={(event) => setMessage(event.target.value)} />
           <Button type="submit" variant="primary" disabled={text === ""} loading={pending}>{t("ask.send")}</Button>
