@@ -23,7 +23,8 @@ Environment variables:
     PRICOR_WORKSPACES_DIR  turn on private workspaces (hosted demo): folder of one SQLite file
                            per visitor; PRICOR_DB is then unused       (default: off, one database)
     PRICOR_WORKSPACES_BUCKET Google Cloud Storage bucket to back up and restore workspace SQLite
-                           files across restarts                       (default: off, local disk only)
+                           files and the daily usage totals across restarts
+                                                                       (default: off, local disk only)
     PRICOR_WORKSPACES_MAX_OPEN workspaces kept open in memory, least recently used closed first
                            (default 16)
     PRICOR_GOOGLE_CLIENT_ID OAuth client ID for optional "Continue with Google" workspace linking
@@ -59,6 +60,10 @@ from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp
 
+from pricor.usage.adapters.file_usage_totals import FileUsageTotals
+from pricor.usage.adapters.gcs_usage_totals import GcsUsageTotals
+from pricor.usage.application.record_usage import RecordUsage
+from pricor.usage.ports.usage_totals import UsageTotals
 from pricor.importing.adapters.dolarapi_provider import DEFAULT_TIMEOUT_SECONDS as FX_TIMEOUT
 from pricor.importing.adapters.dolarapi_provider import DolarApiProvider
 from pricor.shared.adapters.gemini_client import (
@@ -485,6 +490,13 @@ def workspace_backup_from_env(env: Mapping[str, str]) -> WorkspaceBackup:
     return NoWorkspaceBackup()
 
 
+def usage_totals_from_env(env: Mapping[str, str], directory: Path) -> UsageTotals:
+    bucket = env.get("PRICOR_WORKSPACES_BUCKET", "").strip()
+    if bucket:
+        return GcsUsageTotals(bucket)
+    return FileUsageTotals(directory / "_usage.json")
+
+
 def google_client_id_from_env(env: Mapping[str, str]) -> str | None:
     value = env.get("PRICOR_GOOGLE_CLIENT_ID", "").strip()
     return value or None
@@ -597,7 +609,8 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         directory, open_workspace, backup, workspaces_max_open_from_env(env)
     )
     google_client_id = google_client_id_from_env(env)
-    accounts = WorkspaceAccountStore(directory, backup)
+    record_usage = RecordUsage(usage_totals_from_env(env, directory))
+    accounts = WorkspaceAccountStore(directory, backup, record_usage=record_usage)
     google_verifier = GoogleOidcVerifier(google_client_id) if google_client_id else None
     mailer = password_reset_mailer_from_env(env)
     public_url = public_url_from_env(env)
@@ -613,6 +626,7 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         demo=shared.demo,
         warm_up=shared.warm_up,
         google_client_id=google_client_id,
+        record_usage=record_usage,
     ))
     return create_workspace_app(
         public,

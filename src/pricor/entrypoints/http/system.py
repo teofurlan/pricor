@@ -122,6 +122,8 @@ def build_router(dependencies: ApiDependencies, warm_up: _WarmUp | None) -> APIR
         group = body.get("group")
         kept = group if isinstance(group, str) and _GROUP.fullmatch(group) else "-"
         events_logger.info("pricor_event event=%s group=%s", event, kept)
+        if dependencies.record_usage is not None:
+            dependencies.record_usage(event)
         return Response(status_code=204)
 
     @router.post("/warm-up")
