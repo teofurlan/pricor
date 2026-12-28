@@ -1,13 +1,15 @@
 import type { CSSProperties } from "react";
 import { useI18n } from "../../shared/i18n";
-import type { Design } from "./design";
+import { inkOn, type Design } from "./design";
 import { formatPrice, type Product } from "./table";
 
 /** One A4 sheet. Every size inside is relative to the sheet, so the preview and the print match. */
 export function SignPage({ products, design }: { products: readonly Product[]; design: Design }) {
   const { columns, rows } = design.layout;
+  const custom = design.color.startsWith("#") ? (design.color as `#${string}`) : null;
+  const inks = custom ? ({ "--sign-ink": custom, "--band-ink": inkOn(custom) } as CSSProperties) : undefined;
   return (
-    <div className="sheet-a4" data-color={design.color} data-layout={design.layout.id}>
+    <div className="sheet-a4" style={inks} data-color={design.color} data-layout={design.layout.id}>
       <div className="sheet-a4__grid" style={{ "--columns": columns, "--rows": rows } as CSSProperties}>
         {products.map((product) => (
           <Sign key={product.id} product={product} band={design.band.trim()} />

@@ -1,12 +1,13 @@
-import { useId, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { useI18n } from "../../shared/i18n";
-import { LAYOUTS, type Design, type SignColor } from "./design";
-
-const COLORS: readonly SignColor[] = ["red", "black"];
+import { LAYOUTS, PRESET_COLORS, type Design } from "./design";
 
 export function DesignPicker({ design, onChange }: { design: Design; onChange(design: Design): void }) {
   const { t } = useI18n();
   const id = useId();
+  // Kept while a preset is chosen, so coming back to "other" restores the picked colour.
+  const [custom, setCustom] = useState<`#${string}`>("#0a5cc2");
+  const isCustom = design.color.startsWith("#");
   return (
     <div className="signs-design">
       <fieldset className="signs-choices">
@@ -35,13 +36,30 @@ export function DesignPicker({ design, onChange }: { design: Design; onChange(de
       </div>
       <fieldset className="signs-choices signs-choices--inline">
         <legend className="signs-label">{t("signs.design.color")}</legend>
-        {COLORS.map((color) => (
+        {PRESET_COLORS.map((color) => (
           <label key={color} className="signs-choice">
             <input type="radio" name={`${id}-color`} checked={design.color === color} onChange={() => onChange({ ...design, color })} />
             <span className="signs-swatch" data-color={color} aria-hidden="true" />
             <span>{t(`signs.color.${color}`)}</span>
           </label>
         ))}
+        <span className="signs-choice signs-choice--custom">
+          <label className="signs-choice">
+            <input type="radio" name={`${id}-color`} checked={isCustom} onChange={() => onChange({ ...design, color: custom })} />
+            <span>{t("signs.color.custom")}</span>
+          </label>
+          <input
+            type="color"
+            className="signs-picker"
+            aria-label={t("signs.color.pick")}
+            value={custom}
+            onChange={(event) => {
+              const color = event.target.value as `#${string}`;
+              setCustom(color);
+              onChange({ ...design, color });
+            }}
+          />
+        </span>
       </fieldset>
     </div>
   );

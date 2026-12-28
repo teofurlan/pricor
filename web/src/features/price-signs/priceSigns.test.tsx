@@ -90,6 +90,18 @@ describe("PriceSignsContainer", () => {
     expect(printed()).toEqual(["Yerba", "Arroz"]);
   });
 
+  it("prints in a colour the store picks, with a readable strip over it", async () => {
+    start();
+    await paste("Producto\tPrecio\nYerba\t4.390");
+    fireEvent.input(screen.getByLabelText("Elegir el color"), { target: { value: "#ffee00" } });
+    const sheet = paper().querySelector<HTMLElement>(".sheet-a4")!;
+    expect(sheet.style.getPropertyValue("--sign-ink")).toBe("#ffee00");
+    expect(sheet.style.getPropertyValue("--band-ink")).toBe("#111");
+    expect(screen.getByRole("radio", { name: "Otro" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Rojo" }));
+    expect(paper().querySelector<HTMLElement>(".sheet-a4")!.style.getPropertyValue("--sign-ink")).toBe("");
+  });
+
   it("starts a long list unticked, finds products without accents, and stops above the limit", async () => {
     start();
     const rows = Array.from({ length: MAX_SIGNS + 1 }, (_, i) => `${i ? `Caja ${i}` : "Lámpara"}\t100`);
