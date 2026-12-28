@@ -197,7 +197,7 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 
 ### Semantic memory
 
-Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from a local model (`ollama pull bge-m3`).
+Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from the Gemini API in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).
 
 - `GET /memories` lists memories.
 - `POST /memories` creates a note with `{"text": "...", "supplier_name": "..."}` or saves an accepted Gemma suggestion with `{"session_id": "...", "question_id": "..."}`.
