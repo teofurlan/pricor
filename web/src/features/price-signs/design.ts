@@ -13,13 +13,26 @@ export const LAYOUTS: readonly Layout[] = [
   { id: "shelf", columns: 3, rows: 8 },
 ];
 
-export type SignColor = "red" | "black";
+export const PRESET_COLORS = ["red", "black"] as const;
+
+/** A preset, or any colour the store picks. */
+export type SignColor = (typeof PRESET_COLORS)[number] | `#${string}`;
 
 export interface Design {
   layout: Layout;
   /** Text of the strip above the product; empty prints no strip. */
   band: string;
   color: SignColor;
+}
+
+/** White or near-black, whichever reads better on the colour behind it. */
+export function inkOn(color: `#${string}`): "#fff" | "#111" {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const channel = parseInt(color.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.19 ? "#111" : "#fff";
 }
 
 /** More than this makes the browser's print dialog slow enough to look broken. */

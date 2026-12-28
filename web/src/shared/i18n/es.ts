@@ -1050,6 +1050,8 @@ export const es: Record<TextKey, string> = {
   "signs.layout.shelf": "24 por hoja (góndola)",
   "signs.color.red": "Rojo",
   "signs.color.black": "Negro",
+  "signs.color.custom": "Otro",
+  "signs.color.pick": "Elegir el color",
   "signs.before": "Antes",
   "signs.preview.title": "Vista previa",
   "signs.preview.print": "Imprimir o guardar en PDF",

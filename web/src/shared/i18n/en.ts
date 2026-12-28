@@ -1047,6 +1047,8 @@ export const en = {
   "signs.layout.shelf": "24 per sheet (shelf)",
   "signs.color.red": "Red",
   "signs.color.black": "Black",
+  "signs.color.custom": "Other",
+  "signs.color.pick": "Pick the colour",
   "signs.before": "Was",
   "signs.preview.title": "Preview",
   "signs.preview.print": "Print or save as PDF",

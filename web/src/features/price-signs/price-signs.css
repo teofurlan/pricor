@@ -68,11 +68,14 @@ textarea.signs-control { resize: vertical; font-family: var(--figures); font-siz
 .sheet-a4 { container-type: size; width: 100%; aspect-ratio: 210 / 297; overflow: hidden; background: #fff; color: #111; font-family: var(--display); --sign-ink: #c4161c; }
 .sheet-a4[data-color="black"] { --sign-ink: #111; }
 .sheet-a4__grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); width: 100cqw; height: 100cqh; padding: 3.4cqw; }
+.signs-choice--custom { display: flex; align-items: center; gap: 10px; }
+.signs-picker { width: 44px; height: 44px; padding: 4px; border: 1px solid var(--rule-strong); border-radius: 10px; background: #fff; cursor: pointer; }
+
 /* A dotted hairline on the shared edges is the cutting guide. */
 .sign { container-type: size; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; outline: 1px dashed #9a9aa0; outline-offset: -0.5px; text-align: center; }
 .sheet-a4[data-layout="a4"] .sign { outline: 0; }
 .sign p { margin: 0; text-wrap: balance; }
-.sign__band { flex: none; padding: 2.4cqh 4cqw; background: var(--sign-ink); color: #fff; font-size: min(13cqh, 9cqw); font-weight: 800; line-height: 1.05; text-transform: uppercase; white-space: nowrap; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sign__band { flex: none; padding: 2.4cqh 4cqw; background: var(--sign-ink); color: var(--band-ink, #fff); font-size: min(13cqh, 9cqw); font-weight: 800; line-height: 1.05; text-transform: uppercase; white-space: nowrap; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .sign__body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 3cqh 5cqw; }
 .sign__name { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: clamp(4cqw, 330cqw / var(--name-length), min(10cqh, 11cqw)); font-weight: 650; line-height: 1.12; overflow-wrap: anywhere; }
 .sign__before { font-size: min(7cqh, 7cqw); line-height: 1.1; white-space: nowrap; }
