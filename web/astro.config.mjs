@@ -16,6 +16,7 @@ const API_PATHS = [
   "/samples",
   "/sheets",
   "/suppliers",
+  "/usage",
   "/warm-up",
   "/workspace",
 ];

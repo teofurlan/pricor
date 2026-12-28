@@ -1,0 +1,21 @@
+---
+import { AdminIsland } from "../features/admin";
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { tStatic } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/admin/admin.css";
+---
+
+<Page title={tStatic("admin.meta.title")}>
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <div class="landing">
+    <TopBar />
+    <main class="band">
+      <h1 class="section-title">{tStatic("admin.title")}</h1>
+      <p class="section-body">{tStatic("admin.lede")}</p>
+      <AdminIsland client:only="react" />
+    </main>
+  </div>
+</Page>

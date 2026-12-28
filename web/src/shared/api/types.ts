@@ -676,3 +676,8 @@ export interface StoreReview {
   /** Links of codes in this list to products that are no longer in the store. */
   missing_links: Array<StoreItemId & { supplier_code: string }>;
 }
+
+/** Everything the server counts; `account_created` is recorded only by the server. */
+export type UsageEvent = FunnelEvent | "account_created";
+/** Counts per event, per ISO day in Argentina. */
+export type DailyTotals = Record<string, Partial<Record<UsageEvent, number>>>;
