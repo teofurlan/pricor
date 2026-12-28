@@ -71,6 +71,11 @@ All settings are environment variables; every one has a working default.
 | Variable | Default |
 |---|---|
 | `PRICOR_DB` | `%LOCALAPPDATA%\Pricor\pricor.db` on Windows, `$XDG_DATA_HOME/pricor/pricor.db` if set, otherwise `./pricor.db` |
+| `PRICOR_MODEL_PROVIDER` | `ollama` (`ollama`, `gemini` or `openrouter`; the hosted app sets its own in the `Dockerfile`) |
+| `PRICOR_OPENROUTER_API_KEY` | unset (required when the provider is `openrouter`) |
+| `PRICOR_OPENROUTER_MODEL` | `openai/gpt-6-luna` (any [OpenRouter](https://openrouter.ai/models) model that reads images, supports structured output and lets reasoning be turned off) |
+| `PRICOR_OPENROUTER_EMBED_MODEL` | `google/gemini-embedding-001` (saved notes are only found with the embedding model that stored them) |
+| `PRICOR_OPENROUTER_TIMEOUT` | `60` (seconds per model call) |
 | `PRICOR_OLLAMA_URL` | `http://localhost:11434` |
 | `PRICOR_OLLAMA_MODEL` | `gemma4:e4b` |
 | `PRICOR_OLLAMA_TIMEOUT` | `180` (seconds per model call) |
@@ -241,7 +246,7 @@ The backend follows a hexagonal (ports-and-adapters) architecture sliced by feat
 | `src/pricor/memory` | Semantic memory management, SQLite memory store and embedders |
 | `src/pricor/assistant` | In-app assistant use case and Gemma adapter |
 | `src/pricor/workspaces` | Hosted-workspace adapters: Google OIDC sign-in, SMTP password reset and GCS backup |
-| `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/Ollama) and CSV/XLSX writing helpers |
+| `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/OpenRouter/Ollama) and CSV/XLSX writing helpers |
 | `src/pricor/entrypoints` | FastAPI HTTP routers, CLI, web host and `wiring.py` (composition root) |
 | `web` | Astro + React + TypeScript front end organized by feature (English and Spanish) |
 | `tools` | Corpus download, Laya training and the benchmark |
