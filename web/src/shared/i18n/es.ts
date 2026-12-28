@@ -1033,7 +1033,7 @@ export const es: Record<TextKey, string> = {
   "signs.products.search": "Buscar por nombre o código",
   "signs.products.count": "{selected} de {total} marcados",
   "signs.products.selectAll": "Marcar los {n} de la búsqueda",
-  "signs.products.clear": "Desmarcar todos",
+  "signs.products.clear": "Desmarcar los {n} de la búsqueda",
   "signs.products.noMatch": "Ningún producto coincide con la búsqueda.",
   "signs.products.none": "No hay productos con un precio legible. Revise las columnas elegidas.",
   "signs.products.more": "Se ven {n} de {total}.",
