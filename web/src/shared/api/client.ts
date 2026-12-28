@@ -28,6 +28,7 @@ import type {
   SampleListing,
   StoreItemId, StoreReview,
   SupplierMarkup,
+  DailyTotals,
   FunnelEvent,
   GoogleResolution,
   GoogleWorkspaceReply,
@@ -199,6 +200,11 @@ export interface EventsApiClient {
 }
 
 /** Asks the server to load its models now and keeps the request open meanwhile (`POST /warm-up`). */
+export interface UsageApiClient {
+  /** The daily totals, for the administrator's Google ID token. */
+  usage(credential: string): Promise<{ days: DailyTotals }>;
+}
+
 export interface WarmUpApiClient {
   /** Fire-and-forget: resolves whatever happens, never rejects. */
   warmUp(): Promise<void>;
@@ -324,7 +330,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
@@ -453,6 +459,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     editMemory: (id, text) => call(`/memories/${encodeURIComponent(id)}`, json("PATCH", { text })),
     deleteMemory: (id) => call(`/memories/${encodeURIComponent(id)}`, { method: "DELETE" }),
     config: () => call<ServerConfig>("/config"),
+    usage: (credential) =>
+      call<{ days: DailyTotals }>("/usage", { headers: { Authorization: `Bearer ${credential}` } }),
     workspace: () => call<WorkspaceInfo>("/workspace"),
     async currentWorkspace() {
       try {

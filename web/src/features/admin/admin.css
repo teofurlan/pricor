@@ -1,0 +1,23 @@
+/* The usage ledger: one paper sheet per table, figures in the tabular face. */
+.admin { margin-top: 32px; display: grid; gap: 24px; justify-items: start; }
+.admin-note { max-width: 58ch; color: var(--muted); line-height: 1.55; }
+.admin-note--error { color: var(--red); }
+.admin-google[hidden] { display: none; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.admin-button { min-height: 44px; padding: 10px 20px; border: 1.5px solid var(--accent); border-radius: var(--radius-button); background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+.admin-button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.admin-button:disabled { opacity: 0.6; cursor: progress; }
+.admin-button--quiet { background: transparent; border-color: var(--rule-strong); color: var(--ink); }
+.admin-button--quiet:hover:not(:disabled) { background: var(--fill-hover); border-color: var(--rule-strong); }
+.admin-sheet { width: 100%; min-width: 0; padding: clamp(16px, 3vw, 24px); background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.admin-sheet h2 { margin-bottom: 12px; font-size: 1.25rem; }
+.admin-scroll { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.35; }
+.admin-table th, .admin-table td { padding: 10px 8px; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400; vertical-align: bottom; }
+.admin-table thead th { color: var(--muted); font-size: 0.8125rem; font-weight: 600; border-bottom-color: var(--rule-strong); }
+.admin-table .admin-figure { text-align: right; }
+.admin-table td.admin-figure, .admin-day { font-family: var(--figures); font-variant-numeric: tabular-nums; }
+.admin-table .admin-group { padding-top: 20px; font-weight: 700; }
+.admin-table--daily thead th { min-width: 6.5em; }
+.admin-table--daily th:first-child { position: sticky; left: 0; background: var(--paper); white-space: nowrap; min-width: 0; }
+@media (max-width: 480px) { .admin-table th, .admin-table td { padding-inline: 4px; } .admin-table { font-size: 0.875rem; } }
