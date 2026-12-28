@@ -178,7 +178,6 @@ export function AppShell({ api }: { api: ApiClient }) {
         assistantOpen={drawers.globalAssistantOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
-        hosted={workspace.workspaceOn}
         account={workspace.workspaceAccount && workspace.workspaceApi?.signOut ? (
           <SidebarAccount email={workspace.workspaceAccount.email} collapsed={sidebarCollapsed} onSignOut={signOut} />
         ) : undefined}

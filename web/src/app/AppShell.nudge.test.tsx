@@ -94,7 +94,6 @@ describe("gentle sign-in nudges (#52)", () => {
     expect(await screen.findByText("Tu trabajo vive en este navegador")).toBeInTheDocument();
     const signIn = screen.getByRole("link", { name: "Iniciar sesión" });
     expect(signIn).toHaveAttribute("href", "/ingresar");
-    expect(screen.queryByText("Sus listas no salen de esta computadora.")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Cargar lista nueva" }));
     await screen.findByLabelText("Archivo de la lista de precios");
@@ -252,7 +251,6 @@ describe("gentle sign-in nudges (#52)", () => {
     await screen.findByText(/ada@example\.com/);
     expect(screen.queryByText("Tu trabajo vive en este navegador")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Sus listas no salen de esta computadora.")).not.toBeInTheDocument();
 
     await approveSingleFile();
     await userEvent.click(screen.getByRole("link", { name: "Productos (XLSX)" }));
@@ -272,12 +270,11 @@ describe("gentle sign-in nudges (#52)", () => {
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
   });
 
-  it("shows no sign-in nudges in local mode and keeps the local privacy sidebar note", async () => {
+  it("shows no sign-in nudges without workspaces", async () => {
     const api = fakeApi(LOCAL_CONFIG);
     mount(api, "es");
 
     await screen.findByLabelText("Archivo de la lista de precios");
-    expect(screen.getByText("Sus listas no salen de esta computadora.")).toBeInTheDocument();
     expect(screen.queryByText("Tu trabajo vive en este navegador")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
 

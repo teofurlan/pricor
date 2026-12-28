@@ -17,8 +17,6 @@ export interface SidebarProps {
   assistantOpen?: boolean;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
-  /** In hosted workspace mode, anonymous storage messaging lives in the app header instead. */
-  hosted?: boolean;
   /** The signed-in account block, pinned to the bottom of the bar. */
   account?: ReactNode;
 }
@@ -89,7 +87,6 @@ export function Sidebar({
   assistantOpen = false,
   collapsed = false,
   onToggleCollapse,
-  hosted = false,
   account,
 }: SidebarProps) {
   const { t } = useI18n();
@@ -194,7 +191,6 @@ export function Sidebar({
           </li>
         )}
       </ul>
-      {!hosted && <p className="sidebar__private">{t("nav.private")}</p>}
       {account}
     </nav>
   );
