@@ -101,6 +101,7 @@ def test_create_from_an_accepted_gemma_suggestion_builds_deterministic_english_t
         proposal=PlanProposal(
             (ParameterHypothesis(question.id, True, 0.8, ()),), ()
         ),
+        role_assignments=[],
     )
 
     created = use_case.create_accepted_suggestion("session-1", "price_includes_vat")

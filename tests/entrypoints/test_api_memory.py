@@ -155,6 +155,7 @@ def test_an_accepted_gemma_suggestion_uses_the_session_and_exact_english_text(ap
         questions=(),
         answers={item.id: "yes"},
         proposal=PlanProposal((ParameterHypothesis(item.id, True, 0.9, ()),), ()),
+        role_assignments=[],
     )
 
     response = client.post(

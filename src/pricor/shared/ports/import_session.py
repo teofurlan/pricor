@@ -9,6 +9,7 @@ from pricor.shared.ports.question_model import Question
 from pricor.domain.engine import ImportResult
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.plan import ConvertCurrency, ImportPlan
+from pricor.domain.plan_builder import RoleAssignment
 from pricor.domain.profile import SheetProfile
 from pricor.domain.roles import ColumnRole
 from pricor.shared.ports.output_format import OutputFormat
@@ -163,6 +164,15 @@ class ImportSession:
     @property
     def columns(self) -> tuple[ColumnDecision, ...]:
         return tuple(self.decisions[index] for index in sorted(self.decisions))
+
+    @property
+    def role_assignments(self) -> list[RoleAssignment]:
+        """The sheet's columns with their role, leaving out the undecided ones."""
+        return [
+            RoleAssignment(column, decision.role)
+            for column in self.profile.columns
+            if (decision := self.decisions.get(column.index)) is not None and decision.role is not None
+        ]
 
     @property
     def status(self) -> SessionStatus:

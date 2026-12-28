@@ -70,7 +70,7 @@ class ManageMemory:
                 )
             # Answered questions leave the pending tuple. Rebuild the deterministic
             # question and restore its Gemma proposal from the session snapshot.
-            question = decorate((base,), session.proposal)[0]
+            question = decorate((base,), session.proposal, session.role_assignments)[0]
             if question.suggestion is not None and question.suggestion.suggested_by == "model":
                 question = replace(
                     question,
