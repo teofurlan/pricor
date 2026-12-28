@@ -113,6 +113,14 @@ If Ollama is down, slow or returns something invalid, the import continues with 
 
 The confidence thresholds that decide which columns are shown to the user are calibrated on a validation set (`src/pricor/entrypoints/thresholds.json`); a stage without a calibrated threshold keeps a 0.75 placeholder. Method, results and limits are in [docs/benchmark.md](docs/benchmark.md).
 
+**OpenRouter and data retention.** Every request to OpenRouter asks for zero-data-retention endpoints and denies data collection, but `zdr: true` still lets through endpoints that keep prompts to prevent abuse, unless the account forbids it. A hosted deployment also has to set, in the [account privacy page](https://openrouter.ai/settings/privacy):
+
+- "Require ZDR for": **All models**. "Verified ZDR only" leaves GPT-6 Luna without any endpoint.
+- Safety Retention exceptions: **OpenAI off**, so GPT-6 Luna runs only on Azure, and **Google on**, because the embedding model used for notes has no other endpoint.
+- Every Data Training option off.
+
+Checked against the live service on 2026-12-28.
+
 ### Storage (SQLite)
 
 Sessions, approved supplier plans, the price history, the output format and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.
