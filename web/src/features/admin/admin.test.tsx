@@ -7,6 +7,7 @@ import { AdminContainer } from "./AdminContainer";
 import { argentineDay, total } from "./totals";
 
 let signIn: (response: { credential?: string }) => void;
+type Settle = { resolve(value: unknown): void; reject(error: unknown): void };
 
 beforeEach(() => {
   vi.stubGlobal("google", {
@@ -73,6 +74,25 @@ describe("AdminContainer", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Salir" }));
 
+    expect(screen.getByText(/Ingrese con la cuenta de Google/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["totals", (settle: Settle) => settle.resolve({ days: { [today]: { visit: 9 } } })],
+    ["an error", (settle: Settle) => settle.reject(new ApiError(503, "x", "x"))],
+  ])("stays signed out when %s arrives after signing out", async (_, answer) => {
+    let settle!: Settle;
+    const usage = vi.fn()
+      .mockResolvedValueOnce({ days: { [today]: { visit: 1 } } })
+      .mockImplementationOnce(() => new Promise((resolve, reject) => (settle = { resolve, reject })));
+    await start(usage);
+    await enter();
+    await userEvent.click(screen.getByRole("button", { name: "Actualizar totales" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salir" }));
+
+    await act(async () => answer(settle));
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByText(/Ingrese con la cuenta de Google/)).toBeInTheDocument();
   });
 
