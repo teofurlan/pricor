@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import { Logo } from "../atoms/Logo";
 
@@ -18,6 +19,8 @@ export interface SidebarProps {
   onToggleCollapse?: () => void;
   /** In hosted workspace mode, anonymous storage messaging lives in the app header instead. */
   hosted?: boolean;
+  /** The signed-in account block, pinned to the bottom of the bar. */
+  account?: ReactNode;
 }
 
 function IconHome() {
@@ -87,6 +90,7 @@ export function Sidebar({
   collapsed = false,
   onToggleCollapse,
   hosted = false,
+  account,
 }: SidebarProps) {
   const { t } = useI18n();
   const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
@@ -191,6 +195,7 @@ export function Sidebar({
         )}
       </ul>
       {!hosted && <p className="sidebar__private">{t("nav.private")}</p>}
+      {account}
     </nav>
   );
 }

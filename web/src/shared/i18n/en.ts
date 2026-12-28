@@ -880,6 +880,10 @@ export const en = {
   "auth.error.googleFailed": "Could not verify your Google account. Try again.",
   "auth.error.generic": "Could not complete the request. Check your connection and try again.",
 
+  "account.signOut": "Sign out",
+  "account.signingOut": "Signing out…",
+  "account.keeps": "Your data stays saved in your account.",
+  "account.signOutError": "We could not sign you out. Try again.",
   "nudge.signIn": "Sign in",
   "nudge.anonymousLine": "Your work lives in this browser",
   "nudge.export.label": "Create an account",
