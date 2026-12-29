@@ -55,6 +55,18 @@ describe("deleting the workspace from the app", () => {
   });
   afterEach(() => { delete (window as unknown as GoogleHook).__pricorGooglePrompt; });
 
+  it("brings the whole question into view once it has loaded", async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.textContent ?? ""); };
+    try {
+      mount(withMethods("password"));
+      await open("Delete account");
+      expect(seen.at(-1)).toContain("cannot be undone");
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it("says what is lost and deletes work without an account", async () => {
     const { deleteWorkspace } = mount(ANONYMOUS);
     const { dialog } = await open("Delete my work");

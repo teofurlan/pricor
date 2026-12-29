@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient, WorkspaceApiClient } from "../shared/api/client";
+import { ApiError, type ApiClient, type WorkspaceApiClient } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { WorkspaceAccount } from "../shared/api/types";
 import { getStoredCsvDelimiter } from "../shared/lib/csvDelimiter";
@@ -27,6 +27,11 @@ function mount(account: WorkspaceAccount | null, extra: Partial<WorkspaceApiClie
   return client;
 }
 
+type GoogleHook = { __pricorGooglePrompt?: (callback: (credential: string) => void) => void };
+const installGoogle = (credential: string) => {
+  (window as unknown as GoogleHook).__pricorGooglePrompt = (callback) => callback(credential);
+};
+
 const openMenu = async () => userEvent.click(await screen.findByRole("button", { name: /ana@example\.com/ }));
 const openProfile = async () => {
   await openMenu();
@@ -37,7 +42,10 @@ beforeEach(() => {
   vi.mocked(leaveToLanding).mockClear();
   localStorage.clear();
 });
-afterEach(() => window.history.replaceState(null, "", "/"));
+afterEach(() => {
+  delete (window as unknown as GoogleHook).__pricorGooglePrompt;
+  window.history.replaceState(null, "", "/");
+});
 
 describe("account menu in the sidebar", () => {
   it("offers settings and no sign-out to an anonymous visitor", async () => {
@@ -182,6 +190,7 @@ describe("settings page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Unlink Google" }));
 
     expect(await screen.findByText("Not linked")).toBeInTheDocument();
+    expect(screen.getByText(/You unlinked Google/)).toHaveFocus();
     expect(unlinkGoogleAccount).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Unlink Google" })).not.toBeInTheDocument();
   });
@@ -193,6 +202,82 @@ describe("settings page", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not unlink Google");
     expect(screen.getByText("Linked")).toBeInTheDocument();
+  });
+
+  it("changes the password and keeps using the new link", async () => {
+    const moved = { link: "https://pricor.test/#w=NewToken", account: ANA };
+    const setPassword = vi.fn().mockRejectedValueOnce(new ApiError(401, "invalid_credentials", "no")).mockResolvedValue(moved);
+    mount(ANA, { setPassword });
+    await openProfile();
+    await userEvent.click(await screen.findByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("Current password"), "wrong-one");
+    await userEvent.type(screen.getByLabelText(/^New password/), "a-longer-one");
+    await userEvent.type(screen.getByLabelText("Repeat password"), "a-longer-two{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("do not match");
+    expect(setPassword).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("Repeat password"));
+    await userEvent.type(screen.getByLabelText("Repeat password"), "a-longer-one{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("not the account's password");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(await screen.findByText(/You changed your password/)).toHaveFocus();
+    expect(setPassword).toHaveBeenLastCalledWith("AbCdEf", "a-longer-one", { password: "wrong-one" });
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("Current password"), "a-longer-one");
+    await userEvent.type(screen.getByLabelText(/^New password/), "another-one");
+    await userEvent.type(screen.getByLabelText("Repeat password"), "another-one{Enter}");
+    await waitFor(() => expect(setPassword).toHaveBeenLastCalledWith("NewToken", "another-one", { password: "a-longer-one" }));
+  });
+
+  it("asks a Google account to create a password before unlinking", async () => {
+    installGoogle("google-again");
+    const only: WorkspaceAccount = { email: "ana@example.com", sign_in_methods: ["google"] };
+    const setPassword = vi.fn().mockResolvedValue({ link: LINK, account: ANA });
+    mount(only, { setPassword, unlinkGoogleAccount: vi.fn() });
+    await openProfile();
+    expect(await screen.findByText(/create a password first/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unlink Google" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Create password" }));
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await userEvent.type(screen.getByLabelText(/^New password/), "a-longer-one");
+    await userEvent.type(screen.getByLabelText("Repeat password"), "a-longer-one{Enter}");
+
+    expect(await screen.findByText(/You created your password/)).toBeInTheDocument();
+    expect(setPassword).toHaveBeenCalledExactlyOnceWith("AbCdEf", "a-longer-one", { credential: "google-again" });
+    expect(screen.getByRole("button", { name: "Unlink Google" })).toBeInTheDocument();
+  });
+
+  it("links Google with the password, and names the email when it is another one", async () => {
+    installGoogle("ana-google");
+    const linkGoogle = vi.fn().mockRejectedValueOnce(new ApiError(409, "google_email_mismatch", "no")).mockResolvedValue({ link: LINK, account: ANA });
+    mount({ email: "ana@example.com", sign_in_methods: ["password"] }, { linkGoogle });
+    await openProfile();
+    await userEvent.click(await screen.findByRole("button", { name: "Link Google" }));
+    const form = within(screen.getByRole("form", { name: "Link Google" }));
+    await userEvent.type(form.getByLabelText("Current password"), "a-longer-one");
+    await userEvent.click(form.getByRole("button", { name: "Continue with Google" }));
+    await userEvent.click(form.getByRole("button", { name: "Link Google" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose the one for ana@example.com");
+
+    await userEvent.click(form.getByRole("button", { name: "Continue with Google" }));
+    await userEvent.click(form.getByRole("button", { name: "Link Google" }));
+    expect(await screen.findByText("You linked your Google account.")).toHaveFocus();
+    expect(linkGoogle).toHaveBeenLastCalledWith("AbCdEf", "ana-google", "a-longer-one");
+  });
+
+  it("closes a form with Escape and gives the focus back", async () => {
+    mount(ANA, { setPassword: vi.fn() });
+    await openProfile();
+    const key = await screen.findByRole("button", { name: "Change password" });
+    await userEvent.click(key);
+    await userEvent.type(screen.getByLabelText("Current password"), "a{Escape}");
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    expect(key).toHaveFocus();
   });
 
   it("keeps the account off the upload screen", async () => {
