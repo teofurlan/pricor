@@ -9,14 +9,14 @@ Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine store
 ## How it works
 
 1. **Profile.** Deterministic code finds the header row, number formats and column types.
-2. **Classify.** A cascade proposes a role for each column: the fine-tuned Laya classifier (optional), then a Gemma or Gemini model, then you. A stage settles a column only at or above its calibrated confidence; everything else moves on.
+2. **Classify.** A cascade proposes a role for each column: the fine-tuned Laya classifier (optional), then a general model (GPT-6 Luna in the web app, Gemma in a local setup), then you. A stage settles a column only at or above its calibrated confidence; everything else moves on.
 3. **Ask.** Deterministic questions cover what the file does not say: VAT included, price per pack, discounts, currency and exchange rate. Gemma may suggest an answer; nothing is applied until you answer.
 4. **Calculate.** A closed catalog of operations runs with Python `Decimal`. The preview shows every step from the original cell to the final cost.
 5. **Approve and export.** You get the products file plus a rejected-rows report. The approved plan is saved per supplier, so next week's list reuses it and only moved, new or missing columns are asked again.
 
 Around that flow: a price-change report between consecutive lists, an output format defined from your own template, and semantic memory for notes you choose to keep.
 
-Pricor is a web app: lists are processed on its server with cloud models (Gemini API). When a list needs a USD→ARS conversion, the rate can come from [DolarAPI](https://dolarapi.com) or be typed by hand.
+Pricor is a web app: lists are processed on its server with cloud models through [OpenRouter](https://openrouter.ai): GPT-6 Luna, served by Azure, reads lists and answers questions, and Google's `gemini-embedding-001` indexes saved notes. When a list needs a USD→ARS conversion, the rate can come from [DolarAPI](https://dolarapi.com) or be typed by hand.
 
 **Status:** a research prototype. It has been tested on public lists from six Argentine distributors, not yet with a store using it every week. The classifier comparison and its limits are in [docs/benchmark.md](docs/benchmark.md); on that data most uncertain columns still go to the user, which is the intended behavior.
 
@@ -71,7 +71,7 @@ All settings are environment variables; every one has a working default.
 | Variable | Default |
 |---|---|
 | `PRICOR_DB` | `%LOCALAPPDATA%\Pricor\pricor.db` on Windows, `$XDG_DATA_HOME/pricor/pricor.db` if set, otherwise `./pricor.db` |
-| `PRICOR_MODEL_PROVIDER` | `ollama` (`ollama`, `gemini` or `openrouter`; the hosted app sets its own in the `Dockerfile`) |
+| `PRICOR_MODEL_PROVIDER` | `ollama` (`ollama`, `gemini` or `openrouter`; the `Dockerfile` sets `openrouter` for the hosted app; a variable on the Cloud Run service overrides it) |
 | `PRICOR_OPENROUTER_API_KEY` | unset (required when the provider is `openrouter`) |
 | `PRICOR_OPENROUTER_MODEL` | `openai/gpt-6-luna` (any [OpenRouter](https://openrouter.ai/models) model that reads images, supports structured output and lets reasoning be turned off) |
 | `PRICOR_OPENROUTER_EMBED_MODEL` | `google/gemini-embedding-001` (saved notes are only found with the embedding model that stored them) |
@@ -211,7 +211,7 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 
 ### Semantic memory
 
-Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from the Gemini API in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).
+Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from Google's `gemini-embedding-001` through OpenRouter in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).
 
 - `GET /memories` lists memories.
 - `POST /memories` creates a note with `{"text": "...", "supplier_name": "..."}` or saves an accepted Gemma suggestion with `{"session_id": "...", "question_id": "..."}`.

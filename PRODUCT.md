@@ -34,7 +34,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 ## Capabilities and Constraints
 
 - FastAPI serves the web app (Astro public pages, React + Vite + TypeScript app); SQLite storage; an optional fine-tuned Laya classifier that runs on CPU or a CUDA GPU.
-- **Web only:** Pricor is offered as a web app (Google Cloud Run). Lists are processed on the server with cloud models (Gemini API). Each visitor gets a private workspace, with optional sign-in by email or Google, a per-IP rate limit and anonymous usage events. The code can still run locally with Ollama, but that is not a product offering.
+- **Web only:** Pricor is offered as a web app (Google Cloud Run). Lists are processed on the server with cloud models through OpenRouter (GPT-6 Luna on Azure; Google's embedding model for notes). Each visitor gets a private workspace, with optional sign-in by email or Google, a per-IP rate limit and anonymous usage events. The code can still run locally with Ollama, but that is not a product offering.
 - When a model is unavailable, the import continues and asks the user more. Model confidence is shown as uncalibrated unless a threshold was calibrated.
 - Partial imports are allowed, but rejected rows are always visible and exportable. Nothing is omitted silently.
 - The interface is in Spanish only, with no language toggle. The questions of each import can be asked in Spanish (default) or English. English interface strings remain in the code.

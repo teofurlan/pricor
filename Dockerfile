@@ -13,9 +13,11 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /uvx /bin/
 
 WORKDIR /app
 
+# The hosted app runs on OpenRouter and needs PRICOR_OPENROUTER_API_KEY. The Gemini model stays set
+# so that going back only takes PRICOR_MODEL_PROVIDER=gemini and its key.
 ENV PYTHONUNBUFFERED=1 \
     PORT=8080 \
-    PRICOR_MODEL_PROVIDER=gemini \
+    PRICOR_MODEL_PROVIDER=openrouter \
     PRICOR_GEMINI_MODEL=gemini-3.1-flash-lite
 
 COPY pyproject.toml uv.lock README.md ./
