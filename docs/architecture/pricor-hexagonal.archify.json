@@ -128,7 +128,7 @@
       "id": "ad-store",
       "type": "cloud",
       "label": "Storage & workspaces",
-      "sublabel": "SQLite (importing/memory), GCS",
+      "sublabel": "SQLite (importing/memory/suppliers), GCS",
       "pos": [350, 590],
       "size": [190, 70],
       "sources": [

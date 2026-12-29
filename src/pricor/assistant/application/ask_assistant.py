@@ -97,8 +97,8 @@ _STOPWORDS = frozenset(
 
 _SCREEN_GUIDES: dict[str, dict[str, str]] = {
     "home": {
-        "en": "Home screen: start a new supplier import, revisit recent imports, or open saved memories and output format.",
-        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir memorias y formato de salida.",
+        "en": "Home screen: start a new supplier import, revisit recent imports, or open suppliers, saved notes and output format.",
+        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir proveedores, notas y formato de salida.",
     },
     "upload": {
         "en": "Upload step: choose a supplier name and upload a CSV, Excel, or PDF price list.",
@@ -129,8 +129,12 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Importación aprobada: el plan y el resultado quedaron congelados; podés exportar productos, bajar filas rechazadas o ver cambios de precios.",
     },
     "memory": {
-        "en": "Memories screen: view, add, edit, or delete saved notes and accepted suggestions that Pricor reuses across imports.",
-        "es": "Pantalla de memorias: consultá, agregá, editá o eliminá notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
+        "en": "Notes screen: view, add (general for all suppliers or scoped to one supplier), edit, or delete saved notes and accepted suggestions that Pricor reuses across imports.",
+        "es": "Pantalla de notas: consultá, agregá (generales para todos los proveedores o de un proveedor), editá o eliminá notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
+    },
+    "suppliers": {
+        "en": "Suppliers screen: inspect saved suppliers with their last list, markup, and notes; edit a supplier's markup, rename it, merge duplicates, or delete all data associated with a supplier.",
+        "es": "Pantalla de proveedores: consultá tus proveedores guardados con su última lista, margen y notas; podés editar su margen, renombrarlos, fusionar duplicados o eliminar todo lo asociado a un proveedor.",
     },
     "output_format": {
         "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",

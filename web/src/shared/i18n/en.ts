@@ -943,6 +943,7 @@ export const en = {
   "assistant.context.preview": "Preview",
   "assistant.context.approved": "Approved list",
   "assistant.context.memory": "Notes",
+  "assistant.context.suppliers": "Suppliers",
   "assistant.context.output_format": "Output format",
   "assistant.context.other": "Pricor",
   "assistant.label": "Ask the Pricor assistant",

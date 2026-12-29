@@ -213,6 +213,14 @@ Each source is `field:<name>` from `fields`, `empty`, or `constant:<text>`. Gemm
 
 A confirmed format changes only the product CSV/XLSX columns, names and order, using the existing exact number/text and formula-safety rules. Unavailable optional fields and `empty` sources yield empty cells; fixed values are text. Without a confirmed format, exports use the standard format. Uploading a new template returns exports to the standard format until confirmation; deleting also restores it. An approved import keeps the layout that was in force when it was approved: changing or removing the format later never changes its downloads. Rejected-row downloads and the XLSX rejected sheet never change.
 
+### Saved suppliers
+
+- `GET /suppliers` returns `{"suppliers": ["..."]}` (saved supplier names with an approved plan).
+- `GET /suppliers/details` returns `{"store_markup_percent", "suppliers": [{name, last_import_at, import_count, plan_versions, markup_percent, store_links_count, sessions_count, notes}]}`.
+- `POST /suppliers/rename` with `{"supplier": "Old", "new_name": "New"}` updates the name across plans, price history, markup, store links, notes and sessions (404 `supplier_not_found`, 409 `supplier_already_exists`).
+- `POST /suppliers/merge` with `{"source": "Dup", "target": "Main"}` moves price history, notes and sessions to `target`; `target` wins on plan, markup and conflicting store links (inheriting markup and non-conflicting links when absent).
+- `DELETE /suppliers?supplier=NAME` deletes all data associated with that supplier (plans, price history, markup, store links, supplier-linked notes and sessions) while keeping general notes, and returns 204.
+
 ### Semantic memory
 
 Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from Google's `gemini-embedding-001` through OpenRouter in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).

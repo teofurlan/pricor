@@ -23,7 +23,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const { language } = useI18n();
   const {
     dataReady, whenWorkspaceReady, workspaceLink, workspaceIdentityKeyRef, view, setView, expectsHandoff, track, citationJumpRef,
-    exportNudge, account, apis, setMemories, drawers,
+    exportNudge, account, apis, setMemories, drawers, suppliersRefreshVersion,
   } = port;
   const {
     session, setSession, sessionRef,
@@ -66,7 +66,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     rateChanged, setRateChanged, setResolutionRevision, resolutionNotice, setResolutionNotice, restoringIgnored,
     planRevision, preview, comparison, finalCosts,
     loadRowContext, handleResolveRows, handleRestoreIgnored,
-  } = useReviewData({ api, session, step, dataReady, workspaceLink, suppliersApi: apis.suppliers, setError });
+  } = useReviewData({ api, session, step, dataReady, workspaceLink, suppliersApi: apis.suppliers, suppliersRefreshVersion, setError });
   useEffect(() => {
     setRateChanged(false);
     setResolutionNotice(null);

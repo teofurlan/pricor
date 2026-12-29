@@ -15,6 +15,7 @@ export type AssistantScreen =
   | "preview"
   | "approved"
   | "memory"
+  | "suppliers"
   | "output_format"
   | "other";
 

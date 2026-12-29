@@ -946,6 +946,7 @@ export const es: Record<TextKey, string> = {
   "assistant.context.preview": "Vista previa",
   "assistant.context.approved": "Lista aprobada",
   "assistant.context.memory": "Notas",
+  "assistant.context.suppliers": "Proveedores",
   "assistant.context.output_format": "Formato de salida",
   "assistant.context.other": "Pricor",
   "assistant.label": "Consultar al asistente de Pricor",

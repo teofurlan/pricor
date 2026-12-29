@@ -16,11 +16,12 @@ interface Args {
   dataReady: boolean;
   workspaceLink: string | null;
   suppliersApi: SuppliersApiClient | null;
+  suppliersRefreshVersion?: number;
   setError(error: ApiError | null): void;
 }
 
 /** What the review steps read from the server for the import on screen: sample, preview, comparison, exported sheets and row fixes. */
-export function useReviewData({ api, session, step, dataReady, workspaceLink, suppliersApi, setError }: Args) {
+export function useReviewData({ api, session, step, dataReady, workspaceLink, suppliersApi, suppliersRefreshVersion = 0, setError }: Args) {
   const { t, language } = useI18n();
   const [savedSuppliers, setSavedSuppliers] = useState<string[]>([]);
   const [reportState, setReportState] = useState<Comparison | null>(null);
@@ -45,7 +46,7 @@ export function useReviewData({ api, session, step, dataReady, workspaceLink, su
       .then((names) => { if (active) setSavedSuppliers(names); })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [suppliersApi, dataReady, workspaceLink, approvedId]);
+  }, [suppliersApi, dataReady, workspaceLink, approvedId, suppliersRefreshVersion]);
 
   // The file preview reads the exported file itself, so it can only exist once the user signed.
   useEffect(() => {

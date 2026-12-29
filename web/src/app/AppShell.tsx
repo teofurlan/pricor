@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, StoreUpdateApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
 import { HomeContainer } from "../features/home";
+import { SuppliersContainer } from "../features/suppliers";
 import { handoffExpected } from "../shared/lib/handoff";
 import { useI18n } from "../shared/i18n";
 import { AccountAlerts, AccountDialogs } from "./AccountNotices";
@@ -37,9 +38,12 @@ export function AppShell({ api }: { api: ApiClient }) {
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
+  const supplierMgmtApi = typeof (api as Partial<SupplierManagementApiClient>).listSupplierDetails === "function" ? (api as ApiClient & SupplierManagementApiClient) : null;
   const markupApi = typeof (api as Partial<SupplierMarkupApiClient>).getSupplierMarkup === "function" ? (api as ApiClient & SupplierMarkupApiClient) : null;
   const storeApi = typeof (api as Partial<StoreUpdateApiClient>).matchStore === "function" ? (api as ApiClient & StoreUpdateApiClient) : null;
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
+  const [suppliersRefreshVersion, setSuppliersRefreshVersion] = useState(0);
+  const [notesRefreshVersion, setNotesRefreshVersion] = useState(0);
   const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
   const notices = useGoogleNotices();
   const formatDirtyRef = useRef(false);
@@ -75,6 +79,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, supplierMarkup: markupApi, storeUpdate: storeApi },
     memories: drawers.memories,
     setMemories: drawers.setMemories,
+    suppliersRefreshVersion,
     drawers: {
       assistantOpen: drawers.assistantOpen,
       onAssistantOpenChange: drawers.handleAssistantOpenChange,
@@ -109,6 +114,11 @@ export function AppShell({ api }: { api: ApiClient }) {
   }
 
   function navigate(target: ShellView) {
+    if (target === "suppliers" && supplierMgmtApi) {
+      drawers.setAssistantOpen(false);
+      setView("suppliers");
+      return;
+    }
     if (target === "format") {
       setPendingLeave(null);
       goTo(target);
@@ -124,6 +134,11 @@ export function AppShell({ api }: { api: ApiClient }) {
       flow.leaveForHome();
       drawers.setAssistantOpen(false);
       setView("home");
+      return;
+    }
+    if (target === "suppliers" && supplierMgmtApi) {
+      drawers.setAssistantOpen(false);
+      setView("suppliers");
       return;
     }
     if (target === "format") {
@@ -171,6 +186,7 @@ export function AppShell({ api }: { api: ApiClient }) {
       <Sidebar
         view={view}
         onNavigate={navigate}
+        showSuppliers={supplierMgmtApi !== null}
         showFormat={formatApi !== null}
         formatHint={sidebarFormatHint}
         onOpenNotes={memoryApi ? drawers.openNotesDrawer : undefined}
@@ -190,6 +206,8 @@ export function AppShell({ api }: { api: ApiClient }) {
         memoryApi={memoryApi}
         assistantApi={assistantApi}
         savedSuppliers={flow.savedSuppliers}
+        suppliersRefreshVersion={suppliersRefreshVersion}
+        onMemoriesMutated={() => setNotesRefreshVersion((n) => n + 1)}
         view={view}
         step={flow.step}
         session={flow.session}
@@ -213,9 +231,21 @@ export function AppShell({ api }: { api: ApiClient }) {
             dataReady={dataReady}
             onUpload={startNewFile}
             onOpenFormat={formatApi ? () => navigate("format") : undefined}
+            onOpenSuppliers={supplierMgmtApi ? () => navigate("suppliers") : undefined}
             formatHint={sidebarFormatHint}
           />
-) : view === "format" && formatApi ? (
+        ) : view === "suppliers" && supplierMgmtApi ? (
+          <SuppliersContainer
+            key={`suppliers:${workspace.workspaceIdentityKey}`}
+            api={supplierMgmtApi}
+            markupApi={markupApi}
+            dataReady={dataReady}
+            refreshVersion={notesRefreshVersion}
+            onUpload={startNewFile}
+            onSuppliersChanged={() => setSuppliersRefreshVersion((n) => n + 1)}
+            onOpenNotesForSupplier={memoryApi ? drawers.openNotesForSupplier : undefined}
+          />
+        ) : view === "format" && formatApi ? (
           <FormatView
             onBack={backToReview ? () => navigate("upload") : undefined}
             leaving={pendingLeave && {

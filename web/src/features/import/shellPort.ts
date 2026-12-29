@@ -40,6 +40,7 @@ export interface ImportShellPort {
   };
   memories: Memory[];
   setMemories: Dispatch<SetStateAction<Memory[]>>;
+  suppliersRefreshVersion?: number;
   drawers: {
     assistantOpen: boolean;
     onAssistantOpenChange(next: boolean): void;
