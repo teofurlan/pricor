@@ -34,6 +34,7 @@ def test_event_answers_204_without_body_and_logs_one_line(caplog):
 @pytest.mark.parametrize(
     "event",
     [
+        "landing_visit",
         "visit",
         "import_started",
         "approved",

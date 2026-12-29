@@ -54,6 +54,18 @@ describe("AdminContainer", () => {
     expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["3", "3", "3"]);
   });
 
+  it("starts the funnel at the landing page", async () => {
+    await start(vi.fn().mockResolvedValue({ days: { [today]: { landing_visit: 8, visit: 3 } } }));
+    await enter();
+
+    const summary = within(screen.getByRole("table", { name: "Resumen" }));
+    const [first, second] = summary.getAllByRole("row").filter((row) => within(row).queryAllByRole("cell").length > 0);
+    expect(first).toHaveAccessibleName(/^Visitas a la portada 8/);
+    expect(second).toHaveAccessibleName(/^App abierta 3/);
+    const daily = within(screen.getByRole("region", { name: "Día por día" }));
+    expect(daily.getAllByRole("columnheader")[1]).toHaveTextContent("Visitas a la portada");
+  });
+
   it.each([
     [403, "Esa cuenta no puede ver estos totales."],
     [401, "La sesión venció."],

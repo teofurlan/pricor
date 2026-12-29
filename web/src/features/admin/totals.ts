@@ -1,7 +1,7 @@
 import type { DailyTotals, UsageEvent } from "../../shared/api/types";
 
 /** Order of the funnel: what a visitor does first comes first. */
-export const APP_EVENTS: readonly UsageEvent[] = ["visit", "account_created", "import_started", "approved", "downloaded"];
+export const APP_EVENTS: readonly UsageEvent[] = ["landing_visit", "visit", "account_created", "import_started", "approved", "downloaded"];
 export const SIGN_EVENTS: readonly UsageEvent[] = ["signs_visit", "signs_list_loaded", "signs_printed"];
 export const EVENTS: readonly UsageEvent[] = [...APP_EVENTS, ...SIGN_EVENTS];
 
