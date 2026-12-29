@@ -8,6 +8,7 @@ import type { QueueItem } from "./UploadQueueTray";
 
 type Options = {
   api: ApiClient;
+  whenWorkspaceReady(): Promise<void>;
   language: Language;
   csvDelimiter: string;
   generationRef: MutableRefObject<number>;
@@ -27,7 +28,7 @@ type Options = {
 
 /** Several files: each one stays its own import; the queue only lives here in the client. */
 export function useUploadQueue({
-  api, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef,
+  api, whenWorkspaceReady, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef,
   run, open, resetAnswerQueue, setStarting, setImportStage, clearFailedHandoff, clearSession, track, triggerExportNudge,
 }: Options) {
   const combinedApi = typeof (api as Partial<CombinedExportApiClient>).downloadCombined === "function" ? (api as ApiClient & CombinedExportApiClient) : null;
@@ -45,6 +46,8 @@ export function useUploadQueue({
     clearFailedHandoff();
     return run(async () => {
       try {
+        // Before the queue shows: a workspace that cannot be opened is one error, not a failed file each.
+        await whenWorkspaceReady();
         let list = items;
         for (let index = from; index < list.length; index += 1) {
           if (list[index].status !== "pending") continue;

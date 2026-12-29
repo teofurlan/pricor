@@ -52,6 +52,7 @@ export function AppShell({ api }: { api: ApiClient }) {
 
   const port: ImportShellPort = {
     dataReady,
+    whenWorkspaceReady: workspace.whenWorkspaceReady,
     workspaceLink: workspace.workspaceLink,
     workspaceIdentityKeyRef: workspace.workspaceIdentityKeyRef,
     view, setView, expectsHandoff, track, citationJumpRef,

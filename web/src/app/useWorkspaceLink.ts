@@ -33,19 +33,33 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
   const [linkToken] = useState(takeLinkToken);
   useEffect(() => { pendingLinkToken = null; }, []);
   const [switchPrompt, setSwitchPrompt] = useState(false);
+  // Set while the last GET /workspace failed: there may be no cookie, so a data call has to ask again first.
+  const workspaceFailedRef = useRef(false);
+  const openingRef = useRef<Promise<void> | null>(null);
+  /** GET /workspace, one request at a time: two without a cookie would create two workspaces. */
+  const openWorkspace = useCallback((client: WorkspaceApiClient) => {
+    openingRef.current ??= client.workspace()
+      .then((result) => {
+        workspaceFailedRef.current = false;
+        setWorkspaceLink(result.link);
+        setWorkspaceAccount(result.account ?? null);
+      })
+      .catch((failure: unknown) => {
+        workspaceFailedRef.current = true;
+        throw failure;
+      })
+      .finally(() => { openingRef.current = null; });
+    return openingRef.current;
+  }, []);
   const continueWithWorkspace = useCallback(() => {
     if (!workspaceApi) {
       setWorkspaceSettled(true);
       return;
     }
-    workspaceApi.workspace()
-      .then((result) => {
-        setWorkspaceLink(result.link);
-        setWorkspaceAccount(result.account ?? null);
-      })
+    openWorkspace(workspaceApi)
       .catch(() => {})
       .finally(() => setWorkspaceSettled(true));
-  }, [workspaceApi]);
+  }, [workspaceApi, openWorkspace]);
   const claimThenContinue = useCallback(async () => {
     const token = linkToken;
     if (token && workspaceApi) {
@@ -76,6 +90,22 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
       .catch(() => claimThenContinue());
   }, [workspaceOn, workspaceApi, linkToken, continueWithWorkspace, claimThenContinue]);
   const dataReady = loaded && (!workspaceOn || workspaceSettled);
+  // The switch question is only asked in a browser that already has a workspace, so nothing waits for its answer.
+  const canSend = dataReady || switchPrompt;
+  const canSendRef = useRef(canSend);
+  canSendRef.current = canSend;
+  const waitingRef = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    if (canSend) waitingRef.current.splice(0).forEach((resume) => resume());
+  }, [canSend]);
+  /**
+   * Resolves once a request that needs the workspace cookie can be sent. If the workspace could not be
+   * opened it asks once more, and rejects with that failure instead of letting the request be refused.
+   */
+  const whenWorkspaceReady = useCallback(async () => {
+    if (!canSendRef.current) await new Promise<void>((resume) => { waitingRef.current.push(resume); });
+    if (workspaceFailedRef.current && workspaceApi) await openWorkspace(workspaceApi);
+  }, [workspaceApi, openWorkspace]);
   const anonymousHosted = workspaceOn && dataReady && workspaceLink !== null && workspaceAccount === null;
   const workspaceIdentityKey = `${workspaceLink ?? "local"}:${workspaceEpoch}`;
   const workspaceIdentityKeyRef = useRef(workspaceIdentityKey);
@@ -84,6 +114,6 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
     workspaceApi, workspaceOn, googleClientId: config?.google_client_id ?? null,
     workspaceLink, setWorkspaceLink, workspaceLinkRef, workspaceAccount, setWorkspaceAccount, setWorkspaceEpoch,
     switchPrompt, setSwitchPrompt, continueWithWorkspace, claimThenContinue,
-    dataReady, anonymousHosted, workspaceIdentityKey, workspaceIdentityKeyRef,
+    dataReady, whenWorkspaceReady, anonymousHosted, workspaceIdentityKey, workspaceIdentityKeyRef,
   };
 }

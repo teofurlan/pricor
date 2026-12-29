@@ -6,6 +6,8 @@ import type { ShellView } from "../../shared/ui/organisms/Sidebar";
 /** What the app shell lends to the import flow: its own state and refs, and the callbacks the flow must call back. */
 export interface ImportShellPort {
   dataReady: boolean;
+  /** Awaited before any request that starts an import: on a first visit the workspace cookie may not exist yet. */
+  whenWorkspaceReady(): Promise<void>;
   workspaceLink: string | null;
   workspaceIdentityKeyRef: MutableRefObject<string>;
   view: ShellView;
