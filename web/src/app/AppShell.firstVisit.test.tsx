@@ -127,7 +127,7 @@ describe("importing before the private workspace exists", () => {
     await waitFor(() => expect(pending).toHaveLength(3));
     await act(async () => pending[2].reject());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/server cannot be reached/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't connect to Pricor/i);
     expect(client.createImport).not.toHaveBeenCalled();
 
     await start(/start import/i);

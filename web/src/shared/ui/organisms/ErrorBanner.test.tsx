@@ -47,6 +47,6 @@ describe("ErrorBanner", () => {
 
   it("explains an unreachable server", () => {
     renderWithI18n(<ErrorBanner error={new ApiError(0, "network_error", "x")} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("cannot be reached");
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn't connect to Pricor");
   });
 });
