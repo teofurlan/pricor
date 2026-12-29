@@ -37,6 +37,8 @@ export interface ServerConfig {
 
 export interface WorkspaceAccount {
   email: string;
+  /** How its owner can confirm who they are; only in the answers about the workspace, not in those of a sign-in. */
+  sign_in_methods?: ("password" | "google")[];
 }
 
 export type GoogleResolution = "auto" | "use_account" | "link_current";

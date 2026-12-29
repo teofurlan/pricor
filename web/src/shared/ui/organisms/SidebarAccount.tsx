@@ -1,19 +1,35 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
+import { onDismiss } from "../../lib/dismiss";
 
 export interface SidebarAccountProps {
-  email: string;
+  /** Null for a visitor without an account, who only gets the settings. */
+  email: string | null;
   collapsed: boolean;
+  /** Whether the settings page is the one on screen. */
+  current: boolean;
+  onOpenSettings(): void;
   /** Runs the sign-out; rejects when the server could not end the session. */
   onSignOut(): Promise<void>;
 }
 
-/** Who is signed in and the way out, at the bottom of the sidebar. */
-export function SidebarAccount({ email, collapsed, onSignOut }: SidebarAccountProps) {
+/** The way into the settings at the bottom of the sidebar; with an account, a menu that also signs out. */
+export function SidebarAccount({ email, collapsed, current, onOpenSettings, onSignOut }: SidebarAccountProps) {
   const { t } = useI18n();
+  const menuId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const keyRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const label = busy ? t("account.signingOut") : t("account.signOut");
+
+  useEffect(() => {
+    if (!open || !rootRef.current) return;
+    return onDismiss(rootRef.current, (byKey) => {
+      setOpen(false);
+      if (byKey) keyRef.current?.focus();
+    });
+  }, [open]);
 
   async function signOut() {
     setBusy(true);
@@ -27,25 +43,61 @@ export function SidebarAccount({ email, collapsed, onSignOut }: SidebarAccountPr
     }
   }
 
+  if (email === null) {
+    return (
+      <div className="sidebar__account">
+        <button
+          type="button"
+          className="sidebar__item"
+          aria-current={current ? "page" : undefined}
+          aria-label={collapsed ? t("settings.title") : undefined}
+          title={collapsed ? t("settings.title") : undefined}
+          onClick={onOpenSettings}
+        >
+          <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+            <circle cx="16" cy="7" r="2.5" />
+            <circle cx="8" cy="17" r="2.5" />
+          </svg>
+          <span className="sidebar__text">{t("settings.title")}</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="sidebar__account">
-      <p className="sidebar__email" title={email}>{email}</p>
+    <div className="sidebar__account" ref={rootRef}>
       <button
+        ref={keyRef}
         type="button"
-        className="sidebar__item"
-        disabled={busy}
-        aria-label={collapsed ? `${label} (${email})` : undefined}
-        title={collapsed ? `${label} (${email})` : undefined}
-        onClick={() => void signOut()}
+        className={`sidebar__item${current ? " sidebar__item--active" : ""}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={t("account.key", { email })}
+        title={email}
+        onClick={() => { setFailed(false); setOpen(!open); }}
       >
-        <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8" />
-          <path d="M10 12h10m0 0-3.5-3.5M20 12l-3.5 3.5" />
-        </svg>
-        <span className="sidebar__text">{label}</span>
+        <span className="account-initial" aria-hidden="true">{email.charAt(0).toUpperCase()}</span>
+        <span className="sidebar__text"><span className="sidebar__email">{email}</span></span>
       </button>
-      <p className="sidebar__keeps">{t("account.keeps")}</p>
-      {failed && <p role="alert" className="sidebar__error">{t("account.signOutError")}</p>}
+      {open && (
+        <div id={menuId} className="account-menu account-menu--sidebar">
+          <p className="account-menu__email">{email}</p>
+          <button
+            type="button"
+            className="account-menu__item"
+            aria-current={current ? "page" : undefined}
+            onClick={() => { setOpen(false); onOpenSettings(); }}
+          >
+            {t("account.profile")}
+          </button>
+          <button type="button" className="account-menu__item" disabled={busy} onClick={() => void signOut()}>
+            {busy ? t("account.signingOut") : t("account.signOut")}
+          </button>
+          <p className="account-menu__note">{t("account.keeps")}</p>
+          {failed && <p role="alert" className="account-menu__error">{t("account.signOutError")}</p>}
+        </div>
+      )}
     </div>
   );
 }

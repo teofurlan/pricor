@@ -213,7 +213,7 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
 
     await waitFor(() => expect(googleSignIn).toHaveBeenCalledWith("cred-1", "auto"));
-    expect(await screen.findByText("Your suppliers are saved to user@example.com")).toBeInTheDocument();
+    expect(await screen.findByText("user@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
   });
 
@@ -235,7 +235,7 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
 
-    expect(await screen.findByText("Your suppliers are saved to user@example.com")).toBeInTheDocument();
+    expect(await screen.findByText("user@example.com")).toBeInTheDocument();
     await waitFor(() => expect(getOutputFormat).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(listMemories).toHaveBeenCalledTimes(2));
   });
@@ -268,7 +268,7 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
 
     await waitFor(() => expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-conflict", "use_account"));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(await screen.findByText("Your suppliers are saved to user@example.com")).toBeInTheDocument();
+    expect(await screen.findByText("user@example.com")).toBeInTheDocument();
     await waitFor(() => expect(getOutputFormat).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(listMemories).toHaveBeenCalledTimes(2));
   });
@@ -307,23 +307,7 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
 
     await waitFor(() => expect(googleSignIn).toHaveBeenNthCalledWith(3, "cred-conflict-2", "link_current"));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(await screen.findByText("Your suppliers are saved to user@example.com")).toBeInTheDocument();
-  });
-
-  it("unlinks the Google account when Unlink account is clicked", async () => {
-    const unlinkGoogleAccount = vi.fn().mockResolvedValue({ link: link(OTHER), account: null });
-    const client = api(GOOGLE_CONFIG, {
-      workspace: vi.fn().mockResolvedValue({ link: link(OTHER), account: { email: "user@example.com" } }),
-      unlinkGoogleAccount,
-    });
-    mount(client);
-
-    expect(await screen.findByText("Your suppliers are saved to user@example.com")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Unlink account" }));
-
-    await waitFor(() => expect(unlinkGoogleAccount).toHaveBeenCalledTimes(1));
-    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
-    expect(screen.queryByText("Your suppliers are saved to user@example.com")).not.toBeInTheDocument();
+    expect(await screen.findByText("user@example.com")).toBeInTheDocument();
   });
 
   it("renders conflict dialog and Google verification error in Spanish (voseo)", async () => {

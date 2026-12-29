@@ -8,9 +8,16 @@ import { t } from "./text";
     <a class="topbar__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="top" /></a>
     <a class="topbar__signin" href="/ingresar" data-signed-out>{t("landing.nav.signIn")}</a>
     <div class="topbar__account" data-signed-in data-msg-error={t("account.signOutError")} data-msg-busy={t("account.signingOut")} hidden>
-      <span class="topbar__email" data-email></span>
-      <button type="button" class="topbar__signin" data-sign-out>{t("account.signOut")}</button>
-      <span class="topbar__error" role="alert" data-error></span>
+      <button type="button" class="topbar__key" aria-expanded="false" aria-controls="account-menu" aria-label={t("account.menu")} title={t("account.menu")} data-menu-key>
+        <span class="account-initial" data-initial></span>
+      </button>
+      <div id="account-menu" class="account-menu account-menu--topbar" data-menu hidden>
+        <p class="account-menu__email" data-email></p>
+        <a class="account-menu__item" href="/app">{t("account.panel")}</a>
+        <a class="account-menu__item" href="/app#perfil">{t("account.profile")}</a>
+        <button type="button" class="account-menu__item" data-sign-out>{t("account.signOut")}</button>
+        <p class="account-menu__error" role="alert" data-error></p>
+      </div>
     </div>
   </div>
 </header>

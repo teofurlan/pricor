@@ -36,10 +36,9 @@ interface DialogsProps {
   workspaceAccount: WorkspaceAccount | null;
   googleClientId: string | null;
   onGoogleCredential(credential: string): void;
-  onUnlinkGoogle(): void;
 }
 
-/** The dialogs about the workspace and the Google account, and the workspace panel on the upload step. */
+/** The dialogs about the workspace and the Google account, and the offer to sign in on the upload step. */
 export function AccountDialogs(props: DialogsProps) {
   const { t } = useI18n();
   const { busy, googleConflict } = props;
@@ -86,14 +85,11 @@ export function AccountDialogs(props: DialogsProps) {
           </div>
         </div>
       )}
-      {props.onUpload && props.workspaceLink && (
+      {props.onUpload && props.workspaceLink && !props.workspaceAccount && (
         <WorkspacePanel
-          link={props.workspaceLink}
-          account={props.workspaceAccount}
           googleClientId={props.googleClientId}
           busy={busy}
           onGoogleCredential={props.onGoogleCredential}
-          onUnlinkGoogle={props.onUnlinkGoogle}
         />
       )}
     </>
