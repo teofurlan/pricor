@@ -610,3 +610,11 @@ def test_session_row_citations_expose_row_status_for_accepted_rejected_ignored_a
         assert len(reply.citations) == 1
         assert reply.citations[0].row_number == row_number
         assert reply.citations[0].row_status == expected_status
+
+
+@pytest.mark.parametrize(("language", "words"), [("es", ("contraseña", "Google", "Borrar")), ("en", ("password", "Google", "delete"))])
+def test_the_settings_screen_has_its_own_guide(language, words):
+    model = StubAssistantModel(AssistantQueryPlan(intent="guide_step"), AssistantDraft(reply="ok", cited_ids=()))
+    AskAssistant(model).execute(AssistantRequestContext(screen="settings", language=language), "?")
+    guide = model.answer_calls[0][2][0].data["screen_guide"]
+    assert all(word in guide for word in words)

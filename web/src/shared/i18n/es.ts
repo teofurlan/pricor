@@ -1023,6 +1023,7 @@ export const es: Record<TextKey, string> = {
   "assistant.context.memory": "Notas",
   "assistant.context.suppliers": "Proveedores",
   "assistant.context.output_format": "Formato de salida",
+  "assistant.context.settings": "Perfil y ajustes",
   "assistant.context.other": "Pricor",
   "assistant.label": "Consultar al asistente de Pricor",
   "assistant.placeholder": "Preguntá sobre un paso, fila o producto…",

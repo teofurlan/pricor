@@ -57,7 +57,7 @@ The web app (`web/src/`) is one React application organized by feature:
 ```
 web/src/
   app/            shell, providers, entry point
-  features/       one folder per feature: import, export, price-report, memory, suppliers, home, assistant, plus auth, files and landing
+  features/       one folder per feature: import, export, price-report, memory, suppliers, home, assistant, account, plus auth, files and landing
   shared/
     ui/           reusable components, organized with atomic design (atoms, molecules, organisms)
     api/          the only code that talks to the backend
