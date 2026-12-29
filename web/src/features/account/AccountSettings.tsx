@@ -23,12 +23,15 @@ interface Props {
   /** A new password moved the work to another link. */
   onLinkChange(link: string): void;
   googleClientId: string | null;
+  /** Whether the preferences follow the account, and whether the last change could not be saved there. */
+  keepsPreferences: boolean;
+  preferencesFailed: boolean;
   onDeleted(what: Deleted): void;
 }
 
 /** The account, the preferences and the data of whoever uses this browser. */
 export function AccountSettings({
-  api, state, onRetry, link, account, onAccountChange, onLinkChange, googleClientId, onDeleted,
+  api, state, onRetry, link, account, onAccountChange, onLinkChange, googleClientId, keepsPreferences, preferencesFailed, onDeleted,
 }: Props) {
   const [form, setForm] = useState<AccountForm | null>(null);
   const [done, setDone] = useState<TextKey | null>(null);
@@ -89,6 +92,8 @@ export function AccountSettings({
       unlinking={unlinking}
       unlinkFailed={unlinkFailed}
       onUnlinkGoogle={api?.unlinkGoogleAccount ? () => void unlinkGoogle() : undefined}
+      keepsPreferences={keepsPreferences && account !== null}
+      preferencesFailed={preferencesFailed}
       canDelete={api?.deleteWorkspace !== undefined}
       passwordForm={api && account && (
         <PasswordForm api={api} token={token} account={account} googleClientId={googleClientId} onClose={close} onDone={finish} />

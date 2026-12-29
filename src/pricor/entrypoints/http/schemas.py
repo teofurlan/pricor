@@ -49,6 +49,12 @@ class SupplierMergeBody(BaseModel):
     target: StrictStr
 
 
+class PreferencesBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    csv_delimiter: StrictStr
+
+
 class StoreVariantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

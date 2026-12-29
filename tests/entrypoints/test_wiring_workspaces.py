@@ -127,3 +127,18 @@ def test_hosted_app_enforces_rate_limit_end_to_end_and_allows_opting_out(tmp_pat
         assert disabled.post("/events", json={"event": "visit", "group": None}).status_code == 204
         assert disabled.post("/warm-up").status_code == 200
 
+
+
+def test_the_preferences_follow_the_workspace_to_another_browser(tmp_path):
+    env = {**base_env(tmp_path), "PRICOR_WORKSPACES_DIR": str(tmp_path / "ws")}
+    app = app_for_env(env)
+    laptop, phone, stranger = (TestClient(app, raise_server_exceptions=False) for _ in range(3))
+    assert stranger.get("/preferences").json()["error"]["code"] == "workspace_required"
+
+    token = laptop.get("/workspace").json()["link"].split("#w=")[1]
+    assert laptop.put("/preferences", json={"csv_delimiter": "semicolon"}).status_code == 200
+    phone.post("/workspace/claim", json={"token": token})
+    stranger.get("/workspace")
+
+    assert phone.get("/preferences").json() == {"csv_delimiter": "semicolon"}
+    assert stranger.get("/preferences").json() == {"csv_delimiter": None}

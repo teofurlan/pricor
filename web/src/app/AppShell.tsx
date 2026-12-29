@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
@@ -11,6 +11,7 @@ import { useI18n } from "../shared/i18n";
 import { AccountAlerts, AccountDialogs } from "./AccountNotices";
 import { FormatView } from "./FormatView";
 import { ShellDrawers } from "./ShellDrawers";
+import { useAccountPreferences } from "./useAccountPreferences";
 import { useDrawers, useSidebarCollapsed } from "./useDrawers";
 import { useExportNudge } from "./useExportNudge";
 import { useFunnel } from "./useFunnel";
@@ -54,6 +55,8 @@ export function AppShell({ api }: { api: ApiClient }) {
   const [suppliersRefreshVersion, setSuppliersRefreshVersion] = useState(0);
   const [notesRefreshVersion, setNotesRefreshVersion] = useState(0);
   const { setSavedFormat, sidebarFormatHint, approveFormatSummary, pricedMarkup } = useOutputFormat({ formatApi, dataReady });
+  const preferencesApi = typeof (api as Partial<PreferencesApiClient>).getPreferences === "function" ? (api as ApiClient & PreferencesApiClient) : null;
+  const { preferencesFailed } = useAccountPreferences({ api: preferencesApi, dataReady, email: workspace.workspaceAccount?.email ?? null });
   const notices = useGoogleNotices();
   const formatDirtyRef = useRef(false);
   const trackFormatDirty = useCallback((dirty: boolean) => { formatDirtyRef.current = dirty; }, []);
@@ -285,6 +288,8 @@ export function AppShell({ api }: { api: ApiClient }) {
             link={workspace.workspaceLink}
             onLinkChange={workspace.setWorkspaceLink}
             googleClientId={workspace.googleClientId}
+            keepsPreferences={preferencesApi !== null}
+            preferencesFailed={preferencesFailed}
             onDeleted={setDeleted}
           />
         ) : view === "format" && formatApi ? (

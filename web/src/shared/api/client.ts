@@ -134,6 +134,12 @@ export interface SupplierManagementApiClient {
   deleteSupplier(supplier: string): Promise<void>;
 }
 
+/** The choices kept with the account (`/preferences`); null while the user has not chosen. */
+export interface PreferencesApiClient {
+  getPreferences(): Promise<{ csv_delimiter: CsvDelimiter | null }>;
+  setPreferences(preferences: { csv_delimiter: CsvDelimiter }): Promise<{ csv_delimiter: CsvDelimiter | null }>;
+}
+
 /** What a signed list would change in the shop's Tiendanube store. */
 export interface StoreUpdateApiClient {
   /** `file` is the products CSV exported from the store; the server compares it and does not keep it. */
@@ -363,7 +369,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
 /** Paths that work without the workspace cookie, or are the ones that set it. */
 const UNGATED_PATHS = /^\/(config|workspace|events|samples)(?=[/?]|$)/;
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & PreferencesApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
   let requestGate: () => Promise<void> | void = () => {};
   /** Every request but the warm-up goes through here, so a connection failure is always `network_error`. */
   async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -558,6 +564,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       form.set("prices", JSON.stringify(prices));
       return download(`${base(id)}/store-update`, { method: "POST", body: form }, "pricor-tiendanube.csv");
     },
+    getPreferences: () => call<{ csv_delimiter: CsvDelimiter | null }>("/preferences"),
+    setPreferences: (preferences) => call<{ csv_delimiter: CsvDelimiter | null }>("/preferences", json("PUT", preferences)),
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>
       call<SupplierMarkup>("/suppliers/markup", json("PUT", { supplier, markup_percent: markup })),

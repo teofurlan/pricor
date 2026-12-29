@@ -13,6 +13,7 @@ const API_PATHS = [
   "/imports",
   "/memories",
   "/output-format",
+  "/preferences",
   "/samples",
   "/sheets",
   "/suppliers",

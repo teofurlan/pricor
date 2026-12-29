@@ -145,6 +145,7 @@ from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_preferences import ManagePreferences
 from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -504,6 +505,7 @@ def database_dependencies(
             SqliteSupplierStore(database, forget_session=database.sessions.forget),
             database.output_format,
         ),
+        preferences=ManagePreferences(database.preferences),
         store_match=store_match,
         store_update=PrepareStoreUpdate(store_match, TiendanubeUpdateWriter()),
         store_links=LinkStoreProducts(use_case.get, database.store_links),
