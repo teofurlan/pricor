@@ -61,6 +61,46 @@ describe("MemoryPanel", () => {
     expect(props.onAdd).toHaveBeenCalledWith("Currency is always USD", "Acme");
   });
 
+  it("offers saved suppliers with mouse and keyboard while still allowing a new name", async () => {
+    const props = renderPanel({
+      memories: [],
+      savedSuppliers: ["Distribuidora Masiva", "Ferretería Norte", "Mayorista Sur"],
+    });
+    const note = screen.getByLabelText("Note");
+    const supplier = screen.getByLabelText("Supplier (optional)");
+
+    // Pick with keyboard (accent-insensitive filter) without submitting the form early.
+    await userEvent.type(note, "Prices are in USD");
+    await userEvent.type(supplier, "Ferreteria");
+    const listbox = screen.getByRole("listbox", { name: "Saved suppliers" });
+    expect(within(listbox).getByRole("option", { name: "Ferretería Norte" })).toBeInTheDocument();
+    expect(within(listbox).queryByRole("option", { name: /Mayorista Sur/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved plan")).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(supplier).toHaveValue("Ferretería Norte");
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(screen.queryByText("Saved plan will be reused")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenLastCalledWith("Prices are in USD", "Ferretería Norte");
+
+    // Pick with mouse.
+    await userEvent.type(note, "10+5 discount");
+    await userEvent.type(supplier, "Masiva");
+    await userEvent.click(screen.getByRole("option", { name: "Distribuidora Masiva" }));
+    expect(supplier).toHaveValue("Distribuidora Masiva");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenLastCalledWith("10+5 discount", "Distribuidora Masiva");
+
+    // Type a brand-new supplier name.
+    await userEvent.type(note, "Net prices");
+    await userEvent.type(supplier, "Proveedor Nuevo");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenLastCalledWith("Net prices", "Proveedor Nuevo");
+  });
+
   it("edits a memory in place", async () => {
     const props = renderPanel();
     const first = screen.getByRole("article", { name: /Prices include VAT/ });

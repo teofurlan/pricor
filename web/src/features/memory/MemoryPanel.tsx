@@ -4,9 +4,11 @@ import { useI18n } from "../../shared/i18n";
 import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
+import { SupplierCombobox } from "../../shared/ui/molecules/SupplierCombobox";
 
 interface Props {
   memories: Memory[];
+  savedSuppliers?: string[];
   loading: boolean;
   busy: boolean;
   error?: string | null;
@@ -16,7 +18,7 @@ interface Props {
   onDelete(id: string): void;
 }
 
-export function MemoryPanel({ memories, loading, busy, error = null, highlightedId = null, onAdd, onEdit, onDelete }: Props) {
+export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, error = null, highlightedId = null, onAdd, onEdit, onDelete }: Props) {
   const { t, language } = useI18n();
   const [text, setText] = useState("");
   const [supplier, setSupplier] = useState("");
@@ -56,7 +58,13 @@ export function MemoryPanel({ memories, loading, busy, error = null, highlighted
         <label htmlFor="memory-note-text">{t("memory.note.label")}</label>
         <textarea id="memory-note-text" value={text} onChange={(event) => setText(event.target.value)} rows={3} />
         <label htmlFor="memory-note-supplier">{t("memory.supplier.label")}</label>
-        <input id="memory-note-supplier" value={supplier} onChange={(event) => setSupplier(event.target.value)} />
+        <SupplierCombobox
+          id="memory-note-supplier"
+          value={supplier}
+          suppliers={savedSuppliers}
+          disabled={busy}
+          onChange={setSupplier}
+        />
         <Button variant="primary" type="submit" disabled={busy || text.trim() === ""} loading={busy && text.trim() !== ""}>{t("memory.add")}</Button>
       </form>
 

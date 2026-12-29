@@ -241,4 +241,56 @@ describe("MemoryPanelContainer", () => {
     rerender(<MemoryPanelContainer api={api} open highlightedId={null} onClose={vi.fn()} />);
     expect(await screen.findByText("Prices include VAT")).toBeInTheDocument();
   });
+
+  it("closes only the supplier list on the first Escape, then closes the drawer on the next Escape", async () => {
+    const onClose = vi.fn();
+    const api = fakeApi();
+    renderWithI18n(
+      <MemoryPanelContainer
+        api={api}
+        open
+        onClose={onClose}
+        savedSuppliers={["Ferretería Norte", "Mayorista Sur"]}
+      />,
+    );
+    await screen.findByText("Prices include VAT");
+
+    const supplier = screen.getByLabelText("Supplier (optional)");
+    await userEvent.click(supplier);
+    expect(screen.getByRole("listbox", { name: "Saved suppliers" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the supplier list closed after submitting a new supplier name with Enter", async () => {
+    const api = fakeApi({
+      createMemoryNote: vi.fn().mockResolvedValue({
+        ...memory,
+        id: "m-new",
+        text: "Always USD",
+        supplier_name: "Proveedor Nuevo",
+      }),
+    });
+    renderWithI18n(
+      <MemoryPanelContainer
+        api={api}
+        open
+        onClose={vi.fn()}
+        savedSuppliers={["Ferretería Norte", "Mayorista Sur"]}
+      />,
+    );
+    await screen.findByText("Prices include VAT");
+
+    await userEvent.type(screen.getByLabelText("Note"), "Always USD");
+    await userEvent.type(screen.getByLabelText("Supplier (optional)"), "Proveedor Nuevo{Enter}");
+
+    expect(await screen.findByText("Always USD")).toBeInTheDocument();
+    expect(api.createMemoryNote).toHaveBeenCalledWith("Always USD", "Proveedor Nuevo");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
 });
