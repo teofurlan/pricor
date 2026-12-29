@@ -791,10 +791,10 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .fx__manual label { flex-basis: 100%; }
 .fx__manual input { width: 16ch; }
 
-.report { padding-top: 24px; border-top: 1px solid var(--rule); }
+.report { container-type: inline-size; padding-top: 24px; border-top: 1px solid var(--rule); }
 .report__summary { max-width: 480px; }
 .report__headline { font-size: 1.375rem; line-height: 1.3; font-weight: 650; }
-.report__overview { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.report__overview { display: grid; grid-template-columns: minmax(0, 480px) minmax(20rem, 1fr); gap: 32px; align-items: start; }
 .report__summary-list { list-style: none; padding: 0; margin: 16px 0 0; }
 .report__summary-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 0.875rem; }
 .report__summary-label { font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
@@ -804,7 +804,15 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .report__summary-line--increase { color: var(--amber); }
 .report__summary-line--negative { color: var(--green); }
 .report__summary-line--total { color: var(--red); border-top: 1px solid var(--ink); border-bottom: 0; margin-top: 8px; padding-top: 12px; }
-.report__tools { display: grid; gap: 20px; padding-top: 20px; }
+.report__tools { display: grid; gap: 20px; padding-top: 20px; min-width: 0; }
+@container (max-width: 52rem) {
+  .report__overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .report__summary { max-width: none; }
+  .report__tools { padding-top: 0; }
+}
+@container (max-width: 40rem) {
+  .report__overview { gap: 12px; }
+}
 .report__threshold { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
 .report__threshold input { width: 9ch; box-shadow: 0 2px 0 var(--rule-strong); }
 .report__left-out { padding-left: 20px; margin: 0; font-size: 0.875rem; }
@@ -816,18 +824,19 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .store-pricing { display: grid; gap: 4px; max-width: 72ch; }
 .store-pricing__controls { display: grid; gap: 8px; justify-items: start; }
 /* Every group is its own table, so fixed widths keep the figures of one group under those of the next. */
-.table--store { table-layout: fixed; min-width: 800px; }
+.table--store { table-layout: fixed; min-width: 864px; }
+.table--store th, .table--store td { padding-inline: 10px; }
 .table--store tbody th { overflow-wrap: anywhere; }
-.table--store .col--include { width: 76px; }
-.table--store .col--code { width: 13%; }
-.table--store .col--product { width: 28%; }
+.table--store .col--include { width: 68px; }
+.table--store .col--code { width: 11%; }
+.table--store .col--product { width: 25%; }
 .store-include { display: inline-flex; align-items: center; gap: 8px; min-width: 24px; min-height: 24px; cursor: pointer; }
 .store-include__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .store-update { display: grid; gap: 12px; justify-items: start; margin-top: 24px; }
 .store-update__count { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .store-update__steps { max-width: 72ch; margin: 0; padding-left: 20px; font-size: 0.875rem; color: var(--muted); }
 .store-update__steps li + li { margin-top: 4px; }
-.table--store .col--price { width: 13%; }
+.table--store .col--price { width: 12.5%; }
 .table--store .col--percent { width: 10%; }
 .store-product, .store-product__variant, .store-product__list, .store-note, .store-reason { display: block; }
 .store-product { font-weight: 560; }
@@ -922,11 +931,6 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
   .tape--sticky { position: static; }
   .tape { width: 100%; max-width: 100%; justify-self: stretch; }
   .trace__label { white-space: normal; }
-  .report__overview { grid-template-columns: 1fr; gap: 16px; }
-  .report__summary { max-width: 100%; }
-}
-@media (max-width: 900px) {
-  .report__overview { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (max-width: 640px) {
   .stage { min-width: 0; width: 100%; }
