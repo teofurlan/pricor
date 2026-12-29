@@ -43,7 +43,7 @@ class AccountEmailExistsError(Exception):
 
 
 class WorkspaceAlreadyLinkedError(Exception):
-    """Raised when attempting to attach a workspace already owned by a different account."""
+    """Raised when attaching a workspace that was deleted or that a different account owns."""
 
 
 class PasswordConfirmationRequiredError(Exception):
@@ -421,7 +421,11 @@ class WorkspaceAccountStore:
         *,
         allow_google_reassign: bool = False,
     ) -> None:
-        """Ensure no *other* account already owns `key` inside the active SQLite transaction."""
+        """Ensure inside the active SQLite transaction that `key` was not deleted or replaced and
+        that no *other* account owns it.
+        """
+        if conn.execute("SELECT 1 FROM revoked_workspaces WHERE workspace_key = ?", (key,)).fetchone():
+            raise WorkspaceAlreadyLinkedError("workspace no longer exists")
         pwd_owner = conn.execute(
             "SELECT email FROM password_accounts WHERE workspace_key = ?",
             (key,),
@@ -511,6 +515,14 @@ class WorkspaceAccountStore:
         if row is None:
             return None
         return str(row[0])
+
+    def sign_in_methods(self, key: str) -> list[str]:
+        """How the owner of workspace `key` can prove who they are: "password", "google" or both."""
+        password = self.get_password_by_workspace_key(key)
+        google = self.get_by_workspace_key(key)
+        return [
+            name for name, account in (("password", password), ("google", google)) if account is not None
+        ]
 
     def get_google_by_email(self, email: str) -> LinkedAccount | None:
         normalized = normalize_email(email)
@@ -917,6 +929,131 @@ class WorkspaceAccountStore:
             credential_version=_credential_version(str(acct[0])),
         )
 
+    def _stage(self, candidate: Path) -> None:
+        """Copy the account store to `candidate`, to change it there and `_publish` it."""
+        try:
+            _sqlite_copy(self._path, candidate)
+        except Exception as error:
+            logger.warning("failed to stage candidate account store (%s)", type(error).__name__)
+            raise AccountBackupError("could not prepare account store for the change") from error
+
+    def _publish(self, candidate: Path, *, revoked_key: str) -> None:
+        """Replace the account store with `candidate`, durably backed up BEFORE it is used locally.
+
+        Raises `AccountBackupError` when nothing changed, or `AccountLocalInstallError` when the
+        backup already has the change but this server could not install it.
+        """
+        if isinstance(self._backup, NoWorkspaceBackup):
+            try:
+                _sqlite_copy(candidate, self._path)
+            except Exception as error:
+                logger.warning(
+                    "local account store install failed (%s)",
+                    type(error).__name__,
+                )
+                raise AccountBackupError(
+                    "could not install updated account store locally"
+                ) from error
+            self._revoked_keys.add(revoked_key)
+        else:
+            try:
+                candidate.replace(self._pending_path)
+            except OSError as error:
+                logger.warning(
+                    "failed to write pending account store marker (%s)",
+                    type(error).__name__,
+                )
+                raise AccountBackupError(
+                    "could not stage account store for durable backup"
+                ) from error
+            try:
+                self._backup.save(ACCOUNT_BACKUP_KEY, self._pending_path)
+            except Exception as error:
+                self._pending_path.unlink(missing_ok=True)
+                logger.warning(
+                    "durable account backup failed (%s)",
+                    type(error).__name__,
+                )
+                raise AccountBackupError(
+                    "could not persist the account change durably"
+                ) from error
+            try:
+                _sqlite_copy(self._pending_path, self._path)
+            except Exception as error:
+                # Remote backup already published the change & revocation; keep the staged
+                # pending file and force reconciliation before any read, write, or backup.
+                self._initialized = False
+                self._needs_reconcile = True
+                self._revoked_keys.add(revoked_key)
+                logger.warning(
+                    "local account store install failed after durable backup (%s)",
+                    type(error).__name__,
+                )
+                raise AccountLocalInstallError(
+                    "could not install updated account store locally"
+                ) from error
+            self._revoked_keys.add(revoked_key)
+            try:
+                self._pending_path.unlink(missing_ok=True)
+            except OSError as error:
+                self._initialized = False
+                self._needs_reconcile = True
+                logger.warning(
+                    "failed to remove pending account store marker after install (%s)",
+                    type(error).__name__,
+                )
+                raise AccountLocalInstallError(
+                    "could not clean up pending account store marker"
+                ) from error
+
+    def delete_account(
+        self,
+        key: str,
+        *,
+        credential_version: str | None = None,
+        google_sub: str | None = None,
+    ) -> None:
+        """Durably delete the account that owns workspace `key`, if any, and revoke the workspace.
+
+        An account needs one proof that its owner confirmed: the version of the password just
+        checked or the Google subject just verified. Raises `StaleCredentialsError` when neither
+        matches the account as it is now, and the errors of `_publish`.
+        """
+        with self._lock:
+            self._ensure_ready(strict=True)
+            with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+                candidate = Path(scratch) / "candidate.sqlite"
+                self._stage(candidate)
+                with contextlib.closing(sqlite3.connect(candidate)) as conn:
+                    with conn:
+                        password = conn.execute(
+                            "SELECT email, password_hash FROM password_accounts WHERE workspace_key = ?",
+                            (key,),
+                        ).fetchone()
+                        google = conn.execute(
+                            "SELECT google_sub FROM workspace_accounts WHERE workspace_key = ?",
+                            (key,),
+                        ).fetchone()
+                        confirmed = (
+                            password is not None
+                            and credential_version == _credential_version(str(password[1]))
+                        ) or (google is not None and google_sub == str(google[0]))
+                        if (password is not None or google is not None) and not confirmed:
+                            raise StaleCredentialsError("the account changed before it was deleted")
+                        if password is not None:
+                            conn.execute(
+                                "DELETE FROM password_reset_tokens WHERE email = ?", (str(password[0]),)
+                            )
+                        for table in ("password_accounts", "workspace_accounts", "unlinked_workspaces"):
+                            conn.execute(f"DELETE FROM {table} WHERE workspace_key = ?", (key,))
+                        conn.execute(
+                            "INSERT OR IGNORE INTO revoked_workspaces (workspace_key, revoked_at) VALUES (?, ?)",
+                            (key, self._clock().isoformat()),
+                        )
+                    # Deleted rows stay readable in the file's free pages until it is rewritten.
+                    conn.execute("VACUUM")
+                self._publish(candidate, revoked_key=key)
+
     def complete_password_reset(
         self,
         raw_token: str,
@@ -942,16 +1079,7 @@ class WorkspaceAccountStore:
             self._ensure_ready(strict=True)
             with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
                 candidate = Path(scratch) / "candidate.sqlite"
-                try:
-                    _sqlite_copy(self._path, candidate)
-                except Exception as error:
-                    logger.warning(
-                        "failed to stage candidate account store (%s)",
-                        type(error).__name__,
-                    )
-                    raise AccountBackupError(
-                        "could not prepare account store for password reset"
-                    ) from error
+                self._stage(candidate)
                 now = self._clock()
                 now_iso = now.isoformat()
                 with contextlib.closing(sqlite3.connect(candidate)) as conn, conn:
@@ -996,68 +1124,7 @@ class WorkspaceAccountStore:
                         "UPDATE password_reset_tokens SET used_at = ? WHERE email = ? AND used_at IS NULL",
                         (now_iso, email),
                     )
-                if isinstance(self._backup, NoWorkspaceBackup):
-                    try:
-                        _sqlite_copy(candidate, self._path)
-                    except Exception as error:
-                        logger.warning(
-                            "local account store install failed during password reset (%s)",
-                            type(error).__name__,
-                        )
-                        raise AccountBackupError(
-                            "could not install updated account store locally"
-                        ) from error
-                    self._revoked_keys.add(current_key)
-                else:
-                    try:
-                        candidate.replace(self._pending_path)
-                    except OSError as error:
-                        logger.warning(
-                            "failed to write pending account store marker (%s)",
-                            type(error).__name__,
-                        )
-                        raise AccountBackupError(
-                            "could not stage account store for durable backup"
-                        ) from error
-                    try:
-                        self._backup.save(ACCOUNT_BACKUP_KEY, self._pending_path)
-                    except Exception as error:
-                        self._pending_path.unlink(missing_ok=True)
-                        logger.warning(
-                            "durable account backup failed during password reset (%s)",
-                            type(error).__name__,
-                        )
-                        raise AccountBackupError(
-                            "could not persist password reset revocation durably"
-                        ) from error
-                    try:
-                        _sqlite_copy(self._pending_path, self._path)
-                    except Exception as error:
-                        # Remote backup already published the reset & revocation; keep the staged
-                        # pending file and force reconciliation before any read, write, or backup.
-                        self._initialized = False
-                        self._needs_reconcile = True
-                        self._revoked_keys.add(current_key)
-                        logger.warning(
-                            "local account store install failed after durable backup (%s)",
-                            type(error).__name__,
-                        )
-                        raise AccountLocalInstallError(
-                            "could not install updated account store locally"
-                        ) from error
-                    self._revoked_keys.add(current_key)
-                    try:
-                        self._pending_path.unlink(missing_ok=True)
-                    except OSError as error:
-                        self._initialized = False
-                        self._needs_reconcile = True
-                        logger.warning(
-                            "failed to remove pending account store marker after install (%s)",
-                            type(error).__name__,
-                        )
-                        raise AccountLocalInstallError(
-                            "could not clean up pending account store marker"
-                        ) from error
+                self._publish(candidate, revoked_key=current_key)
         return PasswordAccount(
             email=email,
             token=new_token,

@@ -160,7 +160,10 @@ def test_sign_up_sign_in_and_sign_out_end_to_end(tmp_path: Path):
     assert "HttpOnly" in res.headers["set-cookie"]
 
     # Current workspace reports the linked email
-    assert phone.get("/workspace/current").json()["account"] == {"email": "ada@example.com"}
+    assert phone.get("/workspace/current").json()["account"] == {
+        "email": "ada@example.com",
+        "sign_in_methods": ["password"],
+    }
 
     # Sign out clears the cookie and requires JSON
     assert phone.post("/workspace/sign-out", data={}).status_code == 415

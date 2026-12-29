@@ -758,8 +758,9 @@ def test_google_sign_in_creates_and_links_workspace_when_no_cookie(tmp_path):
     assert client.cookies.get(COOKIE_NAME) == token
     assert "HttpOnly" in response.headers["set-cookie"]
 
-    assert client.get("/workspace").json() == {"link": body["link"], "account": {"email": "ada@example.com"}}
-    assert client.get("/workspace/current").json() == {"link": body["link"], "account": {"email": "ada@example.com"}}
+    account = {"email": "ada@example.com", "sign_in_methods": ["google"]}
+    assert client.get("/workspace").json() == {"link": body["link"], "account": account}
+    assert client.get("/workspace/current").json() == {"link": body["link"], "account": account}
 
 
 def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_path):
@@ -787,7 +788,7 @@ def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_
     assert claimed.status_code == 200
     assert claimed.json() == {
         "link": f"http://testserver/app#w={token}",
-        "account": {"email": "ada@example.com"},
+        "account": {"email": "ada@example.com", "sign_in_methods": ["google"]},
     }
 
 

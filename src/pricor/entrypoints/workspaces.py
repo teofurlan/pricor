@@ -11,7 +11,8 @@ logged. After every successful change the database is copied to the `WorkspaceBa
 the answer completes, so a server that restarts with an empty disk restores it on return.
 
 A workspace without an account is deleted after 90 days without use (`ExpireAnonymousWorkspaces`).
-Opening Pricor or changing something counts as use.
+Opening Pricor or changing something counts as use. `POST /workspace/delete` deletes a workspace,
+and its account, at once.
 """
 
 import asyncio
@@ -72,8 +73,12 @@ class WorkspaceBusyError(Exception):
     """Raised when a workspace is temporarily frozen during rotation and callers must retry."""
 
 
+class WorkspaceDeletionError(Exception):
+    """Raised when a workspace was revoked but one of its copies could not be deleted."""
+
+
 class _WorkspaceRevokedError(Exception):
-    """Internal signal that a workspace key was already revoked before rotation started."""
+    """Internal signal that a workspace key was already revoked before it was frozen."""
 
 
 class _ResetTokenInvalidError(Exception):
@@ -151,6 +156,7 @@ class WorkspaceRegistry:
         self._restoring: dict[str, _RestoreSlot] = {}
         self._freezing: set[str] = set()
         self._revoked_local: set[str] = set()
+        self._unfinished_deletions: set[str] = set()  # revoked, but a copy is still stored
         self._is_revoked: Callable[[str], bool] | None = None
         self._clock = clock or (lambda: datetime.now(UTC))
         self._used_day: date | None = None
@@ -178,6 +184,36 @@ class WorkspaceRegistry:
             self.release(lease)
         return token
 
+    def _freeze(self, key: str) -> None:
+        """Refuse new users of a workspace and wait until the current ones are done with it."""
+        with self._cond:
+            while key in self._freezing:
+                self._cond.wait()
+            if self._is_key_revoked(key):
+                raise _WorkspaceRevokedError("workspace is already revoked")
+            self._freezing.add(key)
+            while key in self._open and self._open[key].users > 0:
+                self._cond.wait()
+            in_flight_slot = self._restoring.get(key)
+            if in_flight_slot is not None:
+                in_flight_slot.waiters += 1
+
+        # Wait for any concurrent `_restore` on `key` without holding `_cond` (deadlock-free).
+        if in_flight_slot is not None:
+            try:
+                with in_flight_slot.lock:
+                    pass
+            finally:
+                with self._cond:
+                    in_flight_slot.waiters -= 1
+                    if in_flight_slot.waiters == 0 and self._restoring.get(key) is in_flight_slot:
+                        self._restoring.pop(key, None)
+
+    def _unfreeze(self, key: str) -> None:
+        with self._cond:
+            self._freezing.discard(key)
+            self._cond.notify_all()
+
     @contextmanager
     def freeze_and_clone(self, old_token: str) -> Iterator[str]:
         """Freeze `old_token`, drain active leases, clone & durably save a fresh token, and
@@ -192,29 +228,7 @@ class WorkspaceRegistry:
         old_key = workspace_key(old_token)
         old_path = self._path(old_key)
 
-        with self._cond:
-            while old_key in self._freezing:
-                self._cond.wait()
-            if self._is_key_revoked(old_key):
-                raise _WorkspaceRevokedError("workspace is already revoked")
-            self._freezing.add(old_key)
-            while old_key in self._open and self._open[old_key].users > 0:
-                self._cond.wait()
-            in_flight_slot = self._restoring.get(old_key)
-            if in_flight_slot is not None:
-                in_flight_slot.waiters += 1
-
-        # Wait for any concurrent `_restore` on `old_key` without holding `_cond` (deadlock-free).
-        if in_flight_slot is not None:
-            try:
-                with in_flight_slot.lock:
-                    pass
-            finally:
-                with self._cond:
-                    in_flight_slot.waiters -= 1
-                    if in_flight_slot.waiters == 0 and self._restoring.get(old_key) is in_flight_slot:
-                        self._restoring.pop(old_key, None)
-
+        self._freeze(old_key)
         new_token = secrets.token_urlsafe(32)
         new_key = workspace_key(new_token)
         new_path = self._path(new_key)
@@ -267,30 +281,65 @@ class WorkspaceRegistry:
             raise
         except BaseException:
             self._discard_workspace(new_key, new_path, delete_backup=backup_saved)
-            with self._cond:
-                self._freezing.discard(old_key)
-                self._cond.notify_all()
+            self._unfreeze(old_key)
             raise
         else:
             self._evict_revoked_old(old_key, old_path)
 
-    def _evict_revoked_old(self, old_key: str, old_path: Path) -> None:
-        to_close: OpenWorkspace | None = None
+    def _close_revoked(self, key: str) -> None:
+        """Close a frozen workspace for good: from here on nobody can open it."""
         with self._cond:
-            self._revoked_local.add(old_key)
-            entry = self._open.pop(old_key, None)
-            if entry is not None:
-                to_close = entry.workspace
-            self._freezing.discard(old_key)
+            self._revoked_local.add(key)
+            entry = self._open.pop(key, None)
+            self._freezing.discard(key)
             self._cond.notify_all()
-        if to_close is not None:
-            to_close.close()
+        if entry is not None:
+            entry.workspace.close()
+
+    def _evict_revoked_old(self, old_key: str, old_path: Path) -> None:
+        self._close_revoked(old_key)
         try:
             old_path.unlink(missing_ok=True)
         except OSError:
             pass
         # The account already points at the clone, so nothing can open this copy again.
         self._delete_backup(old_key)
+
+    def deletion_unfinished(self, token: str) -> bool:
+        """Whether an earlier `delete` revoked this workspace but left a copy behind."""
+        return workspace_key(token) in self._unfinished_deletions
+
+    def delete(self, token: str, revoke: Callable[[], None]) -> None:
+        """Delete a workspace for good; `revoke` durably records that its token no longer works.
+
+        When `revoke` fails nothing is lost and its error is raised. After it, a copy that cannot
+        be deleted raises `WorkspaceDeletionError`: nobody can open the workspace any more, and
+        calling this again deletes what is left (or the expiry of unused workspaces does).
+        Raises `_WorkspaceRevokedError` for a workspace revoked by anything else, such as a
+        password reset: its account lives on in another one.
+        """
+        key = workspace_key(token)
+        if key not in self._unfinished_deletions:
+            self._freeze(key)
+            try:
+                revoke()
+            except AccountLocalInstallError:
+                pass  # already published: this server catches up on the next access
+            except BaseException:
+                self._unfreeze(key)
+                raise
+            self._unfinished_deletions.add(key)
+            self._close_revoked(key)
+        failure: Exception | None = None
+        for remove in (lambda: self._path(key).unlink(missing_ok=True), lambda: self._backup.delete(key)):
+            try:
+                remove()
+            except Exception as error:
+                logger.warning("deleted workspace copy not removed (%s)", type(error).__name__)
+                failure = error
+        if failure is not None:
+            raise WorkspaceDeletionError("a copy of the workspace could not be deleted") from failure
+        self._unfinished_deletions.discard(key)
 
     def _discard_workspace(
         self, key: str, path: Path, *, delete_backup: bool = False
@@ -797,8 +846,47 @@ def _workspace_body(
     if accounts is not None:
         email = accounts.get_account_email_by_workspace_key(workspace_key(token))
         if email is not None:
-            body["account"] = {"email": email}
+            body["account"] = {
+                "email": email,
+                "sign_in_methods": accounts.sign_in_methods(workspace_key(token)),
+            }
     return body
+
+
+def _confirm_owner(
+    accounts: WorkspaceAccountStore,
+    google_verifier: GoogleTokenVerifier | None,
+    key: str,
+    password: str | None,
+    credential: str | None,
+) -> dict[str, str] | JSONResponse:
+    """The proof `delete_account` needs that the account's owner is the one asking, or a refusal.
+
+    A session left open is not enough: it takes the password or a new Google sign-in. A workspace
+    without an account has no one else to ask, so the proof is empty.
+    """
+    password_account = accounts.get_password_by_workspace_key(key)
+    google_account = accounts.get_by_workspace_key(key)
+    if password_account is None and google_account is None:
+        return {}
+    if password and password_account is not None:
+        verified = accounts.authenticate_password(password_account.email, password)
+        if verified is None:
+            return _invalid_credentials()
+        return {"credential_version": verified.credential_version}
+    if credential and google_account is not None and google_verifier is not None:
+        try:
+            identity = google_verifier.verify(credential)
+        except InvalidGoogleTokenError as err:
+            return _error_response(401, "invalid_google_token", str(err))
+        if identity.sub != google_account.sub:
+            return _error_response(
+                403, "google_account_mismatch", "this workspace belongs to another Google account"
+            )
+        return {"google_sub": identity.sub}
+    return _error_response(
+        403, "confirmation_required", "confirm with the account's password or a new Google sign-in"
+    )
 
 
 async def _resolve_workspace_signin(
@@ -1107,6 +1195,63 @@ def install_workspace_routes(
             return _no_store(_unsupported_media_type())
         response = JSONResponse({"status": "signed_out"})
         return _no_store(_clear_cookie(response, request))
+
+    @app.post("/workspace/delete")
+    async def delete_workspace(request: Request) -> Response:
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        password, credential = body.get("password"), body.get("credential")
+        if not all(value is None or isinstance(value, str) for value in (password, credential)):
+            return _no_store(
+                _error_response(422, "invalid_input", "password and credential must be strings")
+            )
+        token = request.cookies.get(COOKIE_NAME)
+        if token is None or not is_valid_token(token):
+            return _no_store(_workspace_required())
+        workspace_changed = _error_response(
+            409, "workspace_changed", "this browser now uses another workspace; reload and try again"
+        )
+        # The page names the workspace it showed: another tab may have switched the cookie since.
+        if body.get("token") != token:
+            return _no_store(workspace_changed)
+
+        proof: dict[str, str] = {}
+        if not registry.deletion_unfinished(token):
+            if not await run_in_threadpool(registry.exists_strict, token):
+                return _no_store(_workspace_required())
+            if accounts is not None:
+                confirmed = await run_in_threadpool(
+                    _confirm_owner, accounts, google_verifier, workspace_key(token), password, credential
+                )
+                if isinstance(confirmed, JSONResponse):
+                    return _no_store(confirmed)
+                proof = confirmed
+
+        def revoke() -> None:
+            if accounts is not None:
+                accounts.delete_account(workspace_key(token), **proof)
+
+        try:
+            await run_in_threadpool(registry.delete, token, revoke)
+        except (StaleCredentialsError, _WorkspaceRevokedError):
+            return _no_store(workspace_changed)
+        except AccountBackupError:
+            return _no_store(
+                _error_response(503, "delete_unavailable", "nothing was deleted; please try again")
+            )
+        except WorkspaceDeletionError:
+            # The cookie stays, so the same request can finish the job.
+            return _no_store(
+                _error_response(
+                    503,
+                    "delete_incomplete",
+                    "the workspace no longer opens, but a stored copy could not be deleted; "
+                    "please try again",
+                )
+            )
+        return _no_store(_clear_cookie(JSONResponse({"status": "deleted"}), request))
 
     @app.post("/workspace/password-reset")
     async def request_password_reset(request: Request) -> Response:
