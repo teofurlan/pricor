@@ -28,7 +28,8 @@ Environment variables:
     PRICOR_WORKSPACES_DIR  turn on private workspaces (hosted demo): folder of one SQLite file
                            per visitor; PRICOR_DB is then unused       (default: off, one database)
     PRICOR_WORKSPACES_BUCKET Google Cloud Storage bucket to back up and restore workspace SQLite
-                           files and the daily usage totals across restarts
+                           files and the daily usage totals across restarts; workspaces without
+                           an account are deleted from it after 90 days without use
                                                                        (default: off, local disk only)
     PRICOR_ADMIN_EMAIL     Google account allowed to read the usage totals at `GET /usage`;
                            needs PRICOR_GOOGLE_CLIENT_ID      (default: off)
@@ -173,6 +174,7 @@ from pricor.entrypoints.workspaces import (
 )
 from pricor.shared.ports.chat_client import ChatClient
 from pricor.memory.ports.embedder import Embedder
+from pricor.workspaces.application.expire_anonymous_workspaces import ExpireAnonymousWorkspaces
 from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, WorkspaceBackup
 
 
@@ -702,6 +704,9 @@ def workspace_app_from_env(env: Mapping[str, str], directory: Path) -> ASGIApp:
         google_verifier=google_verifier,
         mailer=mailer,
         public_url=public_url,
+        expire=ExpireAnonymousWorkspaces(
+            backup, accounts.linked_workspace_keys, registry.forget_local
+        ),
     )
 
 

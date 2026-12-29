@@ -1,7 +1,19 @@
 """Where private workspaces are copied so they survive a restart of the server."""
 
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
+
+
+@dataclass(frozen=True)
+class StoredWorkspace:
+    """A stored copy as it was when listed; `version` changes with every save or touch."""
+
+    key: str
+    last_used: datetime
+    version: tuple[int, int]
 
 
 class WorkspaceBackup(Protocol):
@@ -16,6 +28,15 @@ class WorkspaceBackup(Protocol):
     def delete(self, key: str) -> None:
         """Delete the copy stored under `key`, if there is one."""
 
+    def touch(self, key: str) -> bool:
+        """Record that the workspace was used now; False when there is no copy of it."""
+
+    def stored(self) -> Iterable[StoredWorkspace]:
+        """Every visitor's workspace with a copy; the account store is not one of them."""
+
+    def delete_unchanged(self, stored: StoredWorkspace) -> bool:
+        """Delete the copy unless it was saved, touched or deleted after `stored` was read."""
+
 
 class NoWorkspaceBackup:
     """Keeps nothing: workspaces live only on the local disk."""
@@ -28,3 +49,12 @@ class NoWorkspaceBackup:
 
     def delete(self, key: str) -> None:
         return None
+
+    def touch(self, key: str) -> bool:
+        return True
+
+    def stored(self) -> Iterable[StoredWorkspace]:
+        return ()
+
+    def delete_unchanged(self, stored: StoredWorkspace) -> bool:
+        return False

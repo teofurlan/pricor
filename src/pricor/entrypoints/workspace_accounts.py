@@ -441,6 +441,30 @@ class WorkspaceAccountStore:
             self._ensure_ready(strict=True)
             return key in self._revoked_keys
 
+    def linked_workspace_keys(self) -> frozenset[str] | None:
+        """The workspaces that belong to an account, or None when the backup has no accounts.
+
+        Reads the shared backup as well as the local file: another server may have created an
+        account that this one has not seen. Raises when either cannot be read.
+        """
+        with self._lock:
+            self._ensure_ready(strict=True)
+            with tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+                shared = Path(scratch) / "accounts.sqlite"
+                if not self._backup.restore(ACCOUNT_BACKUP_KEY, shared):
+                    return None
+                keys: set[str] = set()
+                for path in (shared, self._path):
+                    with contextlib.closing(sqlite3.connect(path)) as conn:
+                        keys.update(
+                            str(row[0])
+                            for row in conn.execute(
+                                "SELECT workspace_key FROM password_accounts "
+                                "UNION SELECT workspace_key FROM workspace_accounts"
+                            )
+                        )
+        return frozenset(keys)
+
     def get_by_sub(self, sub: str) -> LinkedAccount | None:
         with self._lock:
             self._ensure_ready()

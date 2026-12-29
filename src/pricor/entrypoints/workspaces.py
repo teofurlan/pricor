@@ -9,6 +9,9 @@ shared by every workspace (see `wiring.workspace_app_from_env`).
 The token is a bearer secret: files and backups are named by its SHA-256, and it is never
 logged. After every successful change the database is copied to the `WorkspaceBackup` before
 the answer completes, so a server that restarts with an empty disk restores it on return.
+
+A workspace without an account is deleted after 90 days without use (`ExpireAnonymousWorkspaces`).
+Opening Pricor or changing something counts as use.
 """
 
 import asyncio
@@ -23,6 +26,7 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +137,7 @@ class WorkspaceRegistry:
         open_workspace: Callable[[Path], OpenWorkspace],
         backup: WorkspaceBackup,
         max_open: int = DEFAULT_MAX_OPEN,
+        clock: Callable[[], datetime] | None = None,
     ):
         if max_open < 1:
             raise ValueError("max_open must be at least 1")
@@ -147,6 +152,9 @@ class WorkspaceRegistry:
         self._freezing: set[str] = set()
         self._revoked_local: set[str] = set()
         self._is_revoked: Callable[[str], bool] | None = None
+        self._clock = clock or (lambda: datetime.now(UTC))
+        self._used_day: date | None = None
+        self._used_keys: set[str] = set()  # workspaces already marked as used on `_used_day`
 
     def set_revocation_check(self, is_revoked: Callable[[str], bool]) -> None:
         self._is_revoked = is_revoked
@@ -312,11 +320,48 @@ class WorkspaceRegistry:
                 type(error).__name__,
             )
 
+    def forget_local(self, key: str) -> None:
+        """Drop this server's copy of a workspace whose backup was deleted, unless it is in use."""
+        with self._cond:
+            entry = self._open.get(key)
+            if (entry is not None and entry.users > 0) or key in self._restoring or key in self._freezing:
+                return
+            if entry is not None:
+                del self._open[key]
+                entry.workspace.close()
+            try:
+                self._path(key).unlink(missing_ok=True)
+            except OSError as error:
+                logger.warning("local workspace copy not deleted (%s)", type(error).__name__)
+
+    def _mark_used(self, lease: Lease) -> None:
+        """Record in the backup, once a day, that the workspace was used."""
+        today = self._clock().date()
+        with self._lock:
+            if self._used_day != today:
+                self._used_day = today
+                self._used_keys.clear()
+            if lease.key in self._used_keys:
+                return
+        try:
+            if not self._backup.touch(lease.key):
+                self.save(lease)  # it expired a moment ago, or its first backup failed
+        except Exception as error:
+            logger.warning("workspace use not recorded (%s)", type(error).__name__)
+            return
+        with self._lock:
+            if self._used_day == today:
+                self._used_keys.add(lease.key)
+
     def exists(self, token: str | None) -> bool:
+        """Whether the visitor's workspace is there; asking counts as using it."""
         lease = self.acquire(token)
         if lease is None:
             return False
-        self.release(lease)
+        try:
+            self._mark_used(lease)
+        finally:
+            self.release(lease)
         return True
 
     def exists_strict(self, token: str | None) -> bool:
@@ -327,7 +372,10 @@ class WorkspaceRegistry:
         lease = self._acquire(token, create=False, strict_restore=True)
         if lease is None:
             return False
-        self.release(lease)
+        try:
+            self._mark_used(lease)
+        finally:
+            self.release(lease)
         return True
 
     def is_empty(self, token: str | None) -> bool:
@@ -1266,11 +1314,21 @@ def install_workspace_routes(
 class WorkspaceDispatcher:
     """Sends data paths to the visitor's workspace app and everything else to the public app."""
 
-    def __init__(self, public: ASGIApp, registry: WorkspaceRegistry):
+    def __init__(
+        self,
+        public: ASGIApp,
+        registry: WorkspaceRegistry,
+        expire: Callable[[], None] | None = None,
+    ):
         self.public = public
         self.registry = registry
+        self.expire = expire
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.expire is not None and scope["type"] == "http" and scope["path"] == "/warm-up":
+            # Cloud Run only gives CPU while a request is open, and nobody waits for this one.
+            await asyncio.gather(self.public(scope, receive, send), run_in_threadpool(self.expire))
+            return
         if scope["type"] != "http" or scope["path"].lstrip("/").split("/", 1)[0] not in WORKSPACE_PREFIXES:
             await self.public(scope, receive, send)
             return
@@ -1319,6 +1377,7 @@ def create_workspace_app(
     mailer: PasswordResetMailer | None = None,
     public_url: str | None = None,
     password_reset_window: float = PASSWORD_RESET_WINDOW,
+    expire: Callable[[], None] | None = None,
 ) -> ASGIApp:
     """The public app (config, samples, web shell, workspace links) in front of the workspaces."""
     app = create_app(
@@ -1333,4 +1392,4 @@ def create_workspace_app(
             password_reset_window=password_reset_window,
         ),
     )
-    return WorkspaceDispatcher(app, registry)
+    return WorkspaceDispatcher(app, registry, expire)
