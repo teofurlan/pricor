@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Pricor Hexagonal Architecture (Vertical Slices)",
-    "output": ".archify/architecture-pricor-hexagonal-20261222-125500/pricor-hexagonal.html",
+    "output": ".archify/architecture-pricor-hexagonal-20261228-221442/pricor-hexagonal.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
@@ -102,13 +102,26 @@
       "id": "ports",
       "type": "messagebus",
       "label": "Slice & shared ports",
-      "sublabel": "slice-local Protocols + shared/ports: classifier, reader, exporter, repos, FX, chat, memory, backup",
-      "pos": [350, 420],
-      "size": [1035, 64],
+      "sublabel": "slice-local Protocols + shared/ports: classifier, reader, exporter, repos, FX, chat, memory, backup, usage totals",
+      "pos": [90, 420],
+      "size": [1295, 64],
       "sources": [
         { "path": "src/pricor/importing/ports/plan_repository.py", "line": 36, "label": "importing port" },
         { "path": "src/pricor/shared/ports/column_classifier.py", "line": 36, "label": "shared port" },
         { "path": "src/pricor/shared/ports/chat_client.py", "line": 14, "label": "ChatClient" }
+      ]
+    },
+    {
+      "id": "ad-usage",
+      "type": "cloud",
+      "label": "Usage totals",
+      "sublabel": "usage: GCS or local file",
+      "pos": [90, 590],
+      "size": [190, 70],
+      "sources": [
+        { "path": "src/pricor/usage/adapters/gcs_usage_totals.py", "line": 25, "label": "GcsUsageTotals" },
+        { "path": "src/pricor/usage/adapters/file_usage_totals.py", "line": 11, "label": "FileUsageTotals" },
+        { "path": "src/pricor/usage/ports/usage_totals.py", "line": 8, "label": "UsageTotals port" }
       ]
     },
     {
@@ -167,7 +180,7 @@
       "type": "database",
       "label": "SQLite file",
       "sublabel": "local database",
-      "pos": [290, 780],
+      "pos": [450, 780],
       "size": [130, 60],
       "sources": [
         { "path": "src/pricor/importing/adapters/sqlite_store.py", "line": 226 }
@@ -177,11 +190,12 @@
       "id": "x-gcs",
       "type": "external",
       "label": "Cloud Storage",
-      "sublabel": "workspace backup",
-      "pos": [450, 780],
+      "sublabel": "backups, usage",
+      "pos": [290, 780],
       "size": [130, 60],
       "sources": [
-        { "path": "src/pricor/workspaces/adapters/gcs_workspace_backup.py", "line": 25 }
+        { "path": "src/pricor/workspaces/adapters/gcs_workspace_backup.py", "line": 25 },
+        { "path": "src/pricor/usage/adapters/gcs_usage_totals.py", "line": 25 }
       ]
     },
     {
@@ -267,10 +281,12 @@
     { "id": "entry-app", "from": "entry", "to": "app", "label": "invokes", "variant": "emphasis" },
     { "id": "app-domain", "from": "app", "to": "domain", "label": "uses", "variant": "emphasis" },
     { "id": "app-ports", "from": "app", "to": "ports", "label": "calls interfaces", "fromSide": "bottom", "toSide": "top" },
+    { "id": "usage-ports", "from": "ad-usage", "to": "ports", "label": "implements", "variant": "security", "fromSide": "top", "toSide": "bottom" },
     { "id": "store-ports", "from": "ad-store", "to": "ports", "label": "implements", "variant": "security", "fromSide": "top", "toSide": "bottom" },
     { "id": "files-ports", "from": "ad-files", "to": "ports", "label": "implements", "variant": "security", "fromSide": "top", "toSide": "bottom" },
     { "id": "fx-ports", "from": "ad-fx", "to": "ports", "label": "implements", "variant": "security", "fromSide": "top", "toSide": "bottom" },
     { "id": "ai-ports", "from": "ad-ai", "to": "ports", "label": "implements", "variant": "security", "fromSide": "top", "toSide": "bottom" },
+    { "id": "usage-gcs", "from": "ad-usage", "to": "x-gcs", "label": "daily totals", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "store-sqlite", "from": "ad-store", "to": "x-sqlite", "label": "SQL", "fromSide": "bottom", "toSide": "top" },
     { "id": "store-gcs", "from": "ad-store", "to": "x-gcs", "label": "backup", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "files-x", "from": "ad-files", "to": "x-files", "label": "read / write", "fromSide": "bottom", "toSide": "top" },
