@@ -91,20 +91,20 @@ describe("gentle sign-in nudges (#52)", () => {
     });
     mount(api, "es");
 
-    expect(await screen.findByText("Tu trabajo vive en este navegador")).toBeInTheDocument();
+    expect(await screen.findByText("Tu trabajo solo se abre en este navegador")).toBeInTheDocument();
     const signIn = screen.getByRole("link", { name: "Iniciar sesión" });
     expect(signIn).toHaveAttribute("href", "/ingresar");
 
     await userEvent.click(screen.getByRole("button", { name: "Cargar lista nueva" }));
     await screen.findByLabelText("Archivo de la lista de precios");
-    expect(screen.getByText("Tu trabajo vive en este navegador")).toBeInTheDocument();
+    expect(screen.getByText("Tu trabajo solo se abre en este navegador")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/ingresar");
   });
 
   it("shows the post-export nudge inline once after the first products export and keeps it dismissed", async () => {
     const api = fakeApi(HOSTED_CONFIG);
     const view = mount(api, "es");
-    await screen.findByText("Tu trabajo vive en este navegador");
+    await screen.findByText("Tu trabajo solo se abre en este navegador");
 
     await approveSingleFile();
 
@@ -136,7 +136,7 @@ describe("gentle sign-in nudges (#52)", () => {
 
     const nextApi = fakeApi(HOSTED_CONFIG);
     mount(nextApi, "es");
-    await screen.findByText("Tu trabajo vive en este navegador");
+    await screen.findByText("Tu trabajo solo se abre en este navegador");
     await approveSingleFile();
     await userEvent.click(screen.getByRole("link", { name: "Productos (XLSX)" }));
     expect(screen.queryByRole("complementary", { name: "Crear una cuenta" })).not.toBeInTheDocument();
@@ -151,7 +151,7 @@ describe("gentle sign-in nudges (#52)", () => {
     });
     const api = fakeApi(HOSTED_CONFIG);
     mount(api, "es");
-    await screen.findByText("Tu trabajo vive en este navegador");
+    await screen.findByText("Tu trabajo solo se abre en este navegador");
     await approveSingleFile();
 
     await userEvent.click(screen.getByRole("link", { name: "Productos (XLSX)" }));
@@ -170,7 +170,7 @@ describe("gentle sign-in nudges (#52)", () => {
       approve: vi.fn().mockResolvedValueOnce(approvedOf("s1")).mockResolvedValueOnce(approvedOf("s2")),
     });
     mount(api, "es");
-    await screen.findByText("Tu trabajo vive en este navegador");
+    await screen.findByText("Tu trabajo solo se abre en este navegador");
 
     await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")]);
     await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
@@ -210,7 +210,7 @@ describe("gentle sign-in nudges (#52)", () => {
       downloadCombined: vi.fn().mockReturnValueOnce(pendingDownload),
     });
     mount(api, "es");
-    await screen.findByText("Tu trabajo vive en este navegador");
+    await screen.findByText("Tu trabajo solo se abre en este navegador");
 
     await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")]);
     await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
@@ -249,7 +249,7 @@ describe("gentle sign-in nudges (#52)", () => {
     mount(api, "es");
 
     await screen.findByText(/ada@example\.com/);
-    expect(screen.queryByText("Tu trabajo vive en este navegador")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tu trabajo solo se abre en este navegador")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
 
     await approveSingleFile();
@@ -266,7 +266,7 @@ describe("gentle sign-in nudges (#52)", () => {
 
     await screen.findByLabelText("Archivo de la lista de precios");
     await waitFor(() => expect(api.workspace).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText("Tu trabajo vive en este navegador")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tu trabajo solo se abre en este navegador")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
   });
 
@@ -275,7 +275,7 @@ describe("gentle sign-in nudges (#52)", () => {
     mount(api, "es");
 
     await screen.findByLabelText("Archivo de la lista de precios");
-    expect(screen.queryByText("Tu trabajo vive en este navegador")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tu trabajo solo se abre en este navegador")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
 
     await approveSingleFile();
