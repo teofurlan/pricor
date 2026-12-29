@@ -124,7 +124,8 @@ describe("ImportWizard memory", () => {
     await screen.findByText("Prices include VAT");
 
     await userEvent.type(screen.getByLabelText("Note"), "Always USD");
-    await userEvent.click(screen.getByLabelText("Supplier (optional)"));
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    await userEvent.click(screen.getByLabelText("Supplier"));
     await userEvent.click(await screen.findByRole("option", { name: "Ferretería Norte" }));
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
 

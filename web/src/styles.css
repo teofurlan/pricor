@@ -900,6 +900,14 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .memory-panel__header .lede { font-size: 0.875rem; margin-top: 8px; }
 .memory-note { display: grid; gap: 8px; border-block: 1px solid var(--rule); padding-block: 18px; }
 .memory-note label, .memory-card__editor label { font-size: 0.8125rem; font-weight: 600; }
+.memory-scope { border: 0; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.memory-scope__legend { font-size: 0.8125rem; font-weight: 600; color: var(--ink); padding: 0; }
+.memory-scope__options { display: flex; flex-wrap: wrap; gap: 8px; }
+.memory-scope__option { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid #b8b8c2; border-radius: var(--radius-field); background: var(--paper); color: var(--ink); font-size: 0.8125rem; font-weight: 560; cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+.memory-scope__option input { margin: 0; accent-color: var(--accent); }
+.memory-scope__option--active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.memory-scope__hint { margin: 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.45; }
+.memory-card__scope { font-weight: 600; color: var(--ink); }
 .memory-note .button { justify-self: start; margin-top: 8px; }
 .memory-panel__empty { padding-block: 16px; border-bottom: 1px dashed var(--rule-strong); font-size: 0.875rem; color: var(--muted); }
 .memory-panel__error { padding: 12px 14px; border: 1px solid var(--red-border); border-radius: 4px; background: var(--red-bg); color: var(--red); font-size: 0.875rem; font-weight: 560; }
