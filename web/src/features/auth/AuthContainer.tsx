@@ -44,6 +44,11 @@ function parseResetTokenFromLocation(): string | null {
   return fromQuery || null;
 }
 
+/** `/ingresar#crear-cuenta` opens on account creation instead of sign-in. */
+function entryViewFromLocation(): "sign-in" | "sign-up" {
+  return typeof window !== "undefined" && window.location.hash === "#crear-cuenta" ? "sign-up" : "sign-in";
+}
+
 function scrubResetTokenFromLocation(): void {
   if (typeof window === "undefined") return;
   const searchParams = new URLSearchParams(window.location.search);
@@ -175,9 +180,9 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
           setView("signed-in");
           return;
         }
-        setView("sign-in");
+        setView(entryViewFromLocation());
       } catch {
-        if (active) setView(initialResetTokenRef.current ? "reset-confirm" : "sign-in");
+        if (active) setView(initialResetTokenRef.current ? "reset-confirm" : entryViewFromLocation());
       }
     }
     void bootstrap();

@@ -77,6 +77,16 @@ function installGooglePrompt(credential: string) {
 }
 
 describe("AuthContainer (/ingresar)", () => {
+  it("opens on account creation when the link asks for it", async () => {
+    window.history.replaceState(null, "", "/ingresar#crear-cuenta");
+    try {
+      mountAuth(makeApi(HOSTED_NO_GOOGLE));
+      expect(await screen.findByRole("heading", { name: "Creá tu cuenta" })).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   afterEach(() => {
     delete (window as Window & { __pricorGooglePrompt?: unknown }).__pricorGooglePrompt;
   });

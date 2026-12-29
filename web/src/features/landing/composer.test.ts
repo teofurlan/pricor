@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent } from "@testing-library/react";
 import type { Handoff } from "../../shared/lib/handoff";
-import { fileProblem, formatSize, initComposer, MAX_FILE_BYTES } from "./composer";
+import { fileProblem, formatSize, initComposer, initSampleButton, MAX_FILE_BYTES } from "./composer";
 
 const MARKUP = `
 <div data-composer data-state="idle" data-msg-type="TIPO" data-msg-size="PESO" data-msg-supplier="PROVEEDOR"
@@ -262,5 +264,72 @@ describe("composer", () => {
     fireEvent.dragEnter(root, { dataTransfer });
     fireEvent.dragLeave(root, { dataTransfer });
     expect(root.hasAttribute("data-drag")).toBe(false);
+  });
+});
+
+describe("closing sample button", () => {
+  function setupSample(save = vi.fn<(handoff: Handoff) => Promise<void>>().mockResolvedValue(undefined)) {
+    document.body.innerHTML = `<button type="button" data-start-sample data-sample-id="distribuidora-ejemplo-semana-1"
+      data-sample-supplier="Distribuidora Ejemplo" data-msg-busy="Abriendo">Ejemplo</button>`;
+    const navigate = vi.fn<(url: string) => void>();
+    const button = document.querySelector<HTMLButtonElement>("[data-start-sample]")!;
+    initSampleButton(button, { save, navigate, now: () => 1234 });
+    return { button, save, navigate };
+  }
+
+  it("opens the app with the sample list", async () => {
+    const { button, save, navigate } = setupSample();
+    fireEvent.click(button);
+    await settled();
+    expect(save).toHaveBeenCalledWith({
+      sampleId: "distribuidora-ejemplo-semana-1",
+      supplierName: "Distribuidora Ejemplo",
+      createdAt: 1234,
+    });
+    expect(navigate).toHaveBeenCalledWith("/app?handoff");
+  });
+
+  it("says it is opening and ignores a second click", async () => {
+    const { button, save } = setupSample();
+    fireEvent.click(button);
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe("Abriendo");
+    button.click();
+    await settled();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("still opens the app when the hand-off cannot be saved", async () => {
+    const { button, navigate } = setupSample(vi.fn().mockRejectedValue(new Error("no storage")));
+    fireEvent.click(button);
+    await settled();
+    expect(navigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("is ready again when the visitor comes back with the back button", async () => {
+    const { button } = setupSample();
+    fireEvent.click(button);
+    await settled();
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe("Ejemplo");
+  });
+});
+
+describe("landing markup", () => {
+  const read = (name: string) => readFileSync(resolve(process.cwd(), "src/features/landing", name), "utf8");
+
+  it("offers no way out of the composer that would drop the chosen file", () => {
+    const visible = read("Hero.astro").replace(/<noscript>[\s\S]*?<\/noscript>/g, "");
+    expect(visible).toContain("data-composer-submit");
+    expect(visible).not.toContain('href="/app"');
+  });
+
+  it("starts the sample from the closing section and offers a new account", () => {
+    const close = read("Close.astro");
+    expect(close).toMatch(/<button[^>]*data-start-sample/);
+    expect(close.match(/href="\/app"/g)).toHaveLength(1);
+    expect(close).toContain('href="/ingresar#crear-cuenta"');
+    expect(close).toContain('href="/ingresar"');
   });
 });

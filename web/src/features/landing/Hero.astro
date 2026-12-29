@@ -1,7 +1,7 @@
 ---
 import Icon from "./Icon.astro";
+import { SAMPLE } from "./sample";
 import { t } from "./text";
-
 ---
 
 <section class="hero" aria-labelledby="hero-title">
@@ -44,8 +44,8 @@ import { t } from "./text";
             type="button"
             class="cta cta--secondary cta--small"
             data-composer-sample
-            data-sample-id="distribuidora-ejemplo-semana-1"
-            data-sample-supplier="Distribuidora Ejemplo"
+            data-sample-id={SAMPLE.id}
+            data-sample-supplier={SAMPLE.supplier}
             data-sample-title={t("landing.composer.sampleTitle")}
           >
             {t("landing.composer.sample")}
@@ -101,7 +101,6 @@ import { t } from "./text";
             <button type="submit" class="cta" data-composer-submit>
               <span data-composer-submit-label>{t("landing.composer.start")}</span><Icon name="arrow" size={18} />
             </button>
-            <a class="cta cta--secondary" href="/app">{t("landing.composer.openFull")}</a>
           </div>
         </form>
       </div>

@@ -28,6 +28,28 @@ const defaults: ComposerDeps = {
   now: () => Date.now(),
 };
 
+/** Keeps the list for the app and opens it. */
+async function openApp(handoff: Handoff, deps: ComposerDeps): Promise<void> {
+  let saved = false;
+  try {
+    await Promise.race([
+      deps.save(handoff),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("save timed out")), SAVE_TIMEOUT_MS)),
+    ]);
+    saved = true;
+  } catch {
+    // No IndexedDB, private mode or a stalled save: the visitor picks the list again in the app.
+  }
+  deps.navigate(saved ? `/app?${HANDOFF_PARAM}` : "/app");
+}
+
+/** Coming back with the back button restores the page from the cache mid-navigation. */
+function onRestored(ready: () => void): void {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) ready();
+  });
+}
+
 export type FileProblem = "type" | "size";
 
 export function fileProblem(file: Pick<File, "name" | "size">): FileProblem | null {
@@ -158,17 +180,7 @@ export function initComposer(root: HTMLElement, overrides: Partial<ComposerDeps>
       createdAt: deps.now(),
     };
     setBusy(true);
-    let saved = false;
-    try {
-      await Promise.race([
-        deps.save(handoff),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("save timed out")), SAVE_TIMEOUT_MS)),
-      ]);
-      saved = true;
-    } catch {
-      // No IndexedDB, private mode or a stalled save: the visitor picks the file again in the app.
-    }
-    deps.navigate(saved ? `/app?${HANDOFF_PARAM}` : "/app");
+    await openApp(handoff, deps);
   }
 
   input.addEventListener("change", () => {
@@ -219,12 +231,26 @@ export function initComposer(root: HTMLElement, overrides: Partial<ComposerDeps>
     pickFile(event.dataTransfer?.files[0]);
   });
 
-  // Coming back with the back button restores the page from the cache mid-navigation.
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) setBusy(false);
-  });
+  onRestored(() => setBusy(false));
 
   show(false);
+}
+
+/** A button outside the composer that opens the app with the sample list in one click. */
+export function initSampleButton(button: HTMLButtonElement, overrides: Partial<ComposerDeps> = {}): void {
+  const deps = { ...defaults, ...overrides };
+  const label = button.textContent ?? "";
+  const setBusy = (on: boolean) => {
+    button.disabled = on;
+    button.setAttribute("aria-busy", String(on));
+    button.textContent = on ? (button.dataset.msgBusy ?? label) : label;
+  };
+  button.addEventListener("click", () => {
+    const { sampleId = "", sampleSupplier = "" } = button.dataset;
+    setBusy(true);
+    void openApp({ sampleId, supplierName: sampleSupplier, createdAt: deps.now() }, deps);
+  });
+  onRestored(() => setBusy(false));
 }
 
 /** Wires every composer on the page. */
