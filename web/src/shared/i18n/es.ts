@@ -1085,7 +1085,7 @@ export const es: Record<TextKey, string> = {
   "cascadeGuide.pricor.intro": "Pricor lee la lista de tu proveedor y calcula el costo con los descuentos en cascada:",
   "cascadeGuide.pricor.reads": "Entiende una columna con `10+5` o `10% + 5%`.",
   "cascadeGuide.pricor.preview": "Muestra una vista previa antes de aprobar, y en cada fila podés ver el paso «Descuentos aplicados» con el valor que quedó.",
-  "cascadeGuide.pricor.quantity": "No aplica solo los descuentos por cantidad.",
+  "cascadeGuide.pricor.quantity": "Los descuentos por cantidad no los aplica por su cuenta.",
   "cascadeGuide.pricor.privacy": "Para leer la lista, Pricor la sube a sus servidores y usa modelos de inteligencia artificial en la nube. Podés probarlo sin crear una cuenta.",
   "cascadeGuide.cta": "Probalo con tu lista",
   "signs.meta.title": "Carteles de precios para imprimir desde Excel, gratis | Pricor",
