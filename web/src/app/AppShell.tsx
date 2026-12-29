@@ -3,7 +3,7 @@ import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiCli
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
-import { AccountSettings } from "../features/account";
+import { AccountSettings, DeletedNotice, type Deleted } from "../features/account";
 import { HomeContainer } from "../features/home";
 import { handoffExpected } from "../shared/lib/handoff";
 import { useI18n } from "../shared/i18n";
@@ -58,6 +58,7 @@ export function AppShell({ api }: { api: ApiClient }) {
 
   // The Format view was opened from the store price review of a signed list, which has a way back.
   const [backToReview, setBackToReview] = useState(false);
+  const [deleted, setDeleted] = useState<Deleted | null>(null);
   // A sign-out that waited for the discard answer fails with its menu already closed, so the shell says it.
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -178,6 +179,9 @@ export function AppShell({ api }: { api: ApiClient }) {
     });
   }
 
+  // Nothing under the shell can load any more, so the notice takes its place.
+  if (deleted) return <DeletedNotice what={deleted} />;
+
   const keepWorkspace = () => { workspace.setSwitchPrompt(false); workspace.continueWithWorkspace(); };
 
   return (
@@ -200,7 +204,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         assistantOpen={drawers.globalAssistantOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
-        account={(
+        account={dataReady && (
           <SidebarAccount
             email={workspace.workspaceAccount?.email ?? null}
             collapsed={sidebarCollapsed}
@@ -246,8 +250,13 @@ export function AppShell({ api }: { api: ApiClient }) {
         ) : view === "settings" ? (
           <AccountSettings
             api={workspace.workspaceOn ? workspace.workspaceApi : null}
+            state={!dataReady ? "loading" : workspace.workspaceOn && workspace.workspaceLink === null ? "failed" : "ready"}
+            onRetry={workspace.whenWorkspaceReady}
             account={workspace.workspaceAccount}
             onAccountChange={workspace.setWorkspaceAccount}
+            link={workspace.workspaceLink}
+            googleClientId={workspace.googleClientId}
+            onDeleted={setDeleted}
           />
         ) : view === "format" && formatApi ? (
           <FormatView

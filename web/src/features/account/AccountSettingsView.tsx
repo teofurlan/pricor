@@ -1,19 +1,28 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { WorkspaceAccount } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { CsvDelimiterControl } from "../../shared/ui/molecules/CsvDelimiterControl";
 
+export type AccountState = "loading" | "failed" | "ready";
+
 interface Props {
+  /** False when the server keeps one database for everybody and has no accounts. */
   hosted: boolean;
+  state: AccountState;
+  onRetry(): void;
   account: WorkspaceAccount | null;
   unlinking: boolean;
   unlinkFailed: boolean;
   onUnlinkGoogle?: () => void;
+  /** Without it the server cannot delete, and the page does not offer it. */
+  onAskDelete?: () => void;
+  /** The question about deleting, while it is open. */
+  deleteQuestion: ReactNode;
 }
 
-/** One ruled sheet per subject: who you are, how you like your files. */
-export function AccountSettingsView({ hosted, account, unlinking, unlinkFailed, onUnlinkGoogle }: Props) {
+/** One ruled sheet per subject: who you are, how you like your files, what Pricor keeps. */
+export function AccountSettingsView({ hosted, state, onRetry, account, unlinking, unlinkFailed, onUnlinkGoogle, onAskDelete, deleteQuestion }: Props) {
   const { t } = useI18n();
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titleRef.current?.focus(); }, []);
@@ -27,7 +36,18 @@ export function AccountSettingsView({ hosted, account, unlinking, unlinkFailed, 
       {hosted && (
         <section className="settings__group" aria-labelledby="settings-account">
           <h2 id="settings-account">{t("settings.account")}</h2>
-          {account ? (
+          {state === "loading" ? (
+            <div className="settings__sheet">
+              <div className="settings__row"><p className="settings__text">{t("settings.loading")}</p></div>
+            </div>
+          ) : state === "failed" ? (
+            <div className="settings__sheet">
+              <div className="settings__row">
+                <p role="alert" className="settings__text">{t("settings.loadError")}</p>
+                <Button onClick={onRetry}>{t("delete.retry")}</Button>
+              </div>
+            </div>
+          ) : account ? (
             <div className="settings__sheet">
               <div className="settings__row">
                 <p className="settings__name">{t("settings.email")}</p>
@@ -69,6 +89,21 @@ export function AccountSettingsView({ hosted, account, unlinking, unlinkFailed, 
           </div>
         </div>
       </section>
+      {state === "ready" && onAskDelete && (
+        <section className="settings__group" aria-labelledby="settings-data">
+          <h2 id="settings-data">{t("settings.data")}</h2>
+          <div className="settings__sheet">
+            {/* The button stays while the question is open, so the focus has a place to come back to. */}
+            <div className="settings__row" hidden={deleteQuestion !== null}>
+              <p className="settings__text">{account ? t("settings.data.account") : t("settings.data.work")}</p>
+              <Button className="button--danger-quiet" onClick={onAskDelete}>
+                {account ? t("delete.account.open") : t("delete.work.open")}
+              </Button>
+            </div>
+            {deleteQuestion}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
