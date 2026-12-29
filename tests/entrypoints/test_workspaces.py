@@ -37,6 +37,7 @@ class RecordingBackup:
         self.saves: list[str] = []
         self.restores: list[str] = []
         self.deleted: list[str] = []
+        self.touched: list[str] = []
         self.fail = fail
 
     def save(self, key: str, source: Path) -> None:
@@ -55,6 +56,10 @@ class RecordingBackup:
     def delete(self, key: str) -> None:
         self.deleted.append(key)
         self.saved.pop(key, None)
+
+    def touch(self, key: str) -> bool:
+        self.touched.append(key)
+        return key in self.saved
 
 
 def opener(opened: list[Path] | None = None):

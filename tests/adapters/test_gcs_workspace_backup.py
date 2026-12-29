@@ -1,13 +1,16 @@
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from google.api_core.exceptions import NotFound, PreconditionFailed
 import pytest
 
 from pricor.workspaces.adapters.gcs_workspace_backup import GcsWorkspaceBackup
 from pricor.entrypoints.wiring import workspace_backup_from_env
-from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup, StoredWorkspace
 
 
 def _write_valid_sqlite(path: Path) -> bytes:
@@ -135,3 +138,48 @@ def test_delete_removes_existing_blob_and_skips_missing():
 
     existing_blob.delete.assert_called_once_with()
     missing_blob.delete.assert_not_called()
+
+
+KEY = "a" * 64
+
+
+def _backup_with_blob():
+    client, blob = MagicMock(), MagicMock()
+    client.bucket.return_value.blob.return_value = blob
+    return GcsWorkspaceBackup("my-bucket", client=client), client, blob
+
+
+def test_touch_changes_the_metadata_and_tells_when_there_is_no_copy():
+    backup, client, blob = _backup_with_blob()
+
+    assert backup.touch(KEY) is True
+    client.bucket.return_value.blob.assert_called_once_with(f"workspaces/{KEY}.sqlite")
+    assert "last_used" in blob.metadata
+    blob.patch.assert_called_once_with()
+
+    blob.patch.side_effect = NotFound("gone")
+    assert backup.touch(KEY) is False
+
+
+def test_stored_lists_workspaces_but_never_the_account_store():
+    backup, client, _ = _backup_with_blob()
+    used = datetime(2026, 12, 1, tzinfo=UTC)
+    client.list_blobs.return_value = [
+        SimpleNamespace(name=name, updated=used, generation=7, metageneration=2)
+        for name in ("workspaces/_accounts.sqlite", f"workspaces/{KEY}.sqlite", f"workspaces/x/{KEY}.sqlite", "workspaces/")
+    ]
+
+    assert list(backup.stored()) == [StoredWorkspace(KEY, used, (7, 2))]
+    client.list_blobs.assert_called_once_with("my-bucket", prefix="workspaces/")
+
+
+def test_delete_unchanged_only_deletes_the_listed_version():
+    backup, _, blob = _backup_with_blob()
+    listed = StoredWorkspace(KEY, datetime(2026, 9, 1, tzinfo=UTC), (7, 2))
+
+    assert backup.delete_unchanged(listed) is True
+    blob.delete.assert_called_once_with(if_generation_match=7, if_metageneration_match=2)
+
+    for error in (PreconditionFailed("changed"), NotFound("gone")):
+        blob.delete.side_effect = error
+        assert backup.delete_unchanged(listed) is False

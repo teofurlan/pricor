@@ -1,18 +1,23 @@
 """`WorkspaceBackup` adapter that saves and restores workspace SQLite files from Google Cloud Storage."""
 
+from collections.abc import Iterator
 from contextlib import closing
+from datetime import UTC, datetime
 import logging
 import os
 from pathlib import Path
+import re
 import sqlite3
 import tempfile
 from typing import Any
 
-from pricor.workspaces.ports.workspace_backup import WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import StoredWorkspace, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_PREFIX = "workspaces/"
+# Only names made of a workspace key, so the account store next to them is never listed.
+_WORKSPACE_FILE = re.compile(r"([0-9a-f]{64})\.sqlite")
 
 
 def _validate_sqlite_file(path: Path) -> None:
@@ -79,3 +84,32 @@ class GcsWorkspaceBackup(WorkspaceBackup):
         blob = bucket.blob(self._blob_name(key))
         if blob.exists():
             blob.delete()
+
+    def touch(self, key: str) -> bool:
+        from google.api_core.exceptions import NotFound  # lazy import
+
+        blob = self._get_client().bucket(self._bucket_name).blob(self._blob_name(key))
+        # Any metadata change moves the object's `updated` time, which `stored` reads.
+        blob.metadata = {"last_used": datetime.now(UTC).isoformat()}
+        try:
+            blob.patch()
+        except NotFound:
+            return False
+        return True
+
+    def stored(self) -> Iterator[StoredWorkspace]:
+        for blob in self._get_client().list_blobs(self._bucket_name, prefix=self._prefix):
+            name = _WORKSPACE_FILE.fullmatch(blob.name.removeprefix(self._prefix))
+            if name is not None:
+                yield StoredWorkspace(name[1], blob.updated, (blob.generation, blob.metageneration))
+
+    def delete_unchanged(self, stored: StoredWorkspace) -> bool:
+        from google.api_core.exceptions import NotFound, PreconditionFailed  # lazy import
+
+        generation, metageneration = stored.version
+        blob = self._get_client().bucket(self._bucket_name).blob(self._blob_name(stored.key))
+        try:
+            blob.delete(if_generation_match=generation, if_metageneration_match=metageneration)
+        except (NotFound, PreconditionFailed):
+            return False
+        return True
