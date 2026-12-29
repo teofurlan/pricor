@@ -166,6 +166,7 @@ def make_app(
         ("POST", "/imports/s1/approve", "general"),
         ("GET", "/output-format", "general"),
         ("GET", "/memories", "general"),
+        ("PUT", "/preferences", "general"),
     ],
 )
 def test_route_classification(method, path, expected):

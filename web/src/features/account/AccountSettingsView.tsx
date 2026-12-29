@@ -25,6 +25,9 @@ interface Props {
   unlinkFailed: boolean;
   onUnlinkGoogle?: () => void;
   canDelete: boolean;
+  /** The preferences are saved in the account, not only in this browser. */
+  keepsPreferences: boolean;
+  preferencesFailed: boolean;
   passwordForm: ReactNode;
   googleForm: ReactNode;
   deleteForm: ReactNode;
@@ -70,8 +73,11 @@ export function AccountSettingsView(props: Props) {
         <h2 id="settings-preferences">{t("settings.preferences")}</h2>
         <div className="settings__sheet">
           <div className="settings__row">
-            <p className="settings__text">{t("settings.csv.hint")}</p>
+            <p className="settings__text">
+              {t("settings.csv.hint")}{props.keepsPreferences && !props.preferencesFailed && <> {t("settings.csv.account")}</>}
+            </p>
             <CsvDelimiterControl />
+            {props.preferencesFailed && <p role="alert" className="settings__error">{t("settings.csv.failed")}</p>}
           </div>
         </div>
       </section>

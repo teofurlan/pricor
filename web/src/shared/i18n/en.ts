@@ -925,6 +925,8 @@ export const en = {
   "settings.anonymous": "You are not signed in: your work only opens in this browser and is deleted after 90 days without use. With an account you can open it from any computer.",
   "settings.preferences": "Preferences",
   "settings.csv.hint": "Used in every CSV download. If your Excel is in Spanish, the semicolon usually splits the columns correctly.",
+  "settings.csv.account": "Your choice is saved in your account.",
+  "settings.csv.failed": "We could not save it in your account. It stays in this browser.",
   "settings.data": "Your data",
   "settings.data.account": "Delete the account and everything in it. We show you what is lost first.",
   "settings.data.work": "Delete everything you saved from this browser. We show you what is lost first.",
