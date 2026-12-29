@@ -287,6 +287,23 @@ describe("ImportWizard hand-off", () => {
     }
   });
 
+  it("asks for the workspace again when the first request failed, before sending the handed-off file", async () => {
+    taken.queue = [{ file: new File(["a"], "lista.csv"), supplierName: "Acme", createdAt: Date.now() }];
+    const order: string[] = [];
+    const workspace = vi.fn()
+      .mockImplementationOnce(() => { order.push("workspace failed"); return Promise.reject(new ApiError(0, "network_error", "unreachable")); })
+      .mockImplementation(() => { order.push("workspace"); return Promise.resolve({ link: "https://pricor.test/app#w=tok" }); });
+    const client = api({
+      config: vi.fn().mockResolvedValue({ model_provider: "gemini", demo: true, workspaces: true }),
+      workspace,
+      createImport: vi.fn(() => { order.push("import"); return Promise.resolve(session({ status: "questions_pending" })); }),
+    } as Partial<ApiClient & SampleApiClient>);
+    render(client);
+
+    await waitFor(() => expect(client.createImport).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["workspace failed", "workspace", "import"]);
+  });
+
   it("asks for the hand-off once per mount, so a re-render never replays it", async () => {
     taken.queue = [{ file: new File(["a"], "lista.csv"), supplierName: "Acme", createdAt: Date.now() }];
     const client = api();

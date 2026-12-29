@@ -9,6 +9,7 @@ type Options = {
   language: Language;
   expectsHandoff: boolean;
   dataReady: boolean;
+  whenWorkspaceReady(): Promise<void>;
   busy: boolean;
   googleConflict: unknown;
   googleConflictRef: MutableRefObject<unknown>;
@@ -29,7 +30,7 @@ type Options = {
 
 /** A file or sample chosen on the landing page: taken once when entered via `/app?handoff`, then imported. */
 export function useHandoff(options: Options) {
-  const { api, language, expectsHandoff, dataReady, busy, googleConflict, googleConflictRef, sampleApi, mountedRef, busyCountRef, creatingImportRef, sessionRef } = options;
+  const { api, language, expectsHandoff, dataReady, whenWorkspaceReady, busy, googleConflict, googleConflictRef, sampleApi, mountedRef, busyCountRef, creatingImportRef, sessionRef } = options;
   const [handoffReading, setHandoffReading] = useState<{ fileName: string; supplierName: string } | null>(null);
   const [failedHandoff, setFailedHandoff] = useState<Handoff | null>(null);
   const deferredHandoffRef = useRef<Handoff | null>(null);
@@ -61,6 +62,7 @@ export function useHandoff(options: Options) {
         options.resetAnswerQueue();
         options.setStarting(true);
         try {
+          await whenWorkspaceReady();
           const input: CreateImportInput = { file: resolvedFile, supplierName: handoff.supplierName, language, ...(handoff.note && { note: handoff.note }) };
           options.lastInputRef.current = input;
           const created = typeof api.createImportWithProgress === "function"

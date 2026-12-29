@@ -22,7 +22,7 @@ import { useUploadQueue } from "./useUploadQueue";
 export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShellPort }) {
   const { language } = useI18n();
   const {
-    dataReady, workspaceLink, workspaceIdentityKeyRef, view, setView, expectsHandoff, track, citationJumpRef,
+    dataReady, whenWorkspaceReady, workspaceLink, workspaceIdentityKeyRef, view, setView, expectsHandoff, track, citationJumpRef,
     exportNudge, account, apis, setMemories, drawers,
   } = port;
   const {
@@ -123,6 +123,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
       resetAnswerQueue();
       setStarting(true);
       try {
+        await whenWorkspaceReady();
         const created = typeof api.createImportWithProgress === "function"
           ? await api.createImportWithProgress(input, setImportStage)
           : await api.createImport(input);
@@ -138,7 +139,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   const [csvDelimiter] = useCsvDelimiter();
   const lastInputRef = useRef<CreateImportInput | null>(null);
   const { handoffReading, failedHandoff, setFailedHandoff, startHandoffRef } = useHandoff({
-    api, language, expectsHandoff, dataReady, busy, googleConflict: account.conflict, googleConflictRef: account.conflictRef,
+    api, language, expectsHandoff, dataReady, whenWorkspaceReady, busy, googleConflict: account.conflict, googleConflictRef: account.conflictRef,
     sampleApi: apis.sample, mountedRef, busyCountRef, creatingImportRef, sessionRef, lastInputRef,
     run, resetQueue: () => resetQueue(), resetAnswerQueue, setView, setStarting, setImportStage, open,
   });
@@ -146,7 +147,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     combinedApi, queue, queueIndex, queueDone, hasActiveQueue, hasActiveQueueRef,
     importFrom, startQueue, continueQueueFileAnyway, markCurrent, skipCurrent, downloadCombined, resetQueue,
   } = useUploadQueue({
-    api, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef: exportNudge.scopeRef,
+    api, whenWorkspaceReady, language, csvDelimiter, generationRef, creatingImportRef, exportNudgeScopeRef: exportNudge.scopeRef,
     run, open, resetAnswerQueue, setStarting, setImportStage,
     clearFailedHandoff: () => setFailedHandoff(null),
     clearSession: () => {
@@ -303,7 +304,10 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   });
 
   // Data access stays in the controller; the stage only calls these.
-  const inspectSheets: ApiClient["listSheets"] = (file) => api.listSheets(file);
+  const inspectSheets: ApiClient["listSheets"] = async (file) => {
+    await whenWorkspaceReady();
+    return api.listSheets(file);
+  };
   const askQuestion: ApiClient["askQuestion"] = (id, questionId, message, history) => api.askQuestion(id, questionId, message, history);
 
   return {
