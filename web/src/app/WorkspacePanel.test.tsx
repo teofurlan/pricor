@@ -87,7 +87,7 @@ describe("WorkspacePanel", () => {
       />,
       "es",
     );
-    expect(screen.getByText(/tus proveedores y formatos se guardan en este navegador/i)).toBeInTheDocument();
+    expect(screen.getByText(/tus proveedores y formatos se guardan en el servidor de Pricor/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
 
     rerender(
