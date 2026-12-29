@@ -121,6 +121,8 @@ The confidence thresholds that decide which columns are shown to the user are ca
 
 Checked against the live service on 2026-12-28.
 
+**Gemini needs the paid service.** A hosted deployment with `PRICOR_MODEL_PROVIDER=gemini` must use a key from a Google Cloud project with an active billing account, and a model with a paid tier (`gemini-3.1-flash-lite`; the code default, `gemma-4-26b-a4b-it`, has none). On the unpaid service Google can use the content to improve its products and have people read it. What each provider keeps is recorded in [docs/model-providers.md](docs/model-providers.md).
+
 ### Storage (SQLite)
 
 Sessions, approved supplier plans, the price history, the output format and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.

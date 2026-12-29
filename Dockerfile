@@ -13,8 +13,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /uvx /bin/
 
 WORKDIR /app
 
-# The hosted app runs on OpenRouter and needs PRICOR_OPENROUTER_API_KEY. The Gemini model stays set
-# so that going back only takes PRICOR_MODEL_PROVIDER=gemini and its key.
+# The hosted app runs on OpenRouter and needs PRICOR_OPENROUTER_API_KEY. The Gemini provider needs a
+# key on the paid service (docs/model-providers.md); this model has a paid tier, the code default does not.
 ENV PYTHONUNBUFFERED=1 \
     PORT=8080 \
     PRICOR_MODEL_PROVIDER=openrouter \
