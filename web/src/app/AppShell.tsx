@@ -255,6 +255,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             account={workspace.workspaceAccount}
             onAccountChange={workspace.setWorkspaceAccount}
             link={workspace.workspaceLink}
+            onLinkChange={workspace.setWorkspaceLink}
             googleClientId={workspace.googleClientId}
             onDeleted={setDeleted}
           />

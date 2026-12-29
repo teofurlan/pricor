@@ -1,23 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ApiError, type WorkspaceApiClient } from "../../shared/api/client";
+import type { WorkspaceApiClient } from "../../shared/api/client";
 import type { WorkspaceAccount, WorkspaceInfo } from "../../shared/api/types";
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { leaveToLanding } from "../../shared/lib/leaveToLanding";
-import { useGoogleButton } from "../../shared/lib/useGoogleButton";
 import { tokenOf } from "../../shared/lib/workspaceLink";
 import { Button } from "../../shared/ui/atoms/Button";
+import { AccountName, errorCode, GoogleProof, PasswordField, PROOF_ERRORS, useBorrowedFocus } from "./proof";
 
 export type Deleted = "account" | "work";
 
 /** What each refusal means for the reader; anything else leaves the outcome unknown. */
 const ERRORS: Record<string, TextKey> = {
-  invalid_credentials: "delete.error.password",
-  google_account_mismatch: "delete.error.google",
-  invalid_google_token: "auth.error.googleFailed",
-  rate_limited: "auth.error.rateLimited",
-  workspace_changed: "delete.error.changed",
-  workspace_required: "delete.error.changed",
-  confirmation_required: "delete.error.changed",
+  ...PROOF_ERRORS,
   delete_unavailable: "delete.error.unavailable",
   workspace_unavailable: "delete.error.unavailable",
   workspace_busy: "delete.error.unavailable",
@@ -59,11 +53,7 @@ export function DeleteWorkspace({ api, token, googleClientId, shownAccount, onCl
     return () => { active = false; };
   }, [api, token]);
 
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus();
-    return () => { if (opener?.isConnected) opener.focus(); };
-  }, []);
+  useBorrowedFocus(panelRef, current);
 
   const account = (current ? current.account : shownAccount) ?? null;
   const methods = account?.sign_in_methods ?? [];
@@ -72,11 +62,6 @@ export function DeleteWorkspace({ api, token, googleClientId, shownAccount, onCl
   // Without knowing what this browser uses there is nothing to confirm.
   const asking = !incomplete && (current !== null || error === null);
   const confirmed = account === null || password !== "" || credential !== null;
-  const { gisButtonRef, gisRendered, startGoogleSignIn } = useGoogleButton({
-    googleClientId,
-    enabled: withGoogle && credential === null && asking,
-    onCredential: (value) => { setError(null); setCredential(value); },
-  });
 
   function close() {
     if (busy) return;
@@ -94,7 +79,7 @@ export function DeleteWorkspace({ api, token, googleClientId, shownAccount, onCl
       await api.deleteWorkspace!(token, credential !== null ? { credential } : password ? { password } : {});
       onDeleted(account ? "account" : "work");
     } catch (failure) {
-      const code = failure instanceof ApiError ? failure.code : "";
+      const code = errorCode(failure);
       setError(ERRORS[code] ?? "delete.error.unknown");
       if (code === "google_account_mismatch" || code === "invalid_google_token") setCredential(null);
       setBusy(false);
@@ -105,51 +90,37 @@ export function DeleteWorkspace({ api, token, googleClientId, shownAccount, onCl
     <section
       ref={panelRef}
       tabIndex={-1}
-      className="delete-panel"
+      className="account-panel"
       role="alertdialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={current ? `${id}-body` : undefined}
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}
     >
-      <h2 id={`${id}-title`} className="delete-panel__title">
+      <h2 id={`${id}-title`} className="account-panel__title">
         {account ? t("delete.account.title", { email: account.email }) : t("delete.work.title")}
       </h2>
       {!current && !error && <p>{t("delete.loading")}</p>}
       {current && !incomplete && (
-        <div id={`${id}-body`} className="delete-panel__form">
+        <div id={`${id}-body`} className="account-panel__form">
           <p>{account ? t("delete.account.body") : t("delete.work.body")}</p>
           <p><strong>{t("delete.final")}</strong></p>
         </div>
       )}
-      <form className="delete-panel__form" onSubmit={(event) => void submit(event)}>
+      <form className="account-panel__form" onSubmit={(event) => void submit(event)}>
         {asking && withPassword && credential === null && (
           <>
-            {/* For password managers: it says whose password this is. */}
-            <input type="text" name="username" autoComplete="username" value={account?.email ?? ""} readOnly hidden />
-            <label className="delete-panel__field">
-              {t("delete.password")}
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                disabled={busy}
-                aria-invalid={error === "delete.error.password" || undefined}
-                aria-describedby={error ? `${id}-error` : undefined}
-                onChange={(event) => { setPassword(event.target.value); setError(null); }}
-              />
-            </label>
+            <AccountName email={account?.email ?? ""} />
+            <PasswordField
+              label={t("delete.password")} autoComplete="current-password"
+              value={password} onChange={(value) => { setPassword(value); setError(null); }} disabled={busy}
+              invalid={error === "delete.error.password"} describedBy={error ? `${id}-error` : undefined}
+            />
           </>
         )}
         {asking && withGoogle && (
-          credential !== null ? <p role="status">{t("delete.googleDone")}</p> : (
-            <div className="delete-panel__google">
-              <p>{withPassword ? t("delete.googleOr") : t("delete.google")}</p>
-              <div ref={gisButtonRef} className="workspace__gis-slot" />
-              {!gisRendered && (
-                <Button disabled={busy} onClick={startGoogleSignIn}>{t("workspace.google.signIn")}</Button>
-              )}
-            </div>
-          )
+          <GoogleProof googleClientId={googleClientId} credential={credential} disabled={busy} onCredential={(value) => { setError(null); setCredential(value); }}>
+            {withPassword ? t("delete.googleOr") : t("delete.google")}
+          </GoogleProof>
         )}
         {error && <p id={`${id}-error`} role="alert" className="error">{t(error)}</p>}
         <div className="actions">

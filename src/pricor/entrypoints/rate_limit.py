@@ -82,6 +82,8 @@ def classify_request(method: str, path: str) -> Bucket | None:
             ["workspace", "claim"],
             ["workspace", "delete"],
             ["workspace", "google"],
+            ["workspace", "google", "link"],
+            ["workspace", "password"],
             ["workspace", "sign-up"],
             ["workspace", "sign-in"],
             ["workspace", "sign-out"],
