@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/teofurlan/pricor.git",
       "provider": "github",
-      "revision": "030ceba8d4452eb9a519ce6787d0962d9e11ffa0"
+      "revision": "af850170baf09cec9fa1ac8b31d457fea0222f4e"
     },
     "legend": {
       "mode": "all",
@@ -41,9 +41,9 @@
       "pos": [220, 230],
       "size": [150, 70],
       "sources": [
-        { "path": "web/src/app/AppShell.tsx", "line": 20, "label": "app shell" },
-        { "path": "web/src/features/import/ImportFlow.tsx", "line": 29, "label": "import feature" },
-        { "path": "web/src/shared/api/client.ts", "line": 198, "label": "only HTTP client" }
+        { "path": "web/src/app/AppShell.tsx", "line": 24, "label": "app shell" },
+        { "path": "web/src/features/import/ImportFlow.tsx", "line": 32, "label": "import feature" },
+        { "path": "web/src/shared/api/client.ts", "line": 333, "label": "only HTTP client" }
       ]
     },
     {
@@ -54,8 +54,8 @@
       "pos": [470, 50],
       "size": [180, 64],
       "sources": [
-        { "path": "src/pricor/entrypoints/wiring.py", "line": 248, "label": "build_stages" },
-        { "path": "src/pricor/entrypoints/wiring.py", "line": 672, "label": "app_from_env" }
+        { "path": "src/pricor/entrypoints/wiring.py", "line": 308, "label": "build_stages" },
+        { "path": "src/pricor/entrypoints/wiring.py", "line": 769, "label": "app_from_env" }
       ]
     },
     {
@@ -66,7 +66,7 @@
       "pos": [470, 230],
       "size": [180, 70],
       "sources": [
-        { "path": "src/pricor/entrypoints/http/app.py", "line": 145, "label": "create_app" },
+        { "path": "src/pricor/entrypoints/http/app.py", "line": 175, "label": "create_app" },
         { "path": "src/pricor/entrypoints/cli.py", "line": 73, "label": "CLI main" },
         { "path": "src/pricor/entrypoints/web_app.py", "line": 31, "label": "serves built SPA" }
       ]
@@ -79,7 +79,7 @@
       "pos": [730, 230],
       "size": [190, 70],
       "sources": [
-        { "path": "src/pricor/importing/application/import_first_time.py", "line": 104, "label": "ImportFirstTime" },
+        { "path": "src/pricor/importing/application/import_first_time.py", "line": 112, "label": "ImportFirstTime" },
         { "path": "src/pricor/export/application/export_import.py", "line": 84, "label": "ExportImport" },
         { "path": "src/pricor/price_report/application/report_price_changes.py", "line": 55, "label": "ReportPriceChanges" }
       ]
@@ -93,8 +93,8 @@
       "pos": [1000, 205],
       "size": [220, 120],
       "sources": [
-        { "path": "src/pricor/domain/engine.py", "line": 463, "label": "execute_plan" },
-        { "path": "src/pricor/domain/plan.py", "line": 192, "label": "ImportPlan" },
+        { "path": "src/pricor/domain/engine.py", "line": 493, "label": "execute_plan" },
+        { "path": "src/pricor/domain/plan.py", "line": 214, "label": "ImportPlan" },
         { "path": "src/pricor/domain/price_report.py", "line": 34, "label": "PriceChange" }
       ]
     },
@@ -104,7 +104,7 @@
       "label": "Slice & shared ports",
       "sublabel": "slice-local Protocols + shared/ports: classifier, reader, exporter, repos, FX, chat, memory, backup",
       "pos": [350, 420],
-      "size": [940, 64],
+      "size": [1035, 64],
       "sources": [
         { "path": "src/pricor/importing/ports/plan_repository.py", "line": 36, "label": "importing port" },
         { "path": "src/pricor/shared/ports/column_classifier.py", "line": 36, "label": "shared port" },
@@ -119,7 +119,7 @@
       "pos": [350, 590],
       "size": [190, 70],
       "sources": [
-        { "path": "src/pricor/importing/adapters/sqlite_store.py", "line": 192, "label": "SqliteDatabase" },
+        { "path": "src/pricor/importing/adapters/sqlite_store.py", "line": 218, "label": "SqliteDatabase" },
         { "path": "src/pricor/memory/adapters/sqlite_memory_store.py", "line": 37, "label": "SqliteMemoryStore" },
         { "path": "src/pricor/workspaces/adapters/gcs_workspace_backup.py", "line": 25, "label": "GcsWorkspaceBackup" }
       ]
@@ -134,7 +134,7 @@
       "sources": [
         { "path": "src/pricor/importing/adapters/pdf_price_list_reader.py", "line": 436, "label": "PdfPriceListReader" },
         { "path": "src/pricor/export/adapters/xlsx_exporter.py", "line": 384, "label": "XlsxExporter" },
-        { "path": "src/pricor/shared/adapters/xlsx_writing.py", "line": 151, "label": "shared XLSX helper" }
+        { "path": "src/pricor/shared/adapters/xlsx_writing.py", "line": 158, "label": "shared XLSX helper" }
       ]
     },
     {
@@ -154,7 +154,7 @@
       "type": "cloud",
       "label": "AI & model adapters",
       "sublabel": "Laya, Gemma, embedders, clients",
-      "pos": [1090, 590],
+      "pos": [1185, 590],
       "size": [200, 70],
       "sources": [
         { "path": "src/pricor/importing/adapters/laya_classifier.py", "line": 68, "label": "LayaColumnClassifier" },
@@ -170,7 +170,7 @@
       "pos": [290, 780],
       "size": [130, 60],
       "sources": [
-        { "path": "src/pricor/importing/adapters/sqlite_store.py", "line": 200 }
+        { "path": "src/pricor/importing/adapters/sqlite_store.py", "line": 226 }
       ]
     },
     {
@@ -207,14 +207,26 @@
       ]
     },
     {
+      "id": "x-openrouter",
+      "type": "external",
+      "label": "OpenRouter",
+      "sublabel": "production models",
+      "pos": [1015, 780],
+      "size": [120, 60],
+      "sources": [
+        { "path": "src/pricor/shared/adapters/openrouter_http.py", "line": 56 },
+        { "path": "src/pricor/shared/adapters/openrouter_client.py", "line": 34 }
+      ]
+    },
+    {
       "id": "x-gemini",
       "type": "external",
       "label": "Gemini API",
-      "sublabel": "hosted model",
-      "pos": [1030, 780],
+      "sublabel": "hosted alternative",
+      "pos": [1155, 780],
       "size": [120, 60],
       "sources": [
-        { "path": "src/pricor/shared/adapters/gemini_client.py", "line": 57 }
+        { "path": "src/pricor/shared/adapters/gemini_client.py", "line": 63 }
       ]
     },
     {
@@ -222,7 +234,7 @@
       "type": "external",
       "label": "Ollama",
       "sublabel": "local model",
-      "pos": [1170, 780],
+      "pos": [1295, 780],
       "size": [120, 60],
       "sources": [
         { "path": "src/pricor/shared/adapters/ollama_client.py", "line": 48 }
@@ -233,7 +245,7 @@
       "type": "external",
       "label": "Laya model",
       "sublabel": "local weights",
-      "pos": [1310, 780],
+      "pos": [1435, 780],
       "size": [120, 60],
       "sources": [
         { "path": "src/pricor/importing/adapters/laya_classifier.py", "line": 68 }
@@ -263,6 +275,7 @@
     { "id": "store-gcs", "from": "ad-store", "to": "x-gcs", "label": "backup", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "files-x", "from": "ad-files", "to": "x-files", "label": "read / write", "fromSide": "bottom", "toSide": "top" },
     { "id": "fx-dolar", "from": "ad-fx", "to": "x-dolar", "label": "HTTPS", "fromSide": "bottom", "toSide": "top" },
+    { "id": "ai-openrouter", "from": "ad-ai", "to": "x-openrouter", "label": "HTTPS", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "ai-gemini", "from": "ad-ai", "to": "x-gemini", "label": "HTTPS", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "ai-ollama", "from": "ad-ai", "to": "x-ollama", "label": "HTTP", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
     { "id": "ai-laya", "from": "ad-ai", "to": "x-laya", "label": "in-process", "variant": "dashed", "fromSide": "bottom", "toSide": "top" }
@@ -272,7 +285,7 @@
       "dot": "rose",
       "title": "Vertical slices & rules",
       "items": [
-        "7 feature slices (importing, export, price_report, store_update, memory, assistant, workspaces) + shared/",
+        "8 feature slices (importing, export, price_report, store_update, memory, assistant, workspaces, usage) + shared/",
         "Application uses Domain and Ports; Adapters implement Ports; Wiring injects adapters",
         "test_layering.py forbids cross-slice adapters, shared -> slice, and flat top-level layers"
       ]
@@ -299,7 +312,7 @@
       "items": [
         "Dockerfile builds SPA and API into one image",
         "GitHub Actions deploys it to Google Cloud Run",
-        "Gemini, Ollama, Laya, Google OIDC, SMTP and GCS are selected via configuration"
+        "OpenRouter, Gemini, Ollama, Laya, Google OIDC, SMTP and GCS are selected via configuration"
       ]
     }
   ]
