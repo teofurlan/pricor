@@ -1009,6 +1009,7 @@ export const en = {
   "assistant.context.approved": "Approved list",
   "assistant.context.memory": "Notes",
   "assistant.context.output_format": "Output format",
+  "assistant.context.settings": "Profile and settings",
   "assistant.context.other": "Pricor",
   "assistant.label": "Ask the Pricor assistant",
   "assistant.placeholder": "Ask about a step, row, or product…",
