@@ -37,7 +37,7 @@ interface Args {
   setSavedFormat: Dispatch<SetStateAction<OutputFormat | null>>;
 }
 
-/** Signing in with, or unlinking, a Google account; a switch of account starts the import flow over. */
+/** Signing in with a Google account; a switch of account starts the import flow over. */
 export function useGoogleAccount({
   workspaceApi, formatApi, flow, notices, citationJumpRef, workspaceLinkRef,
   setWorkspaceLink, setWorkspaceAccount, setWorkspaceEpoch, setGlobalAssistantOpen, setSavedFormat,
@@ -84,18 +84,7 @@ export function useGoogleAccount({
     }
   }
 
-  async function handleUnlinkGoogle() {
-    if (!workspaceApi?.unlinkGoogleAccount) return;
-    setGoogleError(false);
-    await flow.run(async () => {
-      const res = await workspaceApi.unlinkGoogleAccount!();
-      citationJumpRef.current += 1;
-      setWorkspaceLink(res.link);
-      setWorkspaceAccount(res.account ?? null);
-    });
-  }
-
-  return { handleGoogleCredential, handleUnlinkGoogle };
+  return { handleGoogleCredential };
 }
 
 /** Moves focus into the workspace-switch and Google-conflict dialogs when they open. */

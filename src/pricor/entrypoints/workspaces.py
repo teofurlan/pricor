@@ -1439,21 +1439,10 @@ def install_workspace_routes(
         current_token = request.cookies.get(COOKIE_NAME)
         if not current_token or not await run_in_threadpool(registry.exists, current_token):
             return _no_store(_workspace_required())
-        remaining_email: str | None = None
         if accounts is not None:
-            key = workspace_key(current_token)
-            await run_in_threadpool(accounts.unlink_by_workspace_key, key)
-            remaining_email = await run_in_threadpool(
-                accounts.get_account_email_by_workspace_key, key
-            )
-        return _no_store(
-            JSONResponse(
-                {
-                    "link": _link(request, current_token),
-                    "account": {"email": remaining_email} if remaining_email else None,
-                }
-            )
-        )
+            await run_in_threadpool(accounts.unlink_by_workspace_key, workspace_key(current_token))
+        body = await run_in_threadpool(_workspace_body, request, current_token, accounts)
+        return _no_store(JSONResponse({"account": None, **body}))
 
 
 class WorkspaceDispatcher:

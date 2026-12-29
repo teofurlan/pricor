@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, SampleApiClient, StoreUpdateApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
+import { AccountSettings } from "../features/account";
 import { HomeContainer } from "../features/home";
 import { handoffExpected } from "../shared/lib/handoff";
 import { useI18n } from "../shared/i18n";
@@ -18,6 +19,8 @@ import { useAccountDialogFocus, useGoogleAccount, useGoogleNotices } from "./use
 import { useOutputFormat } from "./useOutputFormat";
 import { useWorkspaceLink } from "./useWorkspaceLink";
 
+/** The address the landing's account menu links to. */
+const SETTINGS_HASH = "#perfil";
 const PRODUCTS_DOWNLOAD = /\/imports\/[^/?#]+\/export(?:[?#]|$)/;
 
 /** The app around the import flow: sidebar, drawers, home, the output format, the workspace and Google account, and the funnel events. */
@@ -30,7 +33,13 @@ export function AppShell({ api }: { api: ApiClient }) {
   const { dataReady } = workspace;
   const [expectsHandoff] = useState(handoffExpected);
   // Home needs the activity endpoint; without it the app is the upload flow, as before.
-  const [view, setView] = useState<ShellView>(() => (api.activity && !expectsHandoff ? "home" : "upload"));
+  const [view, setView] = useState<ShellView>(() => {
+    if (window.location.hash === SETTINGS_HASH) return "settings";
+    return api.activity && !expectsHandoff ? "home" : "upload";
+  });
+  useEffect(() => {
+    if (window.location.hash === SETTINGS_HASH) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, []);
   const drawers = useDrawers();
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
@@ -49,6 +58,8 @@ export function AppShell({ api }: { api: ApiClient }) {
 
   // The Format view was opened from the store price review of a signed list, which has a way back.
   const [backToReview, setBackToReview] = useState(false);
+  // A sign-out that waited for the discard answer fails with its menu already closed, so the shell says it.
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   const port: ImportShellPort = {
     dataReady,
@@ -118,12 +129,19 @@ export function AppShell({ api }: { api: ApiClient }) {
   }
 
   function goTo(target: ShellView) {
+    setSignOutFailed(false);
     citationJumpRef.current += 1;
     if (target === "home" && api.activity) {
       nudge.hide();
       flow.leaveForHome();
       drawers.setAssistantOpen(false);
       setView("home");
+      return;
+    }
+    if (target === "settings") {
+      nudge.hide();
+      drawers.setAssistantOpen(false);
+      setView("settings");
       return;
     }
     if (target === "format") {
@@ -145,15 +163,18 @@ export function AppShell({ api }: { api: ApiClient }) {
   }
 
   /** Ends the session and returns to the landing, asking first about unsaved format edits. */
-  function signOut() {
-    return new Promise<void>((resolve, reject) => {
-      const leave = () => {
-        workspace.workspaceApi!.signOut!().then(() => { leaveToLanding(); resolve(); }, reject);
-      };
-      if (view === "format" && formatDirtyRef.current) {
-        resolve();
-        setPendingLeave(() => leave);
-      } else leave();
+  async function signOut() {
+    setSignOutFailed(false);
+    const leave = async () => {
+      await workspace.workspaceApi!.signOut!();
+      leaveToLanding();
+    };
+    if (view !== "format" || !formatDirtyRef.current) return leave();
+    setPendingLeave(() => () => {
+      leave().catch(() => {
+        formatDirtyRef.current = true; // the edits are still on screen
+        setSignOutFailed(true);
+      });
     });
   }
 
@@ -179,9 +200,15 @@ export function AppShell({ api }: { api: ApiClient }) {
         assistantOpen={drawers.globalAssistantOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
-        account={workspace.workspaceAccount && workspace.workspaceApi?.signOut ? (
-          <SidebarAccount email={workspace.workspaceAccount.email} collapsed={sidebarCollapsed} onSignOut={signOut} />
-        ) : undefined}
+        account={(
+          <SidebarAccount
+            email={workspace.workspaceAccount?.email ?? null}
+            collapsed={sidebarCollapsed}
+            current={view === "settings"}
+            onOpenSettings={() => navigate("settings")}
+            onSignOut={signOut}
+          />
+        )}
       />
       <ShellDrawers
         drawers={drawers}
@@ -201,7 +228,8 @@ export function AppShell({ api }: { api: ApiClient }) {
         }}
       />
       <div className="main">
-        {workspace.anonymousHosted && (
+        {signOutFailed && <div role="alert" className="error">{t("account.signOutError")}</div>}
+        {workspace.anonymousHosted && view !== "settings" && (
           <header className="app-topbar">
             <p className="app-topbar__note">{t("nudge.anonymousLine")}</p>
             <a className="app-topbar__signin" href="/ingresar">{t("nudge.signIn")}</a>
@@ -215,7 +243,13 @@ export function AppShell({ api }: { api: ApiClient }) {
             onOpenFormat={formatApi ? () => navigate("format") : undefined}
             formatHint={sidebarFormatHint}
           />
-) : view === "format" && formatApi ? (
+        ) : view === "settings" ? (
+          <AccountSettings
+            api={workspace.workspaceOn ? workspace.workspaceApi : null}
+            account={workspace.workspaceAccount}
+            onAccountChange={workspace.setWorkspaceAccount}
+          />
+        ) : view === "format" && formatApi ? (
           <FormatView
             onBack={backToReview ? () => navigate("upload") : undefined}
             leaving={pendingLeave && {
@@ -247,7 +281,6 @@ export function AppShell({ api }: { api: ApiClient }) {
                   workspaceAccount={workspace.workspaceAccount}
                   googleClientId={workspace.googleClientId}
                   onGoogleCredential={(credential) => void google.handleGoogleCredential(credential, "auto")}
-                  onUnlinkGoogle={() => void google.handleUnlinkGoogle()}
                 />
               ),
             }}
