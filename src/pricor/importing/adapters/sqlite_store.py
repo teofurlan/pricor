@@ -204,6 +204,15 @@ MIGRATIONS: tuple[Migration, ...] = (
             "create index store_links_code on store_links (supplier_key, code_key)",
         ],
     ),
+    (
+        11,
+        [
+            """create table preferences (
+                id integer primary key check (id = 1),
+                csv_delimiter text
+            )""",
+        ],
+    ),
 )
 
 
@@ -236,6 +245,7 @@ class SqliteDatabase:
         self.fx_quotes = SqliteFxQuoteCache(self)
         self.output_format = SqliteOutputFormatStore(self)
         self.supplier_markups = SqliteSupplierMarkupStore(self)
+        self.preferences = SqlitePreferenceStore(self)
         self.store_links = SqliteStoreLinkStore(self)
 
     def close(self) -> None:
@@ -384,6 +394,27 @@ class SqliteOutputFormatStore:
     def delete(self) -> None:
         with self._db.transaction() as connection:
             connection.execute("delete from output_format where id = 1")
+
+
+# -- preferences --------------------------------------------------------------------
+
+
+class SqlitePreferenceStore:
+    def __init__(self, database: SqliteDatabase):
+        self._db = database
+
+    def csv_delimiter(self) -> str | None:
+        with self._db.transaction() as connection:
+            row = connection.execute("select csv_delimiter from preferences where id = 1").fetchone()
+        return None if row is None else row[0]
+
+    def save_csv_delimiter(self, delimiter: str) -> None:
+        with self._db.transaction() as connection:
+            connection.execute(
+                "insert into preferences (id, csv_delimiter) values (1, ?) "
+                "on conflict(id) do update set csv_delimiter = excluded.csv_delimiter",
+                (delimiter,),
+            )
 
 
 # -- markup per supplier ------------------------------------------------------------

@@ -928,6 +928,8 @@ export const es: Record<TextKey, string> = {
   "settings.anonymous": "No iniciaste sesión: tu trabajo solo se abre en este navegador y se borra tras 90 días sin uso. Con una cuenta lo abrís desde cualquier computadora.",
   "settings.preferences": "Preferencias",
   "settings.csv.hint": "Se usa en todas las descargas CSV. Si tu Excel está en español, el punto y coma suele separar bien las columnas.",
+  "settings.csv.account": "Tu elección queda guardada en tu cuenta.",
+  "settings.csv.failed": "No pudimos guardarla en tu cuenta. Queda en este navegador.",
   "settings.data": "Tus datos",
   "settings.data.account": "Borrá la cuenta y todo lo que guarda. Antes de hacerlo te mostramos qué se pierde.",
   "settings.data.work": "Borrá todo lo que guardaste desde este navegador. Antes de hacerlo te mostramos qué se pierde.",

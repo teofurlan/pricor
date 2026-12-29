@@ -131,7 +131,7 @@ Checked against the live service on 2026-12-28.
 
 ### Storage (SQLite)
 
-Sessions, approved supplier plans, the price history, the output format and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.
+Sessions, approved supplier plans, the price history, the output format, the CSV separator and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.
 
 ### Excel percentages
 
@@ -186,6 +186,10 @@ Both `POST` bodies carry `token`, the one in the workspace link; it must match t
 - `POST /workspace/password`, body `{"token", "new_password", "password" | "credential"}`: changes the password of the signed-in account, or creates one for an account that only has Google. The proof is the current password or a new sign-in with the linked Google account. A change gives the workspace a new link and cookie, so every other device is signed out, and cancels pending reset links; creating the first password keeps the link. Returns `{"status": "changed" | "created", "link", "account"}`; 409 `account_required` when the workspace has no account.
 - `POST /workspace/google/link`, body `{"token", "credential", "password"}`: adds Google as a second way into a password account. The Google email must be the account's (409 `google_email_mismatch`). Returns `{"status": "linked", "link", "account"}`.
 - `DELETE /workspace/google`: unlinks Google and returns the workspace as it is left. 409 `password_needed` when Google is the only way in, so nobody is locked out of their account.
+
+### Preferences (`/preferences`)
+
+`GET /preferences` returns `{"csv_delimiter": "comma" | "semicolon" | null}` (`null`: never chosen) and `PUT /preferences` saves it with the same body. It is stored with the workspace, so it follows the account to every browser. It changes no download by itself: the web app sends `delimiter` with each one. A visitor without an account keeps the choice in the browser. A choice the account could not save stays in the browser too, and is sent again the next time the app opens.
 
 ### Deleting a workspace and its account (`POST /workspace/delete`)
 

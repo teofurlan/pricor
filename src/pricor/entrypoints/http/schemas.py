@@ -35,6 +35,12 @@ class SupplierMarkupBody(BaseModel):
     markup_percent: StrictStr | StrictInt | None  # required: null clears it
 
 
+class PreferencesBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    csv_delimiter: StrictStr
+
+
 class StoreVariantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

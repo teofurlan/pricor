@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type WorkspaceApiClient } from "../shared/api/client";
+import { ApiError, type ApiClient, type PreferencesApiClient, type WorkspaceApiClient } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { WorkspaceAccount } from "../shared/api/types";
 import { getStoredCsvDelimiter } from "../shared/lib/csvDelimiter";
@@ -14,7 +14,7 @@ vi.mock("../shared/lib/leaveToLanding", () => ({ leaveToLanding: vi.fn() }));
 const LINK = "https://pricor.test/#w=AbCdEf";
 const ANA: WorkspaceAccount = { email: "ana@example.com", sign_in_methods: ["password", "google"] };
 
-function mount(account: WorkspaceAccount | null, extra: Partial<WorkspaceApiClient> = {}) {
+function mount(account: WorkspaceAccount | null, extra: Partial<WorkspaceApiClient & PreferencesApiClient> = {}) {
   const client = {
     listSheets: vi.fn().mockResolvedValue([]),
     config: vi.fn().mockResolvedValue({ model_provider: "gemini", demo: true, workspaces: true, google_client_id: "client-123" }),
@@ -285,5 +285,115 @@ describe("settings page", () => {
     await screen.findByRole("button", { name: /ana@example\.com/ });
     expect(within(screen.getByRole("main")).queryByText(/ana@example\.com/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /unlink/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("CSV separator kept in the account", () => {
+  const preferences = (csv_delimiter: "comma" | "semicolon" | null) => ({
+    getPreferences: vi.fn().mockResolvedValue({ csv_delimiter }),
+    setPreferences: vi.fn().mockImplementation(async (next: object) => next),
+  });
+
+  it("uses the account's choice in a new browser", async () => {
+    const saved = preferences("semicolon");
+    mount(ANA, saved);
+    await waitFor(() => expect(getStoredCsvDelimiter()).toBe("semicolon"));
+    expect(saved.setPreferences).not.toHaveBeenCalled();
+  });
+
+  it("prefers the account's choice to an older one in this browser", async () => {
+    localStorage.setItem("pricor.csvDelimiter", "semicolon");
+    const saved = preferences("comma");
+    mount(ANA, saved);
+    await waitFor(() => expect(getStoredCsvDelimiter()).toBe("comma"));
+    expect(saved.setPreferences).not.toHaveBeenCalled();
+  });
+
+  it("moves the choice made before signing in to the account", async () => {
+    localStorage.setItem("pricor.csvDelimiter", "semicolon");
+    const saved = preferences(null);
+    mount(ANA, saved);
+    await waitFor(() => expect(saved.setPreferences).toHaveBeenCalledWith({ csv_delimiter: "semicolon" }));
+    expect(getStoredCsvDelimiter()).toBe("semicolon");
+  });
+
+  it("does not invent a choice when there is none", async () => {
+    const saved = preferences(null);
+    mount(ANA, saved);
+    await waitFor(() => expect(saved.getPreferences).toHaveBeenCalledTimes(1));
+    await openProfile();
+    expect(saved.setPreferences).not.toHaveBeenCalled();
+  });
+
+  it("saves a change in the account", async () => {
+    const saved = preferences("comma");
+    mount(ANA, saved);
+    await openProfile();
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    await waitFor(() => expect(saved.setPreferences).toHaveBeenCalledWith({ csv_delimiter: "semicolon" }));
+    expect(screen.getByText(/saved in your account/)).toBeInTheDocument();
+  });
+
+  it("keeps a change made while the account was still being read", async () => {
+    let answer: (saved: { csv_delimiter: "comma" }) => void = () => {};
+    const saved = { ...preferences(null), getPreferences: vi.fn(() => new Promise<{ csv_delimiter: "comma" }>((resolve) => { answer = resolve; })) };
+    mount(ANA, saved);
+    await openProfile();
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    answer({ csv_delimiter: "comma" });
+    await waitFor(() => expect(saved.setPreferences).toHaveBeenCalledWith({ csv_delimiter: "semicolon" }));
+    expect(getStoredCsvDelimiter()).toBe("semicolon");
+  });
+
+  it("says so when the change could not be saved, and keeps it in this browser", async () => {
+    const saved = { ...preferences("comma"), setPreferences: vi.fn().mockRejectedValue(new Error("offline")) };
+    mount(ANA, saved);
+    await openProfile();
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    expect(await screen.findByText(/could not save it in your account/)).toBeInTheDocument();
+    expect(getStoredCsvDelimiter()).toBe("semicolon");
+  });
+
+  it("saves a choice that could not be saved the next time the app opens", async () => {
+    const offline = { ...preferences("comma"), setPreferences: vi.fn().mockRejectedValue(new Error("offline")) };
+    mount(ANA, offline);
+    await openProfile();
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    await screen.findByText(/could not save it in your account/);
+    cleanup();
+
+    const back = preferences("comma");
+    mount(ANA, back);
+    await waitFor(() => expect(back.setPreferences).toHaveBeenCalledWith({ csv_delimiter: "semicolon" }));
+    expect(getStoredCsvDelimiter()).toBe("semicolon");
+    cleanup();
+
+    // Once saved, the account decides again.
+    mount(ANA, preferences("comma"));
+    await waitFor(() => expect(getStoredCsvDelimiter()).toBe("comma"));
+  });
+
+  it("does not save one account's pending choice in another account", async () => {
+    const offline = { ...preferences("comma"), setPreferences: vi.fn().mockRejectedValue(new Error("offline")) };
+    mount(ANA, offline);
+    await openProfile();
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    await screen.findByText(/could not save it in your account/);
+    cleanup();
+
+    const other = preferences("comma");
+    mount({ ...ANA, email: "beto@example.com" }, other);
+    await waitFor(() => expect(getStoredCsvDelimiter()).toBe("comma"));
+    expect(other.setPreferences).not.toHaveBeenCalled();
+  });
+
+  it("leaves a visitor's choice in the browser", async () => {
+    const saved = preferences("comma");
+    mount(null, saved);
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Semicolon (;)" }));
+    expect(getStoredCsvDelimiter()).toBe("semicolon");
+    expect(saved.getPreferences).not.toHaveBeenCalled();
+    expect(saved.setPreferences).not.toHaveBeenCalled();
   });
 });
