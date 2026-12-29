@@ -25,6 +25,7 @@ from pricor.entrypoints.workspaces import (
     WorkspaceRegistry,
     _dispatch_within,
     create_workspace_app,
+    workspace_key,
 )
 from pricor.workspaces.ports.google_auth import GoogleIdentity, InvalidGoogleTokenError
 from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError
@@ -866,6 +867,56 @@ def test_concurrent_reset_confirm_returns_200_and_400_never_503(
     assert failed.json()["error"]["code"] == "invalid_reset_token"
 
 
+@pytest.mark.parametrize("delete_fails", [False, True])
+def test_password_reset_deletes_the_backup_of_the_old_workspace(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, delete_fails: bool
+):
+    class DeletableBackup(RecordingBackup):
+        def delete(self, key: str) -> None:
+            if delete_fails:
+                raise OSError(f"could not delete {key}")
+            super().delete(key)
+
+    backup = DeletableBackup()
+    mailer = RecordingMailer()
+    ws_dir = tmp_path / "ws"
+    app = create_workspace_app(
+        public_dependencies(),
+        WorkspaceRegistry(ws_dir, opener(), backup),
+        accounts=WorkspaceAccountStore(ws_dir, backup, clock=MutableClock()),
+        mailer=mailer,
+        public_url="https://pricor.app",
+    )
+    client = client_for(app)
+    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    import_id = upload(client).json()["id"]
+    old_key = workspace_key(client.cookies[COOKIE_NAME])
+    assert old_key in backup.saved
+    assert request_reset(client, mailer, "ada@example.com").status_code == 200
+    reset_token = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
+
+    with caplog.at_level(logging.WARNING):
+        confirmed = client.post(
+            "/workspace/password-reset/confirm",
+            json={"token": reset_token, "password": "new-password-123"},
+        )
+
+    # The new password already works, so a copy that cannot be deleted only leaves a warning.
+    assert confirmed.status_code == 200
+    assert (old_key in backup.saved) is delete_fails
+    assert ("failed to delete" in caplog.text) is delete_fails
+    assert old_key not in caplog.text
+    signed_in = client_for(app)
+    assert (
+        signed_in.post(
+            "/workspace/sign-in", json={"email": "ada@example.com", "password": "new-password-123"}
+        ).status_code
+        == 200
+    )
+    assert workspace_key(signed_in.cookies[COOKIE_NAME]) in backup.saved
+    assert signed_in.get(f"/imports/{import_id}").status_code == 200
+
+
 def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -916,6 +967,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     # remote clone MUST stay, and the caller's revoked workspace cookie is cleared!
     backup.fail_accounts = False
     backup.deleted.clear()
+    old_key = workspace_key(client.cookies[COOKIE_NAME])
     real_copy = wa._sqlite_copy
 
     def fail_local_install(src: Path, dst: Path) -> None:
@@ -930,7 +982,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     )
     assert res2.status_code == 200
     assert res2.json() == {"status": "reset"}
-    assert backup.deleted == []
+    assert backup.deleted == [old_key]
     assert not client.cookies.get(COOKIE_NAME)
     # Reconciling after local disk recovers keeps the published new workspace accessible
     monkeypatch.setattr(wa, "_sqlite_copy", real_copy)
@@ -944,6 +996,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
     assert request_reset(fresh, mailer, "ada@example.com").status_code == 200
     reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
     backup.deleted.clear()
+    old_key = workspace_key(fresh.cookies[COOKIE_NAME])
     real_unlink = Path.unlink
 
     def fail_pending_unlink(self: Path, missing_ok: bool = False) -> None:
@@ -957,7 +1010,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
         json={"token": reset_tok2, "password": "third-password-456"},
     )
     assert res3.status_code == 200
-    assert backup.deleted == []
+    assert backup.deleted == [old_key]
     # While unlink keeps failing on subsequent reconciliation, return 503 (never 500)
     still_locked = client_for(app).post(
         "/workspace/sign-in",

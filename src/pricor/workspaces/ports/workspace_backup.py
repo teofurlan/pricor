@@ -13,6 +13,9 @@ class WorkspaceBackup(Protocol):
     def restore(self, key: str, target: Path) -> bool:
         """Write the copy stored under `key` to `target`; False when there is none."""
 
+    def delete(self, key: str) -> None:
+        """Delete the copy stored under `key`, if there is one."""
+
 
 class NoWorkspaceBackup:
     """Keeps nothing: workspaces live only on the local disk."""
