@@ -153,6 +153,8 @@ def make_app(
         ("POST", "/workspace/claim", "heavy"),
         ("POST", "/workspace/delete", "heavy"),
         ("POST", "/workspace/google", "heavy"),
+        ("POST", "/workspace/google/link", "heavy"),
+        ("POST", "/workspace/password", "heavy"),
         ("DELETE", "/workspace/google", "heavy"),
         ("POST", "/events", "general"),
         ("POST", "/events/", "general"),

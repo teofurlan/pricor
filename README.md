@@ -179,6 +179,14 @@ gcloud logging read 'textPayload:"pricor_event"' --project pricor --limit 200
 
 The web app calls `POST /warm-up` once per page load and sends it again while the answer is `loading` (at most 5 requests, about ten minutes), so a request stays open for the whole load; any other answer or a failure ends it. The endpoint waits (up to 120 seconds) for the Laya warm-up that starts with the server, and answers `200` with `{"models": "ready" | "loading" | "unavailable"}`: `loading` when the wait ran out, `unavailable` when no warm-up is configured or it failed. It never starts a second load and never answers with a model error. It exists because Cloud Run throttles the CPU outside requests, so the background load only crawls until a request is open. The endpoint is public: it needs no workspace cookie and never creates a workspace.
 
+### Changing the password and linking Google
+
+Both `POST` bodies carry `token`, the one in the workspace link; it must match the cookie (409 `workspace_changed` otherwise).
+
+- `POST /workspace/password`, body `{"token", "new_password", "password" | "credential"}`: changes the password of the signed-in account, or creates one for an account that only has Google. The proof is the current password or a new sign-in with the linked Google account. A change gives the workspace a new link and cookie, so every other device is signed out, and cancels pending reset links; creating the first password keeps the link. Returns `{"status": "changed" | "created", "link", "account"}`; 409 `account_required` when the workspace has no account.
+- `POST /workspace/google/link`, body `{"token", "credential", "password"}`: adds Google as a second way into a password account. The Google email must be the account's (409 `google_email_mismatch`). Returns `{"status": "linked", "link", "account"}`.
+- `DELETE /workspace/google`: unlinks Google and returns the workspace as it is left. 409 `password_needed` when Google is the only way in, so nobody is locked out of their account.
+
 ### Deleting a workspace and its account (`POST /workspace/delete`)
 
 Body `{"token": "<workspace token>", "password": "..." | "credential": "<Google ID token>"}`. `token` is the one in the workspace link and must match the cookie (409 `workspace_changed` otherwise), so a page left open cannot delete the workspace another tab switched to. A workspace without an account needs no proof; one with an account needs its password or a new sign-in with its Google account (`account.sign_in_methods` in `GET /workspace/current` says which), or the answer is 403 `confirmation_required`.
@@ -189,7 +197,7 @@ A bucket with soft delete keeps deleted objects for its retention time. The app 
 
 ### Rate limiting (hosted mode)
 
-When `PRICOR_WORKSPACES_DIR` is set, a lightweight in-memory per-IP sliding-window limiter protects public and API endpoints (`PRICOR_RATE_LIMIT_RPM`, default 120/min for general calls and `POST /events`; `PRICOR_RATE_LIMIT_HEAVY_RPM`, default 30/min for `POST /imports`, AI questions, templates, `POST /warm-up`, workspace creation and deletion, and sign-in). Static assets, `/config` and `/samples` are exempt. Exceeded limits return `429` with `Retry-After` and the standard error envelope (`"code": "rate_limited"`). Set `PRICOR_RATE_LIMIT_RPM=0` to disable it.
+When `PRICOR_WORKSPACES_DIR` is set, a lightweight in-memory per-IP sliding-window limiter protects public and API endpoints (`PRICOR_RATE_LIMIT_RPM`, default 120/min for general calls and `POST /events`; `PRICOR_RATE_LIMIT_HEAVY_RPM`, default 30/min for `POST /imports`, AI questions, templates, `POST /warm-up`, workspace creation and deletion, sign-in, and password or Google changes). Static assets, `/config` and `/samples` are exempt. Exceeded limits return `429` with `Retry-After` and the standard error envelope (`"code": "rate_limited"`). Set `PRICOR_RATE_LIMIT_RPM=0` to disable it.
 
 ### Exports
 

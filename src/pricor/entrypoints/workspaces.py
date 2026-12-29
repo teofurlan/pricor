@@ -12,7 +12,8 @@ the answer completes, so a server that restarts with an empty disk restores it o
 
 A workspace without an account is deleted after 90 days without use (`ExpireAnonymousWorkspaces`).
 Opening Pricor or changing something counts as use. `POST /workspace/delete` deletes a workspace,
-and its account, at once.
+and its account, at once. `POST /workspace/password` and `POST /workspace/google/link` change how
+the account signs in; changing the password moves the workspace to a new token.
 """
 
 import asyncio
@@ -25,7 +26,7 @@ import tempfile
 import threading
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -45,6 +46,7 @@ from pricor.entrypoints.workspace_accounts import (
     AccountEmailExistsError,
     AccountLocalInstallError,
     AccountStoreUnavailableError,
+    LastSignInMethodError,
     PasswordConfirmationRequiredError,
     StaleCredentialsError,
     WorkspaceAccountStore,
@@ -784,6 +786,31 @@ def _confirm_reset_and_rotate(
     raise WorkspaceRestoreError("account workspace kept moving during reset")
 
 
+def _change_password(
+    registry: WorkspaceRegistry,
+    accounts: WorkspaceAccountStore,
+    email: str,
+    new_password: str,
+    credential_version: str | None,
+) -> bool:
+    """Change a password as a reset does: the work moves to a new token and the old one is revoked,
+    so no other browser stays signed in. False when the account changed in the meantime."""
+    ticket = accounts.create_password_reset_token(
+        email, expected_credential_version=credential_version
+    )
+    if ticket is None:
+        return False
+    try:
+        outcome, _ = _confirm_reset_and_rotate(
+            registry, accounts, ticket, hash_password(new_password)
+        )
+    except BaseException:
+        with suppress(AccountStoreUnavailableError):
+            accounts.revoke_password_reset_token(ticket)
+        raise
+    return outcome == "ok"
+
+
 def _is_json(request: Request) -> bool:
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     return media_type == "application/json"
@@ -853,6 +880,25 @@ def _workspace_body(
     return body
 
 
+def _workspace_changed() -> JSONResponse:
+    return _error_response(
+        409, "workspace_changed", "this browser now uses another workspace; reload and try again"
+    )
+
+
+def _named_workspace(request: Request, body: dict[str, Any]) -> str | JSONResponse:
+    """The token of the workspace that both the cookie and the page mean, or a refusal.
+
+    The page names the workspace it showed: another tab may have switched the cookie since.
+    """
+    token = request.cookies.get(COOKIE_NAME)
+    if token is None or not is_valid_token(token):
+        return _workspace_required()
+    if body.get("token") != token:
+        return _workspace_changed()
+    return token
+
+
 def _confirm_owner(
     accounts: WorkspaceAccountStore,
     google_verifier: GoogleTokenVerifier | None,
@@ -860,7 +906,7 @@ def _confirm_owner(
     password: str | None,
     credential: str | None,
 ) -> dict[str, str] | JSONResponse:
-    """The proof `delete_account` needs that the account's owner is the one asking, or a refusal.
+    """The proof that the account's owner is the one asking, or a refusal.
 
     A session left open is not enough: it takes the password or a new Google sign-in. A workspace
     without an account has no one else to ask, so the proof is empty.
@@ -1207,15 +1253,9 @@ def install_workspace_routes(
             return _no_store(
                 _error_response(422, "invalid_input", "password and credential must be strings")
             )
-        token = request.cookies.get(COOKIE_NAME)
-        if token is None or not is_valid_token(token):
-            return _no_store(_workspace_required())
-        workspace_changed = _error_response(
-            409, "workspace_changed", "this browser now uses another workspace; reload and try again"
-        )
-        # The page names the workspace it showed: another tab may have switched the cookie since.
-        if body.get("token") != token:
-            return _no_store(workspace_changed)
+        token = _named_workspace(request, body)
+        if isinstance(token, JSONResponse):
+            return _no_store(token)
 
         proof: dict[str, str] = {}
         if not registry.deletion_unfinished(token):
@@ -1236,7 +1276,7 @@ def install_workspace_routes(
         try:
             await run_in_threadpool(registry.delete, token, revoke)
         except (StaleCredentialsError, _WorkspaceRevokedError):
-            return _no_store(workspace_changed)
+            return _no_store(_workspace_changed())
         except AccountBackupError:
             return _no_store(
                 _error_response(503, "delete_unavailable", "nothing was deleted; please try again")
@@ -1252,6 +1292,138 @@ def install_workspace_routes(
                 )
             )
         return _no_store(_clear_cookie(JSONResponse({"status": "deleted"}), request))
+
+    @app.post("/workspace/password")
+    async def set_password(request: Request) -> Response:
+        """Change the password of the signed-in account, or create the first one."""
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        password, credential = body.get("password"), body.get("credential")
+        if not all(value is None or isinstance(value, str) for value in (password, credential)):
+            return _no_store(
+                _error_response(422, "invalid_input", "password and credential must be strings")
+            )
+        pwd_error = _validate_new_password(body.get("new_password"))
+        if pwd_error is not None:
+            return _no_store(_error_response(422, "invalid_input", pwd_error))
+        new_password = str(body["new_password"])
+        token = _named_workspace(request, body)
+        if isinstance(token, JSONResponse):
+            return _no_store(token)
+        if not await run_in_threadpool(registry.exists_strict, token):
+            return _no_store(_workspace_required())
+        key = workspace_key(token)
+        email = (
+            await run_in_threadpool(accounts.get_account_email_by_workspace_key, key)
+            if accounts is not None
+            else None
+        )
+        if accounts is None or email is None:
+            return _no_store(
+                _error_response(409, "account_required", "this workspace has no account")
+            )
+        proof = await run_in_threadpool(
+            _confirm_owner, accounts, google_verifier, key, password, credential
+        )
+        if isinstance(proof, JSONResponse):
+            return _no_store(proof)
+
+        has_password = await run_in_threadpool(accounts.get_password_by_workspace_key, key)
+        try:
+            if has_password is None:
+                await run_in_threadpool(accounts.create_password_account, email, new_password, token)
+            elif not await run_in_threadpool(
+                _change_password,
+                registry,
+                accounts,
+                has_password.email,
+                new_password,
+                proof.get("credential_version"),
+            ):
+                return _no_store(_workspace_changed())
+        except (StaleCredentialsError, WorkspaceAlreadyLinkedError):
+            return _no_store(_workspace_changed())
+        except AccountEmailExistsError:
+            return _no_store(
+                _error_response(409, "email_in_use", "another account already uses this email")
+            )
+        except (
+            WorkspaceRestoreError,
+            WorkspaceBackupError,
+            AccountBackupError,
+            AccountStoreUnavailableError,
+            WorkspaceBusyError,
+        ):
+            return _no_store(
+                _error_response(
+                    503, "password_unavailable", "the password was not changed; please try again"
+                )
+            )
+        owner = await run_in_threadpool(accounts.get_password_by_email, email)
+        if owner is None:
+            return _no_store(_workspace_changed())
+        payload = await run_in_threadpool(_workspace_body, request, owner.token, accounts)
+        response = JSONResponse({"status": "created" if has_password is None else "changed", **payload})
+        return _no_store(_with_cookie(response, owner.token, request))
+
+    @app.post("/workspace/google/link")
+    async def link_google(request: Request) -> Response:
+        """Add Google as a second way into the signed-in account; it never opens another one."""
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        if google_verifier is None or accounts is None:
+            return _no_store(
+                _error_response(
+                    404,
+                    "google_auth_unavailable",
+                    "Google sign-in is not configured on this server",
+                )
+            )
+        password, credential = body.get("password"), body.get("credential")
+        if not (isinstance(password, str) and password and isinstance(credential, str) and credential):
+            return _no_store(
+                _error_response(422, "invalid_input", "password and credential are required")
+            )
+        token = _named_workspace(request, body)
+        if isinstance(token, JSONResponse):
+            return _no_store(token)
+        if not await run_in_threadpool(registry.exists_strict, token):
+            return _no_store(_workspace_required())
+        account = await run_in_threadpool(
+            accounts.get_password_by_workspace_key, workspace_key(token)
+        )
+        if account is None:
+            return _no_store(_workspace_changed())
+        verified = await run_in_threadpool(accounts.authenticate_password, account.email, password)
+        if verified is None:
+            return _no_store(_invalid_credentials())
+        try:
+            identity = await run_in_threadpool(google_verifier.verify, credential)
+        except InvalidGoogleTokenError as invalid:
+            return _no_store(_error_response(401, "invalid_google_token", str(invalid)))
+        # One account has one email: a password reset moves the Google link by its email.
+        if normalize_email(identity.email) != verified.email:
+            return _no_store(
+                _error_response(
+                    409, "google_email_mismatch", "choose the Google account with the account's email"
+                )
+            )
+        try:
+            await run_in_threadpool(
+                accounts.link_google_to_password_account,
+                identity.sub,
+                verified.email,
+                token,
+                expected_credential_version=verified.credential_version,
+            )
+        except (StaleCredentialsError, WorkspaceAlreadyLinkedError):
+            return _no_store(_workspace_changed())
+        payload = await run_in_threadpool(_workspace_body, request, token, accounts)
+        return _no_store(JSONResponse({"status": "linked", **payload}))
 
     @app.post("/workspace/password-reset")
     async def request_password_reset(request: Request) -> Response:
@@ -1440,7 +1612,18 @@ def install_workspace_routes(
         if not current_token or not await run_in_threadpool(registry.exists, current_token):
             return _no_store(_workspace_required())
         if accounts is not None:
-            await run_in_threadpool(accounts.unlink_by_workspace_key, workspace_key(current_token))
+            try:
+                await run_in_threadpool(
+                    accounts.unlink_by_workspace_key,
+                    workspace_key(current_token),
+                    needs_password=True,
+                )
+            except LastSignInMethodError:
+                return _no_store(
+                    _error_response(
+                        409, "password_needed", "create a password before unlinking Google"
+                    )
+                )
         body = await run_in_threadpool(_workspace_body, request, current_token, accounts)
         return _no_store(JSONResponse({"account": None, **body}))
 

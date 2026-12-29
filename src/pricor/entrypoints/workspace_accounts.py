@@ -46,6 +46,10 @@ class WorkspaceAlreadyLinkedError(Exception):
     """Raised when attaching a workspace that was deleted or that a different account owns."""
 
 
+class LastSignInMethodError(Exception):
+    """Raised when unlinking Google would leave an account without a way in."""
+
+
 class PasswordConfirmationRequiredError(Exception):
     """Raised when linking an unlinked Google subject to an email with a password account."""
 
@@ -689,10 +693,21 @@ class WorkspaceAccountStore:
             self._backup_quietly()
         return LinkedAccount(sub=sub, email=normalized, token=token, workspace_key=key)
 
-    def unlink_by_workspace_key(self, key: str) -> bool:
+    def unlink_by_workspace_key(self, key: str, *, needs_password: bool = False) -> bool:
+        """Remove the Google link of workspace `key`; whether there was one.
+
+        With `needs_password`, raises `LastSignInMethodError` when the account has no password:
+        without either, its workspace would belong to nobody and expire.
+        """
         with self._lock:
             self._ensure_ready(strict=True)
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
+                if needs_password and conn.execute(
+                    "SELECT (SELECT COUNT(*) FROM workspace_accounts WHERE workspace_key = :key)"
+                    " > (SELECT COUNT(*) FROM password_accounts WHERE workspace_key = :key)",
+                    {"key": key},
+                ).fetchone()[0]:
+                    raise LastSignInMethodError("Google is the only way into this account")
                 cursor = conn.execute(
                     "DELETE FROM workspace_accounts WHERE workspace_key = ?",
                     (key,),
@@ -846,13 +861,18 @@ class WorkspaceAccountStore:
         )
 
     def create_password_reset_token(
-        self, email: str, *, ttl_seconds: int = RESET_TOKEN_TTL_SECONDS
+        self,
+        email: str,
+        *,
+        ttl_seconds: int = RESET_TOKEN_TTL_SECONDS,
+        expected_credential_version: str | None = None,
     ) -> str | None:
         """Create a single-use short-lived reset token for an existing password account, stored hashed.
 
         Previously delivered unused links remain valid until a reset actually completes (or this
         token is explicitly revoked on failed delivery), so a failed resend never breaks a working
-        link already in the user's inbox.
+        link already in the user's inbox. With `expected_credential_version`, raises
+        `StaleCredentialsError` when the password is no longer the one that was verified.
         """
         normalized = normalize_email(email)
         raw_token = secrets.token_urlsafe(32)
@@ -863,12 +883,17 @@ class WorkspaceAccountStore:
             expires = now + timedelta(seconds=ttl_seconds)
             cutoff = (now - timedelta(seconds=_RESET_TOKEN_RETENTION_SECONDS)).isoformat()
             with contextlib.closing(sqlite3.connect(self._path)) as conn, conn:
-                exists = conn.execute(
-                    "SELECT 1 FROM password_accounts WHERE email = ?",
+                stored = conn.execute(
+                    "SELECT password_hash FROM password_accounts WHERE email = ?",
                     (normalized,),
                 ).fetchone()
-                if exists is None:
+                if stored is None:
                     return None
+                if (
+                    expected_credential_version is not None
+                    and _credential_version(str(stored[0])) != expected_credential_version
+                ):
+                    raise StaleCredentialsError("password changed concurrently")
                 conn.execute(
                     "DELETE FROM password_reset_tokens WHERE (used_at IS NOT NULL OR expires_at <= ?) AND created_at < ?",
                     (now.isoformat(), cutoff),

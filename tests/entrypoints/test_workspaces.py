@@ -885,19 +885,13 @@ def test_delete_workspace_google_unlinks_and_requires_workspace(tmp_path):
     assert unauth.json()["error"]["code"] == "workspace_required"
     assert unauth.headers["cache-control"] == "no-store"
 
+    # Without an account there is nothing to unlink, and saying so is not an error.
     client = client_for(app)
     token = new_workspace(client)
-    assert client.post("/workspace/google", json={"credential": "cred-ada"}).status_code == 200
-    assert "account" in client.get("/workspace/current").json()
-
     unlinked = client.delete("/workspace/google")
     assert unlinked.status_code == 200
     assert unlinked.headers["cache-control"] == "no-store"
     assert unlinked.json() == {"link": f"http://testserver/app#w={token}", "account": None}
-
-    current_after = client.get("/workspace/current")
-    assert current_after.status_code == 200
-    assert current_after.json() == {"link": f"http://testserver/app#w={token}"}
 
 
 def test_google_account_mapping_survives_server_restart_on_empty_disk(tmp_path):

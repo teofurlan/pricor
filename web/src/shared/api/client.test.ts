@@ -235,6 +235,19 @@ describe("api client", () => {
     ]);
   });
 
+  it("deletes the workspace the page showed, with a proof only when there is one", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ status: "deleted" }));
+    const api = createApiClient(fetchMock);
+
+    await api.deleteWorkspace!("tok-1");
+    await api.deleteWorkspace!("tok-1", { password: "secret-123" });
+
+    expect(fetchMock.mock.calls.map(([path, init]) => [path, init.method, JSON.parse(init.body)])).toEqual([
+      ["/workspace/delete", "POST", { token: "tok-1" }],
+      ["/workspace/delete", "POST", { token: "tok-1", password: "secret-123" }],
+    ]);
+  });
+
   it("posts screen context and history to POST /assistant/ask", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ reply: "Ok", citations: [] }));
     const api = createApiClient(fetchMock);

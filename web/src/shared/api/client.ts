@@ -150,6 +150,9 @@ export interface StoreUpdateApiClient {
   updateStore(id: string, file: File, prices: Record<number, string>): Promise<{ blob: Blob; fileName: string }>;
 }
 
+/** What shows that the account's owner is the one asking, beyond a session left open. */
+export type OwnerProof = { password?: string; credential?: string };
+
 /** The visitor's private workspace: its personal link, which also sets the workspace cookie. */
 export interface WorkspaceApiClient {
   workspace(): Promise<WorkspaceInfo>;
@@ -175,6 +178,18 @@ export interface WorkspaceApiClient {
     resolution?: GoogleResolution,
   ): Promise<AuthWorkspaceReply>;
   signOut?(): Promise<{ status: "signed_out" }>;
+  /**
+   * Changes the password of the signed-in account, or creates its first one. A change moves the
+   * work to a new link and closes every other session.
+   */
+  setPassword?(token: string, newPassword: string, proof: OwnerProof): Promise<WorkspaceInfo>;
+  /** Adds Google as a second way into the signed-in account. */
+  linkGoogle?(token: string, credential: string, password: string): Promise<WorkspaceInfo>;
+  /**
+   * Deletes the workspace this browser uses and its account, for good. `token` is the one the page
+   * showed; an account also needs its password or a new Google sign-in.
+   */
+  deleteWorkspace?(token: string, proof?: OwnerProof): Promise<{ status: "deleted" }>;
   requestPasswordReset?(email: string): Promise<{ status: "sent" }>;
   confirmPasswordReset?(token: string, password: string): Promise<{ status: "reset" }>;
 }
@@ -502,6 +517,12 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
         json("POST", { email, password, resolution }),
       ),
     signOut: () => call<{ status: "signed_out" }>("/workspace/sign-out", json("POST", {})),
+    setPassword: (token, newPassword, proof) =>
+      call<WorkspaceInfo>("/workspace/password", json("POST", { token, new_password: newPassword, ...proof })),
+    linkGoogle: (token, credential, password) =>
+      call<WorkspaceInfo>("/workspace/google/link", json("POST", { token, credential, password })),
+    deleteWorkspace: (token, proof = {}) =>
+      call<{ status: "deleted" }>("/workspace/delete", json("POST", { token, ...proof })),
     requestPasswordReset: (email) =>
       call<{ status: "sent" }>("/workspace/password-reset", json("POST", { email })),
     confirmPasswordReset: (token, password) =>
