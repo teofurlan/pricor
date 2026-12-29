@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type ApiClient, type MemoryApiClient } from "../shared/api/client";
+import { ApiError, type ApiClient, type MemoryApiClient, type SuppliersApiClient } from "../shared/api/client";
 import type { Memory, SessionState } from "../shared/api/types";
 import { previewPage, question, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
@@ -110,6 +110,25 @@ describe("ImportWizard memory", () => {
     await startImport();
     expect(await screen.findByText("Based on your note:")).toBeInTheDocument();
     expect(screen.getByText("Prices are in dollars")).toBeInTheDocument();
+  });
+
+  it("offers saved suppliers in the notes drawer and submits the picked name", async () => {
+    const created: Memory = { ...memory, id: "m2", text: "Always USD", supplier_name: "Ferretería Norte" };
+    const api: ApiClient & MemoryApiClient & SuppliersApiClient = {
+      ...fakeApi({ createMemoryNote: vi.fn().mockResolvedValue(created) }),
+      listSuppliers: vi.fn().mockResolvedValue(["Ferretería Norte", "Mayorista Sur"]),
+    };
+    renderWithI18n(<AppShell api={api} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /^Notes/ }));
+    await screen.findByText("Prices include VAT");
+
+    await userEvent.type(screen.getByLabelText("Note"), "Always USD");
+    await userEvent.click(screen.getByLabelText("Supplier (optional)"));
+    await userEvent.click(await screen.findByRole("option", { name: "Ferretería Norte" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    expect(api.createMemoryNote).toHaveBeenCalledWith("Always USD", "Ferretería Norte");
   });
 
   describe("saving the note at approval", () => {

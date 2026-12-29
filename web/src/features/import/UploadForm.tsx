@@ -9,7 +9,7 @@ import { Button } from "../../shared/ui/atoms/Button";
 import { FileMark } from "../../shared/ui/atoms/FileMark";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { SamplePicker } from "./SamplePicker";
-import { SupplierCombobox } from "./SupplierCombobox";
+import { SupplierCombobox } from "../../shared/ui/molecules/SupplierCombobox";
 
 /** One file of a queue, as the user left it before starting. */
 export interface QueueDraft {
@@ -273,6 +273,8 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
                 value={item.supplierName}
                 suppliers={savedSuppliers}
                 disabled={busy}
+                optionTag={t("upload.savedPlanTag")}
+                exactMatchHint={t("upload.savedPlanWillReuse")}
                 onChange={(supplierName) => patch(item.id, { supplierName })}
               />
               <span className="file-list__sheet">

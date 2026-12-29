@@ -10,11 +10,12 @@ interface Props {
   api: MemoryApiClient;
   open: boolean;
   onClose(): void;
+  savedSuppliers?: string[];
   highlightedId?: string | null;
   onMemoriesChange?(memories: Memory[]): void;
 }
 
-export function MemoryPanelContainer({ api, open, onClose, highlightedId = null, onMemoriesChange }: Props) {
+export function MemoryPanelContainer({ api, open, onClose, savedSuppliers = [], highlightedId = null, onMemoriesChange }: Props) {
   const { t, language } = useI18n();
   const describe = (failure: unknown) =>
     failure instanceof ApiError
@@ -210,6 +211,7 @@ export function MemoryPanelContainer({ api, open, onClose, highlightedId = null,
     <SideDrawer open={open} label={t("memory.title")} closeLabel={t("memory.close")} onClose={onClose} className="memory-drawer">
       <MemoryPanel
         memories={memories}
+        savedSuppliers={savedSuppliers}
         loading={loading}
         busy={busy}
         error={error}

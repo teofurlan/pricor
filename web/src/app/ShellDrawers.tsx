@@ -13,6 +13,7 @@ interface Props {
   workspaceIdentityKey: string;
   memoryApi: (ApiClient & MemoryApiClient) | null;
   assistantApi: (ApiClient & AssistantApiClient) | null;
+  savedSuppliers?: string[];
   view: ShellView;
   step: StepId;
   session: SessionState | null;
@@ -22,7 +23,7 @@ interface Props {
 
 /** The notes and assistant drawers; each exists only when the API offers it and the data is ready. */
 export function ShellDrawers({
-  drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi,
+  drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi, savedSuppliers = [],
   view, step, session, canOpenCitation, onOpenCitation,
 }: Props) {
   const assistantScreen: AssistantScreen = useMemo(() => {
@@ -43,6 +44,7 @@ export function ShellDrawers({
           key={`memory:${workspaceIdentityKey}`}
           api={memoryApi}
           open={drawers.memoryOpen}
+          savedSuppliers={savedSuppliers}
           highlightedId={drawers.highlightedMemoryId}
           onClose={() => { drawers.setMemoryOpen(false); drawers.setHighlightedMemoryId(null); }}
           onMemoriesChange={drawers.setMemories}

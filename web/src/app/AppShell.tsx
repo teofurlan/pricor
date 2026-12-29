@@ -189,6 +189,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         workspaceIdentityKey={workspace.workspaceIdentityKey}
         memoryApi={memoryApi}
         assistantApi={assistantApi}
+        savedSuppliers={flow.savedSuppliers}
         view={view}
         step={flow.step}
         session={flow.session}

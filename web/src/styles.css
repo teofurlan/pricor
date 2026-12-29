@@ -1164,6 +1164,7 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .button.button--action { min-height: 32px; padding: 4px 10px; font-size: 0.8125rem; }
 @media (pointer: coarse) {
   .button:not(.button--sign), .button--link, .button.button--action, .download__format { min-height: 44px; }
+  .supplier-combo__option { min-height: 44px; align-items: center; }
 }
 .icon-key, .icon-key--danger { border: 1.5px solid #b8b8c2; border-radius: var(--radius-field); background: var(--paper); box-shadow: none; color: var(--ink); }
 .icon-key:hover:not(:disabled) { background: var(--surface-subtle); border-color: #6e6e77; }
@@ -1209,7 +1210,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .choice__mark { color: var(--accent); }
 .choice:focus-visible, .choice:has(input:focus-visible) { outline: 3px solid var(--accent); }
 .drawer { border-left: 0; border-radius: var(--radius-card) 0 0 var(--radius-card); box-shadow: -12px 0 36px rgb(0 0 0 / 0.12); }
-.supplier-combo__list { border-color: var(--rule-strong); border-radius: 14px; overflow: hidden; }
+.supplier-combo__list { border-color: var(--rule-strong); border-radius: 14px; overflow-x: hidden; overflow-y: auto; }
 .row--selected > th { box-shadow: inset 3px 0 0 var(--accent); }
 .approve-tab--active, .approve-tab--active:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .badge--chat { color: var(--accent); }
@@ -1366,7 +1367,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .assistant-panel--global .ask__turn--model { max-width: 100%; }
 
 @media (max-width: 640px) {
-  .drawer.assistant-drawer { padding: 18px 16px 24px; max-height: none; overflow: visible; border-radius: 0; border-bottom: 1px solid var(--rule); }
+  .drawer.assistant-drawer, .drawer.memory-drawer { padding: 18px 16px 24px; max-height: none; overflow: visible; border-radius: 0; border-bottom: 1px solid var(--rule); }
   .assistant-panel--global .ask__messages { max-height: 55vh; }
   .assistant-cite--action { min-height: 44px; }
 }

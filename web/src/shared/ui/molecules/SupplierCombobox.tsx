@@ -1,11 +1,16 @@
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { useI18n } from "../../shared/i18n";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useI18n } from "../../i18n";
 
 interface Props {
+  id?: string;
   value: string;
-  ariaLabel: string;
+  ariaLabel?: string;
   suppliers: string[];
   disabled?: boolean;
+  /** Optional badge shown next to each option (for example "Saved plan" on the upload form). */
+  optionTag?: string;
+  /** Optional confirmation shown below the field when the typed value matches a saved supplier exactly. */
+  exactMatchHint?: string;
   onChange(value: string): void;
 }
 
@@ -28,8 +33,17 @@ function normalizeLookupKey(text: string): string {
     .toLowerCase();
 }
 
-/** Free-text supplier input with an in-world dropdown of suppliers that already have a saved plan. */
-export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false, onChange }: Props) {
+/** Free-text supplier input with an in-world dropdown of saved suppliers. */
+export function SupplierCombobox({
+  id,
+  value,
+  ariaLabel,
+  suppliers,
+  disabled = false,
+  optionTag,
+  exactMatchHint,
+  onChange,
+}: Props) {
   const { t } = useI18n();
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -50,13 +64,25 @@ export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false
   }, [suppliers, value]);
 
   const exactSavedMatch = useMemo(() => {
+    if (!exactMatchHint) return false;
     const key = normalizeLookupKey(value);
     return key !== "" && suppliers.some((supplier) => normalizeLookupKey(supplier) === key);
-  }, [suppliers, value]);
+  }, [exactMatchHint, suppliers, value]);
 
   const showList = !disabled && open && matches.length > 0;
   const boundedActive = activeIndex >= 0 && activeIndex < matches.length ? activeIndex : -1;
   const activeOptionId = showList && boundedActive >= 0 ? `${listId}-opt-${boundedActive}` : undefined;
+
+  useEffect(() => {
+    if (!disabled) return;
+    setOpen(false);
+    setActiveIndex(-1);
+  }, [disabled]);
+
+  useEffect(() => {
+    if (!activeOptionId) return;
+    document.getElementById(activeOptionId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeOptionId]);
 
   function selectOption(name: string) {
     onChange(name);
@@ -65,7 +91,20 @@ export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (disabled || matches.length === 0) return;
+    if (disabled) return;
+    if (event.key === "Enter") {
+      if (showList && boundedActive >= 0) {
+        event.preventDefault();
+        selectOption(matches[boundedActive]);
+        return;
+      }
+      if (open) {
+        setOpen(false);
+        setActiveIndex(-1);
+      }
+      return;
+    }
+    if (matches.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!open) {
@@ -86,13 +125,9 @@ export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false
       }
       return;
     }
-    if (event.key === "Enter" && showList && boundedActive >= 0) {
-      event.preventDefault();
-      selectOption(matches[boundedActive]);
-      return;
-    }
     if (event.key === "Escape" && open) {
       event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       setActiveIndex(-1);
     }
@@ -102,6 +137,7 @@ export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false
     <div className="supplier-combo">
       <div className="supplier-combo__control">
         <input
+          id={id}
           aria-label={ariaLabel}
           value={value}
           disabled={disabled}
@@ -149,15 +185,15 @@ export function SupplierCombobox({ value, ariaLabel, suppliers, disabled = false
                   onClick={() => selectOption(supplier)}
                 >
                   <span className="supplier-combo__name">{supplier}</span>
-                  <span className="supplier-combo__tag">{t("upload.savedPlanTag")}</span>
+                  {optionTag && <span className="supplier-combo__tag">{optionTag}</span>}
                 </li>
               );
             })}
           </ul>
         )}
       </div>
-      {exactSavedMatch && (
-        <span className="supplier-combo__match">{t("upload.savedPlanWillReuse")}</span>
+      {exactMatchHint && exactSavedMatch && (
+        <span className="supplier-combo__match">{exactMatchHint}</span>
       )}
     </div>
   );
