@@ -80,6 +80,7 @@ def classify_request(method: str, path: str) -> Bucket | None:
         if segments in (
             ["assistant", "ask"],
             ["workspace", "claim"],
+            ["workspace", "delete"],
             ["workspace", "google"],
             ["workspace", "sign-up"],
             ["workspace", "sign-in"],

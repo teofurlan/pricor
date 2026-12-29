@@ -21,6 +21,7 @@ from pricor.entrypoints.workspace_accounts import (
     verify_password,
     verify_password_constant_time,
 )
+from pricor.entrypoints.workspaces import workspace_key
 from tests.entrypoints.test_workspaces import RecordingBackup
 
 
@@ -141,6 +142,27 @@ def test_reset_tokens_are_hashed_single_use_and_expire(tmp_path: Path):
     assert store.authenticate_password("ada@example.com", "clave-nueva-3") == updated
     assert store.consume_password_reset_token(third_token, "clave-nueva-4") is None
     assert store.consume_password_reset_token(fourth_token, "clave-nueva-4") is None
+
+
+def test_no_account_can_be_left_on_a_deleted_workspace(tmp_path: Path):
+    # The deletion of one tab can finish while another tab's sign-up is still hashing its password.
+    store = WorkspaceAccountStore(tmp_path, RecordingBackup())
+    store.create_password_account("bob@example.com", "clave-de-bob", "tok-bob")
+    store.delete_account(workspace_key("tok-deleted"))
+
+    for write in (
+        lambda: store.create_password_account("ada@example.com", "clave-segura", "tok-deleted"),
+        lambda: store.link("sub-ada", "ada@example.com", "tok-deleted"),
+        lambda: store.link("sub-ada", "ada@example.com", "tok-deleted", allow_reassign=False),
+        lambda: store.link_google_to_password_account("sub-bob", "bob@example.com", "tok-deleted"),
+        lambda: store.update_password_workspace("bob@example.com", "tok-deleted"),
+    ):
+        with pytest.raises(WorkspaceAlreadyLinkedError):
+            write()
+
+    assert store.get_password_by_email("ada@example.com") is None
+    assert store.get_by_sub("sub-ada") is None and store.get_by_sub("sub-bob") is None
+    assert store.get_password_by_email("bob@example.com").token == "tok-bob"
 
 
 def test_google_same_email_blocks_unlinked_password_signup_and_syncs_workspace_move(tmp_path: Path):

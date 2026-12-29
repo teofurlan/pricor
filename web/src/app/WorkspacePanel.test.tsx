@@ -5,8 +5,8 @@ import { renderWithI18n } from "../test/render";
 import { WorkspacePanel } from "./WorkspacePanel";
 
 describe("WorkspacePanel", () => {
-  it("renders nothing when no Google client ID or linked account is provided", () => {
-    const { container } = renderWithI18n(<WorkspacePanel link="https://pricor.test/#w=abc" />);
+  it("renders nothing without a Google client ID", () => {
+    const { container } = renderWithI18n(<WorkspacePanel />);
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByDisplayValue("https://pricor.test/#w=abc")).not.toBeInTheDocument();
   });
@@ -19,7 +19,7 @@ describe("WorkspacePanel", () => {
     try {
       renderWithI18n(
         <WorkspacePanel
-          link="https://pricor.test/#w=abc"
+         
           googleClientId="client-123"
           onGoogleCredential={onGoogleCredential}
         />,
@@ -46,7 +46,7 @@ describe("WorkspacePanel", () => {
     try {
       renderWithI18n(
         <WorkspacePanel
-          link="https://pricor.test/#w=abc"
+         
           googleClientId="client-123"
           onGoogleCredential={vi.fn()}
         />,
@@ -59,29 +59,9 @@ describe("WorkspacePanel", () => {
     }
   });
 
-  it("renders linked account email and Unlink account button when account is set", async () => {
-    const onUnlinkGoogle = vi.fn();
+  it("offers the Google sign-in in Spanish", () => {
     renderWithI18n(
       <WorkspacePanel
-        link="https://pricor.test/#w=abc"
-        account={{ email: "ana@example.com" }}
-        googleClientId="client-123"
-        onGoogleCredential={vi.fn()}
-        onUnlinkGoogle={onUnlinkGoogle}
-      />,
-    );
-    expect(screen.getByText("Your suppliers are saved to ana@example.com")).toBeInTheDocument();
-    expect(screen.queryByDisplayValue("https://pricor.test/#w=abc")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
-    const unlinkBtn = screen.getByRole("button", { name: "Unlink account" });
-    await userEvent.click(unlinkBtn);
-    expect(onUnlinkGoogle).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders Google Sign-In and linked account labels in Spanish", () => {
-    const { rerender } = renderWithI18n(
-      <WorkspacePanel
-        link="https://pricor.test/#w=abc"
         googleClientId="client-123"
         onGoogleCredential={vi.fn()}
       />,
@@ -89,17 +69,5 @@ describe("WorkspacePanel", () => {
     );
     expect(screen.getByText(/tus proveedores y formatos se guardan en el servidor de Pricor/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
-
-    rerender(
-      <WorkspacePanel
-        link="https://pricor.test/#w=abc"
-        account={{ email: "ana@example.com" }}
-        googleClientId="client-123"
-        onUnlinkGoogle={vi.fn()}
-      />,
-      "es",
-    );
-    expect(screen.getByText("Tus proveedores se guardan en ana@example.com")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desvincular cuenta" })).toBeInTheDocument();
   });
 });

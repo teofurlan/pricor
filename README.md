@@ -24,7 +24,7 @@ Pricor is a web app: lists are processed on its server with cloud models through
 
 Open Pricor in the browser, with nothing to install, at **[pricor-5j263sdefq-uc.a.run.app](https://pricor-5j263sdefq-uc.a.run.app)** (Google Cloud Run).
 
-- Each visitor gets an isolated private workspace backed by its own SQLite database and a personal link (`/#w=...`) to resume later; files are never shared across visitors.
+- Each visitor gets an isolated private workspace backed by its own SQLite database and a personal link (`/#w=...`) to resume later; files are never shared across visitors. Anyone can delete their workspace, and their account, from the app.
 - After an idle period, the first import can take up to about a minute while the Laya column classifier warms up on CPU.
 - Hosted mode (`PRICOR_WORKSPACES_DIR`) enables a lightweight per-IP rate limit by default so public endpoints cannot be flooded; local installs leave it off unless configured.
 
@@ -63,6 +63,12 @@ uv run pytest -m live -s         # opt-in smoke tests against a running Ollama
 GitHub Actions runs backend tests (`uv run pytest -q`) and web tests + build (`npm test` and `npm run build`) automatically on pushes to `main` / `feat/**` / `fix/**` and on pull requests targeting `main` via [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 [.github/workflows/deploy-cloud-run.yml](.github/workflows/deploy-cloud-run.yml) runs on pushes to `main` (and manual `workflow_dispatch`), executes `ci.yml` first, and deploys to Cloud Run only once the repository variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT` and `GCP_LAYA_MODELS_GCS_URI` (the Cloud Storage prefix holding the gitignored `models/laya-pricor/` weights) are configured; optional overrides are `GCP_REGION` (`us-central1`) and `CLOUD_RUN_SERVICE` (`pricor`).
+
+#### One server at a time
+
+The deploy sets `--max-instances 1`. Each server reads the accounts file and the list of deleted workspaces from the bucket once, when it starts, and uploads the whole file after a change. With two servers, the one that did not do the deletion could still open a deleted workspace, upload it again, or overwrite the accounts file with the deleted email and password hash in it. The price is that heavy traffic waits, or gets a 429, instead of starting another server.
+
+**Known limitation, still to be solved:** the limit applies to each revision, and [Cloud Run can exceed it for a short time](https://docs.cloud.google.com/run/docs/configuring/max-instances-limits). During a deploy the old version can finish its requests while the new one already answers, and a traffic spike can start a second server. An account deleted, created or changed in that moment can be undone by the other server. Solving it means that servers stop trusting their own copy: check the bucket's object generation before reading the accounts, and upload only if it has not changed (`if_generation_match`), retrying on the new copy otherwise; the same goes for each workspace's file. Until then, keep the limit at 1 and merge to `main` at quiet times, since every merge deploys.
 
 ## Configuration
 
@@ -173,9 +179,17 @@ gcloud logging read 'textPayload:"pricor_event"' --project pricor --limit 200
 
 The web app calls `POST /warm-up` once per page load and sends it again while the answer is `loading` (at most 5 requests, about ten minutes), so a request stays open for the whole load; any other answer or a failure ends it. The endpoint waits (up to 120 seconds) for the Laya warm-up that starts with the server, and answers `200` with `{"models": "ready" | "loading" | "unavailable"}`: `loading` when the wait ran out, `unavailable` when no warm-up is configured or it failed. It never starts a second load and never answers with a model error. It exists because Cloud Run throttles the CPU outside requests, so the background load only crawls until a request is open. The endpoint is public: it needs no workspace cookie and never creates a workspace.
 
+### Deleting a workspace and its account (`POST /workspace/delete`)
+
+Body `{"token": "<workspace token>", "password": "..." | "credential": "<Google ID token>"}`. `token` is the one in the workspace link and must match the cookie (409 `workspace_changed` otherwise), so a page left open cannot delete the workspace another tab switched to. A workspace without an account needs no proof; one with an account needs its password or a new sign-in with its Google account (`account.sign_in_methods` in `GET /workspace/current` says which), or the answer is 403 `confirmation_required`.
+
+It waits for the requests in progress, removes the account's rows (email, password, Google link and reset links), revokes the token on this server and in the backup, and then deletes the workspace's file and its copy in the bucket. The answer is `{"status": "deleted"}` and the cookie is cleared. There are two failures, both 503: `delete_unavailable` when nothing was deleted, and `delete_incomplete` when the workspace no longer opens but a copy is left; sending the same request again deletes it, and the 90-day clean-up does it otherwise. All of this holds with one server; see [One server at a time](#one-server-at-a-time).
+
+A bucket with soft delete keeps deleted objects for its retention time. The app tells the reader that backup copies are gone within 7 days, so keep the retention at 7 days or less, or change that text (`delete.final`).
+
 ### Rate limiting (hosted mode)
 
-When `PRICOR_WORKSPACES_DIR` is set, a lightweight in-memory per-IP sliding-window limiter protects public and API endpoints (`PRICOR_RATE_LIMIT_RPM`, default 120/min for general calls and `POST /events`; `PRICOR_RATE_LIMIT_HEAVY_RPM`, default 30/min for `POST /imports`, AI questions, templates, `POST /warm-up` and workspace creation). Static assets, `/config` and `/samples` are exempt. Exceeded limits return `429` with `Retry-After` and the standard error envelope (`"code": "rate_limited"`). Set `PRICOR_RATE_LIMIT_RPM=0` to disable it.
+When `PRICOR_WORKSPACES_DIR` is set, a lightweight in-memory per-IP sliding-window limiter protects public and API endpoints (`PRICOR_RATE_LIMIT_RPM`, default 120/min for general calls and `POST /events`; `PRICOR_RATE_LIMIT_HEAVY_RPM`, default 30/min for `POST /imports`, AI questions, templates, `POST /warm-up`, workspace creation and deletion, and sign-in). Static assets, `/config` and `/samples` are exempt. Exceeded limits return `429` with `Retry-After` and the standard error envelope (`"code": "rate_limited"`). Set `PRICOR_RATE_LIMIT_RPM=0` to disable it.
 
 ### Exports
 

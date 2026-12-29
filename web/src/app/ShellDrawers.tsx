@@ -33,6 +33,7 @@ export function ShellDrawers({
     if (view === "home") return "home";
     if (view === "suppliers") return "suppliers";
     if (view === "format") return "output_format";
+    if (view === "settings") return "other";
     if (step === "upload") return "upload";
     if (step === "header") return "header";
     if (step === "columns") return "roles";

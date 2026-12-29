@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n";
 import { Logo } from "../atoms/Logo";
 
 /** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
-export type ShellView = "home" | "upload" | "suppliers" | "format";
+export type ShellView = "home" | "upload" | "suppliers" | "format" | "settings";
 
 export interface SidebarProps {
   view: ShellView;
@@ -19,7 +19,7 @@ export interface SidebarProps {
   assistantOpen?: boolean;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
-  /** The signed-in account block, pinned to the bottom of the bar. */
+  /** The account menu or the way into the settings, pinned to the bottom of the bar. */
   account?: ReactNode;
 }
 
