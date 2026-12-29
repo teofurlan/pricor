@@ -1,0 +1,53 @@
+---
+import Logo from "../../shared/Logo.astro";
+import { t } from "./text";
+
+const groups = [
+  {
+    id: "footer-product",
+    heading: t("landing.footer.group.product"),
+    links: [
+      { href: "/archivos/", label: t("landing.files.link") },
+      { href: "/carteles/", label: t("signs.link") },
+    ],
+  },
+  {
+    id: "footer-guides",
+    heading: t("landing.footer.group.guides"),
+    links: [
+      { href: "/comparar-listas-de-precios/", label: t("compare.link") },
+      { href: "/lista-de-precios-pdf-a-excel/", label: t("pdfGuide.link") },
+    ],
+  },
+] as const;
+---
+
+<footer class="footer tone tone--footer">
+  <div class="footer__inner">
+    <div class="footer__top">
+      <div class="footer__identity">
+        <a class="footer__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="foot" tone="dark" /></a>
+        <p class="footer__scope">{t("landing.footer.scope")}</p>
+      </div>
+
+      <nav class="footer__nav" aria-label={t("landing.footer.nav")}>
+        {groups.map((group) => (
+          <div class="footer__group">
+            <h2 id={group.id} class="footer__heading">{group.heading}</h2>
+            <ul class="footer__list" aria-labelledby={group.id}>
+              {group.links.map((link) => (
+                <li><a class="footer__link" href={link.href}>{link.label}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    </div>
+
+    <div class="footer__bottom">
+      <p class="footer__credit">
+        {t("landing.footer.madeBy")} <a href="https://www.linkedin.com/in/teo-furlan" target="_blank" rel="noopener noreferrer">Teo Furlan</a>
+      </p>
+    </div>
+  </div>
+</footer>

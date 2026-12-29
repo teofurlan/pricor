@@ -238,15 +238,31 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
 .close__signin { margin-top: 28px; color: var(--muted); }
 .close__signin a { font-weight: 600; }
 
-.footer { margin-top: 0; width: calc(100% - 2 * var(--gutter)); max-width: calc(var(--measure) - 2 * var(--gutter)); margin: 0 auto; padding: 28px 0 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.875rem; }
-.footer__brand { display: inline-flex; color: var(--ink); font-size: 1.05rem; text-decoration: none; }
-.footer a:not(.footer__brand) { color: var(--ink); font-weight: 600; }
+/* Footer: dark Sereno colophon that grounds the ember closing band and keeps the page's 5:6 rail. */
+.tone--footer { background: #151516; border-top: 1px solid rgb(255 255 255 / 0.08); --tone-ground: #151516; --tone-ink: #f5f5f7; --tone-muted: rgb(245 245 247 / 0.68); --tone-rule: rgb(255 255 255 / 0.12); }
+.footer__inner { max-width: var(--measure); margin: 0 auto; padding: clamp(44px, 6vw, 68px) var(--gutter) clamp(28px, 4vw, 40px); }
+.footer__top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
+.footer__identity { display: grid; gap: 12px; justify-items: start; }
+.footer a.footer__brand { display: inline-flex; align-items: center; margin: -4px -6px; padding: 4px 6px; border-radius: 8px; color: var(--tone-ink); font-size: 1.375rem; text-decoration: none; transition: opacity 120ms ease-out; }
+.footer a.footer__brand:hover { opacity: 0.85; text-decoration: none; }
+.footer__scope { max-width: 34ch; color: var(--tone-muted); font-size: 0.9375rem; line-height: 1.55; }
+.footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 48px); }
+.footer__group { display: grid; gap: 8px; align-content: start; }
+.footer__heading { margin: 0; font-family: var(--ui); font-size: 0.8125rem; font-weight: 600; line-height: 1.3; letter-spacing: 0.01em; color: var(--tone-muted); }
+.footer__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+.footer a.footer__link { display: inline-flex; align-items: center; min-height: 32px; margin-inline: -6px; padding: 4px 6px; border-radius: 6px; color: var(--tone-ink); font-size: 0.9375rem; font-weight: 400; line-height: 1.4; text-decoration: none; transition: color 120ms ease-out; }
+.footer a.footer__link:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: rgb(255 255 255 / 0.55); }
+.footer a.footer__link:focus-visible, .footer a.footer__brand:focus-visible { outline-offset: 2px; }
+.footer__bottom { margin-top: clamp(32px, 5vw, 48px); padding-top: 20px; border-top: 1px solid var(--tone-rule); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; color: var(--tone-muted); font-size: 0.875rem; }
+.footer .footer__credit a { color: var(--tone-ink); font-weight: 400; padding: 10px 0; border-radius: 6px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.4); transition: color 120ms ease-out, text-decoration-color 120ms ease-out; }
+.footer .footer__credit a:hover { color: #fff; text-decoration-color: rgb(255 255 255 / 0.85); }
 
 @media (max-width: 860px) {
   .show__copy { grid-template-columns: minmax(0, 1fr); }
   .pain { grid-template-columns: minmax(0, 1fr); }
   .duel { grid-template-columns: minmax(0, 1fr); }
   .duel__caption { text-align: left; }
+  .footer__top { grid-template-columns: minmax(0, 1fr); gap: 36px; }
 }
 
 @media (max-width: 720px) {
@@ -272,10 +288,14 @@ a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-c
   .tree__supplier { display: block; }
   .sheet__cell { padding: 9px 8px; font-size: 0.8125rem; }
   .duel__panel { padding: 22px; }
+  .footer__top { gap: 32px; }
+  .footer__nav { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .footer__group { gap: 4px; }
+  .footer a.footer__link { min-height: 44px; padding: 8px 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer__choose, .cta, .topbar__signin, .composer__stage, .composer__control { transition: none !important; }
+  .composer__choose, .cta, .topbar__signin, .composer__stage, .composer__control, .footer a.footer__brand, .footer a.footer__link, .footer .footer__credit a { transition: none !important; }
 }
 
 /* Azeret Mono keeps the comma in a full cell; large figures close it up a little. */
