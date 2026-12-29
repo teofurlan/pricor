@@ -136,6 +136,10 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",
         "es": "Formato de salida: configurá las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos.",
     },
+    "settings": {
+        "en": "Profile and settings screen: change or create the password, link or unlink Google, choose the CSV separator, and delete the account or the saved work. The email cannot be changed.",
+        "es": "Pantalla Mi perfil (Ajustes si no iniciaste sesión): podés cambiar o crear la contraseña, vincular o desvincular Google, elegir el separador CSV y borrar la cuenta o el trabajo guardado con Borrar cuenta o Borrar mi trabajo. El correo no se puede cambiar.",
+    },
     "other": {
         "en": "General Pricor screen: ask about any step, active import, product price history, saved plan, or memory note.",
         "es": "Pantalla general de Pricor: podés consultar sobre cualquier paso, la importación activa, historial de productos, planes guardados o memorias.",

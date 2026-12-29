@@ -280,6 +280,15 @@ describe("settings page", () => {
     expect(key).toHaveFocus();
   });
 
+  it("tells the assistant which screen is open", async () => {
+    const askAssistant = vi.fn().mockResolvedValue({ reply: "Ok", citations: [] });
+    mount(ANA, { askAssistant } as Partial<WorkspaceApiClient>);
+    await openProfile();
+    await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Assistant" }));
+    await userEvent.type(await screen.findByLabelText("Ask the Pricor assistant"), "How do I change my password?{Enter}");
+    await waitFor(() => expect(askAssistant).toHaveBeenCalledWith(expect.objectContaining({ screen: "settings" })));
+  });
+
   it("keeps the account off the upload screen", async () => {
     mount(ANA);
     await screen.findByRole("button", { name: /ana@example\.com/ });

@@ -27,6 +27,7 @@ AssistantScreen = Literal[
     "approved",
     "memory",
     "output_format",
+    "settings",
     "other",
 ]
 ALLOWED_SCREENS: frozenset[str] = frozenset(
@@ -41,6 +42,7 @@ ALLOWED_SCREENS: frozenset[str] = frozenset(
         "approved",
         "memory",
         "output_format",
+        "settings",
         "other",
     }
 )

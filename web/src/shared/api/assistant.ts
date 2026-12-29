@@ -16,6 +16,7 @@ export type AssistantScreen =
   | "approved"
   | "memory"
   | "output_format"
+  | "settings"
   | "other";
 
 export type AssistantCitationKind =

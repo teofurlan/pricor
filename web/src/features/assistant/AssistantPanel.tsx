@@ -39,6 +39,7 @@ const CONTEXT_KEYS: Record<AssistantScreen, TextKey> = {
   approved: "assistant.context.approved",
   memory: "assistant.context.memory",
   output_format: "assistant.context.output_format",
+  settings: "assistant.context.settings",
   other: "assistant.context.other",
 };
 

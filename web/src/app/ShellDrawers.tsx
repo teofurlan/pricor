@@ -28,7 +28,8 @@ export function ShellDrawers({
 }: Props) {
   const assistantScreen: AssistantScreen = useMemo(() => {
     if (view === "home") return "home";
-    if (view === "format" || view === "settings") return "other";
+    if (view === "settings") return "settings";
+    if (view === "format") return "other";
     if (step === "upload") return "upload";
     if (step === "header") return "header";
     if (step === "columns") return "roles";
