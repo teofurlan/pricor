@@ -730,6 +730,7 @@ export const en = {
   "landing.composer.heading": "Try Pricor now",
   "landing.composer.choose": "The list your supplier sent you",
   "landing.composer.formats": "Excel, CSV or PDF",
+  "landing.composer.scanLimit": "Scanned PDF: page limit applies.",
   "landing.composer.submit": "Try it with your list",
   "landing.composer.sample": "Try it with a sample list",
   "landing.composer.noAccount": "No account needed.",

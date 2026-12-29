@@ -733,6 +733,7 @@ export const es: Record<TextKey, string> = {
   "landing.composer.heading": "Probá Pricor ahora",
   "landing.composer.choose": "La lista que te mandó tu proveedor",
   "landing.composer.formats": "Excel, CSV o PDF",
+  "landing.composer.scanLimit": "PDF escaneado: con límite de páginas.",
   "landing.composer.submit": "Probalo con tu lista",
   "landing.composer.sample": "Probalo con una lista de ejemplo",
   "landing.composer.noAccount": "No hace falta crear una cuenta.",
