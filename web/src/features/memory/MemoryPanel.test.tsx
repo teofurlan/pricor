@@ -140,6 +140,26 @@ describe("MemoryPanel", () => {
     expect(props.onDelete).toHaveBeenCalledWith("m1");
   });
 
+  it("starts with one supplier's notes and the general ones when opened from it, and can show all", async () => {
+    const other: Memory = { ...memories[0], id: "m3", text: "Prices in USD", supplier_name: "Other Co" };
+    const props = renderPanel({ memories: [...memories, other], initialSupplier: "ACME" });
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("article", { name: "Prices in USD" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: 'Show only "ACME"' }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+
+    // A note added for someone else must not disappear behind the filter
+    await userEvent.type(screen.getByLabelText("Note"), "Ask for the PDF");
+    await userEvent.clear(screen.getByLabelText("Supplier"));
+    await userEvent.type(screen.getByLabelText("Supplier"), "Other Co");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenCalledWith("Ask for the PDF", "Other Co");
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+  });
+
   it("shows an inviting empty state", () => {
     renderPanel({ memories: [] });
     expect(screen.getByText("No notes yet. Add a general note or a supplier rule so Pricor can apply it on future lists.")).toBeInTheDocument();

@@ -6,8 +6,17 @@ import { formatInteger } from "../../shared/lib/decimalText";
 import { parseMarkup, percentText } from "../../shared/lib/markup";
 import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
+import { ActionMenu, type ActionMenuItem } from "../../shared/ui/molecules/ActionMenu";
 
 export type SupplierPanel = "markup" | "rename" | "merge" | "delete" | null;
+
+/** Notes past these limits wait behind "show more", so one supplier cannot fill the screen. */
+const NOTES_SHOWN = 2;
+const NOTE_LENGTH = 160;
+
+function shorten(text: string): string {
+  return text.length > NOTE_LENGTH ? `${text.slice(0, NOTE_LENGTH).trimEnd()}…` : text;
+}
 
 export interface SupplierRowProps {
   supplier: SupplierSummary;
@@ -49,17 +58,28 @@ export function SupplierRow({
 
   const [markupDraft, setMarkupDraft] = useState(ownMarkup);
   const [renameDraft, setRenameDraft] = useState(supplier.name);
-  const [mergeTargetName, setMergeTargetName] = useState(others[0]?.name ?? "");
+  const [mergeTargetName, setMergeTargetName] = useState("");
+  const [clearing, setClearing] = useState(false);
+  const [allNotes, setAllNotes] = useState(false);
   const mergeDialogRef = useRef<HTMLFormElement>(null);
   const deleteDialogRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLElement>(null);
+  const hadPanel = useRef(false);
+
+  // Closing a panel removes the focused control; keep the keyboard on this supplier.
+  useEffect(() => {
+    if (hadPanel.current && activePanel === null && document.activeElement === document.body) {
+      rowRef.current?.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus();
+    }
+    hadPanel.current = activePanel !== null;
+  }, [activePanel]);
 
   useEffect(() => {
     if (activePanel === "markup") setMarkupDraft(ownMarkup);
     if (activePanel === "rename") setRenameDraft(supplier.name);
     if (activePanel === "merge") {
-      setMergeTargetName((current) =>
-        others.some((item) => item.name === current) ? current : (others[0]?.name ?? ""),
-      );
+      // Which supplier survives is the user's decision: nothing is chosen in advance.
+      setMergeTargetName("");
       mergeDialogRef.current?.focus();
     }
     if (activePanel === "delete") {
@@ -69,7 +89,11 @@ export function SupplierRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePanel, supplier.name, ownMarkup]);
 
-  const mergeTarget = others.find((item) => item.name === mergeTargetName) ?? others[0] ?? null;
+  const mergeTarget = others.find((item) => item.name === mergeTargetName) ?? null;
+  // Choosing who stays adds the list of consequences: keep the confirm button in view.
+  useEffect(() => {
+    if (mergeTargetName) mergeDialogRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [mergeTargetName]);
   const markupInvalid = markupDraft.trim() !== "" && parseMarkup(markupDraft) === null;
   const trimmedRename = renameDraft.trim();
   const renameUnchanged = trimmedRename === "" || trimmedRename === supplier.name;
@@ -84,6 +108,7 @@ export function SupplierRow({
   function submitMarkup(event: FormEvent) {
     event.preventDefault();
     if (parseMarkup(markupDraft) !== null) {
+      setClearing(false);
       onSaveMarkup(supplier.name, markupDraft.trim());
     }
   }
@@ -188,6 +213,14 @@ export function SupplierRow({
         );
       }
     }
+    if (supplier.sessions_count > 0) {
+      mergeImpacts.push(
+        t(
+          supplier.sessions_count === 1 ? "suppliers.merge.impactSessions.one" : "suppliers.merge.impactSessions.other",
+          { count: formatInteger(supplier.sessions_count, language), target: mergeTarget.name },
+        ),
+      );
+    }
     if (supplier.store_links_count > 0) {
       mergeImpacts.push(
         t(
@@ -202,8 +235,38 @@ export function SupplierRow({
     }
   }
 
+  const actions: ActionMenuItem[] = [];
+  if (canEditMarkup) {
+    actions.push({ id: "markup", label: t("suppliers.action.markup"), onSelect: () => onTogglePanel("markup") });
+  }
+  if (onOpenNotesForSupplier) {
+    actions.push({
+      id: "notes",
+      label: t(supplier.notes.length > 0 ? "suppliers.notes.manage" : "suppliers.notes.add"),
+      onSelect: () => onOpenNotesForSupplier(supplier.name),
+    });
+  }
+  actions.push({ id: "rename", label: t("suppliers.action.rename"), onSelect: () => onTogglePanel("rename") });
+  if (others.length > 0) {
+    actions.push({ id: "merge", label: t("suppliers.action.merge"), onSelect: () => onTogglePanel("merge") });
+  }
+  actions.push({
+    id: "delete",
+    label: t("suppliers.action.delete"),
+    danger: true,
+    onSelect: () => onTogglePanel("delete"),
+  });
+
+  const notes = allNotes ? supplier.notes : supplier.notes.slice(0, NOTES_SHOWN);
+  const hiddenNotes = supplier.notes.length - NOTES_SHOWN;
+  const notesAreCut = hiddenNotes > 0 || supplier.notes.some((note) => note.text.length > NOTE_LENGTH);
+  const showMoreLabel =
+    hiddenNotes > 1
+      ? t("suppliers.notes.more.other", { count: formatInteger(hiddenNotes, language) })
+      : t(hiddenNotes === 1 ? "suppliers.notes.more.one" : "suppliers.notes.full");
+
   return (
-    <article className="supplier-row" aria-label={supplier.name}>
+    <article ref={rowRef} data-supplier={supplier.name} className="supplier-row" aria-label={supplier.name}>
       <div className="supplier-row__head">
         <div className="supplier-row__identity">
           <h2 className="supplier-row__name">{supplier.name}</h2>
@@ -223,8 +286,8 @@ export function SupplierRow({
                 </span>
               </>
             )}
-            <span aria-hidden="true">·</span>
-            <span className={ownMarkup ? "supplier-row__markup--own" : undefined}>
+            <span aria-hidden="true" className="supplier-row__markup-sep">·</span>
+            <span className={`supplier-row__markup${ownMarkup ? " supplier-row__markup--own" : ""}`}>
               {ownMarkup
                 ? t("suppliers.markup.own", { pct: ownMarkup })
                 : storeMarkup
@@ -233,78 +296,40 @@ export function SupplierRow({
             </span>
           </p>
         </div>
-        <div className="supplier-row__actions">
-          {canEditMarkup && (
-            <Button
-              variant="link"
-              disabled={busy}
-              aria-expanded={activePanel === "markup"}
-              onClick={() => onTogglePanel(activePanel === "markup" ? null : "markup")}
-            >
-              {t("suppliers.action.markup")}
-            </Button>
-          )}
-          <Button
-            variant="link"
-            disabled={busy}
-            aria-expanded={activePanel === "rename"}
-            onClick={() => onTogglePanel(activePanel === "rename" ? null : "rename")}
-          >
-            {t("suppliers.action.rename")}
-          </Button>
-          {others.length > 0 && (
-            <Button
-              variant="link"
-              disabled={busy}
-              aria-expanded={activePanel === "merge"}
-              onClick={() => onTogglePanel(activePanel === "merge" ? null : "merge")}
-            >
-              {t("suppliers.action.merge")}
-            </Button>
-          )}
-          <Button
-            variant="link"
-            className="button--danger"
-            disabled={busy}
-            aria-expanded={activePanel === "delete"}
-            onClick={() => onTogglePanel(activePanel === "delete" ? null : "delete")}
-          >
-            {t("suppliers.action.delete")}
-          </Button>
-        </div>
+        <ActionMenu
+          label={t("suppliers.actions", { supplier: supplier.name })}
+          items={actions}
+          disabled={busy}
+        />
       </div>
 
-      <div className="supplier-row__notes">
-        {supplier.notes.length > 0 ? (
-          <ul className="supplier-notes">
-            {supplier.notes.map((note) => (
-              <li key={note.id} className="supplier-notes__item">
-                <Badge tone={note.source === "user_note" ? "user" : "gemma"}>
-                  {t(note.source === "user_note" ? "memory.source.note" : "memory.source.suggestion")}
-                </Badge>
-                <span className="supplier-notes__text">{note.text}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="supplier-notes__empty">{t("suppliers.notes.empty")}</p>
-        )}
-        {onOpenNotesForSupplier && (
-          <Button
-            variant="link"
-            className="supplier-notes__link"
-            disabled={busy}
-            onClick={() => onOpenNotesForSupplier(supplier.name)}
-          >
-            {t(supplier.notes.length > 0 ? "suppliers.notes.manage" : "suppliers.notes.add")}
-          </Button>
-        )}
-      </div>
+      {supplier.notes.length > 0 && (
+        <ul className="supplier-notes" id={`${id}-notes`}>
+          {notes.map((note) => (
+            <li key={note.id} className="supplier-notes__item">
+              <Badge tone={note.source === "user_note" ? "user" : "gemma"}>
+                {t(note.source === "user_note" ? "memory.source.note" : "memory.source.suggestion")}
+              </Badge>
+              <span className="supplier-notes__text">{allNotes ? note.text : shorten(note.text)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {notesAreCut && (
+        <Button
+          className="button--action supplier-row__more"
+          aria-expanded={allNotes}
+          aria-controls={`${id}-notes`}
+          onClick={() => setAllNotes((shown) => !shown)}
+        >
+          {allNotes ? t("suppliers.notes.less") : showMoreLabel}
+        </Button>
+      )}
 
       {activePanel === "markup" && (
-        <form className="supplier-panel" onSubmit={submitMarkup} onKeyDown={onPanelKeyDown}>
+        <form className="supplier-panel" aria-label={t("suppliers.action.markup")} onSubmit={submitMarkup} onKeyDown={onPanelKeyDown}>
           <label htmlFor={`${id}-markup`}>{t("supplierMarkup.label", { supplier: supplier.name })}</label>
-          <div className="supplier-panel__controls">
+          <div className="supplier-panel__controls supplier-panel__controls--short">
             <input
               id={`${id}-markup`}
               inputMode="decimal"
@@ -316,15 +341,22 @@ export function SupplierRow({
               aria-describedby={markupInvalid ? `${id}-markup-err` : `${id}-markup-hint`}
               onChange={(event) => setMarkupDraft(event.target.value)}
             />
-            <Button variant="primary" type="submit" disabled={busy || parseMarkup(markupDraft) === null}>
+            <Button variant="primary" type="submit" loading={busy && !clearing} disabled={busy || parseMarkup(markupDraft) === null}>
               {t("supplierMarkup.save")}
             </Button>
             {ownMarkup && (
-              <Button disabled={busy} onClick={() => onSaveMarkup(supplier.name, null)}>
-                {storeMarkup ? t("supplierMarkup.clear", { pct: storeMarkup }) : t("supplierMarkup.remove")}
+              <Button
+                loading={busy && clearing}
+                disabled={busy}
+                onClick={() => {
+                  setClearing(true);
+                  onSaveMarkup(supplier.name, null);
+                }}
+              >
+                {storeMarkup ? t("suppliers.markup.useStore", { pct: storeMarkup }) : t("supplierMarkup.remove")}
               </Button>
             )}
-            <Button variant="link" disabled={busy} onClick={() => onTogglePanel(null)}>
+            <Button disabled={busy} onClick={() => onTogglePanel(null)}>
               {t("supplierMarkup.cancel")}
             </Button>
           </div>
@@ -338,7 +370,7 @@ export function SupplierRow({
       )}
 
       {activePanel === "rename" && (
-        <form className="supplier-panel" onSubmit={submitRename} onKeyDown={onPanelKeyDown}>
+        <form className="supplier-panel" aria-label={t("suppliers.action.rename")} onSubmit={submitRename} onKeyDown={onPanelKeyDown}>
           <label htmlFor={`${id}-rename`}>{t("suppliers.rename.label", { supplier: supplier.name })}</label>
           <div className="supplier-panel__controls">
             <input
@@ -349,10 +381,10 @@ export function SupplierRow({
               aria-describedby={`${id}-rename-hint`}
               onChange={(event) => setRenameDraft(event.target.value)}
             />
-            <Button variant="primary" type="submit" disabled={busy || renameUnchanged}>
+            <Button variant="primary" type="submit" loading={busy} disabled={busy || renameUnchanged}>
               {t("suppliers.rename.save")}
             </Button>
-            <Button variant="link" disabled={busy} onClick={() => onTogglePanel(null)}>
+            <Button disabled={busy} onClick={() => onTogglePanel(null)}>
               {t("memory.cancel")}
             </Button>
           </div>
@@ -361,12 +393,12 @@ export function SupplierRow({
         </form>
       )}
 
-      {activePanel === "merge" && mergeTarget && (
+      {activePanel === "merge" && others.length > 0 && (
         <form
           ref={mergeDialogRef}
           tabIndex={-1}
           className="supplier-panel supplier-panel--warn"
-          role="alertdialog"
+          role="group"
           aria-labelledby={`${id}-merge-title`}
           onSubmit={submitMerge}
           onKeyDown={onPanelKeyDown}
@@ -378,10 +410,11 @@ export function SupplierRow({
             <label htmlFor={`${id}-merge-target`}>{t("suppliers.merge.targetLabel")}</label>
             <select
               id={`${id}-merge-target`}
-              value={mergeTarget.name}
+              value={mergeTarget?.name ?? ""}
               disabled={busy}
               onChange={(event) => setMergeTargetName(event.target.value)}
             >
+              <option value="" disabled>{t("suppliers.merge.choose")}</option>
               {others.map((candidate) => (
                 <option key={candidate.name} value={candidate.name}>
                   {candidate.name}
@@ -389,19 +422,23 @@ export function SupplierRow({
               ))}
             </select>
           </div>
-          <p className="supplier-panel__intro">{t("suppliers.merge.impactHeading")}</p>
-          <ul className="supplier-panel__impact">
-            {mergeImpacts.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <p className="supplier-panel__warning">
-            {t("suppliers.merge.warning", { source: supplier.name })}
-          </p>
+          {mergeTarget && (
+            <>
+              <p className="supplier-panel__intro">{t("suppliers.merge.impactHeading")}</p>
+              <ul className="supplier-panel__impact">
+                {mergeImpacts.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p className="supplier-panel__warning">
+                {t("suppliers.merge.warning", { source: supplier.name })}
+              </p>
+            </>
+          )}
           {error && <p role="alert" className="output-format__issue">{error}</p>}
           <div className="actions">
-            <Button type="submit" className="button--danger" disabled={busy}>
-              {t("suppliers.merge.confirm")}
+            <Button type="submit" className="button--danger" loading={busy} disabled={busy || !mergeTarget}>
+              {mergeTarget ? t("suppliers.merge.confirm", { target: mergeTarget.name }) : t("suppliers.merge.confirmEmpty")}
             </Button>
             <Button disabled={busy} onClick={() => onTogglePanel(null)}>
               {t("memory.cancel")}
@@ -415,7 +452,7 @@ export function SupplierRow({
           ref={deleteDialogRef}
           tabIndex={-1}
           className="supplier-panel supplier-panel--danger"
-          role="alertdialog"
+          role="group"
           aria-labelledby={`${id}-delete-title`}
           onKeyDown={onPanelKeyDown}
         >
@@ -433,6 +470,7 @@ export function SupplierRow({
           <div className="actions">
             <Button
               className="button--danger"
+              loading={busy}
               disabled={busy}
               onClick={() => onDelete(supplier.name)}
             >

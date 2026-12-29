@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { SupplierManagementApiClient, SupplierMarkupApiClient } from "../../shared/api/client";
 import type { SuppliersOverview } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { percentText } from "../../shared/lib/markup";
 import { describeFailure } from "../../shared/i18n/serverText";
 import type { SupplierPanel } from "./SupplierRow";
-import { SuppliersView } from "./SuppliersView";
+import { SuppliersView, type SuppliersOutcome } from "./SuppliersView";
+
+/** Long enough to read, short enough not to linger over the list. */
+const OUTCOME_MS = 8000;
 
 export interface SuppliersContainerProps {
   api: SupplierManagementApiClient;
@@ -26,12 +30,13 @@ export function SuppliersContainer({
   onSuppliersChanged,
   onOpenNotesForSupplier,
 }: SuppliersContainerProps) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [overview, setOverview] = useState<SuppliersOverview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<SuppliersOutcome | null>(null);
   const [activeRow, setActiveRow] = useState<{ supplier: string; panel: SupplierPanel } | null>(null);
 
   const load = useCallback(async () => {
@@ -71,21 +76,37 @@ export function SuppliersContainer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, dataReady, refreshVersion]);
 
-  async function runAction(action: () => Promise<void>) {
+  useEffect(() => {
+    if (!outcome) return;
+    const timer = window.setTimeout(() => setOutcome(null), OUTCOME_MS);
+    return () => window.clearTimeout(timer);
+  }, [outcome]);
+
+  /** Runs one change, then says what happened and which supplier is left to look at. */
+  async function runAction(action: () => Promise<SuppliersOutcome>) {
     setBusy(true);
     setActionError(null);
+    setOutcome(null);
+    let done: SuppliersOutcome;
     try {
-      await action();
-      onSuppliersChanged?.();
-      const updated = await api.listSupplierDetails();
-      setOverview(updated);
-      setState("ready");
-      setActiveRow(null);
+      done = await action();
     } catch (failure) {
       setActionError(describeFailure(failure, language));
-    } finally {
       setBusy(false);
+      return;
     }
+    onSuppliersChanged?.();
+    try {
+      setOverview(await api.listSupplierDetails());
+      setState("ready");
+      setOutcome(done);
+    } catch {
+      // The change is saved; only the list on screen is out of date.
+      setLoadError(t("suppliers.refreshFailed", { outcome: done.message }));
+      setState("error");
+    }
+    setActiveRow(null);
+    setBusy(false);
   }
 
   return (
@@ -97,31 +118,43 @@ export function SuppliersContainer({
       busy={busy}
       canEditMarkup={markupApi !== null}
       activeRow={activeRow}
+      outcome={outcome}
       onRetry={() => void load()}
       onUpload={onUpload}
       onSelectPanel={(supplier, panel) => {
         setActionError(null);
+        setOutcome(null);
         setActiveRow(panel ? { supplier, panel } : null);
       }}
       onSaveMarkup={(supplier, markup) => {
         if (!markupApi) return;
         void runAction(async () => {
-          await markupApi.setSupplierMarkup(supplier, markup);
+          const saved = await markupApi.setSupplierMarkup(supplier, markup);
+          const own = percentText(saved.markup_percent, language);
+          return {
+            supplier,
+            message: own
+              ? t("suppliers.done.markup", { supplier, pct: own })
+              : t("suppliers.done.markupCleared", { supplier }),
+          };
         });
       }}
       onRename={(supplier, newName) => {
         void runAction(async () => {
-          await api.renameSupplier(supplier, newName);
+          const { name } = await api.renameSupplier(supplier, newName);
+          return { supplier: name, message: t("suppliers.done.rename", { supplier, name }) };
         });
       }}
       onMerge={(source, target) => {
         void runAction(async () => {
-          await api.mergeSuppliers(source, target);
+          const { name } = await api.mergeSuppliers(source, target);
+          return { supplier: name, message: t("suppliers.done.merge", { source, target: name }) };
         });
       }}
       onDelete={(supplier) => {
         void runAction(async () => {
           await api.deleteSupplier(supplier);
+          return { supplier: null, message: t("suppliers.done.delete", { supplier }) };
         });
       }}
       onOpenNotesForSupplier={onOpenNotesForSupplier}

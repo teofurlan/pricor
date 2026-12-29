@@ -133,8 +133,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Pantalla de notas: consultá, agregá (generales para todos los proveedores o de un proveedor), editá o eliminá notas guardadas y sugerencias aceptadas que Pricor reutiliza.",
     },
     "suppliers": {
-        "en": "Suppliers screen: inspect saved suppliers with their last list, markup, and notes; edit a supplier's markup, rename it, merge duplicates, or delete all data associated with a supplier.",
-        "es": "Pantalla de proveedores: consultá tus proveedores guardados con su última lista, margen y notas; podés editar su margen, renombrarlos, fusionar duplicados o eliminar todo lo asociado a un proveedor.",
+        "en": "Suppliers screen: inspect saved suppliers with their last list, markup, and notes; the three-dot menu of each one changes its markup, opens its notes, renames it, merges it with another, or deletes all data associated with it.",
+        "es": "Pantalla de proveedores: consultá tus proveedores guardados con su última lista, ganancia y notas; desde el menú de tres puntos de cada uno podés cambiar su ganancia, ver sus notas, renombrarlo, fusionarlo con otro o eliminar todo lo asociado.",
     },
     "output_format": {
         "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",

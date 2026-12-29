@@ -123,7 +123,8 @@ describe("AppShell suppliers view", () => {
     const norteRow = await screen.findByRole("article", { name: "Ferretería Norte" });
 
     // Delete triggers refresh of savedSuppliers and memories
-    await userEvent.click(within(norteRow).getByRole("button", { name: "Delete" }));
+    await userEvent.click(within(norteRow).getByRole("button", { name: "Actions for Ferretería Norte" }));
+    await userEvent.click(within(norteRow).getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(within(norteRow).getByRole("button", { name: "Delete supplier" }));
 
     expect(api.deleteSupplier).toHaveBeenCalledWith("Ferretería Norte");
@@ -138,7 +139,8 @@ describe("AppShell suppliers view", () => {
     await userEvent.click(screen.getByRole("button", { name: "Suppliers" }));
     const surRow = await screen.findByRole("article", { name: "Acero Sur" });
 
-    await userEvent.click(within(surRow).getByRole("button", { name: "Add note" }));
+    await userEvent.click(within(surRow).getByRole("button", { name: "Actions for Acero Sur" }));
+    await userEvent.click(within(surRow).getByRole("menuitem", { name: "Add note" }));
     expect(await screen.findByRole("radio", { name: "One supplier" })).toBeChecked();
     expect(screen.getByLabelText("Supplier")).toHaveValue("Acero Sur");
   });

@@ -51,6 +51,11 @@ function makeApi(overview: SuppliersOverview): SupplierManagementApiClient & Sup
   };
 }
 
+async function chooseAction(row: HTMLElement, name: string) {
+  await userEvent.click(within(row).getByRole("button", { name: /^Actions for/ }));
+  await userEvent.click(within(row).getByRole("menuitem", { name }));
+}
+
 describe("SuppliersContainer", () => {
   it("lists saved suppliers with last list, markup, and notes", async () => {
     const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
@@ -65,7 +70,7 @@ describe("SuppliersContainer", () => {
 
     const surRow = screen.getByRole("article", { name: "Acero Sur" });
     expect(within(surRow).getByText("Store markup (40%)")).toBeInTheDocument();
-    expect(within(surRow).getByText("No supplier notes.")).toBeInTheDocument();
+    expect(within(surRow).queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("edits a supplier markup inline and refreshes", async () => {
@@ -82,7 +87,7 @@ describe("SuppliersContainer", () => {
     );
 
     const surRow = await screen.findByRole("article", { name: "Acero Sur" });
-    await userEvent.click(within(surRow).getByRole("button", { name: "Markup" }));
+    await chooseAction(surRow, "Change markup");
     await userEvent.type(within(surRow).getByLabelText("Markup on cost for Acero Sur (%)"), "28");
     await userEvent.click(within(surRow).getByRole("button", { name: "Save markup" }));
 
@@ -108,7 +113,7 @@ describe("SuppliersContainer", () => {
     );
 
     const surRow = await screen.findByRole("article", { name: "Acero Sur" });
-    await userEvent.click(within(surRow).getByRole("button", { name: "Rename" }));
+    await chooseAction(surRow, "Rename");
     const input = within(surRow).getByLabelText("New name for Acero Sur");
     await userEvent.clear(input);
     await userEvent.type(input, "Ferretería Norte");
@@ -137,16 +142,24 @@ describe("SuppliersContainer", () => {
     );
 
     const norteRow = await screen.findByRole("article", { name: "Ferretería Norte" });
-    await userEvent.click(within(norteRow).getByRole("button", { name: "Merge" }));
+    await chooseAction(norteRow, "Merge with another supplier");
 
-    const dialog = within(norteRow).getByRole("alertdialog");
+    const dialog = within(norteRow).getByRole("group", { name: /Merge "Ferretería Norte"/ });
+    // Nothing is chosen in advance, so nothing can be merged by accident
+    expect(within(dialog).getByLabelText("Supplier to keep")).toHaveValue("");
+    expect(within(dialog).getByRole("button", { name: "Merge" })).toBeDisabled();
+    expect(within(dialog).queryByRole("list")).not.toBeInTheDocument();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Supplier to keep"), "Acero Sur");
+
     expect(within(dialog).getByText(/3 lists from price history move to "Acero Sur"/)).toBeInTheDocument();
     expect(within(dialog).getByText(/1 note moves to "Acero Sur"/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Keeps "Acero Sur"'s saved plan/)).toBeInTheDocument();
     expect(within(dialog).getByText(/"Acero Sur" inherits "Ferretería Norte"'s own markup \(35\.5%\)/)).toBeInTheDocument();
     expect(within(dialog).getByText(/4 Tiendanube links from "Ferretería Norte"/)).toBeInTheDocument();
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Confirm merge" }));
+    expect(within(dialog).getByText(/2 saved imports move to "Acero Sur"/)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: 'Merge into "Acero Sur"' }));
     expect(api.mergeSuppliers).toHaveBeenCalledWith("Ferretería Norte", "Acero Sur");
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
@@ -165,11 +178,12 @@ describe("SuppliersContainer", () => {
     );
 
     const norteRow = await screen.findByRole("article", { name: "Ferretería Norte" });
-    // Only one supplier: Merge button is hidden
-    expect(within(norteRow).queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+    // Only one supplier: there is nothing to merge it with
+    await userEvent.click(within(norteRow).getByRole("button", { name: "Actions for Ferretería Norte" }));
+    expect(within(norteRow).queryByRole("menuitem", { name: /Merge/ })).not.toBeInTheDocument();
 
-    await userEvent.click(within(norteRow).getByRole("button", { name: "Delete" }));
-    const dialog = within(norteRow).getByRole("alertdialog");
+    await userEvent.click(within(norteRow).getByRole("menuitem", { name: "Delete" }));
+    const dialog = within(norteRow).getByRole("group", { name: /Delete "Ferretería Norte"/ });
     expect(within(dialog).getByText("2 saved plan versions")).toBeInTheDocument();
     expect(within(dialog).getByText("3 lists in price history")).toBeInTheDocument();
     expect(within(dialog).getByText("Its own markup (35.5%)")).toBeInTheDocument();
@@ -181,6 +195,103 @@ describe("SuppliersContainer", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete supplier" }));
     expect(api.deleteSupplier).toHaveBeenCalledWith("Ferretería Norte");
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to add or manage notes from the menu and returns focus to it when a panel is cancelled", async () => {
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
+    const onOpenNotes = vi.fn();
+    renderWithI18n(
+      <SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} onOpenNotesForSupplier={onOpenNotes} />,
+    );
+
+    const surRow = await screen.findByRole("article", { name: "Acero Sur" });
+    await chooseAction(surRow, "Add note");
+    expect(onOpenNotes).toHaveBeenLastCalledWith("Acero Sur");
+    await chooseAction(screen.getByRole("article", { name: "Ferretería Norte" }), "Manage notes");
+    expect(onOpenNotes).toHaveBeenLastCalledWith("Ferretería Norte");
+
+    await chooseAction(surRow, "Rename");
+    expect(within(surRow).getByLabelText("New name for Acero Sur")).toHaveFocus();
+    await userEvent.click(within(surRow).getByRole("button", { name: "Cancel" }));
+    expect(within(surRow).getByRole("button", { name: "Actions for Acero Sur" })).toHaveFocus();
+  });
+
+  it("says what each change did and lands on the supplier that is left", async () => {
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
+    renderWithI18n(<SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} />);
+    const surRow = await screen.findByRole("article", { name: "Acero Sur" });
+    const renamed = { ...sur, name: "Acero del Sur" };
+    vi.mocked(api.listSupplierDetails).mockResolvedValue({ store_markup_percent: "40", suppliers: [renamed, norte] });
+
+    await chooseAction(surRow, "Rename");
+    const input = within(surRow).getByLabelText("New name for Acero Sur");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Acero del Sur{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent('"Acero Sur" is now called "Acero del Sur".');
+    expect(screen.getByRole("button", { name: "Actions for Acero del Sur" })).toHaveFocus();
+
+    vi.mocked(api.listSupplierDetails).mockResolvedValue({ store_markup_percent: "40", suppliers: [renamed] });
+    const norteRow = screen.getByRole("article", { name: "Ferretería Norte" });
+    await chooseAction(norteRow, "Delete");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await userEvent.click(within(norteRow).getByRole("button", { name: "Delete supplier" }));
+    expect(await screen.findByText('"Ferretería Norte" was deleted.')).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Suppliers" })).toHaveFocus();
+  });
+
+  it("does not report a saved change as failed when only the refresh fails", async () => {
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
+    const onChanged = vi.fn();
+    renderWithI18n(
+      <SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} onSuppliersChanged={onChanged} />,
+    );
+    const norteRow = await screen.findByRole("article", { name: "Ferretería Norte" });
+    vi.mocked(api.listSupplierDetails).mockRejectedValueOnce(new Error("offline"));
+
+    await chooseAction(norteRow, "Delete");
+    await userEvent.click(within(norteRow).getByRole("button", { name: "Delete supplier" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      '"Ferretería Norte" was deleted. The change was saved, but the list could not be refreshed.',
+    );
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows two notes per supplier and shortens long ones until asked for more", async () => {
+    const long = "x".repeat(200);
+    const notes = ["First", long, "Third", "Fourth"].map((text, index) => ({ ...norte.notes[0], id: `n${index}`, text }));
+    const api = makeApi({ store_markup_percent: "40", suppliers: [{ ...norte, notes }] });
+    renderWithI18n(<SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} />);
+
+    const row = await screen.findByRole("article", { name: "Ferretería Norte" });
+    expect(within(row).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(row).queryByText(long)).not.toBeInTheDocument();
+
+    await userEvent.click(within(row).getByRole("button", { name: "Show 2 more notes" }));
+    expect(within(row).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(row).getByText(long)).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole("button", { name: "Show less" }));
+    expect(within(row).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("counts, filters and sorts a longer list", async () => {
+    const older = { ...sur, name: "Bulonería Oeste", last_import_at: "2026-11-01T10:00:00Z" };
+    const never = { ...sur, name: "Casa Este", last_import_at: null, import_count: 0 };
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, older, never, norte] });
+    renderWithI18n(<SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} />);
+    const names = () => screen.queryAllByRole("article").map((row) => row.getAttribute("aria-label"));
+
+    expect(await screen.findByText("4 suppliers")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "Last list");
+    expect(names()).toEqual(["Ferretería Norte", "Acero Sur", "Bulonería Oeste", "Casa Este"]);
+
+    await userEvent.type(screen.getByLabelText("Search supplier"), "ferreteria");
+    expect(names()).toEqual(["Ferretería Norte"]);
+    expect(screen.getByText("1 of 4")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Search supplier"), "zzz");
+    await userEvent.click(screen.getByRole("button", { name: "Clear filter" }));
+    expect(names()).toHaveLength(4);
   });
 
   it("shows an empty state with an upload call to action when no suppliers exist", async () => {

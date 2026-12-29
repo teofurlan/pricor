@@ -21,6 +21,9 @@ interface Props {
 
 type NoteScope = "general" | "supplier";
 
+/** The same comparison the server uses for supplier names: spacing and case do not count. */
+const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
 export function MemoryPanel({
   memories,
   savedSuppliers = [],
@@ -40,6 +43,7 @@ export function MemoryPanel({
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +54,17 @@ export function MemoryPanel({
       setScope("general");
       setSupplier("");
     }
+    setShowAll(false);
   }, [initialSupplier]);
+
+  // Opened from one supplier, the drawer starts with the notes that apply to it.
+  const relevant = initialSupplier
+    ? memories.filter((memory) => !memory.supplier_name || nameKey(memory.supplier_name) === nameKey(initialSupplier))
+    : memories;
+  const canNarrow = relevant.length < memories.length;
+  const highlightHidden = highlightedId !== null && !relevant.some((memory) => memory.id === highlightedId);
+  const narrowed = canNarrow && !showAll && !highlightHidden;
+  const shown = narrowed ? relevant : memories;
 
   useEffect(() => {
     if (!highlightedId || loading) return;
@@ -66,6 +80,8 @@ export function MemoryPanel({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!canSubmit) return;
+    // A note for another supplier would otherwise vanish right after being added.
+    if (initialSupplier && scope === "supplier" && nameKey(trimmedSupplier) !== nameKey(initialSupplier)) setShowAll(true);
     onAdd(trimmedNote, scope === "supplier" ? trimmedSupplier : undefined);
     setText("");
     if (!initialSupplier) {
@@ -137,7 +153,18 @@ export function MemoryPanel({
         <p className="memory-panel__empty">{t("memory.empty")}</p>
       ) : (
         <div className="memory-list" ref={listRef}>
-          {memories.map((memory) => (
+          {canNarrow && !highlightHidden && initialSupplier && (
+            <div className="memory-filter">
+              <p aria-live="polite">
+                {narrowed ? t("memory.filter.supplier", { supplier: initialSupplier }) : t("memory.filter.all")}
+              </p>
+              <Button className="button--action" onClick={() => setShowAll(narrowed)}>
+                {narrowed ? t("memory.filter.showAll") : t("memory.filter.showSupplier", { supplier: initialSupplier })}
+              </Button>
+            </div>
+          )}
+          {shown.length === 0 && <p className="memory-panel__empty">{t("memory.filter.empty")}</p>}
+          {shown.map((memory) => (
             <article
               key={memory.id}
               data-memory-id={memory.id}
