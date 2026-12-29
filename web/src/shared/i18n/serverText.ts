@@ -1,4 +1,6 @@
 import type { Language } from "../api/types";
+import { en } from "./en";
+import { es } from "./es";
 
 /**
  * The server explains questions, column issues and errors in English. These rules give the
@@ -230,6 +232,8 @@ export function describeError(error: { code: string; message: string; details?: 
     const { headline, detected } = describeNotAPriceList(error.details, language);
     return detected ? `${headline} ${detected}` : headline;
   }
+  // The same words as the error banner, wherever the failure shows.
+  if (error.code === "network_error") return (language === "es" ? es : en)["error.network_error"];
   if (language !== "es") return error.message;
   if (error.message.startsWith("these files were approved with different output formats")) {
     return "Estos archivos se aprobaron con formatos de salida distintos. Descargalos por separado o volvé a aprobarlos con el mismo formato.";
