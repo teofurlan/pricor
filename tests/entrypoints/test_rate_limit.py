@@ -151,6 +151,7 @@ def make_app(
         ("POST", "/warm-up", "general"),
         ("GET", "/workspace", "heavy"),
         ("POST", "/workspace/claim", "heavy"),
+        ("POST", "/workspace/delete", "heavy"),
         ("POST", "/workspace/google", "heavy"),
         ("DELETE", "/workspace/google", "heavy"),
         ("POST", "/events", "general"),

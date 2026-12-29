@@ -71,12 +71,17 @@ jobs:
         # load ~3x slower (254 s vs ~74 s), most likely because safetensors maps the file and every
         # page fault went over the network. --clear-volumes and --clear-volume-mounts drop that
         # mount, since a deploy keeps the service's existing volumes otherwise.
+        #
+        # --max-instances 1: each server keeps its own copy of the accounts and of the deleted
+        # workspaces, so a second one could bring a deleted account back. Do not raise it before
+        # README "One server at a time" is solved.
         run: |
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --source . \
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT_ID" \
             --cpu-throttling \
+            --max-instances 1 \
             --clear-volumes \
             --clear-volume-mounts \
             --quiet
