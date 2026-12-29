@@ -651,6 +651,10 @@ class SqliteImportSessionRepository:
             self._db.after_commit(lambda: self._forget(session_id))
         return True
 
+    def forget(self, session_id: str) -> None:
+        """Drop any cached rows or approved result for `session_id`."""
+        self._forget(session_id)
+
     def _forget(self, session_id: str) -> None:
         self._rows_cache.discard(session_id)
         self._approved_cache.discard(session_id)
