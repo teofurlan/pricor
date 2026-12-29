@@ -35,6 +35,20 @@ class SupplierMarkupBody(BaseModel):
     markup_percent: StrictStr | StrictInt | None  # required: null clears it
 
 
+class SupplierRenameBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    supplier: StrictStr
+    new_name: StrictStr
+
+
+class SupplierMergeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: StrictStr
+    target: StrictStr
+
+
 class StoreVariantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
