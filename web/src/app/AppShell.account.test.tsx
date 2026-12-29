@@ -146,6 +146,27 @@ describe("settings page", () => {
     expect(within(main).getByRole("radio", { name: "Semicolon (;)" })).toBeInTheDocument();
   });
 
+  it("does not call anyone signed out while it still does not know", async () => {
+    window.history.replaceState(null, "", "/app#perfil");
+    let answer: (info: { link: string; account: WorkspaceAccount }) => void = () => {};
+    mount(ANA, { workspace: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve; })) });
+    expect(await screen.findByText("Looking up your account…")).toBeInTheDocument();
+    expect(screen.queryByText(/You are not signed in/)).not.toBeInTheDocument();
+
+    answer({ link: LINK, account: ANA });
+    expect(await screen.findByText("Linked")).toBeInTheDocument();
+    expect(screen.queryByText("Looking up your account…")).not.toBeInTheDocument();
+  });
+
+  it("offers to try again when the account could not be loaded", async () => {
+    window.history.replaceState(null, "", "/app#perfil");
+    const workspace = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ link: LINK, account: ANA });
+    mount(ANA, { workspace });
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not load your account");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Linked")).toBeInTheDocument();
+  });
+
   it("changes the CSV separator at once", async () => {
     mount(ANA);
     await openProfile();
