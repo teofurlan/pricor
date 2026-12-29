@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 events_logger = logging.getLogger("pricor.events")
 EVENT_NAMES = frozenset(
     {
+        "landing_visit",
         "visit",
         "import_started",
         "approved",

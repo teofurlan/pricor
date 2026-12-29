@@ -19,6 +19,8 @@ import "../features/landing/landing.css";
     // Personal links used to point at the site root (`/#w=<token>`, tester links `/?g=<group>`).
     // The app now lives at /app, so old links continue there with their query and fragment.
     if (/^#w=/.test(location.hash) || /(^|[?&])g=/.test(location.search)) {
+      // Tells `countLandingVisit` that nobody saw this page.
+      document.documentElement.setAttribute("data-leaving", "");
       location.replace("/app" + location.search + location.hash);
     }
   </script>
@@ -40,6 +42,7 @@ import "../features/landing/landing.css";
 </Page>
 
 <script>
-  import { preloadApp } from "../features/landing";
+  import { countLandingVisit, preloadApp } from "../features/landing";
+  countLandingVisit();
   preloadApp();
 </script>
