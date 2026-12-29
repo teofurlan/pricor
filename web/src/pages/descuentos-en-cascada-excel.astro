@@ -1,0 +1,131 @@
+---
+import InlineCode from "../features/landing/InlineCode.astro";
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { tStatic as t } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/landing/compare.css";
+
+// Formulas for Excel in Spanish with Argentine regional settings (";" separator).
+const TWO = "=A2*(1-B2)*(1-C2)";
+const THREE = "=A2*(1-B2)*(1-C2)*(1-D2)";
+const TOTAL = "=1-(1-B2)*(1-C2)";
+const ONE_CELL = '=A2*(1-TEXTOANTES(B2;"+")/100)*(1-TEXTODESPUES(B2;"+")/100)';
+
+const steps = [
+  { label: t("cascadeGuide.why.list"), math: "", price: "$12.000" },
+  { label: t("cascadeGuide.why.first"), math: "12.000\u00a0×\u00a00,90", price: "$10.800" },
+  { label: t("cascadeGuide.why.second"), math: "10.800\u00a0×\u00a00,95", price: "$10.260" },
+];
+const totals = [
+  { discounts: "10 + 5", total: "14,5\u00a0%", sum: "15\u00a0%" },
+  { discounts: "20 + 10", total: "28\u00a0%", sum: "30\u00a0%" },
+  { discounts: "10 + 5 + 3", total: t("cascadeGuide.total.rounded"), sum: "18\u00a0%" },
+];
+---
+
+<Page title={t("cascadeGuide.meta.title")} description={t("cascadeGuide.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band compare">
+      <h1 class="section-title">{t("cascadeGuide.title")}</h1>
+      <p class="section-body"><InlineCode text={t("cascadeGuide.lede")} /></p>
+
+      <section>
+        <h2 id="why">{t("cascadeGuide.why.title")}</h2>
+        <p>{t("cascadeGuide.why.example")}</p>
+        <table aria-labelledby="why">
+          <thead>
+            <tr>
+              <th scope="col">{t("cascadeGuide.why.step")}</th>
+              <th scope="col" class="compare__figure">{t("cascadeGuide.why.math")}</th>
+              <th scope="col" class="compare__figure">{t("cascadeGuide.why.price")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {steps.map((step) => (
+              <tr>
+                <th scope="row">{step.label}</th>
+                <td class="compare__figure">{step.math}</td>
+                <td class="compare__figure">{step.price}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>{t("cascadeGuide.why.sum")}</p>
+      </section>
+
+      <section>
+        <h2>{t("cascadeGuide.formula.title")}</h2>
+        <p>{t("cascadeGuide.formula.body")}</p>
+        <pre tabindex="0"><code>{TWO}</code></pre>
+        <p>{t("cascadeGuide.formula.three")}</p>
+        <pre tabindex="0"><code>{THREE}</code></pre>
+        <p>{t("cascadeGuide.formula.empty")}</p>
+      </section>
+
+      <section>
+        <h2 id="total">{t("cascadeGuide.total.title")}</h2>
+        <pre tabindex="0"><code>{TOTAL}</code></pre>
+        <p>{t("cascadeGuide.total.format")}</p>
+        <table aria-labelledby="total">
+          <thead>
+            <tr>
+              <th scope="col">{t("cascadeGuide.total.discounts")}</th>
+              <th scope="col" class="compare__figure">{t("cascadeGuide.total.equals")}</th>
+              <th scope="col" class="compare__figure">{t("cascadeGuide.total.sum")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {totals.map((row) => (
+              <tr>
+                <th scope="row">{row.discounts}</th>
+                <td class="compare__figure">{row.total}</td>
+                <td class="compare__figure">{row.sum}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>{t("cascadeGuide.total.order")}</p>
+      </section>
+
+      <section>
+        <h2>{t("cascadeGuide.cell.title")}</h2>
+        <p><InlineCode text={t("cascadeGuide.cell.body")} /></p>
+        <pre tabindex="0"><code>{ONE_CELL}</code></pre>
+        <ul>
+          <li><InlineCode text={t("cascadeGuide.cell.percent")} /></li>
+          <li><InlineCode text={t("cascadeGuide.cell.two")} /></li>
+        </ul>
+        <p>{t("cascadeGuide.cell.split")}</p>
+        <ol>
+          <li>{t("cascadeGuide.cell.room")}</li>
+          <li><InlineCode text={t("cascadeGuide.cell.columns")} /></li>
+          <li><InlineCode text={t("cascadeGuide.cell.result")} /></li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>{t("cascadeGuide.check.title")}</h2>
+        <ul>
+          <li>{t("cascadeGuide.check.quantity")}</li>
+          <li>{t("cascadeGuide.check.vat")}</li>
+          <li>{t("cascadeGuide.check.pack")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("cascadeGuide.pricor.title")}</h2>
+        <p>{t("cascadeGuide.pricor.intro")}</p>
+        <ul>
+          <li><InlineCode text={t("cascadeGuide.pricor.reads")} /></li>
+          <li>{t("cascadeGuide.pricor.preview")}</li>
+          <li>{t("cascadeGuide.pricor.quantity")}</li>
+        </ul>
+        <p>{t("cascadeGuide.pricor.privacy")}</p>
+        <p><a class="cta cta--large" href="/app">{t("cascadeGuide.cta")}</a></p>
+      </section>
+    </main>
+  </div>
+</Page>
