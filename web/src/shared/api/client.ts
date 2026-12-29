@@ -147,6 +147,11 @@ export interface WorkspaceApiClient {
   currentWorkspace(): Promise<WorkspaceInfo | null>;
   /** Switch this browser to the workspace of a personal link's token (sets the cookie). */
   claimWorkspace(token: string): Promise<WorkspaceInfo>;
+  /**
+   * Called before every request that needs the workspace cookie; a returned promise is awaited, and
+   * its rejection is the request's failure.
+   */
+  setRequestGate?(gate: () => Promise<void> | void): void;
   googleSignIn?(
     credential: string,
     resolution?: GoogleResolution,
@@ -330,14 +335,26 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
   return format === "csv" && delimiter === "semicolon" ? "&delimiter=semicolon" : "";
 }
 
+/** Paths that work without the workspace cookie, or are the ones that set it. */
+const UNGATED_PATHS = /^\/(config|workspace|events|samples)(?=[/?]|$)/;
+
 export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
-  async function call<T>(path: string, init?: RequestInit): Promise<T> {
-    let response: Response;
+  let requestGate: () => Promise<void> | void = () => {};
+  /** Every request but the warm-up goes through here, so a connection failure is always `network_error`. */
+  async function send(path: string, init?: RequestInit): Promise<Response> {
+    if (!UNGATED_PATHS.test(path)) {
+      const waiting = requestGate();
+      if (waiting) await waiting;
+    }
     try {
-      response = await fetchImpl(`${baseUrl}${path}`, init);
+      return await fetchImpl(`${baseUrl}${path}`, init);
     } catch {
       throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
     }
+  }
+
+  async function call<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await send(path, init);
     if (!response.ok) await fail(response);
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
@@ -350,12 +367,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
   });
   /** A file the server makes for a request, with the name it gives it. */
   async function download(path: string, init: RequestInit, fallbackName: string): Promise<{ blob: Blob; fileName: string }> {
-    let response: Response;
-    try {
-      response = await fetchImpl(`${baseUrl}${path}`, init);
-    } catch {
-      throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
-    }
+    const response = await send(path, init);
     if (!response.ok) await fail(response);
     const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "");
     return { blob: await response.blob(), fileName: named?.[1] ?? fallbackName };
@@ -374,16 +386,11 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       return call("/imports", { method: "POST", body: buildImportForm(input) });
     },
     async createImportWithProgress(input, onStage) {
-      let response: Response;
-      try {
-        response = await fetchImpl(`${baseUrl}/imports`, {
-          method: "POST",
-          body: buildImportForm(input),
-          headers: { Accept: "application/x-ndjson" },
-        });
-      } catch {
-        throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
-      }
+      const response = await send("/imports", {
+        method: "POST",
+        body: buildImportForm(input),
+        headers: { Accept: "application/x-ndjson" },
+      });
       if (!response.ok) await fail(response);
       const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
       if (!contentType.includes("application/x-ndjson")) {
@@ -437,12 +444,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call<AskReply>(`${base(id)}/questions/${encodeURIComponent(questionId)}/ask`, json("POST", { message, history })),
     askAssistant: createAskAssistant(call),
     async exportSheet(id, file, limit = 10) {
-      let response: Response;
-      try {
-        response = await fetchImpl(`${baseUrl}${base(id)}/${file === "products" ? "export" : "rejected"}?format=csv`);
-      } catch {
-        throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
-      }
+      const response = await send(`${base(id)}/${file === "products" ? "export" : "rejected"}?format=csv`);
       if (!response.ok) await fail(response);
       const [header = [], ...rows] = parseCsv(await response.text());
       return { header, rows: rows.slice(0, limit), total: rows.length };
@@ -470,6 +472,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
         throw failure;
       }
     },
+    setRequestGate: (gate) => { requestGate = gate; },
     claimWorkspace: (token) => call<WorkspaceInfo>("/workspace/claim", json("POST", { token })),
     googleSignIn: (credential, resolution = "auto", password) =>
       call<GoogleWorkspaceReply>(
@@ -528,12 +531,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     setSupplierMarkup: (supplier, markup) =>
       call<SupplierMarkup>("/suppliers/markup", json("PUT", { supplier, markup_percent: markup })),
     async downloadSample(sample) {
-      let response: Response;
-      try {
-        response = await fetchImpl(`${baseUrl}/samples/${encodeURIComponent(sample.id)}`);
-      } catch {
-        throw new ApiError(0, "network_error", "The Pricor server cannot be reached.");
-      }
+      const response = await send(`/samples/${encodeURIComponent(sample.id)}`);
       if (!response.ok) await fail(response);
       const bytes = await response.arrayBuffer();
       return new File([bytes], sample.file_name, { type: response.headers.get("Content-Type") ?? "" });

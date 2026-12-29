@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { en } from "./en";
+import { es } from "./es";
 import { describeError, describeFailure, describeNotAPriceList, localizeNotice, localizeReason, localizeServerText } from "./serverText";
 
 describe("localizeServerText", () => {
@@ -262,5 +264,14 @@ describe("localizeReason against the backend fixture", () => {
 
   it.each(cases.map((c) => [c.raw, c.es]))("words %j in Spanish as the exports do", (raw, es) => {
     expect(localizeReason(raw, "es")).toBe(es);
+  });
+});
+
+describe("a server that cannot be reached", () => {
+  const failure = { code: "network_error", message: "The Pricor server cannot be reached." };
+
+  it.each([["es", es], ["en", en]] as const)("is named in %s as the error banner names it", (language, texts) => {
+    expect(describeError(failure, language)).toBe(texts["error.network_error"]);
+    expect(describeFailure(failure, language)).toBe(texts["error.network_error"]);
   });
 });

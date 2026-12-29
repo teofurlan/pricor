@@ -519,7 +519,7 @@ export const es: Record<TextKey, string> = {
   "error.workspace_required": "Tu espacio privado no está abierto en este navegador. Recargá la página: se creará un espacio privado nuevo.",
   "error.notAPriceList.continue": "Es una lista de precios, seguir igual",
   "error.notAPriceList.file": "Archivo: {file}",
-  "error.network_error": "No se puede contactar al servidor de Pricor. Verificá que esté en ejecución e intentá de nuevo.",
+  "error.network_error": "No pudimos conectarnos con Pricor. Revisá tu conexión e intentá de nuevo.",
   "step.position": "Paso {n} de 3",
   "stage.file": "Elegir archivo",
   "stage.questions": "Responder preguntas",

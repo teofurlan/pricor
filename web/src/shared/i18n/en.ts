@@ -516,7 +516,7 @@ export const en = {
   "error.workspace_required": "Your private space is not open in this browser. Reload the page: a new private space will be created.",
   "error.notAPriceList.continue": "It is a price list, continue anyway",
   "error.notAPriceList.file": "File: {file}",
-  "error.network_error": "The Pricor server cannot be reached. Check that it is running and try again.",
+  "error.network_error": "We couldn't connect to Pricor. Check your connection and try again.",
   "step.position": "Step {n} of 3",
   "stage.file": "Choose file",
   "stage.questions": "Answer questions",
