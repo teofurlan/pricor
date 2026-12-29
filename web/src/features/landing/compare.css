@@ -1,4 +1,4 @@
-/* Public guides (/comparar-listas-de-precios, /lista-de-precios-pdf-a-excel): a reading column in the landing's Sereno world. */
+/* Public guides (/comparar-listas-de-precios, /lista-de-precios-pdf-a-excel, /descuentos-en-cascada-excel): a reading column in the landing's Sereno world. */
 
 .compare { max-width: 760px; }
 .compare section { margin-top: clamp(40px, 5vw, 56px); }
@@ -8,4 +8,12 @@
 .compare li + li { margin-top: 10px; }
 .compare pre { margin: 12px 0 0; padding: 14px 16px; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius-field); font-family: var(--figures); font-size: 0.875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .compare pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.compare code { font-family: inherit; }
+.compare :not(pre) > code { font-family: var(--figures); font-size: 0.875em; white-space: nowrap; }
+.compare table { width: 100%; margin: 20px 0; border-collapse: collapse; font-size: 1rem; line-height: 1.4; }
+.compare th, .compare td { padding: 10px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: baseline; font-weight: 400; }
+.compare :is(th, td) + :is(th, td) { padding-left: 16px; }
+.compare thead th { border-bottom-color: var(--rule-strong); color: var(--muted); font-size: 0.9375rem; }
+.compare .compare__figure { text-align: right; }
+.compare td.compare__figure { font-family: var(--figures); font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .compare .cta { margin-top: 12px; }
