@@ -39,6 +39,10 @@ import { t } from "./text";
           </span>
           <span class="cta">{t("landing.composer.submit")}<Icon name="arrow" size={18} /></span>
         </label>
+        <p class="composer__accepts">
+          <a href="/archivos/">{t("landing.files.link")}</a>
+          <span data-scan-limit data-msg-limit={t("files.limits.visionPages")}>{t("landing.composer.scanLimit")}</span>
+        </p>
         <div class="composer__foot">
           <button
             type="button"
@@ -128,5 +132,7 @@ import { t } from "./text";
 
 <script>
   import { initComposers } from "./composer";
+  import { showScanLimit } from "./scanLimit";
   initComposers();
+  document.querySelectorAll<HTMLElement>("[data-scan-limit]").forEach((target) => void showScanLimit(target));
 </script>
