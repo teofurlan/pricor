@@ -325,6 +325,26 @@ def test_merge_inherits_source_markup_when_target_has_none_and_rejects_self_merg
         use_case.merge("Fantasma", "Main")
 
 
+def test_merge_clears_reuse_plan_reference_on_unapproved_source_session():
+    db, memories, use_case = _setup_db()
+    t1 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    _seed_supplier(db, memories, "Dup", import_id="imp-1", at=t1)
+    _seed_supplier(db, memories, "Main", import_id="imp-2", at=t1)
+    unapproved = _session("sess-draft", "Dup", approved=False)
+    unapproved.mode = "reuse"
+    unapproved.based_on_plan_version = 1
+    unapproved.based_on_approved_at = t1.isoformat()
+    db.sessions.add(unapproved)
+
+    use_case.merge("Dup", "Main")
+
+    reloaded = db.sessions.get("sess-draft")
+    assert reloaded.supplier_name == "Main"
+    assert reloaded.mode == "first_import"
+    assert reloaded.based_on_plan_version is None
+    assert reloaded.based_on_approved_at is None
+
+
 def test_delete_removes_all_associated_data_and_keeps_general_notes_and_others():
     db, memories, use_case = _setup_db()
     t1 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)

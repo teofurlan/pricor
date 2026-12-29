@@ -27,7 +27,7 @@ DEFAULT_MAX_KEYS = 10_000
 Bucket = Literal["heavy", "general"]
 
 _RATE_LIMITED_PREFIXES = frozenset(
-    {"assistant", "imports", "output-format", "sheets", "memories", "workspace", "events", "warm-up", "usage"}
+    {"assistant", "imports", "output-format", "sheets", "memories", "suppliers", "workspace", "events", "warm-up", "usage"}
 )
 # `warm-up` stays in the general bucket: the model load runs once per process and the request
 # waits without a worker, so a landing visit never spends the allowance imports depend on.

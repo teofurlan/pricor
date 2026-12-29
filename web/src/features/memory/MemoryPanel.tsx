@@ -46,6 +46,9 @@ export function MemoryPanel({
     if (initialSupplier) {
       setScope("supplier");
       setSupplier(initialSupplier);
+    } else {
+      setScope("general");
+      setSupplier("");
     }
   }, [initialSupplier]);
 

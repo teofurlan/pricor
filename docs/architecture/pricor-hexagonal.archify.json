@@ -301,7 +301,7 @@
       "dot": "rose",
       "title": "Vertical slices & rules",
       "items": [
-        "8 feature slices (importing, export, price_report, store_update, memory, assistant, workspaces, usage) + shared/",
+        "9 feature slices (importing, export, price_report, store_update, suppliers, memory, assistant, workspaces, usage) + shared/",
         "Application uses Domain and Ports; Adapters implement Ports; Wiring injects adapters",
         "test_layering.py forbids cross-slice adapters, shared -> slice, and flat top-level layers"
       ]

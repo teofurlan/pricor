@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ApiClient } from "../../shared/api/client";
+import { ApiError, type ApiClient } from "../../shared/api/client";
 import type { ColumnRole, CreateImportInput, Question, SessionState } from "../../shared/api/types";
 import type { StepId } from "../../shared/ui/organisms/Stepper";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
@@ -310,10 +310,34 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   };
   const askQuestion: ApiClient["askQuestion"] = (id, questionId, message, history) => api.askQuestion(id, questionId, message, history);
 
+  const reconcileActiveSession = () => {
+    const active = sessionRef.current;
+    if (!active) return;
+    const expectedId = active.id;
+    void api.getImport(expectedId).then(
+      (fresh) => {
+        if (mountedRef.current && sessionRef.current?.id === expectedId) {
+          remember(fresh);
+        }
+      },
+      (failure) => {
+        if (
+          mountedRef.current &&
+          sessionRef.current?.id === expectedId &&
+          failure instanceof ApiError &&
+          failure.status === 404
+        ) {
+          performResetToUpload();
+        }
+      },
+    );
+  };
+
   return {
     api, port,
     // What the shell reads.
     session, step, busy, setBusy, busyCountRef, error, setError, run, select, performResetToUpload, leaveForHome,
+    reconcileActiveSession,
     canOpenCitation, openCitation, hasUnsavedWork,
     // What the stage renders.
     stageTitleRef, resetDialogRef, resetPrompt, setResetPrompt, setStep,

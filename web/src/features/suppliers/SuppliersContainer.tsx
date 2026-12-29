@@ -76,11 +76,11 @@ export function SuppliersContainer({
     setActionError(null);
     try {
       await action();
+      onSuppliersChanged?.();
       const updated = await api.listSupplierDetails();
       setOverview(updated);
       setState("ready");
       setActiveRow(null);
-      onSuppliersChanged?.();
     } catch (failure) {
       setActionError(describeFailure(failure, language));
     } finally {

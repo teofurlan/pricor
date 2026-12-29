@@ -114,11 +114,6 @@ export function AppShell({ api }: { api: ApiClient }) {
   }
 
   function navigate(target: ShellView) {
-    if (target === "suppliers" && supplierMgmtApi) {
-      drawers.setAssistantOpen(false);
-      setView("suppliers");
-      return;
-    }
     if (target === "format") {
       setPendingLeave(null);
       goTo(target);
@@ -242,7 +237,10 @@ export function AppShell({ api }: { api: ApiClient }) {
             dataReady={dataReady}
             refreshVersion={notesRefreshVersion}
             onUpload={startNewFile}
-            onSuppliersChanged={() => setSuppliersRefreshVersion((n) => n + 1)}
+            onSuppliersChanged={() => {
+              setSuppliersRefreshVersion((n) => n + 1);
+              flow.reconcileActiveSession();
+            }}
             onOpenNotesForSupplier={memoryApi ? drawers.openNotesForSupplier : undefined}
           />
         ) : view === "format" && formatApi ? (

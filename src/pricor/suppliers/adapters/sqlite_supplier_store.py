@@ -33,7 +33,9 @@ def _session_supplier_name(doc: object) -> str | None:
     return name if isinstance(name, str) else None
 
 
-def _rename_session_doc(doc: dict, new_name: str) -> None:
+def _rename_session_doc(
+    doc: dict, new_name: str, *, clear_unapproved_reuse: bool = False
+) -> None:
     fields = doc["f"]
     fields["supplier_name"] = new_name
     for plan_key in ("plan", "approved_plan"):
@@ -42,6 +44,10 @@ def _rename_session_doc(doc: dict, new_name: str) -> None:
             plan_fields = plan_node.get("f")
             if isinstance(plan_fields, dict) and isinstance(plan_fields.get("supplier"), str):
                 plan_fields["supplier"] = new_name
+    if clear_unapproved_reuse and not fields.get("approved"):
+        fields.pop("based_on_plan_version", None)
+        fields.pop("based_on_approved_at", None)
+        fields.pop("mode", None)
 
 
 def _rewrite_plan_json(plan_json: str, new_name: str) -> str:
@@ -149,7 +155,9 @@ class SqliteSupplierStore:
             connection.execute("delete from store_links where supplier_key = ?", (source_key,))
 
             self._rename_memories(connection, source_key, target_name)
-            self._rename_sessions(connection, source_key, target_name)
+            self._rename_sessions(
+                connection, source_key, target_name, clear_unapproved_reuse=target_has_plans
+            )
 
             return self._require_summary(connection, target_key)
 
@@ -370,7 +378,13 @@ class SqliteSupplierStore:
             )
 
     @staticmethod
-    def _rename_sessions(connection: Connection, old_key: str, new_name: str) -> None:
+    def _rename_sessions(
+        connection: Connection,
+        old_key: str,
+        new_name: str,
+        *,
+        clear_unapproved_reuse: bool = False,
+    ) -> None:
         for session_id, data in connection.execute("select id, data from sessions").fetchall():
             try:
                 doc = json.loads(data)
@@ -378,7 +392,9 @@ class SqliteSupplierStore:
                 continue
             session_supplier = _session_supplier_name(doc)
             if session_supplier is not None and lookup_key(session_supplier) == old_key:
-                _rename_session_doc(doc, new_name)
+                _rename_session_doc(
+                    doc, new_name, clear_unapproved_reuse=clear_unapproved_reuse
+                )
                 connection.execute(
                     "update sessions set data = ? where id = ?",
                     (json.dumps(doc, ensure_ascii=False, separators=(",", ":")), session_id),

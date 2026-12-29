@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { SupplierSummary } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatDate } from "../../shared/lib/date";
@@ -50,6 +50,8 @@ export function SupplierRow({
   const [markupDraft, setMarkupDraft] = useState(ownMarkup);
   const [renameDraft, setRenameDraft] = useState(supplier.name);
   const [mergeTargetName, setMergeTargetName] = useState(others[0]?.name ?? "");
+  const mergeDialogRef = useRef<HTMLFormElement>(null);
+  const deleteDialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activePanel === "markup") setMarkupDraft(ownMarkup);
@@ -58,8 +60,12 @@ export function SupplierRow({
       setMergeTargetName((current) =>
         others.some((item) => item.name === current) ? current : (others[0]?.name ?? ""),
       );
+      mergeDialogRef.current?.focus();
     }
-    // Reset drafts only when switching panels or supplier data changes.
+    if (activePanel === "delete") {
+      deleteDialogRef.current?.focus();
+    }
+    // Reset drafts and focus alert dialogs when switching panels or supplier data changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePanel, supplier.name, ownMarkup]);
 
@@ -357,6 +363,8 @@ export function SupplierRow({
 
       {activePanel === "merge" && mergeTarget && (
         <form
+          ref={mergeDialogRef}
+          tabIndex={-1}
           className="supplier-panel supplier-panel--warn"
           role="alertdialog"
           aria-labelledby={`${id}-merge-title`}
@@ -404,6 +412,8 @@ export function SupplierRow({
 
       {activePanel === "delete" && (
         <div
+          ref={deleteDialogRef}
+          tabIndex={-1}
           className="supplier-panel supplier-panel--danger"
           role="alertdialog"
           aria-labelledby={`${id}-delete-title`}
