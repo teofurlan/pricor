@@ -28,6 +28,8 @@ import type {
   SampleListing,
   StoreItemId, StoreReview,
   SupplierMarkup,
+  SuppliersOverview,
+  SupplierSummary,
   DailyTotals,
   FunnelEvent,
   GoogleResolution,
@@ -122,6 +124,14 @@ export interface SupplierMarkupApiClient {
   getSupplierMarkup(supplier: string): Promise<SupplierMarkup>;
   /** `markup` is text such as "45,5"; null goes back to the store-wide markup. */
   setSupplierMarkup(supplier: string, markup: string | null): Promise<SupplierMarkup>;
+}
+
+/** Manage saved suppliers: list with details, rename, merge duplicates, and delete. */
+export interface SupplierManagementApiClient {
+  listSupplierDetails(): Promise<SuppliersOverview>;
+  renameSupplier(supplier: string, newName: string): Promise<SupplierSummary>;
+  mergeSuppliers(source: string, target: string): Promise<SupplierSummary>;
+  deleteSupplier(supplier: string): Promise<void>;
 }
 
 /** What a signed list would change in the shop's Tiendanube store. */
@@ -338,7 +348,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
 /** Paths that work without the workspace cookie, or are the ones that set it. */
 const UNGATED_PATHS = /^\/(config|workspace|events|samples)(?=[/?]|$)/;
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
   let requestGate: () => Promise<void> | void = () => {};
   /** Every request but the warm-up goes through here, so a connection failure is always `network_error`. */
   async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -530,6 +540,13 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>
       call<SupplierMarkup>("/suppliers/markup", json("PUT", { supplier, markup_percent: markup })),
+    listSupplierDetails: () => call<SuppliersOverview>("/suppliers/details"),
+    renameSupplier: (supplier, newName) =>
+      call<SupplierSummary>("/suppliers/rename", json("POST", { supplier, new_name: newName })),
+    mergeSuppliers: (source, target) =>
+      call<SupplierSummary>("/suppliers/merge", json("POST", { source, target })),
+    deleteSupplier: (supplier) =>
+      call<void>(`/suppliers?supplier=${encodeURIComponent(supplier)}`, { method: "DELETE" }),
     async downloadSample(sample) {
       const response = await send(`/samples/${encodeURIComponent(sample.id)}`);
       if (!response.ok) await fail(response);

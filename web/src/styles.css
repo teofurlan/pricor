@@ -1308,6 +1308,52 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .csv-delimiter__input:checked + .csv-delimiter__key { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .csv-delimiter__input:focus-visible + .csv-delimiter__key { outline: 2px solid var(--ink); outline-offset: 2px; }
 .download--option { justify-content: flex-end; border-bottom: 0; }
+
+/* Suppliers management section */
+.suppliers-stage { display: grid; gap: 24px; align-content: start; }
+.suppliers-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.suppliers-search { min-width: 14rem; flex: 0 1 18rem; }
+.suppliers-search input { width: 100%; }
+.suppliers-empty { display: grid; gap: 12px; justify-items: start; }
+.suppliers-empty h2 { font-size: 1.125rem; font-weight: 650; }
+.suppliers-empty__filter { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.suppliers-card { padding: 8px 24px; }
+.suppliers-list { display: grid; }
+.supplier-row { display: grid; gap: 12px; padding-block: 20px; border-top: 1px solid var(--rule); min-width: 0; }
+.supplier-row:first-child { border-top: 0; }
+.supplier-row__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; min-width: 0; }
+.supplier-row__identity { display: grid; gap: 4px; min-width: 0; flex: 1 1 16rem; }
+.supplier-row__name { margin: 0; font-size: 1.0625rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.supplier-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.supplier-row__markup--own { color: var(--ink); font-weight: 560; }
+.supplier-row__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.supplier-row__notes { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.supplier-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: 100%; }
+.supplier-notes__item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-size: 0.875rem; line-height: 1.45; color: var(--ink); min-width: 0; }
+.supplier-notes__text { min-width: 0; flex: 1 1 14rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.supplier-notes__empty { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+.supplier-notes__link { font-size: 0.8125rem; min-height: 32px; padding-block: 4px; }
+.supplier-panel { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface-subtle); }
+.supplier-panel--warn { border-color: var(--rule-strong); background: var(--surface-subtle); }
+.supplier-panel--danger { border-color: var(--red-border); background: var(--red-bg); }
+.supplier-panel label { font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+.supplier-panel__title { margin: 0; font-size: 0.9375rem; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.supplier-panel__title--danger { color: var(--red); }
+.supplier-panel__field { display: grid; gap: 6px; max-width: 24rem; }
+.supplier-panel__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.supplier-panel__controls input { flex: 1 1 12rem; max-width: 22rem; min-width: 0; }
+.supplier-panel__intro { margin: 0; font-size: 0.875rem; font-weight: 560; color: var(--ink); }
+.supplier-panel__impact { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.875rem; line-height: 1.45; color: var(--ink); font-variant-numeric: tabular-nums; }
+.supplier-panel__warning { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--red); }
+.supplier-panel__note { margin: 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.45; }
+@media (max-width: 640px) {
+  .suppliers-card { padding: 4px 16px; }
+  .suppliers-search { flex: 1 1 100%; min-width: 0; }
+  .supplier-row__head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .supplier-panel { padding: 14px; }
+  .supplier-panel__controls { flex-direction: column; align-items: stretch; }
+  .supplier-panel__controls input { max-width: none; width: 100%; }
+}
 @media (max-width: 640px) { .csv-delimiter__key { min-width: 44px; min-height: 44px; } }
 
 /* The reading variant of the dropzone: a file handed over from the landing page, already being read. */

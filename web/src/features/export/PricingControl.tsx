@@ -1,28 +1,17 @@
 import { useId } from "react";
 import type { Language, OutputPricing, RoundUpStep } from "../../shared/api/types";
-import { decimalMark, formatDecimalText } from "../../shared/lib/decimalText";
+import { formatDecimalText } from "../../shared/lib/decimalText";
+import { parseMarkup, parseVat, percentText } from "../../shared/lib/markup";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 
+export { parseMarkup, parseVat, percentText };
+
 const STEPS: readonly RoundUpStep[] = [1, 10, 50, 100];
-const PERCENT = /^\d+(?:[.,]\d{1,4})?$/;
-const MAX_MARKUP = 1000;
-const MAX_VAT = 100;
 /** The general VAT rate in Argentina, what the option starts from. */
 const DEFAULT_VAT = "21";
 /** The cost the live example prices; a round figure so the markup reads straight off the result. */
 const EXAMPLE_COST_CENTS = 10000;
-
-/** The percentage the user typed as a number, or null when it is empty or out of range. */
-function parsePercent(text: string, max: number): number | null {
-  const trimmed = text.trim();
-  if (!PERCENT.test(trimmed)) return null;
-  const value = Number(trimmed.replace(",", "."));
-  return value > 0 && value <= max ? value : null;
-}
-
-export const parseMarkup = (text: string) => parsePercent(text, MAX_MARKUP);
-export const parseVat = (text: string) => parsePercent(text, MAX_VAT);
 
 /**
  * Whole cents of `EXAMPLE_COST_CENTS` plus the markup and then VAT, rounded once at the end like the
@@ -41,10 +30,6 @@ export function examplePriceCents(markup: number, step: RoundUpStep | null, vat:
 
 function money(cents: number, language: Language): string {
   return `$${formatDecimalText(`${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`, language)}`;
-}
-
-export function percentText(percent: string | null, language: Language): string {
-  return percent === null ? "" : percent.replace(".", decimalMark(language));
 }
 
 /** What the user is editing: the markup exactly as typed, the round-up step and the VAT option. */

@@ -210,6 +210,30 @@ export interface SupplierMarkup {
   store_markup_percent: string | null;
 }
 
+export interface SupplierNote {
+  id: string;
+  text: string;
+  source: MemorySource;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupplierSummary {
+  name: string;
+  last_import_at: string | null;
+  import_count: number;
+  plan_versions: number;
+  markup_percent: string | null;
+  store_links_count: number;
+  sessions_count: number;
+  notes: SupplierNote[];
+}
+
+export interface SuppliersOverview {
+  store_markup_percent: string | null;
+  suppliers: SupplierSummary[];
+}
+
 /**
  * The store-wide layout of the products file: a template the user uploaded, columns the user
  * defined by hand, or both. `name` is the template file name, or empty for a hand-made list.
