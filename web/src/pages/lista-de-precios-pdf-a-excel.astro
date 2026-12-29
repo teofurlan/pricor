@@ -1,0 +1,80 @@
+---
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { tStatic as t } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/landing/compare.css";
+---
+
+<Page title={t("pdfGuide.meta.title")} description={t("pdfGuide.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band compare">
+      <h1 class="section-title">{t("pdfGuide.title")}</h1>
+      <p class="section-body">{t("pdfGuide.lede")}</p>
+
+      <section>
+        <h2>{t("pdfGuide.kind.title")}</h2>
+        <p>{t("pdfGuide.kind.try")}</p>
+        <ul>
+          <li>{t("pdfGuide.kind.text")}</li>
+          <li>{t("pdfGuide.kind.image")}</li>
+        </ul>
+        <p><a href="#escaneado">{t("pdfGuide.kind.jump")}</a></p>
+      </section>
+
+      <section>
+        <h2>{t("pdfGuide.import.title")}</h2>
+        <p>{t("pdfGuide.import.need")}</p>
+        <ol>
+          <li>{t("pdfGuide.import.open")}</li>
+          <li>{t("pdfGuide.import.file")}</li>
+          <li>{t("pdfGuide.import.tables")}</li>
+          <li>{t("pdfGuide.import.transform")}</li>
+          <li>{t("pdfGuide.import.code")}</li>
+          <li>{t("pdfGuide.import.load")}</li>
+        </ol>
+        <p>{t("pdfGuide.import.pages")}</p>
+      </section>
+
+      <section>
+        <h2>{t("pdfGuide.check.title")}</h2>
+        <ul>
+          <li>{t("pdfGuide.check.shifted")}</li>
+          <li>{t("pdfGuide.check.lines")}</li>
+          <li>{t("pdfGuide.check.headers")}</li>
+          <li>{t("pdfGuide.check.prices")}</li>
+          <li>{t("pdfGuide.check.codes")}</li>
+          <li>{t("pdfGuide.check.count")}</li>
+          <li>{t("pdfGuide.check.kind")}</li>
+        </ul>
+      </section>
+
+      <section id="escaneado">
+        <h2>{t("pdfGuide.scanned.title")}</h2>
+        <p>{t("pdfGuide.scanned.intro")}</p>
+        <ul>
+          <li>{t("pdfGuide.scanned.ask")}</li>
+          <li>{t("pdfGuide.scanned.ocr")}</li>
+          <li>{t("pdfGuide.scanned.vision")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("pdfGuide.pricor.title")}</h2>
+        <p>{t("pdfGuide.pricor.intro")}</p>
+        <ul>
+          <li>{t("pdfGuide.pricor.digital")}</li>
+          <li>{t("pdfGuide.pricor.scanned")}</li>
+          <li>{t("pdfGuide.pricor.ask")}</li>
+          <li>{t("pdfGuide.pricor.preview")}</li>
+          <li>{t("pdfGuide.pricor.rejected")}</li>
+        </ul>
+        <p>{t("pdfGuide.pricor.limits")}</p>
+        <p>{t("pdfGuide.pricor.privacy")}</p>
+        <p><a class="cta cta--large" href="/app">{t("pdfGuide.cta")}</a></p>
+      </section>
+    </main>
+  </div>
+</Page>

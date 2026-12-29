@@ -36,10 +36,13 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
   // Set while the last GET /workspace failed: there may be no cookie, so a data call has to ask again first.
   const workspaceFailedRef = useRef(false);
   const openingRef = useRef<Promise<void> | null>(null);
+  // The link a retry opened on a page that had none: the same visit, so nothing on screen starts over.
+  const reopenedLinkRef = useRef<string | null>(null);
   /** GET /workspace, one request at a time: two without a cookie would create two workspaces. */
   const openWorkspace = useCallback((client: WorkspaceApiClient) => {
     openingRef.current ??= client.workspace()
       .then((result) => {
+        if (workspaceFailedRef.current && workspaceLinkRef.current === null) reopenedLinkRef.current = result.link;
         workspaceFailedRef.current = false;
         setWorkspaceLink(result.link);
         setWorkspaceAccount(result.account ?? null);
@@ -51,6 +54,10 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
       .finally(() => { openingRef.current = null; });
     return openingRef.current;
   }, []);
+  // Any data request asks for a workspace that failed to open again, so no screen stays refused.
+  useEffect(() => {
+    workspaceApi?.setRequestGate?.(() => (workspaceFailedRef.current ? openWorkspace(workspaceApi) : undefined));
+  }, [workspaceApi, openWorkspace]);
   const continueWithWorkspace = useCallback(() => {
     if (!workspaceApi) {
       setWorkspaceSettled(true);
@@ -107,7 +114,8 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
     if (workspaceFailedRef.current && workspaceApi) await openWorkspace(workspaceApi);
   }, [workspaceApi, openWorkspace]);
   const anonymousHosted = workspaceOn && dataReady && workspaceLink !== null && workspaceAccount === null;
-  const workspaceIdentityKey = `${workspaceLink ?? "local"}:${workspaceEpoch}`;
+  const sameVisit = workspaceLink === null || workspaceLink === reopenedLinkRef.current;
+  const workspaceIdentityKey = `${sameVisit ? "local" : workspaceLink}:${workspaceEpoch}`;
   const workspaceIdentityKeyRef = useRef(workspaceIdentityKey);
   workspaceIdentityKeyRef.current = workspaceIdentityKey;
   return {

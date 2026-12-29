@@ -29,7 +29,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 - **Store update (Tiendanube):** read the store's product export, match products by supplier code (or link them by hand), review the new prices and download the import file.
 - **Price signs (`/carteles`):** free, no signup: load a list, pick products and print signs on A4 sheets. The browser reads the file and never sends it; only visits, lists opened and prints are counted.
 - **Help:** a read-only in-app assistant and per-question help.
-- **Public pages:** the landing page (`/`), the supported files page (`/archivos`) and a guide to comparing two price lists in Excel (`/comparar-listas-de-precios`).
+- **Public pages:** the landing page (`/`), the supported files page (`/archivos`), a guide to comparing two price lists in Excel (`/comparar-listas-de-precios`) and a guide to turning a PDF price list into Excel (`/lista-de-precios-pdf-a-excel`).
 
 ## Capabilities and Constraints
 
