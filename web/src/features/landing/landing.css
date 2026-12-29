@@ -228,7 +228,7 @@ noscript .composer__status { color: var(--muted); }
 .cta--on-accent { background: #fff; color: #9a3412; box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12); }
 a.cta--on-accent:hover { background: #fff3ea; color: #7c2d12; }
 .cta--secondary-on-accent { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.75); box-shadow: none; }
-a.cta--secondary-on-accent:hover { background: rgb(255 255 255 / 0.12); border-color: #fff; color: #fff; }
+a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); border-color: #fff; color: #fff; }
 
 /* Close. */
 .close { max-width: var(--measure); margin: 0 auto; padding: clamp(80px, 11vw, 144px) var(--gutter); text-align: center; }
