@@ -281,6 +281,8 @@ class WorkspaceRegistry:
             old_path.unlink(missing_ok=True)
         except OSError:
             pass
+        # The account already points at the clone, so nothing can open this copy again.
+        self._delete_backup(old_key)
 
     def _discard_workspace(
         self, key: str, path: Path, *, delete_backup: bool = False
@@ -298,15 +300,17 @@ class WorkspaceRegistry:
         except OSError:
             pass
         if delete_backup:
-            delete_fn = getattr(self._backup, "delete", None)
-            if callable(delete_fn):
-                try:
-                    delete_fn(key)
-                except Exception as error:
-                    logger.warning(
-                        "failed to delete discarded workspace backup (%s)",
-                        type(error).__name__,
-                    )
+            self._delete_backup(key)
+
+    def _delete_backup(self, key: str) -> None:
+        """Delete the copy of a workspace nobody can open; a failure only leaves a warning."""
+        try:
+            self._backup.delete(key)
+        except Exception as error:
+            logger.warning(
+                "failed to delete discarded workspace backup (%s)",
+                type(error).__name__,
+            )
 
     def exists(self, token: str | None) -> bool:
         lease = self.acquire(token)
