@@ -213,6 +213,29 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ],
     ),
+    (
+        12,
+        [
+            """create table compared_products (
+                id text primary key,
+                name text not null,
+                created_at text not null
+            )""",
+            # The key allows one presentation per supplier in each product.
+            """create table compared_presentations (
+                product_id text not null references compared_products(id) on delete cascade,
+                supplier_key text not null,
+                supplier_name text not null,
+                supplier_code text not null,
+                description text not null,
+                quantity text not null,
+                unit text not null,
+                equivalent integer not null,
+                primary key (product_id, supplier_key)
+            )""",
+            "create index compared_presentations_supplier on compared_presentations (supplier_key)",
+        ],
+    ),
 )
 
 

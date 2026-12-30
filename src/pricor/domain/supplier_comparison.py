@@ -35,6 +35,7 @@ __all__ = [
     "OLD_LIST_AGE",
     "ApprovedList",
     "Blocker",
+    "ComparedProduct",
     "Comparison",
     "FoundCost",
     "ListRow",
@@ -99,11 +100,28 @@ class Presentation:
 
 
 @dataclass(frozen=True)
+class ComparedProduct:
+    """One product of the store, with at most one presentation per supplier.
+
+    Showing several could mark as cheapest a box the store does not intend to buy.
+    """
+
+    id: str
+    name: str
+    presentations: tuple[Presentation, ...]
+
+    def __post_init__(self) -> None:
+        suppliers = [lookup_key(item.supplier) for item in self.presentations]
+        if len(suppliers) != len(set(suppliers)):
+            raise PresentationError("a supplier can take part in a product only once")
+
+
+@dataclass(frozen=True)
 class ApprovedList:
     """One approved import. `rows` may hold only those with the code that is looked up."""
 
     import_id: str
-    file_name: str
+    file_name: str | None  # `None` when the import's session is gone
     listed_at: datetime
     rows: Sequence[ListRow]
 
@@ -113,10 +131,14 @@ class SavedCost:
     """The row a cost comes from, with the supplier's own values."""
 
     import_id: str
-    file_name: str
+    file_name: str | None
     listed_at: datetime
     row_number: int
     record: ContractRecord
+
+    @property
+    def currency(self) -> str:
+        return self.record.currency.strip().upper()
 
 
 class Blocker(StrEnum):
@@ -195,10 +217,6 @@ def _base(unit: Unit) -> Unit:
     return _PARTS[unit][0] if unit in _PARTS else unit
 
 
-def _currency(cost: SavedCost) -> str:
-    return cost.record.currency.strip().upper()
-
-
 def _exact_unit_cost(presentation: Presentation, cost: SavedCost) -> Fraction:
     parts = _PARTS[presentation.unit][1] if presentation.unit in _PARTS else 1
     return Fraction(cost.record.unit_cost_net) * parts / Fraction(presentation.quantity)
@@ -212,7 +230,7 @@ def _decimal(value: Fraction) -> Decimal:
 
 def _comparison_currency(found: Sequence[FoundCost], rate: FxSnapshot | None) -> str:
     """The rate's target, unless the costs share a currency that the rate does not convert."""
-    shared = {_currency(item.cost) for item in found if item.cost and not item.blockers}
+    shared = {item.cost.currency for item in found if item.cost and not item.blockers}
     if len(shared) == 1 and (rate is None or rate.from_currency not in shared):
         return shared.pop()
     return TARGET_CURRENCY if rate is None else rate.to_currency
@@ -238,7 +256,7 @@ def compare_suppliers(
         cost, blockers = item.cost, item.blockers
         own_currency = unit_cost = None
         if cost is not None:
-            own_currency = _currency(cost)
+            own_currency = cost.currency
             own_cost = _exact_unit_cost(item.presentation, cost)
             unit_cost = _decimal(own_cost)
             if own_currency == currency:
