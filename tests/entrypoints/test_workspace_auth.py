@@ -768,7 +768,7 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
             super().__init__()
             self.fail_restore = False
 
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             if self.fail_restore and key != "_accounts":
                 raise OSError("GCS temporarily unavailable")
             return super().restore(key, target)
@@ -931,10 +931,10 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
             super().__init__()
             self.fail_accounts = False
 
-        def save(self, key: str, source: Path) -> None:
+        def save(self, key: str, source: Path, expected: int | None) -> int | None:
             if self.fail_accounts and key == "_accounts":
                 raise OSError("accounts upload failed")
-            super().save(key, source)
+            return super().save(key, source, expected)
 
     clock = MutableClock()
     backup = FailAccountsSaveBackup()
@@ -995,39 +995,6 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
         == 200
     )
 
-    # Case 3: if removing `_pending_path` raises OSError after install, remote clone still stays intact
-    assert request_reset(fresh, mailer, "ada@example.com").status_code == 200
-    reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
-    backup.deleted.clear()
-    old_key = workspace_key(fresh.cookies[COOKIE_NAME])
-    real_unlink = Path.unlink
-
-    def fail_pending_unlink(self: Path, missing_ok: bool = False) -> None:
-        if self == accounts._pending_path:
-            raise OSError("pending file locked")
-        real_unlink(self, missing_ok=missing_ok)
-
-    monkeypatch.setattr(Path, "unlink", fail_pending_unlink)
-    res3 = fresh.post(
-        "/workspace/password-reset/confirm",
-        json={"token": reset_tok2, "password": "third-password-456"},
-    )
-    assert res3.status_code == 200
-    assert backup.deleted == [old_key]
-    # While unlink keeps failing on subsequent reconciliation, return 503 (never 500)
-    still_locked = client_for(app).post(
-        "/workspace/sign-in",
-        json={"email": "ada@example.com", "password": "third-password-456"},
-    )
-    assert still_locked.status_code == 503
-    assert still_locked.json()["error"]["code"] == "workspace_unavailable"
-    monkeypatch.setattr(Path, "unlink", real_unlink)
-    fresh2 = client_for(app)
-    assert (
-        fresh2.post("/workspace/sign-in", json={"email": "ada@example.com", "password": "third-password-456"}).status_code
-        == 200
-    )
-
 
 def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_busy(tmp_path: Path):
     import threading
@@ -1082,7 +1049,7 @@ def test_signin_returns_503_on_workspace_restore_outage_instead_of_overwriting_l
             super().__init__()
             self.fail_workspace_restore = False
 
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             if self.fail_workspace_restore and key != "_accounts":
                 raise OSError("GCS read outage")
             return super().restore(key, target)
@@ -1209,7 +1176,7 @@ def test_link_current_returns_503_when_current_workspace_restore_fails(tmp_path:
             super().__init__()
             self.fail_key: str | None = None
 
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             if self.fail_key is not None and key == self.fail_key:
                 raise OSError("temporary restore outage")
             return super().restore(key, target)
@@ -1283,7 +1250,7 @@ def test_concurrent_restores_for_same_key_never_overlap_even_after_initial_failu
             self.first_entered = threading.Event()
             self.release_first = threading.Event()
 
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             with self._guard:
                 self.calls += 1
                 call_num = self.calls

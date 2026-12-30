@@ -4,7 +4,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Final, Protocol
+
+# Passed as `expected` to replace whatever is stored, without checking it.
+ANY_VERSION: Final = -1
+
+
+class BackupConflictError(Exception):
+    """The stored copy is not the one the caller last saw."""
 
 
 @dataclass(frozen=True)
@@ -19,11 +26,19 @@ class StoredWorkspace:
 class WorkspaceBackup(Protocol):
     """Stores one SQLite file per workspace under an opaque key (never the visitor's token)."""
 
-    def save(self, key: str, source: Path) -> None:
-        """Replace the copy stored under `key` with the file at `source`."""
+    def version(self, key: str) -> int | None:
+        """The version of the copy stored under `key`, or None when there is none."""
 
-    def restore(self, key: str, target: Path) -> bool:
-        """Write the copy stored under `key` to `target`; False when there is none."""
+    def save(self, key: str, source: Path, expected: int | None) -> int | None:
+        """Replace the copy stored under `key` with the file at `source` and return its version.
+
+        Only when the stored version is `expected` (None: there is no copy yet), unless it is
+        `ANY_VERSION`. Raises `BackupConflictError` otherwise, and stores nothing.
+        """
+
+    def restore(self, key: str, target: Path) -> int | None:
+        """Write the copy stored under `key` to `target` and return the version of those bytes;
+        None when there is none."""
 
     def delete(self, key: str) -> None:
         """Delete the copy stored under `key`, if there is one."""
@@ -41,11 +56,14 @@ class WorkspaceBackup(Protocol):
 class NoWorkspaceBackup:
     """Keeps nothing: workspaces live only on the local disk."""
 
-    def save(self, key: str, source: Path) -> None:
+    def version(self, key: str) -> int | None:
         return None
 
-    def restore(self, key: str, target: Path) -> bool:
-        return False
+    def save(self, key: str, source: Path, expected: int | None) -> int | None:
+        return None
+
+    def restore(self, key: str, target: Path) -> int | None:
+        return None
 
     def delete(self, key: str) -> None:
         return None

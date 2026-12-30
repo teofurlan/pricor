@@ -9,7 +9,6 @@ import pytest
 from pricor.entrypoints.workspace_accounts import (
     AccountBackupError,
     AccountEmailExistsError,
-    AccountLocalInstallError,
     AccountStoreUnavailableError,
     PasswordConfirmationRequiredError,
     StaleCredentialsError,
@@ -236,7 +235,7 @@ def test_revocation_check_fails_closed_on_restore_error_and_recovers(tmp_path: P
             super().__init__()
             self.fail_restore = False
 
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             if self.fail_restore:
                 raise OSError("backup temporarily unreachable")
             return super().restore(key, target)
@@ -288,13 +287,15 @@ def test_local_install_failure_after_durable_backup_reconciles_before_next_acces
 
     monkeypatch.setattr(wa, "_sqlite_copy", flaky_copy)
 
-    with pytest.raises(AccountLocalInstallError):
-        store.complete_password_reset(
-            reset_tok,
-            hash_password("new-password"),
-            expected_old_token="tok-old",
-            new_token="tok-new",
-        )
+    # The change is stored, so it is done even though this server could not install it
+    done = store.complete_password_reset(
+        reset_tok,
+        hash_password("new-password"),
+        expected_old_token="tok-old",
+        new_token="tok-new",
+    )
+    assert done is not None and done.token == "tok-new"
+    assert store.is_workspace_revoked(acct.workspace_key) is True
 
     # While local install is still broken, strict access fails closed instead of using stale local state
     with pytest.raises(AccountStoreUnavailableError):

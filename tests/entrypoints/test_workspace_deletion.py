@@ -48,10 +48,10 @@ class FailingBackup(RecordingBackup):
     fail_accounts = False
     fail_delete = False
 
-    def save(self, key: str, source: Path) -> None:
+    def save(self, key: str, source: Path, expected: int | None) -> int | None:
         if self.fail_accounts and key == ACCOUNT_BACKUP_KEY:
             raise OSError("bucket unreachable")
-        super().save(key, source)
+        return super().save(key, source, expected)
 
     def delete(self, key: str) -> None:
         if self.fail_delete:

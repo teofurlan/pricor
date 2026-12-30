@@ -22,6 +22,7 @@ from pricor.entrypoints.workspaces import (
     WorkspaceRegistry,
     create_workspace_app,
 )
+from pricor.workspaces.ports.workspace_backup import ANY_VERSION, BackupConflictError
 
 from ..application.fakes import FakeClassifier
 from .test_api import ROLES, upload
@@ -34,24 +35,34 @@ class RecordingBackup:
 
     def __init__(self, fail: bool = False):
         self.saved: dict[str, bytes] = {}
+        self.versions: dict[str, int] = {}
+        self._last_version = 0
         self.saves: list[str] = []
         self.restores: list[str] = []
         self.deleted: list[str] = []
         self.touched: list[str] = []
         self.fail = fail
 
-    def save(self, key: str, source: Path) -> None:
+    def version(self, key: str) -> int | None:
+        return self.versions.get(key) if key in self.saved else None
+
+    def save(self, key: str, source: Path, expected: int | None) -> int | None:
         self.saves.append(key)
         if self.fail:
             raise OSError("bucket unreachable")
+        if expected != ANY_VERSION and expected != self.version(key):
+            raise BackupConflictError(key)
         self.saved[key] = source.read_bytes()
+        self._last_version += 1
+        self.versions[key] = self._last_version
+        return self._last_version
 
-    def restore(self, key: str, target: Path) -> bool:
+    def restore(self, key: str, target: Path) -> int | None:
         self.restores.append(key)
         if key not in self.saved:
-            return False
+            return None
         target.write_bytes(self.saved[key])
-        return True
+        return self.version(key)
 
     def delete(self, key: str) -> None:
         self.deleted.append(key)
@@ -531,7 +542,7 @@ def test_slow_restore_of_one_workspace_does_not_block_another_workspace(tmp_path
     allow_restore_finish = threading.Event()
 
     class SlowRestoreBackup(RecordingBackup):
-        def restore(self, key: str, target: Path) -> bool:
+        def restore(self, key: str, target: Path) -> int | None:
             restore_started.set()
             assert allow_restore_finish.wait(timeout=5.0), "other workspace was blocked by global lock"
             return super().restore(key, target)
@@ -655,16 +666,20 @@ def test_account_store_links_relinks_unlinks_and_restores(tmp_path):
 
 
 def test_account_store_handles_failed_restore_cleanly(tmp_path, caplog):
-    from pricor.entrypoints.workspace_accounts import WorkspaceAccountStore
+    from pricor.entrypoints.workspace_accounts import AccountStoreUnavailableError, WorkspaceAccountStore
 
     class BrokenRestoreBackup(RecordingBackup):
-        def restore(self, key: str, target: Path) -> bool:
+        def version(self, key: str) -> int | None:
+            return 1
+
+        def restore(self, key: str, target: Path) -> int | None:
             target.write_bytes(b"corrupt")
             raise OSError("gcs error")
 
     store = WorkspaceAccountStore(tmp_path / "w", BrokenRestoreBackup())
     with caplog.at_level(logging.WARNING, logger="pricor"):
-        assert store.get_by_sub("sub-missing") is None
+        with pytest.raises(AccountStoreUnavailableError):
+            store.get_by_sub("sub-missing")
     assert any("restore" in record.getMessage().lower() for record in caplog.records)
 
 

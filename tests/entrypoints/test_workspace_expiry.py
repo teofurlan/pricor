@@ -30,9 +30,10 @@ class DatedBackup(RecordingBackup):
     def _date(self, key: str) -> None:
         self.dated[key] = (self.clock(), self.dated.get(key, (None, 0))[1] + 1)
 
-    def save(self, key: str, source: Path) -> None:
-        super().save(key, source)
+    def save(self, key: str, source: Path, expected: int | None) -> int | None:
+        version = super().save(key, source, expected)
         self._date(key)
+        return version
 
     def touch(self, key: str) -> bool:
         if not super().touch(key):
