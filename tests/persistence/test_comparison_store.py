@@ -162,6 +162,16 @@ def test_the_latest_list_of_every_other_supplier_has_all_its_rows(database):
     assert found[0].latest.listed_at == T0 + timedelta(days=5)
 
 
+def test_the_latest_lists_can_be_those_of_all_suppliers_or_of_one(database):
+    add_list(database, "alfa-1", "Alfa", 0, "A1")
+    add_list(database, "beta-1", "Beta", 0, "B1")
+    add_list(database, "beta-2", "Beta", 5, "B2")
+    lists = SqliteSupplierLists(database)
+
+    assert [item.latest.import_id for item in lists.latest_lists()] == ["alfa-1", "beta-2"]
+    assert [item.latest.import_id for item in lists.latest_lists(only=" beta ")] == ["beta-2"]
+
+
 def test_rows_keep_what_the_candidate_search_needs(database):
     record = ContractRecord(
         "A1", "Cinta", Decimal("10.50"), "USD", units_per_pack=Decimal(50), barcode="7790001000019"

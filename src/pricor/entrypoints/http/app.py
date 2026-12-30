@@ -57,6 +57,8 @@ Endpoints:
                                   replaces the store-wide markup for that supplier; null clears it
     GET  /compared-products       ?rate_type=blue&side=venta or ?rate=1420,50 -> {"exchange_rate",
                                   "products": [...]}: the cost of each product by supplier
+    GET  /compared-products/search  ?q=TEXT[&supplier=NAME][&limit=20] -> {"total", "products": [...]}:
+                                  rows of the latest approved lists with those words, code or barcode
     GET  /compared-products/candidates  ?supplier=NAME&supplier_code=CODE -> {"product", "candidates":
                                   [...]}: rows of other suppliers that may be the same; saves nothing
     GET  /compared-products/{id}  same query -> {"exchange_rate", "product"}
@@ -155,6 +157,8 @@ beyond 30 % is `large_change`. `promotion` is `active`, `not_below_price`, `belo
 A candidate has {supplier, supplier_code, cost, proposed, reasons, differences}. `reasons` are
 `barcode` and `text`; `differences` lists the numbers, sizes and pack counts that only the `product` or
 only the `candidate` has; `proposed` is a quantity for the user to confirm, or null.
+A product found by the search has {supplier, supplier_code, cost, proposed, repeated_code}. A code
+repeated in its list does not name one product, so it cannot be compared.
 
 A compared product has one presentation per supplier: a code of its lists and how much its saved cost
 covers (`quantity` in `unit`: `piece`, `m`, `cm`, `mm`, `m2`, `kg`, `g`, `l`, `ml`), always confirmed by

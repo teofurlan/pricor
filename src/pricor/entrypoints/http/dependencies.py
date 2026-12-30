@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pricor.comparison.application.compare_products import CompareProducts
 from pricor.comparison.application.manage_compared_products import ManageComparedProducts
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
 from pricor.usage.application.read_usage import ReadUsage
 from pricor.export.application.export_import import ExportImport
@@ -48,6 +49,7 @@ class ApiDependencies:
     compared_products: ManageComparedProducts | None = None  # one product across suppliers
     comparison: CompareProducts | None = None  # its costs and the cheapest; both or neither
     candidates: SuggestCandidates | None = None  # rows of other suppliers; unavailable if None
+    product_search: SearchProducts | None = None  # rows of the approved lists; same
     preferences: ManagePreferences | None = None  # choices kept with the work; unavailable if None
     store_match: MatchStoreExport | None = None  # match with the shop's store; unavailable if None
     store_links: LinkStoreProducts | None = None  # links made by hand; unavailable if None
