@@ -192,13 +192,18 @@ class SqliteSupplierLists:
                 pending -= rows.keys()
         return {code: tuple(reversed(lists)) for code, lists in found.items()}
 
-    def latest_lists(self, excluding: str) -> tuple[SupplierList, ...]:
+    def latest_lists(
+        self, *, excluding: str | None = None, only: str | None = None
+    ) -> tuple[SupplierList, ...]:
+        left_out = None if excluding is None else lookup_key(excluding)
+        wanted = None if only is None else lookup_key(only)
         with self._db.transaction() as connection:
             imports = connection.execute(
                 "select supplier_name, import_id, imported_at from (select *, row_number() over "
                 "(partition by supplier_key order by imported_at desc, rowid desc) as age "
-                "from price_imports where supplier_key <> ?) where age = 1 order by supplier_key",
-                (lookup_key(excluding),),
+                "from price_imports where (?1 is null or supplier_key <> ?1) "
+                "and (?2 is null or supplier_key = ?2)) where age = 1 order by supplier_key",
+                (left_out, wanted),
             ).fetchall()
             return tuple(
                 SupplierList(

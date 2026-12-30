@@ -59,6 +59,8 @@ class SupplierLists(Protocol):
         """
         ...
 
-    def latest_lists(self, excluding: str) -> tuple[SupplierList, ...]:
-        """The latest list of every supplier except one, with all its rows, by supplier."""
+    def latest_lists(
+        self, *, excluding: str | None = None, only: str | None = None
+    ) -> tuple[SupplierList, ...]:
+        """The latest list of every supplier, except one or only one, with all its rows."""
         ...

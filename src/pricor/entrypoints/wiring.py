@@ -164,6 +164,7 @@ from pricor.comparison.adapters.sqlite_comparison_store import (
 )
 from pricor.comparison.application.compare_products import CompareProducts
 from pricor.comparison.application.manage_compared_products import ManageComparedProducts
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
@@ -521,6 +522,7 @@ def database_dependencies(
         compared_products=ManageComparedProducts(compared_products, supplier_lists),
         comparison=CompareProducts(compared_products, supplier_lists, rates, shared.rate_type),
         candidates=SuggestCandidates(supplier_lists),
+        product_search=SearchProducts(supplier_lists),
         preferences=ManagePreferences(database.preferences),
         store_match=store_match,
         store_update=PrepareStoreUpdate(store_match, TiendanubeUpdateWriter()),

@@ -1,9 +1,9 @@
 """One product across suppliers, and who is the cheapest: `/compared-products`."""
 
 from decimal import Decimal
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
 from pricor.comparison.application.compare_products import (
     FOREIGN_CURRENCY,
@@ -15,8 +15,10 @@ from pricor.comparison.application.manage_compared_products import (
     ManageComparedProducts,
     PresentationInput,
 )
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates, Suggestions
 from pricor.domain.fx import TARGET_CURRENCY
+from pricor.domain.product_search import ProductMatches
 from pricor.domain.supplier_comparison import (
     ApprovedList,
     ComparedProduct,
@@ -142,6 +144,19 @@ def _suggestions(found: Suggestions) -> dict[str, Any]:
     }
 
 
+def _matches(found: ProductMatches) -> dict[str, Any]:
+    return {
+        "total": found.total,
+        "products": [
+            {
+                **_found_row(item.supplier, item.source, item.row, item.pieces),
+                "repeated_code": item.repeated_code,
+            }
+            for item in found.matches
+        ],
+    }
+
+
 def _input(body: PresentationBody) -> PresentationInput:
     return PresentationInput(
         body.supplier,
@@ -181,7 +196,20 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             raise InvalidOperationError("comparing products is not configured")
         return dependencies.candidates
 
-    # Before `/{product_id}`, which would take "candidates" as an id.
+    def searcher() -> SearchProducts:
+        if dependencies.product_search is None:
+            raise InvalidOperationError("comparing products is not configured")
+        return dependencies.product_search
+
+    # Before `/{product_id}`, which would take "search" and "candidates" as ids.
+    @router.get("/compared-products/search")
+    def search(
+        q: Annotated[str, Query(max_length=200)],
+        supplier: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ) -> dict[str, Any]:
+        return _matches(searcher().search(q, supplier, limit))
+
     @router.get("/compared-products/candidates")
     def suggest(supplier: str, supplier_code: str) -> dict[str, Any]:
         return _suggestions(suggester().suggest(supplier, supplier_code))
