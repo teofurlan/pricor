@@ -42,13 +42,16 @@ Endpoints:
     GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
     GET  /suppliers/details       {"store_markup_percent", "suppliers": [{name, last_import_at,
                                    import_count, plan_versions, markup_percent, store_links_count,
-                                   sessions_count, notes}]}
+                                   sessions_count, compared_products_count, notes}]}
     POST /suppliers/rename        {"supplier", "new_name"} -> updated supplier summary
                                   (404 supplier_not_found, 409 supplier_already_exists, 422 invalid_input)
     POST /suppliers/merge         {"source", "target"} -> merged target summary (moves history &
-                                  notes; target wins on plan, markup & conflicting store links)
+                                  notes; target wins on plan, markup, conflicting store links &
+                                  compared products that have both) + "compared_products_kept":
+                                  in how many of those the target's presentation stayed
     DELETE /suppliers             ?supplier=NAME -> 204; removes plans, price history, markup,
-                                  store links, supplier notes and sessions (404 supplier_not_found)
+                                  store links, supplier notes, sessions and its presentations in
+                                  compared products (404 supplier_not_found)
     GET  /suppliers/markup        ?supplier=NAME -> {"supplier", "markup_percent", "store_markup_percent"}
     PUT  /suppliers/markup        {"supplier": "NAME", "markup_percent": "45" | null}
                                   replaces the store-wide markup for that supplier; null clears it

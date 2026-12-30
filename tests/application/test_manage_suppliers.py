@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from pricor.comparison.adapters.sqlite_comparison_store import SqliteComparedProductStore
 from pricor.domain.contract import ContractRecord, TargetField
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.plan import (
@@ -17,6 +18,7 @@ from pricor.domain.plan import (
 )
 from pricor.domain.profile import SheetProfile
 from pricor.domain.store_match import StoreLink
+from pricor.domain.supplier_comparison import ComparedProduct, Presentation, Unit
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
@@ -291,7 +293,7 @@ def test_merge_combines_history_and_notes_with_target_winning_conflicts():
         session_id="sess-tgt",
     )
 
-    merged = use_case.merge("Acero Sur Duplicado", "Acero Sur")
+    merged = use_case.merge("Acero Sur Duplicado", "Acero Sur").supplier
 
     assert merged.name == "Acero Sur"
     assert merged.import_count == 2
@@ -313,7 +315,7 @@ def test_merge_inherits_source_markup_when_target_has_none_and_rejects_self_merg
     _seed_supplier(db, memories, "Dup", import_id="imp-1", at=t1, markup=Decimal("42"))
     _seed_supplier(db, memories, "Main", import_id="imp-2", at=t1, markup=None)
 
-    merged = use_case.merge("Dup", "Main")
+    merged = use_case.merge("Dup", "Main").supplier
     assert merged.markup_percent == Decimal("42")
     assert db.supplier_markups.get("Main") == Decimal("42")
     assert db.supplier_markups.get("Dup") is None
@@ -394,3 +396,96 @@ def test_delete_removes_all_associated_data_and_keeps_general_notes_and_others()
 
     with pytest.raises(SupplierNotFoundError):
         use_case.delete("Acero Sur")
+
+
+def _presentation(supplier: str, code: str) -> Presentation:
+    return Presentation(supplier, code, f"Producto {code}", Decimal("1"), Unit.PIECE)
+
+
+def _setup_compared(*suppliers: str):
+    db, memories, use_case = _setup_db()
+    at = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    for number, name in enumerate(suppliers):
+        _seed_supplier(db, memories, name, import_id=f"imp-{number}", at=at)
+    return use_case, SqliteComparedProductStore(db)
+
+
+def test_summary_counts_the_compared_products_a_supplier_is_in():
+    use_case, compared = _setup_compared("Dup", "Main", "Otro")
+    compared.add(ComparedProduct("p1", "Tornillo", (_presentation("Dup", "D1"), _presentation("Main", "M1"))))
+    compared.add(ComparedProduct("p2", "Clavo", (_presentation("Dup", "D2"),)))
+
+    counts = {item.name: item.compared_products_count for item in use_case.list().suppliers}
+
+    assert counts == {"Dup": 2, "Main": 1, "Otro": 0}
+
+
+def test_rename_keeps_the_presentations_and_their_place():
+    use_case, compared = _setup_compared("Acero Sur", "Main")
+    compared.add(
+        ComparedProduct("p1", "Tornillo", (_presentation("Acero Sur", "A1"), _presentation("Main", "M1")))
+    )
+
+    renamed = use_case.rename("acero sur", "Acero del Sur")
+
+    assert renamed.compared_products_count == 1
+    assert compared.get("p1").presentations == (
+        _presentation("Acero del Sur", "A1"),
+        _presentation("Main", "M1"),
+    )
+    # The new name also reaches them when only its case changes.
+    use_case.rename("Acero del Sur", "ACERO DEL SUR")
+    assert compared.get("p1").presentations[0] == _presentation("ACERO DEL SUR", "A1")
+
+
+def test_rename_replaces_what_a_deleted_supplier_of_that_name_left_behind():
+    # Before presentations followed their supplier, deleting one left them in the product.
+    use_case, compared = _setup_compared("Acero Sur")
+    compared.add(
+        ComparedProduct(
+            "p1", "Tornillo", (_presentation("Acero Sur", "A1"), _presentation("Borrado", "B1"))
+        )
+    )
+
+    use_case.rename("Acero Sur", "Borrado")
+
+    assert compared.get("p1").presentations == (_presentation("Borrado", "A1"),)
+
+
+def test_merge_moves_the_presentations_and_the_target_keeps_its_own():
+    use_case, compared = _setup_compared("Dup", "Main", "Otro")
+    compared.add(
+        ComparedProduct("shared", "Tornillo", (_presentation("Dup", "D1"), _presentation("Main", "M1")))
+    )
+    compared.add(
+        ComparedProduct("moved", "Clavo", (_presentation("Dup", "D2"), _presentation("Otro", "O2")))
+    )
+
+    result = use_case.merge("dup", "Main")
+
+    assert result.supplier.name == "Main"
+    assert result.supplier.compared_products_count == 2
+    assert result.compared_products_kept == 1
+    assert compared.get("shared").presentations == (_presentation("Main", "M1"),)
+    assert compared.get("moved").presentations == (
+        _presentation("Main", "D2"),
+        _presentation("Otro", "O2"),
+    )
+
+
+def test_merge_without_shared_products_reports_none_kept():
+    use_case, compared = _setup_compared("Dup", "Main")
+    compared.add(ComparedProduct("p1", "Clavo", (_presentation("Dup", "D2"),)))
+
+    assert use_case.merge("Dup", "Main").compared_products_kept == 0
+
+
+def test_delete_removes_only_the_presentations_of_that_supplier():
+    use_case, compared = _setup_compared("Dup", "Main")
+    compared.add(
+        ComparedProduct("p1", "Tornillo", (_presentation("Dup", "D1"), _presentation("Main", "M1")))
+    )
+
+    use_case.delete("Dup")
+
+    assert compared.get("p1").presentations == (_presentation("Main", "M1"),)
