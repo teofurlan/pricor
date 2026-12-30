@@ -147,6 +147,7 @@ from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.export.application.manage_preferences import ManagePreferences
+from pricor.export.application.manage_standard_columns import ManageStandardColumns
 from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -488,6 +489,7 @@ def database_dependencies(
         memory_top_k=shared.memory_top_k,
         output_formats=database.output_format,
         supplier_markups=database.supplier_markups,
+        standard_columns=database.standard_columns,
         parallel_cascade=shared.provider in HOSTED_PROVIDERS,
     )
     compared_products = SqliteComparedProductStore(database)
@@ -514,6 +516,7 @@ def database_dependencies(
             GemmaOutputFormat(client), pdf_reader=PdfTableReader(),
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
+        standard_columns=ManageStandardColumns(database.standard_columns),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
         suppliers=ManageSuppliers(
             SqliteSupplierStore(database, forget_session=database.sessions.forget),

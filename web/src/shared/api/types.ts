@@ -205,6 +205,28 @@ export interface OutputPricing {
   vat_percent: string | null;
 }
 
+/** A standard column that a list brings, whether or not the store writes it. */
+export interface PreviewColumn {
+  field: string;
+  name: string;
+  standard_name: string;
+  visible: boolean;
+}
+
+/** One column of the choice; a null name asks for the standard one. */
+export interface ColumnChoice {
+  field: string;
+  visible: boolean;
+  name: string | null;
+}
+
+/** What the store changed about the standard columns (`/output-format/standard-columns`). */
+export interface StandardColumns {
+  customized: boolean;
+  hidden: string[];
+  names: Record<string, string>;
+}
+
 /** The markup of one supplier (`/suppliers/markup`); null `markup_percent` means the store-wide one applies. */
 export interface SupplierMarkup {
   supplier: string;

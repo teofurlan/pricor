@@ -96,6 +96,18 @@ describe("ImportWizard remito", () => {
     expect(outputPreview).toHaveBeenCalledWith("s1", 5);
   });
 
+  it("waits for the columns to be saved or cancelled before signing", async () => {
+    const columns = [{ field: "supplier_code", name: "supplier_code", standard_name: "supplier_code", visible: true }];
+    const outputPreview = vi.fn().mockResolvedValue({ header: ["supplier_code"], rows: [["00123"]], total: 5, columns });
+    const standardColumns = { getStandardColumns: vi.fn(), chooseStandardColumns: vi.fn(), resetStandardColumns: vi.fn() };
+    await toRemito(fakeApi({ outputPreview, ...standardColumns }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Choose columns" }));
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled();
+  });
+
   it("lists what was taken as true, one line per answered question", async () => {
     await toRemito(fakeApi());
 

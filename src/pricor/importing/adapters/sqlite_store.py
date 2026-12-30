@@ -34,6 +34,7 @@ from pricor.domain.store_match import StoreLink
 from pricor.shared.ports.fx_rates import CachedQuote
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
+from pricor.shared.ports.standard_columns import StandardColumns
 from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
 from pricor.importing.ports.import_session_repository import SessionNotFoundError, UnfinishedImport
 from pricor.importing.ports.plan_repository import ColumnFingerprint, SheetFingerprint, StoredPlan
@@ -236,6 +237,15 @@ MIGRATIONS: tuple[Migration, ...] = (
             "create index compared_presentations_supplier on compared_presentations (supplier_key)",
         ],
     ),
+    (
+        13,
+        [
+            """create table standard_columns (
+                id integer primary key check (id = 1),
+                data text not null
+            )""",
+        ],
+    ),
 )
 
 
@@ -267,6 +277,7 @@ class SqliteDatabase:
         self.history = SqlitePriceHistory(self)
         self.fx_quotes = SqliteFxQuoteCache(self)
         self.output_format = SqliteOutputFormatStore(self)
+        self.standard_columns = SqliteStandardColumnsStore(self)
         self.supplier_markups = SqliteSupplierMarkupStore(self)
         self.preferences = SqlitePreferenceStore(self)
         self.store_links = SqliteStoreLinkStore(self)
@@ -417,6 +428,32 @@ class SqliteOutputFormatStore:
     def delete(self) -> None:
         with self._db.transaction() as connection:
             connection.execute("delete from output_format where id = 1")
+
+
+class SqliteStandardColumnsStore:
+    def __init__(self, database: SqliteDatabase):
+        self._db = database
+
+    def get(self) -> StandardColumns:
+        with self._db.transaction() as connection:
+            row = connection.execute("select data from standard_columns where id = 1").fetchone()
+        if row is None:
+            return StandardColumns()
+        data = json.loads(row[0])
+        return StandardColumns(
+            tuple(data["hidden"]), tuple((field, name) for field, name in data["names"]), tuple(data["order"])
+        )
+
+    def save(self, columns: StandardColumns) -> None:
+        with self._db.transaction() as connection:
+            if columns == StandardColumns():
+                connection.execute("delete from standard_columns where id = 1")
+                return
+            connection.execute(
+                "insert into standard_columns (id, data) values (1, ?) "
+                "on conflict(id) do update set data = excluded.data",
+                (json.dumps(asdict(columns), ensure_ascii=False),),
+            )
 
 
 # -- preferences --------------------------------------------------------------------

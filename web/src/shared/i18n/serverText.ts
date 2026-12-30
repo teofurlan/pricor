@@ -245,6 +245,13 @@ export function describeError(error: { code: string; message: string; details?: 
   if (error.message.startsWith("these files were approved with different output formats")) {
     return "Estos archivos se aprobaron con formatos de salida distintos. Descargalos por separado o volvé a aprobarlos con el mismo formato.";
   }
+  if (error.message === "leave at least one of the columns every list has") {
+    return "Dejá visible al menos una de las columnas que tienen todas las listas: código, descripción, costo, moneda o fila original.";
+  }
+  const repeatedColumn = /^column names must be unique; (['"])(.*)\1 is repeated$/.exec(error.message);
+  if (repeatedColumn) {
+    return `Ya hay otra columna llamada «${repeatedColumn[2]}», aunque esta lista no la traiga. Elegí otro nombre.`;
+  }
   if (error.message.includes("visual reader is currently unavailable")) {
     return "Este PDF es escaneado o no tiene una tabla legible, y el lector visual no está disponible ahora. Intentá de nuevo más tarde o cargá un archivo Excel o CSV.";
   }

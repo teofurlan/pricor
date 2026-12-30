@@ -28,6 +28,7 @@ from pricor.shared.ports.import_session import (
 )
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
 from pricor.shared.ports.output_format import OutputFormatStore
+from pricor.shared.ports.standard_columns import StandardColumnsStore
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor
 from pricor.importing.ports.plan_repository import PlanRepository, StoredPlan
@@ -74,6 +75,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
         supplier_markups: SupplierMarkupStore | None = None,
+        standard_columns: StandardColumnsStore | None = None,
         parallel_cascade: bool = False,
     ):
         extra = {}
@@ -93,6 +95,7 @@ class ReuseSupplierPlan(ImportFirstTime):
             memory_top_k=memory_top_k,
             output_formats=output_formats,
             supplier_markups=supplier_markups,
+            standard_columns=standard_columns,
             parallel_cascade=parallel_cascade,
             **extra,
         )

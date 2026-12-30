@@ -341,7 +341,7 @@ def _products(
 ) -> None:
     """Header on row `top + 1` (below a title block of `top` rows) and the accepted rows under it."""
     keys = tuple(c.name for c in output_format.columns) if output_format else product_columns(data)
-    headers = keys if output_format else product_headers(keys, data.language)
+    headers = keys if output_format else product_headers(keys, data.language, data)
     looks = _template_looks(output_format)
     write_header(sheet, list(headers), looks, _header_height(output_format) if looks else None, plain_header, top + 1)
     first = top + 2

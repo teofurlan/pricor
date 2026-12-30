@@ -3,6 +3,7 @@
 `/imports/{id}/output-preview` shows the start of the products file, also before approval.
 """
 
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter
@@ -29,7 +30,7 @@ def build_router(configured: ExportImport | None) -> APIRouter:
     @router.get("/imports/{session_id}/output-preview")
     def preview_products(session_id: str, limit: int = 10) -> dict[str, Any]:
         preview = exports().preview(session_id, limit)
-        return {"header": preview.header, "rows": preview.rows, "total": preview.total}
+        return asdict(preview)
 
     @router.post("/imports/combined-export")
     def export_combined(body: CombinedExportBody) -> Response:

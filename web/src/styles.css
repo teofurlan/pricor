@@ -1300,6 +1300,20 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .remito__v { font-variant-numeric: tabular-nums; font-weight: 650; }
 .remito__v--down { color: var(--down); }
 .output-preview__range { margin-inline: 4px; color: var(--muted); font-size: 0.875rem; }
+.column-picker__open { margin-inline: 4px; }
+.column-picker { display: grid; gap: 14px; padding: 18px 24px 20px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.column-picker:focus { outline: none; }
+.column-picker .field__hint { max-width: 70ch; }
+.column-picker__rows { list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--rule); }
+.column-picker__row { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.column-picker__row:first-child { border-top: 0; }
+.column-picker__row--moving { background: var(--accent-soft); }
+.column-picker__toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.column-picker__toggle:has(input:not(:checked)) { color: var(--muted); font-weight: 400; }
+.column-picker__name { display: grid; gap: 4px; }
+.column-picker__name input { width: 100%; min-width: 0; padding: 8px 10px; }
+.column-picker__keys { display: flex; gap: 6px; }
+.column-picker__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .output-preview__failed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .remito__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .remito__sign { margin-left: auto; min-height: 56px; padding-inline: 32px; font-size: 1.1rem; }
@@ -1309,6 +1323,9 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 @media (max-width: 640px) {
   .remito__value { font-size: 2.2rem; }
   .remito__rows { padding-inline: 18px; }
+  .column-picker { padding-inline: 14px; }
+  .column-picker__row { grid-template-columns: 44px minmax(0, 1fr) auto; padding-block: 12px; }
+  .column-picker__name { grid-area: 2 / 2 / 3 / 4; }
   .remito__sign { margin-left: 0; width: 100%; }
   .remito__done { padding: 20px 18px; }
 }
