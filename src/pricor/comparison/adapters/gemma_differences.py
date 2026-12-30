@@ -4,7 +4,8 @@ The reply must have exactly one entry per candidate. One that names any other, o
 contract in another way, is discarded whole: nothing in it can be trusted.
 
 The model does not write sentences. It copies the value that each description states, and the code
-drops a difference that only one of them states, or whose words are not in its description.
+drops a difference that only one of them states, whose words are not in its description, or that
+is the same detail written in another way.
 """
 
 import json
@@ -12,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pricor.comparison.ports.difference_reader import Difference, DifferenceKind
+from pricor.domain.candidate_search import same_detail
 from pricor.domain.description_text import UNITS, canonical_number, tokens
 from pricor.shared.adapters.model_output import (
     MAX_TEXT_LENGTH,
@@ -116,7 +118,11 @@ def _differences(raw: Any, path: str, product: str, candidate: str) -> tuple[Dif
         kind = DifferenceKind(expect_choice(fields["kind"], f"{here}.kind", _KINDS))
         ours = _value(fields["in_product"], f"{here}.in_product")
         theirs = _value(fields["in_candidate"], f"{here}.in_candidate")
-        if _states(product, ours) and _states(candidate, theirs) and _read(ours) != _read(theirs):
+        if (
+            _states(product, ours)
+            and _states(candidate, theirs)
+            and not same_detail(ours, theirs)
+        ):
             differences.append(Difference(kind, ours, theirs))
     return tuple(differences)
 

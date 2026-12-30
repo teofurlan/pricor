@@ -8,11 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pricor.comparison.adapters.sqlite_comparison_store import SqliteSupplierLists
+from pricor.comparison.application.comment_candidates import CommentCandidates
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
+from pricor.comparison.ports.difference_reader import Difference, DifferenceKind
 from pricor.domain.contract import ContractRecord
 from pricor.entrypoints.http.app import create_app
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
+from pricor.shared.ports.model_errors import ModelSchemaError
 from pricor.shared.ports.price_history import ImportedRecord
 
 NOW = datetime(2026, 12, 30, 12, tzinfo=UTC)
@@ -163,3 +166,61 @@ def test_without_configuration_it_says_so(api):
         "/compared-products/candidates", params={"supplier": "Alfa", "supplier_code": "A1"}
     )
     assert response.status_code == 409
+
+
+class Reader:
+    def __init__(self, result):
+        self.result = result
+
+    def read(self, product, candidates):
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def comments(api, result, body=None):
+    suggest = SuggestCandidates(SqliteSupplierLists(api.db))
+    dependencies = ApiDependencies(
+        use_case=MagicMock(), candidates=suggest, candidate_comments=CommentCandidates(suggest, Reader(result))
+    )
+    body = body or {"supplier": "Alfa", "supplier_code": "A1"}
+    return TestClient(create_app(dependencies)).post("/compared-products/candidates/comments", json=body)
+
+
+def test_the_comments_say_which_row_they_are_about(api):
+    api.add_list("Alfa", row("A1", "Cinta aisladora Acme 20 m"))
+    api.add_list("Beta", *filler(), row("B1", "Cinta aisladora Otra 20 m"))
+
+    response = comments(api, ((Difference(DifferenceKind.BRAND, "Acme", "Otra"),),))
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "comments": [
+            {
+                "import_id": "Beta-1",
+                "row_number": 6,
+                "differences": [{"kind": "brand", "product": "Acme", "candidate": "Otra"}],
+            }
+        ]
+    }
+
+
+def test_a_model_that_fails_is_a_503_and_the_candidates_still_work(api):
+    api.add_list("Alfa", row("A1", "Cinta aisladora Acme 20 m"))
+    api.add_list("Beta", *filler(), row("B1", "Cinta aisladora Otra 20 m"))
+
+    response = comments(api, ModelSchemaError("it named a row that was not sent"))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "model_unavailable")
+    assert len(api.ask().json()["candidates"]) == 1
+
+
+def test_comments_need_a_known_product_and_a_configured_feature(api):
+    api.add_list("Alfa", row("A1", "Cinta aisladora Acme 20 m"))
+
+    assert comments(api, (), {"supplier": "Alfa", "supplier_code": "X"}).status_code == 422
+    assert comments(api, (), {"supplier": "Alfa"}).status_code == 422
+    unconfigured = api.client.post(
+        "/compared-products/candidates/comments", json={"supplier": "Alfa", "supplier_code": "A1"}
+    )
+    assert unconfigured.status_code == 409

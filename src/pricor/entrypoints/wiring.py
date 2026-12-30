@@ -159,11 +159,13 @@ from pricor.store_update.application.prepare_store_update import PrepareStoreUpd
 from pricor.suppliers.adapters.sqlite_supplier_store import SqliteSupplierStore
 from pricor.suppliers.application.manage_suppliers import ManageSuppliers
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.comparison.adapters.gemma_differences import GemmaDifferenceReader
 from pricor.comparison.adapters.sqlite_comparison_store import (
     SqliteComparedProductStore,
     SqliteSupplierLists,
 )
 from pricor.comparison.application.compare_products import CompareProducts
+from pricor.comparison.application.comment_candidates import CommentCandidates
 from pricor.comparison.application.manage_compared_products import ManageComparedProducts
 from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
@@ -494,6 +496,7 @@ def database_dependencies(
     )
     compared_products = SqliteComparedProductStore(database)
     supplier_lists = SqliteSupplierLists(database)
+    candidates = SuggestCandidates(supplier_lists)
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
     )
@@ -524,7 +527,8 @@ def database_dependencies(
         ),
         compared_products=ManageComparedProducts(compared_products, supplier_lists),
         comparison=CompareProducts(compared_products, supplier_lists, rates, shared.rate_type),
-        candidates=SuggestCandidates(supplier_lists),
+        candidates=candidates,
+        candidate_comments=CommentCandidates(candidates, GemmaDifferenceReader(client)),
         product_search=SearchProducts(supplier_lists),
         preferences=ManagePreferences(database.preferences),
         store_match=store_match,

@@ -67,6 +67,21 @@ def _abbreviates(one: str, other: str) -> bool:
     return len(short) >= _SHORTEST_ABBREVIATION and short.isalpha() and long.startswith(short)
 
 
+def same_words(one: Set[str], other: Set[str]) -> bool:
+    """Whether each word of one side is in the other, whole or abbreviated."""
+
+    def written_in(word: str, words: Set[str]) -> bool:
+        return word in words or any(_abbreviates(word, item) for item in words)
+
+    return all(written_in(word, other) for word in one) and all(written_in(word, one) for word in other)
+
+
+def same_detail(one: str, other: str) -> bool:
+    """Whether two pieces of a description say the same, as this search reads them."""
+    first, second = read_description(one), read_description(other)
+    return not compare_sizes(first, second) and same_words(first.words, second.words)
+
+
 class _Weights:
     """How much each term says about a product, from how few rows have it."""
 

@@ -60,3 +60,9 @@ def test_the_local_model_threshold_is_not_applied_to_a_hosted_model():
 
     stage = next(stage for stage in stages if stage.name == "gemma")
     assert (stage.threshold, stage.threshold_calibrated) == (UNCALIBRATED_THRESHOLD, False)
+
+
+def test_the_candidates_are_commented_by_the_same_model():
+    deps = dependencies_from_env(ENV)
+
+    assert deps.candidate_comments._reader._client is deps.question_helper._client

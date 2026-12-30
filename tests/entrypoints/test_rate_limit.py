@@ -142,6 +142,8 @@ def make_app(
         ("POST", "//imports///", "heavy"),
         ("POST", "/imports/combined-export", "heavy"),
         ("POST", "/imports/s1/questions/q1/ask", "heavy"),
+        ("POST", "/compared-products/candidates/comments", "heavy"),
+        ("GET", "/compared-products/candidates", "general"),
         ("POST", "/imports/s1/fx/refresh", "heavy"),
         ("PUT", "/imports/s1/header", "heavy"),
         ("POST", "/output-format", "heavy"),

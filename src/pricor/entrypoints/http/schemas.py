@@ -62,6 +62,13 @@ class PresentationBody(BaseModel):
     equivalent: bool = False
 
 
+class CandidateCommentsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    supplier: Annotated[str, StringConstraints(strict=True)]
+    supplier_code: Annotated[str, StringConstraints(strict=True)]
+
+
 class ComparedProductBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
