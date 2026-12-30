@@ -25,6 +25,7 @@ _PACKS = frozenset(
 _CONTAINERS = _PACKS | frozenset("estuche blister tubo set".split())
 _LINKS = frozenset({TIMES, "de", "por", "c", "con"})
 _SHEETS = frozenset({"h", "hj", "hjs", "hoja", "hojas"})
+_SHORT_FORMS = {"c": "con", "s": "sin", "p": "para"} | dict.fromkeys(_SHEETS, "hojas")
 _SET_WORDS = frozenset({"color", "colores"})
 _THOUSANDS = re.compile(r"[0-9]{1,3}(?:[.,][0-9]{3})+")
 
@@ -51,7 +52,7 @@ class Measure:
 
 @dataclass(frozen=True)
 class ReadDescription:
-    words: frozenset[str]  # without units nor packaging
+    words: frozenset[str]  # without units nor packaging, and with the usual short forms spelled out
     sizes: tuple[Measure, ...]  # in the order they are written
     pieces: Decimal | None  # how many pieces the pack has, when the text says it clearly
 
@@ -63,7 +64,7 @@ class ReadDescription:
 def rough_terms(texts: Sequence[str]) -> list[set[str]]:
     """Every word and number of each text. Fast, and never lacks a term that `terms` has."""
     return [
-        {canonical_number(part) if part[0].isdigit() else part for part in parts}
+        {canonical_number(part) if part[0].isdigit() else _SHORT_FORMS.get(part, part) for part in parts}
         for parts in tokens_of(texts, split_mixed=True)
     ]
 
@@ -95,7 +96,7 @@ def read_description(text: str) -> ReadDescription:
             skip = False
         elif not part[0].isdigit():
             if part != TIMES and part not in _CONTAINERS and UNITS.get(part) != PIECE:
-                words.add(part)
+                words.add(_SHORT_FORMS.get(part, part))
         else:
             after = parts[at + 1] if at + 1 < len(parts) else ""
             if _is_pack(parts, at):

@@ -116,3 +116,32 @@ def test_the_fast_first_pass_never_drops_a_row_that_reaches_the_minimum():
     for minimum in (0.1, 0.3, 0.5, 0.7, 0.9):
         expected = tuple(c for c in everything if c.score >= minimum)
         assert find_candidates(product, lists, minimum=minimum, per_supplier=99) == expected
+
+
+def test_another_brand_ranks_below_a_description_that_leaves_the_brand_out():
+    beta = supplier_list("Beta", *FILLER, "CARPETA ZETA 3 SOLAPAS A4", "CARPETA 3 SOLAPAS A4")
+
+    texts = [text for _, text in found("CARPETA ACME 3 SOLAPAS A4", beta, minimum=0.1)]
+
+    assert texts[:2] == ["CARPETA 3 SOLAPAS A4", "CARPETA ZETA 3 SOLAPAS A4"]
+
+
+def test_another_colour_scores_less_than_a_colour_left_out():
+    rows = ("CINTA AISLADORA NEGRA", "CINTA AISLADORA AZUL")
+
+    def score(wanted, text):
+        found = find_candidates(record(wanted), [supplier_list("Beta", *FILLER, *rows)], minimum=0.01)
+        return next(c.score for c in found if c.row.record.description == text)
+
+    same, other = (score("CINTA AISLADORA NEGRA", text) for text in rows)
+    colour_left_out = score("CINTA AISLADORA", rows[1])
+    assert same == 1.0
+    assert other < colour_left_out
+
+
+def test_usual_short_forms_are_the_same_word():
+    beta = supplier_list("Beta", *FILLER, "LIBRETA C/INDICE 80H P/BOLSILLO S/TAPA")
+
+    (candidate,) = find_candidates(record("LIBRETA CON INDICE 80 HOJAS PARA BOLSILLO SIN TAPA"), [beta])
+
+    assert candidate.score == 1.0
