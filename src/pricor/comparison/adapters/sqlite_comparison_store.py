@@ -11,6 +11,7 @@ from pricor.comparison.ports.compared_products import (
     ComparedProductNotFoundError,
     PresentationNotFoundError,
 )
+from pricor.domain.candidate_search import SupplierList
 from pricor.domain.contract import ContractRecord
 from pricor.domain.parsing import lookup_key
 from pricor.domain.supplier_comparison import (
@@ -20,6 +21,9 @@ from pricor.domain.supplier_comparison import (
     Presentation,
     Unit,
 )
+
+
+_ROW = "row_number, supplier_code, description, unit_cost_net, currency, units_per_pack, barcode"
 
 
 class _Database(Protocol):
@@ -53,6 +57,22 @@ def _put(connection: Connection, product_id: str, item: Presentation) -> None:
             str(item.quantity),
             item.unit.value,
             int(item.equivalent),
+        ),
+    )
+
+
+def _list_row(values: tuple) -> ListRow:
+    """From the columns of `_ROW`: what comparing and matching products need."""
+    number, code, description, cost, currency, units, barcode = values
+    return ListRow(
+        number,
+        ContractRecord(
+            code,
+            description,
+            Decimal(cost),
+            currency,
+            units_per_pack=None if units is None else Decimal(units),
+            barcode=barcode,
         ),
     )
 
@@ -172,6 +192,34 @@ class SqliteSupplierLists:
                 pending -= rows.keys()
         return {code: tuple(reversed(lists)) for code, lists in found.items()}
 
+    def latest_lists(self, excluding: str) -> tuple[SupplierList, ...]:
+        with self._db.transaction() as connection:
+            imports = connection.execute(
+                "select supplier_name, import_id, imported_at from (select *, row_number() over "
+                "(partition by supplier_key order by imported_at desc, rowid desc) as age "
+                "from price_imports where supplier_key <> ?) where age = 1 order by supplier_key",
+                (lookup_key(excluding),),
+            ).fetchall()
+            return tuple(
+                SupplierList(
+                    supplier,
+                    ApprovedList(
+                        import_id,
+                        self._file_name(connection, import_id),
+                        datetime.fromisoformat(imported_at),
+                        [
+                            _list_row(values)
+                            for values in connection.execute(
+                                f"select {_ROW} from price_records where import_id = ? "
+                                "order by row_number",
+                                (import_id,),
+                            )
+                        ],
+                    ),
+                )
+                for supplier, import_id, imported_at in imports
+            )
+
     @staticmethod
     def _rows(
         connection: Connection, import_id: str, codes: set[str]
@@ -188,13 +236,11 @@ class SqliteSupplierLists:
         }
         rows: dict[str, list[ListRow]] = {}
         for code in written:
-            for number, description, cost, currency in connection.execute(
-                "select row_number, description, unit_cost_net, currency from price_records "
-                "where import_id = ? and supplier_code = ?",
+            for values in connection.execute(
+                f"select {_ROW} from price_records where import_id = ? and supplier_code = ?",
                 (import_id, code),
             ):
-                record = ContractRecord(code, description, Decimal(cost), currency)
-                rows.setdefault(lookup_key(code), []).append(ListRow(number, record))
+                rows.setdefault(lookup_key(code), []).append(_list_row(values))
         return {key: sorted(items, key=lambda row: row.row_number) for key, items in rows.items()}
 
     @staticmethod

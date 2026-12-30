@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
+from pricor.domain.candidate_search import SupplierList
 from pricor.domain.supplier_comparison import ApprovedList, ComparedProduct, Presentation
 
 
@@ -56,4 +57,8 @@ class SupplierLists(Protocol):
         That is the latest list and the ones before it, back to the first that has the code; all
         of them when none has it. Each list carries only the rows with that code.
         """
+        ...
+
+    def latest_lists(self, excluding: str) -> tuple[SupplierList, ...]:
+        """The latest list of every supplier except one, with all its rows, by supplier."""
         ...

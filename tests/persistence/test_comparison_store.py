@@ -141,3 +141,34 @@ def test_a_saved_list_names_its_supplier(database):
     add_list(database, "new", "ALFA S.A.", 1, "A1")
     add_list(database, "newer", "alfa", 2, "A1")
     assert lists.supplier_name(" Alfa") == "alfa"  # as the latest list writes it
+
+
+def test_the_latest_list_of_every_other_supplier_has_all_its_rows(database):
+    add_list(database, "alfa-1", "Alfa", 0, "A1")
+    add_list(database, "beta-1", "Beta", 0, "B1", "B2")
+    add_list(database, "beta-2", "BETA", 5, "B3", "B2")
+    add_list(database, "gama-1", "Gama", 3, "G1")
+
+    found = SqliteSupplierLists(database).latest_lists(excluding=" alfa ")
+
+    assert [(item.supplier, item.latest.import_id) for item in found] == [
+        ("BETA", "beta-2"),
+        ("Gama", "gama-1"),
+    ]
+    assert [(row.row_number, row.record.supplier_code) for row in found[0].latest.rows] == [
+        (2, "B3"),
+        (3, "B2"),
+    ]
+    assert found[0].latest.listed_at == T0 + timedelta(days=5)
+
+
+def test_rows_keep_what_the_candidate_search_needs(database):
+    record = ContractRecord(
+        "A1", "Cinta", Decimal("10.50"), "USD", units_per_pack=Decimal(50), barcode="7790001000019"
+    )
+    database.history.record_import("alfa-1", "Alfa", T0, [ImportedRecord(2, record)])
+    lists = SqliteSupplierLists(database)
+
+    assert lists.latest_lists(excluding="Beta")[0].latest.rows[0].record == record
+    ((price_list,),) = lists.lists_with("Alfa", ["A1"]).values()
+    assert price_list.rows[0].record == record
