@@ -393,6 +393,93 @@ export interface FxState {
   snapshot: FxSnapshot | null;
 }
 
+export type ComparisonUnit = "piece" | "m" | "cm" | "mm" | "m2" | "kg" | "g" | "l" | "ml";
+
+/** What the store buys from one supplier, as the user confirmed it. */
+export interface Presentation {
+  supplier: string;
+  supplier_code: string;
+  description: string;
+  /** How much the saved cost covers, in `unit`: decimal text. */
+  quantity: string;
+  unit: ComparisonUnit;
+  /** Not the same product, but the user accepts it instead. */
+  equivalent: boolean;
+}
+
+/** A product the user compares, as saved (`/compared-products`). */
+export interface SavedComparedProduct {
+  id: string;
+  name: string;
+  presentations: Presentation[];
+}
+
+/** The row of an approved list that a cost comes from, with the supplier's own values. */
+export interface ComparedCost {
+  import_id: string;
+  /** Null when the import's session is gone. */
+  file_name: string | null;
+  row_number: number;
+  listed_at: string;
+  description: string;
+  unit_cost_net: string;
+  currency: string;
+}
+
+/** Why a supplier cannot be the cheapest. */
+export type ComparisonBlocker =
+  | "missing_from_latest_list"
+  | "ambiguous_code"
+  | "to_review"
+  | "zero_cost"
+  | "no_exchange_rate"
+  | "units_not_convertible";
+
+export interface ComparedLine {
+  presentation: Presentation;
+  cost: ComparedCost | null;
+  /** The rows of an `ambiguous_code`. */
+  repeated_rows: number[];
+  /** Per base unit, in the supplier's `currency`. */
+  unit_cost: string | null;
+  currency: string | null;
+  /** `unit_cost` in the currency of the comparison. */
+  comparable_cost: string | null;
+  /** Over 30 days: it warns, and the supplier still counts. */
+  old_list: boolean;
+  blockers: ComparisonBlocker[];
+}
+
+export interface ComparedProduct {
+  id: string;
+  name: string;
+  currency: string;
+  unit: ComparisonUnit | null;
+  /** Several in a tie, none when there is no cheapest. */
+  cheapest: string[];
+  tie: boolean;
+  suppliers: ComparedLine[];
+}
+
+/** The one rate that converts the whole table. */
+export interface ComparisonRate {
+  from: string;
+  to: string;
+  rate_type: string;
+  side: "compra" | "venta";
+  error: string | null;
+  snapshot: FxSnapshot | null;
+}
+
+/** A market rate, or one the user typed. */
+export type ComparisonRateChoice = { rate_type: string; side: "compra" | "venta" } | { rate: string };
+
+export interface ComparisonTable {
+  /** Null when no cost needs it. */
+  exchange_rate: ComparisonRate | null;
+  products: ComparedProduct[];
+}
+
 export type ImportMode = "first_import" | "reuse";
 
 export interface SessionState {
