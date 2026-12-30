@@ -618,3 +618,14 @@ def test_the_settings_screen_has_its_own_guide(language, words):
     AskAssistant(model).execute(AssistantRequestContext(screen="settings", language=language), "?")
     guide = model.answer_calls[0][2][0].data["screen_guide"]
     assert all(word in guide for word in words)
+
+
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [("es", ("más barato", "unidades", "cotización", "Agregar producto")), ("en", ("cheapest", "units", "exchange rate", "Add a product"))],
+)
+def test_the_comparison_screen_has_its_own_guide(language, words):
+    model = StubAssistantModel(AssistantQueryPlan(intent="guide_step"), AssistantDraft(reply="ok", cited_ids=()))
+    AskAssistant(model).execute(AssistantRequestContext(screen="comparison", language=language), "?")
+    guide = model.answer_calls[0][2][0].data["screen_guide"]
+    assert all(word in guide for word in words)

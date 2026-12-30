@@ -426,6 +426,38 @@ export interface ComparedCost {
   currency: string;
 }
 
+/** A row of a latest approved list that can be compared. */
+export interface FoundProduct {
+  supplier: string;
+  supplier_code: string;
+  cost: ComparedCost;
+  /** What the cost covers as far as the row says it, for the user to confirm. */
+  proposed: { quantity: string; unit: ComparisonUnit } | null;
+}
+
+export interface ProductMatch extends FoundProduct {
+  /** Other rows of the list have this code, so it does not name one product. */
+  repeated_code: boolean;
+}
+
+export interface ProductMatches {
+  /** How many rows match, also those left out of `products`. */
+  total: number;
+  products: ProductMatch[];
+}
+
+/** A row of another supplier that may be the same product. Only the user decides it. */
+export interface ProductCandidate extends FoundProduct {
+  reasons: ("barcode" | "text")[];
+  /** Sizes and pack counts that only one of the two descriptions has. */
+  differences: { product: string[]; candidate: string[] };
+}
+
+export interface ProductCandidates {
+  product: FoundProduct;
+  candidates: ProductCandidate[];
+}
+
 /** Why a supplier cannot be the cheapest. */
 export type ComparisonBlocker =
   | "missing_from_latest_list"

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import type { ComparedLine, ComparedProduct, ComparisonBlocker, ComparisonRate, Presentation } from "../../shared/api/types";
+import type { ComparedCost, ComparedLine, ComparedProduct, ComparisonBlocker, ComparisonRate, Presentation } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatDate } from "../../shared/lib/date";
 import { formatDecimalText } from "../../shared/lib/decimalText";
@@ -21,13 +21,16 @@ export interface SupplierLineProps {
   panel: LinePanel | null;
   busy: boolean;
   error: string | null;
+  onChooseRow(): void;
+  /** Absent when the list of this cost cannot be opened now. */
+  onOpenRow?(cost: ComparedCost, supplierCode: string, supplier: string): void;
   onOpenPanel(panel: LinePanel | null): void;
   onSetPresentation(presentation: Presentation): void;
   onRemove(): void;
 }
 
 export function SupplierLine({
-  line, product, rate, saving, panel, busy, error, onOpenPanel, onSetPresentation, onRemove,
+  line, product, rate, saving, panel, busy, error, onChooseRow, onOpenRow, onOpenPanel, onSetPresentation, onRemove,
 }: SupplierLineProps) {
   const { t, language } = useI18n();
   const { presentation, cost, blockers } = line;
@@ -37,6 +40,10 @@ export function SupplierLine({
   const shownCost = line.comparable_cost ?? line.unit_cost;
   const shownCurrency = line.comparable_cost === null ? line.currency : product.currency;
   const isPack = !(Number(presentation.quantity) === 1 && ["piece", "m", "m2", "kg", "l"].includes(presentation.unit));
+
+  const source = cost && (cost.file_name
+    ? t("comparison.fileRow", { file: cost.file_name, row: cost.row_number })
+    : t("comparison.row", { row: cost.row_number }));
 
   /** How the cost per unit comes from the one in the list: the pack first, then the currency. */
   const math: string[] = [];
@@ -113,6 +120,7 @@ export function SupplierLine({
         disabled={busy}
         items={[
           { id: "units", label: t("comparison.action.units"), onSelect: () => onOpenPanel("units") },
+          { id: "row", label: t("comparison.action.row"), onSelect: onChooseRow },
           { id: "remove", label: t("comparison.action.remove"), danger: true, onSelect: () => onOpenPanel("remove") },
         ]}
       />
@@ -123,9 +131,11 @@ export function SupplierLine({
           <p>
             {t("comparison.listOf", { date: formatDate(cost.listed_at) })}
             {" · "}
-            {cost.file_name
-              ? t("comparison.fileRow", { file: cost.file_name, row: cost.row_number })
-              : t("comparison.row", { row: cost.row_number })}
+            {onOpenRow ? (
+              <button type="button" className="compared-open" onClick={() => onOpenRow(cost, presentation.supplier_code, supplier)}>
+                {source}
+              </button>
+            ) : source}
           </p>
         )}
         {math.length > 0 && <p>{math.join(" · ")}</p>}
@@ -133,6 +143,11 @@ export function SupplierLine({
         {blockers.includes("to_review") && panel === null && (
           <Button className="button--action" disabled={busy} onClick={() => onOpenPanel("units")}>
             {t("comparison.review")}
+          </Button>
+        )}
+        {panel === null && (blockers.includes("ambiguous_code") || blockers.includes("missing_from_latest_list")) && (
+          <Button className="button--action" disabled={busy} onClick={onChooseRow}>
+            {t("comparison.action.row")}
           </Button>
         )}
       </div>

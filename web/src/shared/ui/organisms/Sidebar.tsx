@@ -3,13 +3,15 @@ import { useI18n } from "../../i18n";
 import { Logo } from "../atoms/Logo";
 
 /** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
-export type ShellView = "home" | "upload" | "suppliers" | "format" | "settings";
+export type ShellView = "home" | "upload" | "suppliers" | "comparison" | "format" | "settings";
 
 export interface SidebarProps {
   view: ShellView;
   onNavigate(view: ShellView): void;
   /** When omitted, the item is not shown: only working destinations appear. */
   showSuppliers?: boolean;
+  /** When omitted, the item is not shown: only working destinations appear. */
+  showComparison?: boolean;
   /** When omitted, the item is not shown: only working destinations appear. */
   showFormat?: boolean;
   formatHint?: string;
@@ -60,6 +62,15 @@ function IconSuppliers() {
   );
 }
 
+function IconComparison() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v16M8 20h8M5 6.5h14" />
+      <path d="M5 6.5 2.5 13h5L5 6.5ZM19 6.5 16.5 13h5L19 6.5Z" />
+    </svg>
+  );
+}
+
 function IconNotes() {
   return (
     <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -92,6 +103,7 @@ export function Sidebar({
   view,
   onNavigate,
   showSuppliers = false,
+  showComparison = false,
   showFormat = false,
   formatHint,
   onOpenNotes,
@@ -165,6 +177,21 @@ export function Sidebar({
             >
               <IconSuppliers />
               <span className="sidebar__text">{t("nav.suppliers")}</span>
+            </button>
+          </li>
+        )}
+        {showComparison && (
+          <li>
+            <button
+              type="button"
+              className="sidebar__item"
+              aria-current={view === "comparison" ? "page" : undefined}
+              aria-label={collapsed ? t("nav.comparison") : undefined}
+              title={collapsed ? t("nav.comparison") : undefined}
+              onClick={() => onNavigate("comparison")}
+            >
+              <IconComparison />
+              <span className="sidebar__text">{t("nav.comparison")}</span>
             </button>
           </li>
         )}

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StandardColumnsApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, ComparisonApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StandardColumnsApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { AssistantCitation, ComparedCost } from "../shared/api/types";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
 import { AccountSettings, DeletedNotice, type Deleted } from "../features/account";
+import { ComparisonContainer } from "../features/comparison";
 import { HomeContainer } from "../features/home";
 import { SuppliersContainer } from "../features/suppliers";
 import { handoffExpected } from "../shared/lib/handoff";
@@ -24,6 +26,22 @@ import { useWorkspaceLink } from "./useWorkspaceLink";
 /** The address the landing's account menu links to. */
 const SETTINGS_HASH = "#perfil";
 const PRODUCTS_DOWNLOAD = /\/imports\/[^/?#]+\/export(?:[?#]|$)/;
+
+/** The row of an approved list behind a cost, as the assistant cites it: the import flow opens both. */
+const rowCitation = (cost: ComparedCost, supplierCode: string | null = null, supplier: string | null = null): AssistantCitation => ({
+  id: `${cost.import_id}:${cost.row_number}`,
+  kind: "price_record",
+  label: "",
+  detail: "",
+  supplier_name: supplier,
+  session_id: cost.import_id,
+  file_name: cost.file_name,
+  sheet_name: null,
+  row_number: cost.row_number,
+  supplier_code: supplierCode,
+  plan_version: null,
+  memory_id: null,
+});
 
 /** The app around the import flow: sidebar, drawers, home, the output format, the workspace and Google account, and the funnel events. */
 export function AppShell({ api }: { api: ApiClient }) {
@@ -49,6 +67,9 @@ export function AppShell({ api }: { api: ApiClient }) {
   const sampleApi = typeof (api as Partial<SampleApiClient>).listSamples === "function" ? (api as ApiClient & SampleApiClient) : null;
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
   const supplierMgmtApi = typeof (api as Partial<SupplierManagementApiClient>).listSupplierDetails === "function" ? (api as ApiClient & SupplierManagementApiClient) : null;
+  const comparisonApi = suppliersApi && typeof (api as Partial<ComparisonApiClient>).compareProducts === "function"
+    ? (api as ApiClient & ComparisonApiClient & SuppliersApiClient)
+    : null;
   const markupApi = typeof (api as Partial<SupplierMarkupApiClient>).getSupplierMarkup === "function" ? (api as ApiClient & SupplierMarkupApiClient) : null;
   const standardColumnsApi = typeof (api as Partial<StandardColumnsApiClient>).getStandardColumns === "function" ? (api as ApiClient & StandardColumnsApiClient) : null;
   const storeApi = typeof (api as Partial<StoreUpdateApiClient>).matchStore === "function" ? (api as ApiClient & StoreUpdateApiClient) : null;
@@ -153,6 +174,12 @@ export function AppShell({ api }: { api: ApiClient }) {
       setView("suppliers");
       return;
     }
+    if (target === "comparison" && comparisonApi) {
+      flow.leaveForHome(); // an old error of the import is not about this section
+      drawers.setAssistantOpen(false);
+      setView("comparison");
+      return;
+    }
     if (target === "settings") {
       nudge.hide();
       drawers.setAssistantOpen(false);
@@ -211,6 +238,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         view={view}
         onNavigate={navigate}
         showSuppliers={supplierMgmtApi !== null}
+        showComparison={comparisonApi !== null}
         showFormat={formatApi !== null}
         formatHint={sidebarFormatHint}
         onOpenNotes={memoryApi ? drawers.openNotesDrawer : undefined}
@@ -278,6 +306,16 @@ export function AppShell({ api }: { api: ApiClient }) {
               flow.reconcileActiveSession();
             }}
             onOpenNotesForSupplier={memoryApi ? drawers.openNotesForSupplier : undefined}
+          />
+        ) : view === "comparison" && comparisonApi ? (
+          <ComparisonContainer
+            key={`comparison:${workspace.workspaceIdentityKey}`}
+            api={comparisonApi}
+            dataReady={dataReady}
+            onUpload={startNewFile}
+            canOpenRow={(cost) => flow.canOpenCitation(rowCitation(cost))}
+            onOpenRow={(cost, supplierCode, supplier) => flow.openCitation(rowCitation(cost, supplierCode, supplier))}
+            openError={flow.error}
           />
         ) : view === "settings" ? (
           <AccountSettings

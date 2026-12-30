@@ -27,4 +27,32 @@ describe("compared products", () => {
     const { api } = setup(204);
     await expect(api.deleteComparedProduct("p1")).resolves.toBeUndefined();
   });
+
+  it.each([
+    [["cinta 20 m"], "/compared-products/search?q=cinta+20+m"],
+    [["cinta", "A/B & C"], "/compared-products/search?q=cinta&supplier=A%2FB+%26+C"],
+  ])("searches the approved lists with %o", async ([text, supplier], url) => {
+    const { api, fetchImpl } = setup();
+    await api.searchProducts(text, supplier);
+    expect(fetchImpl).toHaveBeenCalledWith(url, undefined);
+  });
+
+  it("asks for the candidates of one row", async () => {
+    const { api, fetchImpl } = setup();
+    await api.suggestCandidates("A", "10/20");
+    expect(fetchImpl).toHaveBeenCalledWith("/compared-products/candidates?supplier=A&supplier_code=10%2F20", undefined);
+  });
+
+  it("creates a product with everything the user confirmed", async () => {
+    const { api, fetchImpl } = setup(201);
+    const presentations = [{
+      supplier: "A", supplier_code: "A-1", description: "Cinta", quantity: "10", unit: "piece" as const, equivalent: false,
+    }];
+    await api.createComparedProduct("Cinta", presentations);
+    expect(fetchImpl).toHaveBeenCalledWith("/compared-products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Cinta", presentations }),
+    });
+  });
 });

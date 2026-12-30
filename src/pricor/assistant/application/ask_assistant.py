@@ -97,8 +97,8 @@ _STOPWORDS = frozenset(
 
 _SCREEN_GUIDES: dict[str, dict[str, str]] = {
     "home": {
-        "en": "Home screen: start a new supplier import, revisit recent imports, or open suppliers, saved notes and output format.",
-        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir proveedores, notas y formato de salida.",
+        "en": "Home screen: start a new supplier import, revisit recent imports, or open suppliers, the supplier comparison, saved notes and output format.",
+        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir proveedores, la comparación de proveedores, notas y formato de salida.",
     },
     "upload": {
         "en": "Upload step: choose a supplier name and upload a CSV, Excel, or PDF price list.",
@@ -135,6 +135,10 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
     "suppliers": {
         "en": "Suppliers screen: inspect saved suppliers with their last list, markup, and notes; the three-dot menu of each one changes its markup, opens its notes, renames it, merges it with another, or deletes all data associated with it.",
         "es": "Pantalla de proveedores: consultá tus proveedores guardados con su última lista, ganancia y notas; desde el menú de tres puntos de cada uno podés cambiar su ganancia, ver sus notas, renombrarlo, fusionarlo con otro o eliminar todo lo asociado.",
+    },
+    "comparison": {
+        "en": "Compare suppliers screen: see the net cost per unit of the same product in each supplier's latest approved list, and which one is the cheapest according to those lists. Add a product searches the lists, suggests similar rows of other suppliers and saves only what the user confirms: which rows are the same product or an equivalent, and how many units each cost covers. The menus change the units or the row, add or remove a supplier, and rename or delete the product. The exchange rate for costs in USD can be changed there. Costs are net, without VAT, freight, minimum orders or payment terms.",
+        "es": "Pantalla Comparar proveedores: mirá el costo neto por unidad del mismo producto en la última lista firmada de cada proveedor, y cuál es el más barato según esas listas. Con Agregar producto buscás en las listas, ves filas parecidas de otros proveedores y se guarda solo lo que confirmás: qué filas son el mismo producto o un equivalente y cuántas unidades cubre cada costo. Desde los menús podés cambiar las unidades o la fila, agregar o quitar un proveedor, y renombrar o eliminar el producto. Ahí también podés cambiar la cotización de los costos en USD. Los costos son netos, sin IVA, flete, pedidos mínimos ni plazos de pago.",
     },
     "output_format": {
         "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports. Without columns of its own, the store uses the standard ones, which are chosen while reviewing a list.",
