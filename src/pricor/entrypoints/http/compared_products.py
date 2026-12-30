@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
 
+from pricor.comparison.application.comment_candidates import Comment, CommentCandidates
 from pricor.comparison.application.compare_products import (
     FOREIGN_CURRENCY,
     CompareProducts,
@@ -32,6 +33,7 @@ from pricor.domain.supplier_comparison import (
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import fx_snapshot_body
 from pricor.entrypoints.http.schemas import (
+    CandidateCommentsBody,
     ComparedProductBody,
     ComparedProductNameBody,
     PresentationBody,
@@ -144,6 +146,18 @@ def _suggestions(found: Suggestions) -> dict[str, Any]:
     }
 
 
+def _comment(comment: Comment) -> dict[str, Any]:
+    candidate, differences = comment
+    return {
+        "import_id": candidate.source.import_id,
+        "row_number": candidate.row.row_number,
+        "differences": [
+            {"kind": item.kind.value, "product": item.product, "candidate": item.candidate}
+            for item in differences
+        ],
+    }
+
+
 def _matches(found: ProductMatches) -> dict[str, Any]:
     return {
         "total": found.total,
@@ -196,6 +210,11 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             raise InvalidOperationError("comparing products is not configured")
         return dependencies.candidates
 
+    def commenter() -> CommentCandidates:
+        if dependencies.candidate_comments is None:
+            raise InvalidOperationError("comparing products is not configured")
+        return dependencies.candidate_comments
+
     def searcher() -> SearchProducts:
         if dependencies.product_search is None:
             raise InvalidOperationError("comparing products is not configured")
@@ -213,6 +232,12 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
     @router.get("/compared-products/candidates")
     def suggest(supplier: str, supplier_code: str) -> dict[str, Any]:
         return _suggestions(suggester().suggest(supplier, supplier_code))
+
+    # A POST, although it saves nothing: each request costs a model call.
+    @router.post("/compared-products/candidates/comments")
+    def comment(body: CandidateCommentsBody) -> dict[str, Any]:
+        found = commenter().comment(body.supplier, body.supplier_code)
+        return {"comments": [_comment(item) for item in found]}
 
     @router.get("/compared-products/{product_id}")
     def compare_one(

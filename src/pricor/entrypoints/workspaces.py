@@ -103,7 +103,7 @@ WORKSPACE_PREFIXES = frozenset(
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
-_READ_ONLY_PATHS = frozenset({"/assistant/ask"})
+_READ_ONLY_PATHS = frozenset({"/assistant/ask", "/compared-products/candidates/comments"})
 _RESOLUTIONS = ("auto", "use_account", "link_current")
 # Every password-reset request is answered this many seconds after it arrives (see `_dispatch_within`).
 PASSWORD_RESET_WINDOW = 3.0

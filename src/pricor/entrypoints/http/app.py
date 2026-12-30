@@ -66,6 +66,8 @@ Endpoints:
                                   rows of the latest approved lists with those words, code or barcode
     GET  /compared-products/candidates  ?supplier=NAME&supplier_code=CODE -> {"product", "candidates":
                                   [...]}: rows of other suppliers that may be the same; saves nothing
+    POST /compared-products/candidates/comments  {"supplier", "supplier_code"} -> {"comments": [...]}:
+                                  what a model says sets those rows apart; saves nothing
     GET  /compared-products/{id}  same query -> {"exchange_rate", "product"}
     POST /compared-products       {"name", "presentations": [{"supplier", "supplier_code", "description",
                                   "quantity", "unit", ["equivalent"]}]} -> 201 {id, name, presentations}
@@ -162,6 +164,10 @@ beyond 30 % is `large_change`. `promotion` is `active`, `not_below_price`, `belo
 A candidate has {supplier, supplier_code, cost, proposed, reasons, differences}. `reasons` are
 `barcode` and `text`; `differences` lists the numbers, sizes and pack counts that only the `product` or
 only the `candidate` has; `proposed` is a quantity for the user to confirm, or null.
+A comment has {import_id, row_number, differences}, only for the candidates with something that
+`differences` above does not say. Each difference has a `kind` (`brand`, `model`, `colour`, `size`,
+`pack`) and the value that each description states, copied from it. 503 if the model fails; the
+candidates do not depend on it.
 A product found by the search has {supplier, supplier_code, cost, proposed, repeated_code}. A code
 repeated in its list does not name one product, so it cannot be compared.
 

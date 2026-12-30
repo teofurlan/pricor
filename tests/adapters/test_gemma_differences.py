@@ -100,3 +100,16 @@ def test_an_unavailable_model_raises_its_error():
     client = FakeClient(error=ModelUnavailableError("down"))
     with pytest.raises(ModelUnavailableError):
         GemmaDifferenceReader(client).read("A", ("B",))
+
+
+@pytest.mark.parametrize(("in_product", "in_candidate"), [
+    ("50 X200 CM", "50cm x 2m"), ("CAJA X24", "x24u"), ("PLAST", "PLASTILINA"),
+])
+def test_the_same_detail_written_in_another_way_is_not_a_difference(in_product, in_candidate):
+    found, _ = read(
+        entry(0, difference("size", in_product, in_candidate)),
+        product="PLAST 50 X200 CM CAJA X24",
+        candidates=("PLASTILINA 50cm x 2m x24u",),
+    )
+
+    assert found == ((),)

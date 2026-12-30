@@ -82,6 +82,7 @@ def classify_request(method: str, path: str) -> Bucket | None:
             return "heavy"
         if segments in (
             ["assistant", "ask"],
+            ["compared-products", "candidates", "comments"],
             ["workspace", "claim"],
             ["workspace", "delete"],
             ["workspace", "google"],
