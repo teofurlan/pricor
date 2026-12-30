@@ -190,4 +190,146 @@ describe("QuestionsPanel", () => {
     expect(within(previewTable).getByText("1000.00 ARS")).toBeInTheDocument();
     expect(within(previewTable).getByText("800.00 ARS")).toBeInTheDocument();
   });
+
+  it("does not strip VAT in the live example before vat_rate is confirmed", () => {
+    const vatRate = question({
+      id: "vat_rate",
+      text: { en: "Which VAT rate is included in the prices?", es: "¿Qué alícuota de IVA incluyen los precios?" },
+      options: [
+        { token: "constant:21", label: { en: "21%", es: "21 %" } },
+        { token: "constant:10.5", label: { en: "10.5%", es: "10,5 %" } },
+      ],
+      allows_custom: true,
+    });
+    const sampleData = { header: ["Codigo", "Precio"], rows: [["A1", "1105.00"]] };
+    const testColumns = [
+      column({ index: 0, header: "Codigo", role: "code", decided_by: "user" }),
+      column({ index: 1, header: "Precio", role: "cost_price", decided_by: "user" }),
+    ];
+
+    const { rerender } = renderWithI18n(
+      <QuestionsPanel
+        questions={[vat, vatRate]}
+        answers={{ price_includes_vat: "yes" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={sampleData}
+        columns={testColumns}
+      />,
+    );
+
+    const tape = screen.getByRole("region", { name: "Live example from your file" });
+    expect(within(tape).queryByText("VAT removed")).toBeNull();
+    expect(within(tape).getByText("Answer the rules to calculate")).toBeInTheDocument();
+
+    rerender(
+      <QuestionsPanel
+        questions={[vat, vatRate]}
+        answers={{ price_includes_vat: "yes", vat_rate: "constant:10.5" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={sampleData}
+        columns={testColumns}
+      />,
+    );
+
+    expect(within(tape).getByText("VAT removed")).toBeInTheDocument();
+    expect(within(tape).getByText("Estimated unit cost")).toBeInTheDocument();
+    const steps = within(tape).getAllByRole("listitem");
+    expect(steps[1]).toHaveTextContent("1000.00");
+    expect(steps[2]).toHaveTextContent("1000.00");
+  });
+
+  it("uses the file's vat_rate column in the live example when numeric, and waits when unreadable, zero, or asked", () => {
+    const testColumns = [
+      column({ index: 0, header: "Codigo", role: "code", decided_by: "user" }),
+      column({ index: 1, header: "Precio", role: "cost_price", decided_by: "user" }),
+      column({ index: 2, header: "IVA", role: "vat_rate", decided_by: "user" }),
+    ];
+
+    const { rerender } = renderWithI18n(
+      <QuestionsPanel
+        questions={[vat, question()]}
+        answers={{ price_includes_vat: "yes" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "IVA"], rows: [["A1", "1105.00", "10,5%"]] }}
+        columns={testColumns}
+      />,
+    );
+
+    const tape = screen.getByRole("region", { name: "Live example from your file" });
+    expect(within(tape).getByText("VAT removed")).toBeInTheDocument();
+    expect(within(tape).getAllByRole("listitem")[1]).toHaveTextContent("1000.00");
+
+    // 0% exempt row in the VAT column: no VAT stripped.
+    rerender(
+      <QuestionsPanel
+        questions={[vat, question()]}
+        answers={{ price_includes_vat: "yes" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "IVA"], rows: [["A1", "1210.00", "0%"]] }}
+        columns={testColumns}
+      />,
+    );
+
+    expect(within(tape).queryByText("VAT removed")).toBeNull();
+
+    // Unreadable code in the VAT column: do not guess 21%.
+    rerender(
+      <QuestionsPanel
+        questions={[vat, question()]}
+        answers={{ price_includes_vat: "yes" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "IVA"], rows: [["A1", "1210.00", "G"]] }}
+        columns={testColumns}
+      />,
+    );
+
+    expect(within(tape).queryByText("VAT removed")).toBeNull();
+    expect(within(tape).getByText("Answer the rules to calculate")).toBeInTheDocument();
+
+    // Open vat_rate question takes precedence over the column until answered.
+    const vatRate = question({
+      id: "vat_rate",
+      text: { en: "Which VAT rate?", es: "¿Qué IVA?" },
+      options: [{ token: "constant:21", label: { en: "21%", es: "21 %" } }],
+    });
+    rerender(
+      <QuestionsPanel
+        questions={[vat, vatRate]}
+        answers={{ price_includes_vat: "yes" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "IVA"], rows: [["A1", "1105.00", "10,5%"]] }}
+        columns={testColumns}
+      />,
+    );
+
+    expect(within(tape).queryByText("VAT removed")).toBeNull();
+
+    // Once vat_rate is answered, the confirmed answer overrides the column.
+    rerender(
+      <QuestionsPanel
+        questions={[vat, vatRate]}
+        answers={{ price_includes_vat: "yes", vat_rate: "constant:21" }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "IVA"], rows: [["A1", "1210.00", "10,5%"]] }}
+        columns={testColumns}
+      />,
+    );
+
+    expect(within(tape).getByText("VAT removed")).toBeInTheDocument();
+    expect(within(tape).getAllByRole("listitem")[1]).toHaveTextContent("1000.00");
+  });
 });

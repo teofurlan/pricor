@@ -29,6 +29,14 @@ function parseSampleNumber(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+/** Parses a plain VAT rate cell such as "21%", "10,5%" or "21" (0-100) for the illustrative live preview. */
+function parseSampleVatRate(raw: string): number | null {
+  const cleaned = raw.replace(/\u00a0/g, " ").trim().replace(/%$/, "").trim();
+  if (!/^[0-9]+(?:[.,][0-9]+)?$/.test(cleaned)) return null;
+  const value = Number(cleaned.replace(",", "."));
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
 interface Props {
   questions: Question[];
   answers: Record<string, string>;
@@ -149,9 +157,22 @@ export function QuestionsPanel({
       }
       const vatIncluded = answers["price_includes_vat"];
       const vatRateToken = answers["vat_rate"];
+      const vatCol = findCol("vat_rate");
       if (vatIncluded === "yes" || vatIncluded === "yes_strip") {
-        const rate = vatRateToken?.startsWith("constant:") ? Number(vatRateToken.slice("constant:".length)) : 21;
-        if (Number.isFinite(rate) && rate > 0) {
+        let rate: number | null = null;
+        if (vatRateToken?.startsWith("constant:")) {
+          const parsedRate = Number(vatRateToken.slice("constant:".length));
+          if (Number.isFinite(parsedRate) && parsedRate >= 0 && parsedRate <= 100) {
+            rate = parsedRate;
+          }
+        } else if (
+          vatCol &&
+          firstRow &&
+          (vatRateToken === "column" || !questions.some((item) => item.id === "vat_rate"))
+        ) {
+          rate = parseSampleVatRate(firstRow[vatCol.index] ?? "");
+        }
+        if (rate !== null && rate > 0) {
           running = running / (1 + rate / 100);
           liveSteps.push({ op: "÷", label: t("trace.strip_vat"), value: running.toFixed(2) });
         }
