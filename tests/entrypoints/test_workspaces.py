@@ -22,7 +22,7 @@ from pricor.entrypoints.workspaces import (
     WorkspaceRegistry,
     create_workspace_app,
 )
-from pricor.workspaces.ports.workspace_backup import ANY_VERSION, BackupConflictError
+from pricor.workspaces.ports.workspace_backup import BackupConflictError
 
 from ..application.fakes import FakeClassifier
 from .test_api import ROLES, upload
@@ -50,7 +50,7 @@ class RecordingBackup:
         self.saves.append(key)
         if self.fail:
             raise OSError("bucket unreachable")
-        if expected != ANY_VERSION and expected != self.version(key):
+        if expected != self.version(key):
             raise BackupConflictError(key)
         self.saved[key] = source.read_bytes()
         self._last_version += 1

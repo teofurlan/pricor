@@ -23,6 +23,7 @@ from pricor.entrypoints.workspace_accounts import WorkspaceAccountStore
 from pricor.entrypoints.workspaces import (
     COOKIE_NAME,
     WorkspaceRegistry,
+    WorkspaceRestoreError,
     _dispatch_within,
     create_workspace_app,
     workspace_key,
@@ -1143,11 +1144,11 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
     # then a concurrent reset rotates it before the switch completes -> must return 401 and no cookie
     assert request_reset(owner2, mailer, "ada@example.com").status_code == 200
     reset_tok2 = RESET_LINK_RE.search(mailer.sent[-1][1]).group(1)
-    real_exists_strict = registry.exists_strict
+    real_exists = registry.exists
     switched_race = {"done": False}
 
     def exists_then_reset(token: str | None) -> bool:
-        ok = real_exists_strict(token)
+        ok = real_exists(token)
         if ok and not switched_race["done"]:
             switched_race["done"] = True
             r = client_for(app).post(
@@ -1157,7 +1158,7 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
             assert r.status_code == 200
         return ok
 
-    monkeypatch.setattr(registry, "exists_strict", exists_then_reset)
+    monkeypatch.setattr(registry, "exists", exists_then_reset)
     fresh_browser = client_for(app)
     stale_switch = fresh_browser.post(
         "/workspace/sign-in",
@@ -1273,7 +1274,10 @@ def test_concurrent_restores_for_same_key_never_overlap_even_after_initial_failu
     reg2 = WorkspaceRegistry(tmp_path / "r2", opener(), backup)
 
     def acquire_once():
-        lease = reg2.acquire(token)
+        try:
+            lease = reg2.acquire(token)
+        except WorkspaceRestoreError:
+            return False
         if lease is not None:
             reg2.release(lease)
             return True

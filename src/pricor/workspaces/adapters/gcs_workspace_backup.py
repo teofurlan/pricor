@@ -14,7 +14,6 @@ import tempfile
 from typing import Any
 
 from pricor.workspaces.ports.workspace_backup import (
-    ANY_VERSION,
     BackupConflictError,
     StoredWorkspace,
     WorkspaceBackup,
@@ -71,9 +70,6 @@ class GcsWorkspaceBackup(WorkspaceBackup):
         from google.api_core.exceptions import PreconditionFailed  # lazy import
 
         blob = self._get_client().bucket(self._bucket_name).blob(self._blob_name(key))
-        if expected == ANY_VERSION:
-            blob.upload_from_filename(str(source))
-            return blob.generation
         try:
             # Generation 0 matches only when there is no object yet.
             blob.upload_from_filename(str(source), if_generation_match=expected or 0)

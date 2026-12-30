@@ -88,6 +88,14 @@ describe("describeError", () => {
     expect(describeError({ code: "invalid_input", message: "'x' is not an option" }, "en")).toBe("'x' is not an option");
   });
 
+  it.each([
+    ["workspace_conflict", "Este cambio no se guardó: al mismo tiempo se guardó otro en tu espacio privado. Intentá de nuevo."],
+    ["workspace_busy", "Tu espacio privado se está actualizando. Esperá unos segundos e intentá de nuevo."],
+    ["workspace_unavailable", "No pudimos abrir tu espacio privado. Intentá de nuevo en unos minutos."],
+  ])("says what to do about %s in Spanish", (code, text) => {
+    expect(describeError({ code, message: "the workspace is not ready" }, "es")).toBe(text);
+  });
+
   it("explains password-protected Excel files in plain Spanish", () => {
     const err = {
       code: "unreadable_file",

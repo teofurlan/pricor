@@ -136,7 +136,7 @@ def test_the_use_is_recorded_once_a_day(server):
     assert server.backup.touched == [key_of(visitor)]
 
 
-def test_a_workspace_that_expired_while_it_was_being_opened_is_saved_again(server):
+def test_a_workspace_whose_copy_another_server_deleted_is_not_saved_again(server):
     visitor = server.visitor()
     key = key_of(visitor)
     server.pass_days(91)
@@ -144,8 +144,8 @@ def test_a_workspace_that_expired_while_it_was_being_opened_is_saved_again(serve
 
     visitor.get("/workspace")
 
-    assert key_of(visitor) == key
-    assert key in server.backup.saved
+    assert key_of(visitor) != key
+    assert key not in server.backup.saved
 
 
 def test_nothing_expires_while_the_backup_has_no_account_store(server):
