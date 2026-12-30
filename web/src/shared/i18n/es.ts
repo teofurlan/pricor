@@ -1081,7 +1081,7 @@ export const es: Record<TextKey, string> = {
   "privacy.why.required": "No estás obligado a darnos ningún dato. Sin una lista, Pricor no puede calcular nada. La cuenta es opcional y, si la creás, el correo es necesario.",
   "privacy.who2.title": "Quién recibe tus datos",
   "privacy.who2.cloud": "Google Cloud aloja el servidor y las copias de seguridad, en Estados Unidos.",
-  "privacy.who2.chat": "OpenRouter envía a GPT-6 Luna, en Microsoft Azure, los nombres de columnas y valores de muestra, las páginas de un PDF escaneado, las columnas de tu formato, tus notas y preguntas, y los datos necesarios para responderlas, como el nombre del proveedor.",
+  "privacy.who2.chat": "OpenRouter envía a GPT-6 Luna, en Microsoft Azure, los nombres de columnas y valores de muestra, las páginas de un PDF escaneado, las columnas de tu formato, las descripciones del producto que comparás y de las filas parecidas de otros proveedores, tus notas y preguntas, y los datos necesarios para responderlas, como el nombre del proveedor.",
   "privacy.who2.notes": "OpenRouter envía a un modelo de Google el texto de tus notas y de las búsquedas en ellas.",
   "privacy.who2.email": "Resend, el proveedor de correo, recibe tu dirección y el enlace cuando pedís recuperar la contraseña.",
   "privacy.who2.google": "Si usás el inicio de sesión con Google o abrís una pantalla que lo ofrece, tu navegador se conecta con Google.",

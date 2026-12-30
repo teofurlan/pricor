@@ -1078,7 +1078,7 @@ export const en = {
   "privacy.why.required": "You are not obliged to give us any data. Without a list, Pricor cannot work anything out. The account is optional and, if you create one, the email is required.",
   "privacy.who2.title": "Who receives your data",
   "privacy.who2.cloud": "Google Cloud hosts the server and the backups, in the United States.",
-  "privacy.who2.chat": "OpenRouter sends GPT-6 Luna, on Microsoft Azure, column names and sample values, the pages of a scanned PDF, the columns of your format, your notes and questions, and the data needed to answer them, such as the supplier's name.",
+  "privacy.who2.chat": "OpenRouter sends GPT-6 Luna, on Microsoft Azure, column names and sample values, the pages of a scanned PDF, the columns of your format, the descriptions of the product you compare and of similar rows from other suppliers, your notes and questions, and the data needed to answer them, such as the supplier's name.",
   "privacy.who2.notes": "OpenRouter sends a Google model the text of your notes and of searches over them.",
   "privacy.who2.email": "Resend, the email provider, receives your address and the link when you ask to reset your password.",
   "privacy.who2.google": "If you use Google sign-in or open a screen that offers it, your browser connects to Google.",
