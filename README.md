@@ -14,7 +14,7 @@ Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine store
 4. **Calculate.** A closed catalog of operations runs with Python `Decimal`. The preview shows every step from the original cell to the final cost.
 5. **Approve and export.** You get the products file plus a rejected-rows report. The approved plan is saved per supplier, so next week's list reuses it and only moved, new or missing columns are asked again.
 
-Around that flow: a price-change report between consecutive lists, an output format defined from your own template, and semantic memory for notes you choose to keep.
+Around that flow: a price-change report between consecutive lists, a comparison of the net cost per unit of the same product across suppliers (you confirm which rows are the same product and what each cost covers), an output format defined from your own template, and semantic memory for notes you choose to keep.
 
 Pricor is a web app: lists are processed on its server with cloud models through [OpenRouter](https://openrouter.ai): GPT-6 Luna, served by Azure, reads lists and answers questions, and Google's `gemini-embedding-001` indexes saved notes. When a list needs a USD→ARS conversion, the rate can come from [DolarAPI](https://dolarapi.com) or be typed by hand.
 
