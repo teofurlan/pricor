@@ -57,27 +57,28 @@ One product against the lists of other suppliers, without a cache:
 | 5 | 24,467 | 212 ms | 312 ms |
 | 5, through the HTTP API and SQLite | 24,467 | 322 ms | 424 ms |
 
-## Comments of a model (not shipped)
+## Comments of a model (not shipped yet)
 
-Issue #254 asked whether a model can point out differences in brand, model, size or pack between a product and the candidates that the search found. Measured on 2026-12-30 with `uv run python -m tools.matching comments`: GPT-6 Luna through OpenRouter, three runs, 204 calls, USD 0.02 in all. **It did not meet the bar, so the app does not use it.**
+Issue #254 asked whether a model can point out differences in brand, model, size or pack between a product and the candidates that the search found. Measured on 2026-12-30 with `uv run python -m tools.matching comments`: GPT-6 Luna through OpenRouter, two attempts of three runs and 204 calls each, USD 0.04 in all.
 
 The bar was set before the first call: in all three runs, flag at least 7 of the 13 wrong pairs that the rules miss, and flag by mistake at most 3 of the 29 right pairs.
 
-A pair counts as flagged when something says it is another product: for the rules, a size that only one of the two descriptions states; for the model, a comment on anything but the pack count. Each cell has the three runs.
+- **First attempt: did not meet it.** The model wrote a sentence per candidate. Of its 20 mistakes in the first group, 16 were about a colour that only one of the two descriptions states, although the prompt said that this is not a difference.
+- **Second attempt: met it.** The model copies the value that each description states, and the code drops a difference that only one of them states, or whose words are not in its description.
 
-| Pairs | | Rules | Model | Both |
+A pair counts as flagged when something says it is another product: for the rules, a size that only one of the two descriptions states; for the model, a difference in anything but the pack count. Each cell has the three runs.
+
+| Pairs | | Rules | First attempt | Second attempt |
 |---|---|---|---|---|
-| Found by the search | Wrong, flagged | 11/24 | 21, 19, 21 | 23, 23, 23 |
-| | Right, flagged by mistake | 12/29 | **7, 8, 5** | 19, 20, 17 |
-| Offered to the person | Wrong, flagged | 54/75 | 66, 66, 67 | 72, 71, 72 |
-| | Right, flagged by mistake | 13/30 | 4, 4, 7 | 17, 17, 19 |
+| Found by the search | Wrong, flagged | 11/24 | 21, 19, 21 | 17, 19, 18 |
+| | Wrong that the rules miss, flagged | 0/13 | 12, 12, 12 | **11, 12, 11** |
+| | Right, flagged by mistake | 12/29 | 7, 8, 5 | **1, 1, 1** |
+| Offered to the person | Wrong, flagged | 54/75 | 66, 66, 67 | 63, 65, 63 |
+| | Right, flagged by mistake | 13/30 | 4, 4, 7 | 1, 2, 3 |
 
-- **It finds what the rules miss:** 12 of the 13 wrong pairs, in every run.
-- **It also flags right pairs.** Of the 20 mistakes in the three runs of the first group, 16 are about a colour that only one of the two descriptions states, although the prompt says that this is not a difference. Three take the abbreviation of a brand for another brand, and one is about the packaging.
-- **Some calls always fail.** The same product in the first group (of 33) and the same three in the second (of 35) got a reply that is not valid JSON in every run. All of them are black articles, but other comments with that word arrived well, so the cause is not known. They count as pairs without comments.
+- **The second attempt was designed after seeing the mistakes of the first, on the same labels.** It needs other products to be confirmed: `label --confirm` chooses them and `comments --confirm` measures them.
+- **The provider refuses some products.** The same 12 calls failed in both attempts, always for black articles ("negro" in Spanish). The answer is a refusal with the finish reason `content_filter`. Other products with that word are answered. They count as pairs without comments.
 - **Time:** 2.0 s median and 4.7 s at worst per product, against 0.3 s for the search.
-
-The limits below apply here too: the sample is small and has stationery only.
 
 ## Limits
 

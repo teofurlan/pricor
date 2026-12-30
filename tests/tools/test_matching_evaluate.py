@@ -1,4 +1,4 @@
-from tools.matching.evaluate import Result, Summary, best_scores, rank, summarize
+from tools.matching.evaluate import Result, Summary, best_scores, rank, shown_cases, summarize
 from tools.matching.labels import NONE, UNKNOWN, Labels
 from tools.matching.pool import Case
 from tools.matching.products import Product
@@ -67,3 +67,24 @@ def test_the_best_score_of_any_product_is_zero_when_it_has_no_candidate():
     assert sorted(scores["a"]) == [0.0, 1.0]
     assert len(scores["b"]) == 2  # no more than were asked for
     assert scores == best_scores(lists, per_list=2, minimum=0.4, seed=1)
+
+
+def test_new_cases_offer_what_the_app_shows_and_repeat_no_labeled_product():
+    lists = {
+        "a": [
+            product(1, "CINTA AISLADORA ACME 20 M", "a"),
+            product(2, "CINTA AISLADORA ACME 10 M", "a"),
+            product(3, "PERCHA DE PARED", "a"),
+            product(4, "PINTURA LATEX BLANCA 4 L", "a"),
+        ],
+        "b": [product(1, "CINTA AISLADORA ACME 20 MTS"), product(2, "PINTURA LATEX BLANCA 4 LTS"), product(3, "MARTILLO")],
+    }
+    labeled = [Case(lists["a"][0], (lists["b"][0],))]
+
+    cases = shown_cases(lists, 5, seed=1, labeled=labeled)
+
+    # The percha has no candidate, and the other tape is a repetition of the labeled one.
+    assert [(case.query.id, [o.id for o in case.options]) for case in cases if case.query.source == "a"] == [
+        ("a#4", ["b#2"])
+    ]
+    assert cases == shown_cases(lists, 5, seed=1, labeled=labeled)

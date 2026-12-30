@@ -11,6 +11,8 @@ in all). The results are in `docs/candidate-search.md`.
 `python -m tools.matching comments` sends the labeled products to a model through OpenRouter and
 says how many wrong and right pairs its comments flag. It needs `PRICOR_OPENROUTER_API_KEY`, and it
 writes every comment next to the labels so that a person can read them.
+
+With `--confirm`, `label` and `comments` use other products, chosen after the comments were designed.
 """
 
 import argparse
@@ -30,7 +32,7 @@ from pricor.shared.adapters.openrouter_http import urllib_transport
 from tools.laya.dataset import find_snapshot_file
 
 from .comments import UsageMeter, found_pairs, judge, pairs_of, tally
-from .evaluate import as_list, best_scores, rank, record_of, summarize
+from .evaluate import as_list, best_scores, rank, record_of, shown_cases, summarize
 from .labels import Labels
 from .pool import Case, build_cases
 from .products import HARDWARE, STATIONERY, ListSource, Product, read_products
@@ -38,8 +40,9 @@ from .server import make_server
 
 RAW = Path("data/raw")
 LABELS = Path("matching/labels.json")  # inside the raw folder
-COMMENTS = Path("matching/comments.json")
+CONFIRMATION = Path("matching/labels-confirmation.json")
 PER_SUPPLIER = 20
+CONFIRM_PER_SUPPLIER = 10
 SEED = 252
 RANDOM_PER_LIST = 100
 MINIMUMS = tuple(n / 100 for n in range(40, 80, 5))
@@ -57,11 +60,16 @@ def sample(raw: Path, seed: int) -> list[Case]:
     return build_cases(lists, dict.fromkeys(lists, PER_SUPPLIER), seed)
 
 
-def label(raw: Path, seed: int, port: int, browser: bool) -> None:
-    path = raw / LABELS
+def label(raw: Path, seed: int, port: int, browser: bool, confirm: bool) -> None:
+    path = raw / (CONFIRMATION if confirm else LABELS)
     if not path.exists():
         print("Choosing the products...")
-        Labels.create(path, sample(raw, seed))
+        if confirm:
+            labeled = Labels.load(raw / LABELS).cases
+            lists = read_lists(raw, STATIONERY)
+            Labels.create(path, shown_cases(lists, CONFIRM_PER_SUPPLIER, seed, labeled))
+        else:
+            Labels.create(path, sample(raw, seed))
     server = make_server(Labels.load(path), port)
     url = f"http://127.0.0.1:{server.server_address[1]}"
     print(f"{url} (answers in {path}; Ctrl+C to close)", flush=True)
@@ -107,16 +115,16 @@ def evaluate(raw: Path) -> None:
         )
 
 
-def comments(raw: Path, model: str, repeats: int) -> None:
+def comments(raw: Path, model: str, repeats: int, confirm: bool) -> None:
     api_key = os.environ.get("PRICOR_OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("PRICOR_OPENROUTER_API_KEY is not set")
-    labels = Labels.load(raw / LABELS)
+    path = raw / (CONFIRMATION if confirm else LABELS)
+    labels = Labels.load(path)
     lists = read_lists(raw, STATIONERY)
-    groups = {
-        "found by the search": found_pairs(labels, rank(labels, lists), lists, MIN_SCORE),
-        "offered to the person": pairs_of(labels),
-    }
+    groups = {"found by the search": found_pairs(labels, rank(labels, lists), lists, MIN_SCORE)}
+    if not confirm:  # there, what was offered is what the search finds
+        groups["offered to the person"] = pairs_of(labels)
     meter = UsageMeter(urllib_transport)
     reader = GemmaDifferenceReader(OpenRouterChatClient(api_key, model, transport=meter))
     log, times = [], []
@@ -144,7 +152,7 @@ def comments(raw: Path, model: str, repeats: int) -> None:
                 for pairs, verdict in zip(group, verdicts, strict=True)
             ]
     report = json.dumps({"pairs": log, "odd answers": meter.odd}, ensure_ascii=False, indent=1)
-    (raw / COMMENTS).write_text(report, encoding="utf-8")
+    path.with_stem(f"{path.stem}-comments").write_text(report, encoding="utf-8")
     print(
         f"{meter.calls} calls, USD {meter.cost:.4f}; seconds: median {statistics.median(times):.1f}, "
         f"worst {max(times):.1f}; odd answers: {len(meter.odd)}"
@@ -164,11 +172,13 @@ def main() -> None:
     ask.add_argument("--repeats", type=int, default=3)
     for command in (page, measure, ask):
         command.add_argument("--raw", type=Path, default=RAW)
+    for command in (page, ask):
+        command.add_argument("--confirm", action="store_true", help="use the other products")
     args = parser.parse_args()
     if args.command == "label":
-        label(args.raw, args.seed, args.port, not args.no_browser)
+        label(args.raw, args.seed, args.port, not args.no_browser, args.confirm)
     elif args.command == "comments":
-        comments(args.raw, args.model, args.repeats)
+        comments(args.raw, args.model, args.repeats, args.confirm)
     else:
         evaluate(args.raw)
 
