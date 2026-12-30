@@ -6504,15 +6504,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="185" y="639" class="t-muted" font-size="10.5" text-anchor="middle">usage: GCS or local file</text>
         </g>
 
-        <g id="node-ad-store" data-node-id="ad-store" data-node-label="Storage &amp; workspaces" tabindex="0" role="button" aria-label="Focus Storage &amp; workspaces, SQLite (importing/memory/suppliers), GCS, Architecture component" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="SQLite (importing/memory/suppliers), GCS" data-node-context="Architecture component">
-          <title>Storage &amp; workspaces · SQLite (importing/memory/suppliers), GCS · Architecture component</title>
+        <g id="node-ad-store" data-node-id="ad-store" data-node-label="Storage &amp; workspaces" tabindex="0" role="button" aria-label="Focus Storage &amp; workspaces, SQLite (4 slices), GCS, Architecture component" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="SQLite (4 slices), GCS" data-node-context="Architecture component">
+          <title>Storage &amp; workspaces · SQLite (4 slices), GCS · Architecture component</title>
           <rect x="350" y="590" width="190" height="70" rx="8" class="c-mask"/>
           <rect x="350" y="590" width="190" height="70" rx="8" class="c-cloud" data-animate="node" style="--step:8" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(356 596) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="445" y="623" class="t-primary" font-size="11.8" font-weight="600" text-anchor="middle">Storage &amp; workspaces</text>
-        <text data-detail="context" x="445" y="639" class="t-muted" font-size="10.1" text-anchor="middle">SQLite (importing/memory/suppliers), GCS</text>
+        <text data-detail="context" x="445" y="639" class="t-muted" font-size="10.1" text-anchor="middle">SQLite (4 slices), GCS</text>
         </g>
 
         <g id="node-ad-files" data-node-id="ad-files" data-node-label="File I/O adapters" tabindex="0" role="button" aria-label="Focus File I/O adapters, importing read, export/report, Architecture component" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="importing read, export/report" data-node-context="Architecture component">
@@ -6973,7 +6973,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Vertical slices &amp; rules</h3>
         </div>
         <ul>
-          <li>9 feature slices (importing, export, price_report, store_update, suppliers, memory, assistant, workspaces, usage) + shared/</li>
+          <li>10 feature slices (importing, export, price_report, store_update, suppliers, comparison, memory, assistant, workspaces, usage) + shared/</li>
           <li>Application uses Domain and Ports; Adapters implement Ports; Wiring injects adapters</li>
           <li>test_layering.py forbids cross-slice adapters, shared -&gt; slice, and flat top-level layers</li>
         </ul>

@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from pricor.comparison.application.compare_products import CompareProducts
+from pricor.comparison.application.manage_compared_products import ManageComparedProducts
 from pricor.usage.application.read_usage import ReadUsage
 from pricor.export.application.export_import import ExportImport
 from pricor.importing.application.import_first_time import ImportFirstTime
@@ -42,6 +44,8 @@ class ApiDependencies:
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
     supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
     suppliers: ManageSuppliers | None = None  # supplier management; unavailable if None
+    compared_products: ManageComparedProducts | None = None  # one product across suppliers
+    comparison: CompareProducts | None = None  # its costs and the cheapest; both or neither
     preferences: ManagePreferences | None = None  # choices kept with the work; unavailable if None
     store_match: MatchStoreExport | None = None  # match with the shop's store; unavailable if None
     store_links: LinkStoreProducts | None = None  # links made by hand; unavailable if None

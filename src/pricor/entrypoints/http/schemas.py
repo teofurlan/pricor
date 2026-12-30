@@ -49,6 +49,32 @@ class SupplierMergeBody(BaseModel):
     target: StrictStr
 
 
+class PresentationBody(BaseModel):
+    """What the store buys from one supplier. The units have no default: the user confirms them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    supplier: StrictStr
+    supplier_code: StrictStr
+    description: Annotated[str, StringConstraints(strict=True, max_length=1000)]
+    quantity: StrictInt | Annotated[str, StringConstraints(strict=True, max_length=20)]
+    unit: StrictStr
+    equivalent: bool = False
+
+
+class ComparedProductBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strict=True, max_length=200)]
+    presentations: list[PresentationBody] = Field(min_length=1, max_length=50)
+
+
+class ComparedProductNameBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strict=True, max_length=200)]
+
+
 class PreferencesBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

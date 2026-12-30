@@ -90,7 +90,7 @@ All settings are environment variables; every one has a working default.
 | `PRICOR_LAYA_MODEL` | `models/laya-pricor` |
 | `PRICOR_LAYA_DEVICE` | `auto` (CUDA when available, otherwise CPU; `cpu` and `cuda` force one) |
 | `PRICOR_CALIBRATION` | the thresholds file shipped in the package (`src/pricor/entrypoints/thresholds.json`) |
-| `PRICOR_FX_RATE_TYPE` | `oficial` (rate type suggested for conversion: `oficial`, `blue`, `bolsa`, `contadoconliqui`, `mayorista`, `cripto`, `tarjeta`) |
+| `PRICOR_FX_RATE_TYPE` | `oficial` (rate type suggested for conversion, and used to compare products: `oficial`, `blue`, `bolsa`, `contadoconliqui`, `mayorista`, `cripto`, `tarjeta`) |
 | `PRICOR_FX_TIMEOUT` | `10` (seconds per DolarAPI request) |
 | `PRICOR_WORKSPACES_DIR` | unset (local single-database mode; set a directory to enable private per-visitor workspaces for hosted demo mode) |
 | `PRICOR_WORKSPACES_BUCKET` | unset (when set with `PRICOR_WORKSPACES_DIR`, backs up and restores each workspace's SQLite file in that Google Cloud Storage bucket under `workspaces/<sha256>.sqlite`, and keeps daily usage totals in `usage/daily.json`; a workspace without an account is deleted after 90 days without use, which needs permission to list, update and delete the bucket's objects; without a bucket the totals go to `_usage.json` in the workspaces folder) |
@@ -131,7 +131,7 @@ Checked against the live service on 2026-12-28.
 
 ### Storage (SQLite)
 
-Sessions, approved supplier plans, the price history, the output format, the CSV separator and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.
+Sessions, approved supplier plans, the price history, the output format, the CSV separator, the compared products and memories live in one SQLite file (standard library `sqlite3`, no server). The schema is versioned (`schema_version` table) and migrated at startup; a file written by a newer Pricor is refused. Approving an import stores the plan version, the accepted records and the session state in a single transaction. Plans are never overwritten: each approval adds a version. Prices are stored as exact decimal text.
 
 ### Excel percentages
 
@@ -247,6 +247,19 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 - `POST /suppliers/merge` with `{"source": "Dup", "target": "Main"}` moves price history, notes and sessions to `target`; `target` wins on plan, markup and conflicting store links (inheriting markup and non-conflicting links when absent).
 - `DELETE /suppliers?supplier=NAME` deletes all data associated with that supplier (plans, price history, markup, store links, supplier-linked notes and sessions) while keeping general notes, and returns 204.
 
+### Compared products
+
+One product across suppliers, and who is the cheapest. The user says which row of each supplier is the product and how many units its saved cost covers; nothing is matched or assumed. There is no screen for it yet.
+
+- `POST /compared-products` with `{"name": "Cinta", "presentations": [{"supplier": "Alfa", "supplier_code": "A1", "description": "Cinta aisladora 20 m", "quantity": "10", "unit": "piece", "equivalent": false}]}` returns 201 and `{id, name, presentations}`. `quantity` and `unit` (`piece`, `m`, `cm`, `mm`, `m2`, `kg`, `g`, `l`, `ml`) are required: 422 without them, for a supplier that appears twice, or for a code that is in none of its approved lists. `description` is the one the user read.
+- `PATCH /compared-products/{id}` with `{"name"}` renames it, and `DELETE /compared-products/{id}` deletes it (204).
+- `PUT /compared-products/{id}/presentation` with one presentation adds that supplier, changes what the store buys from it, or confirms it again. `DELETE /compared-products/{id}/presentation?supplier=NAME` removes only that supplier.
+- `GET /compared-products` and `GET /compared-products/{id}` return the comparison. Each supplier has its saved net `cost` (with file, row and list date), `unit_cost` per base unit in its own currency, `comparable_cost`, `old_list` (over 30 days; only a warning) and `blockers`. `cheapest` is a list: several suppliers in a tie, none with fewer than two to compare.
+- `blockers` say why a supplier cannot be the cheapest: `missing_from_latest_list` (the last known cost is still returned), `ambiguous_code` (repeated in the list, see `repeated_rows`), `to_review` (the code now brings a clearly different description), `zero_cost`, `no_exchange_rate` and `units_not_convertible`.
+- One current rate converts every cost in USD, whatever rate each import saved. The default is `PRICOR_FX_RATE_TYPE`, selling side; choose another one with `?rate_type=blue&side=compra` or `?rate=1420,50`. `exchange_rate` returns it with its type, date and source, or `null` when no cost needs it.
+
+An unknown product is a 404 `compared_product_not_found`, and a supplier that is not in it a 404 `presentation_not_found`.
+
 ### Semantic memory
 
 Memories are created only when you explicitly save a note or accept a Gemma suggestion ("Save as a note"); Pricor never creates them automatically. Relevant memories are retrieved as context for later Gemma suggestions, which cite the notes they used. Embeddings come from Google's `gemini-embedding-001` through OpenRouter in the web app, or from `bge-m3` through Ollama in a development setup (`ollama pull bge-m3`).
@@ -289,6 +302,7 @@ The backend follows a hexagonal (ports-and-adapters) architecture sliced by feat
 | `src/pricor/importing` | First import, plan reuse, classifier cascade, questions, readers (CSV/XLSX/PDF), SQLite store and FX providers |
 | `src/pricor/export` | Product and rejected-row CSV/XLSX exporters and output-format templates |
 | `src/pricor/price_report` | Price-change reports, recent activity and report exporters |
+| `src/pricor/comparison` | Compared products: storage, net cost per supplier and the cheapest one |
 | `src/pricor/memory` | Semantic memory management, SQLite memory store and embedders |
 | `src/pricor/assistant` | In-app assistant use case and Gemma adapter |
 | `src/pricor/workspaces` | Hosted-workspace adapters: Google OIDC sign-in, SMTP password reset and GCS backup |

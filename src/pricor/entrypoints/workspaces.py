@@ -91,7 +91,10 @@ COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 DEFAULT_MAX_OPEN = 16
 # First path segments that hold a visitor's data; everything else is public.
 WORKSPACE_PREFIXES = frozenset(
-    {"activity", "assistant", "imports", "memories", "output-format", "preferences", "sheets", "suppliers"}
+    {
+        "activity", "assistant", "compared-products", "imports", "memories", "output-format", "preferences",
+        "sheets", "suppliers",
+    }
 )
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _SAFE_HOST = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
@@ -444,7 +447,10 @@ class WorkspaceRegistry:
                         "SELECT name FROM sqlite_master WHERE type = 'table'"
                     ).fetchall()
                 }
-                for table in ("sessions", "plans", "memories", "output_format", "supplier_markups", "store_links"):
+                for table in (
+                    "sessions", "plans", "memories", "output_format", "supplier_markups", "store_links",
+                    "compared_products",
+                ):
                     if table in tables:
                         count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                         if count > 0:

@@ -41,6 +41,7 @@ src/pricor/
   store_update/   application/, ports/, adapters/ (price update of an online store: reading its products export, matching by code)
   usage/          application/, ports/, adapters/ (daily totals of anonymous usage events)
   suppliers/      application/, ports/, adapters/ (saved suppliers overview, rename, merge, delete)
+  comparison/     application/, ports/, adapters/ (one product across suppliers and the cheapest one)
   memory/         application/, ports/, adapters/ (semantic memory, embedders, memory store)
   assistant/      application/, ports/, adapters/ (in-app assistant)
   workspaces/     ports/, adapters/ (Google sign-in, password reset mailer, GCS workspace backup)

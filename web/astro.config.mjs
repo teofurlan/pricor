@@ -8,6 +8,7 @@ const API = process.env.PRICOR_API ?? "http://127.0.0.1:8000";
 const API_PATHS = [
   "/activity",
   "/assistant",
+  "/compared-products",
   "/config",
   "/events",
   "/imports",
