@@ -31,7 +31,7 @@ from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
 from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
 from pricor.domain.store_match import StoreLink
-from pricor.importing.ports.fx_rates import CachedQuote
+from pricor.shared.ports.fx_rates import CachedQuote
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
 from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
@@ -211,6 +211,29 @@ MIGRATIONS: tuple[Migration, ...] = (
                 id integer primary key check (id = 1),
                 csv_delimiter text
             )""",
+        ],
+    ),
+    (
+        12,
+        [
+            """create table compared_products (
+                id text primary key,
+                name text not null,
+                created_at text not null
+            )""",
+            # The key allows one presentation per supplier in each product.
+            """create table compared_presentations (
+                product_id text not null references compared_products(id) on delete cascade,
+                supplier_key text not null,
+                supplier_name text not null,
+                supplier_code text not null,
+                description text not null,
+                quantity text not null,
+                unit text not null,
+                equivalent integer not null,
+                primary key (product_id, supplier_key)
+            )""",
+            "create index compared_presentations_supplier on compared_presentations (supplier_key)",
         ],
     ),
 )

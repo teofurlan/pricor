@@ -128,7 +128,7 @@
       "id": "ad-store",
       "type": "cloud",
       "label": "Storage & workspaces",
-      "sublabel": "SQLite (importing/memory/suppliers), GCS",
+      "sublabel": "SQLite (4 slices), GCS",
       "pos": [350, 590],
       "size": [190, 70],
       "sources": [
@@ -301,7 +301,7 @@
       "dot": "rose",
       "title": "Vertical slices & rules",
       "items": [
-        "9 feature slices (importing, export, price_report, store_update, suppliers, memory, assistant, workspaces, usage) + shared/",
+        "10 feature slices (importing, export, price_report, store_update, suppliers, comparison, memory, assistant, workspaces, usage) + shared/",
         "Application uses Domain and Ports; Adapters implement Ports; Wiring injects adapters",
         "test_layering.py forbids cross-slice adapters, shared -> slice, and flat top-level layers"
       ]

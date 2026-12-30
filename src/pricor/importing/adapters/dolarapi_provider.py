@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from pricor.domain.fx import MARKET_RATE_TYPES, SIDES, TARGET_CURRENCY, FxSnapshot
-from pricor.importing.ports.fx_rates import (
+from pricor.shared.ports.fx_rates import (
     CachedQuote,
     FxInvalidReplyError,
     FxQuoteCache,

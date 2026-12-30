@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi.responses import Response
 
+from pricor.domain.fx import FxSnapshot
 from pricor.export.application.export_import import ExportedFile
 from pricor.importing.ports.import_session_repository import UnfinishedImport
 from pricor.importing.application.questions import Question, option_groups, question_for
@@ -114,28 +115,31 @@ def memory_body(memory: Memory) -> dict[str, Any]:
     }
 
 
+def fx_snapshot_body(snapshot: FxSnapshot | None) -> dict[str, Any] | None:
+    if snapshot is None:
+        return None
+    return {
+        "rate": str(snapshot.rate),
+        "rate_type": snapshot.rate_type,
+        "side": snapshot.side,
+        "source": snapshot.source,
+        "quoted_at": snapshot.quoted_at.isoformat(),
+        "date": snapshot.date,
+        "stale": snapshot.stale,
+    }
+
+
 def _fx_state(session: ImportSession) -> dict[str, Any] | None:
     step = session.conversion
     if step is None:
         return None
-    snapshot = session.fx_snapshot
     return {
         "from": step.from_currency,
         "to": step.to_currency,
         "rate_type": step.rate_type,
         "side": step.side,
         "error": session.fx_error,
-        "snapshot": None
-        if snapshot is None
-        else {
-            "rate": str(snapshot.rate),
-            "rate_type": snapshot.rate_type,
-            "side": snapshot.side,
-            "source": snapshot.source,
-            "quoted_at": snapshot.quoted_at.isoformat(),
-            "date": snapshot.date,
-            "stale": snapshot.stale,
-        },
+        "snapshot": fx_snapshot_body(session.fx_snapshot),
     }
 
 

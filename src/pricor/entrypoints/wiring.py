@@ -23,7 +23,8 @@ Environment variables:
     PRICOR_LAYA_MODEL      folder of the fine-tuned Laya model (default models/laya-pricor)
     PRICOR_LAYA_DEVICE     auto | cpu | cuda               (default auto: CUDA when available)
     PRICOR_CALIBRATION     thresholds file (default: the calibrated one shipped in this package)
-    PRICOR_FX_RATE_TYPE    rate type suggested for currency conversion (default oficial)
+    PRICOR_FX_RATE_TYPE    rate type suggested for currency conversion, and used to
+                           compare products (default oficial)
     PRICOR_FX_TIMEOUT      seconds per DolarAPI request      (default 10)
     PRICOR_WORKSPACES_DIR  turn on private workspaces (hosted demo): folder of one SQLite file
                            per visitor; PRICOR_DB is then unused       (default: off, one database)
@@ -157,6 +158,12 @@ from pricor.store_update.application.prepare_store_update import PrepareStoreUpd
 from pricor.suppliers.adapters.sqlite_supplier_store import SqliteSupplierStore
 from pricor.suppliers.application.manage_suppliers import ManageSuppliers
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
+from pricor.comparison.adapters.sqlite_comparison_store import (
+    SqliteComparedProductStore,
+    SqliteSupplierLists,
+)
+from pricor.comparison.application.compare_products import CompareProducts
+from pricor.comparison.application.manage_compared_products import ManageComparedProducts
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
 from pricor.entrypoints.http.dependencies import ApiDependencies
@@ -463,6 +470,7 @@ def database_dependencies(
     memory = ManageMemory(
         SqliteMemoryStore(database, shared.embedder.model), shared.embedder, database.sessions.get
     )
+    rates = DolarApiProvider(cache=database.fx_quotes, timeout=shared.fx_timeout)
     use_case = ReuseSupplierPlan(
         FileSpreadsheetReader(pdf_reader=PdfPriceListReader(vision_client=client)),
         database.sessions,
@@ -470,7 +478,7 @@ def database_dependencies(
         GemmaPlanAdvisor(client),
         plans=database.plans,
         approvals=database,
-        fx=DolarApiProvider(cache=database.fx_quotes, timeout=shared.fx_timeout),
+        fx=rates,
         default_fx_rate_type=shared.rate_type,
         memory=memory,
         memory_top_k=shared.memory_top_k,
@@ -478,6 +486,8 @@ def database_dependencies(
         supplier_markups=database.supplier_markups,
         parallel_cascade=shared.provider in HOSTED_PROVIDERS,
     )
+    compared_products = SqliteComparedProductStore(database)
+    supplier_lists = SqliteSupplierLists(database)
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
     )
@@ -505,6 +515,8 @@ def database_dependencies(
             SqliteSupplierStore(database, forget_session=database.sessions.forget),
             database.output_format,
         ),
+        compared_products=ManageComparedProducts(compared_products, supplier_lists),
+        comparison=CompareProducts(compared_products, supplier_lists, rates, shared.rate_type),
         preferences=ManagePreferences(database.preferences),
         store_match=store_match,
         store_update=PrepareStoreUpdate(store_match, TiendanubeUpdateWriter()),

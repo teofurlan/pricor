@@ -18,6 +18,10 @@ from pricor.shared.application.errors import (
     NoPreviousImportError,
     QuestionNotFoundError,
 )
+from pricor.comparison.ports.compared_products import (
+    ComparedProductNotFoundError,
+    PresentationNotFoundError,
+)
 from pricor.memory.application.manage_memory import InvalidMemoryTextError
 from pricor.importing.ports.import_session_repository import SessionNotFoundError
 from pricor.memory.ports.memory import MemoryNotFoundError
@@ -70,6 +74,10 @@ def error_response_parts(error: Exception) -> tuple[int, dict[str, Any]]:
         return 404, {"error": {"code": "supplier_not_found", "message": str(error)}}
     if isinstance(error, SupplierAlreadyExistsError):
         return 409, {"error": {"code": "supplier_already_exists", "message": str(error)}}
+    if isinstance(error, ComparedProductNotFoundError):
+        return 404, {"error": {"code": "compared_product_not_found", "message": str(error)}}
+    if isinstance(error, PresentationNotFoundError):
+        return 404, {"error": {"code": "presentation_not_found", "message": str(error)}}
     if isinstance(error, QuestionNotFoundError):
         return 404, {"error": {"code": "question_not_found", "message": str(error)}}
     if isinstance(error, AcceptedSuggestionConflictError):
@@ -135,6 +143,16 @@ def _install_error_handlers(app: FastAPI) -> None:
         _: Request, error: SupplierAlreadyExistsError
     ) -> JSONResponse:
         return _error(409, "supplier_already_exists", str(error))
+
+    @app.exception_handler(ComparedProductNotFoundError)
+    async def compared_product_not_found(
+        _: Request, error: ComparedProductNotFoundError
+    ) -> JSONResponse:
+        return _error(404, "compared_product_not_found", str(error))
+
+    @app.exception_handler(PresentationNotFoundError)
+    async def presentation_not_found(_: Request, error: PresentationNotFoundError) -> JSONResponse:
+        return _error(404, "presentation_not_found", str(error))
 
     @app.exception_handler(QuestionNotFoundError)
     async def question_not_found(_: Request, error: QuestionNotFoundError) -> JSONResponse:

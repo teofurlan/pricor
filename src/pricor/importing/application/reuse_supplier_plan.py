@@ -19,7 +19,7 @@ from pricor.domain.plan_roles import column_roles
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile, profile_sheet
 from pricor.domain.roles import ColumnRole
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
-from pricor.importing.ports.fx_rates import FxRateProvider
+from pricor.shared.ports.fx_rates import FxRateProvider
 from pricor.shared.ports.import_session import (
     ColumnDecision,
     ImportSession,

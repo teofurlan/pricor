@@ -52,6 +52,16 @@ Endpoints:
     GET  /suppliers/markup        ?supplier=NAME -> {"supplier", "markup_percent", "store_markup_percent"}
     PUT  /suppliers/markup        {"supplier": "NAME", "markup_percent": "45" | null}
                                   replaces the store-wide markup for that supplier; null clears it
+    GET  /compared-products       ?rate_type=blue&side=venta or ?rate=1420,50 -> {"exchange_rate",
+                                  "products": [...]}: the cost of each product by supplier
+    GET  /compared-products/{id}  same query -> {"exchange_rate", "product"}
+    POST /compared-products       {"name", "presentations": [{"supplier", "supplier_code", "description",
+                                  "quantity", "unit", ["equivalent"]}]} -> 201 {id, name, presentations}
+    PATCH /compared-products/{id} {"name"} -> the product
+    DELETE /compared-products/{id}  204
+    PUT  /compared-products/{id}/presentation  one presentation, as above -> the product; adds the
+                                  supplier, changes what it takes part with, or confirms it again
+    DELETE /compared-products/{id}/presentation  ?supplier=NAME -> the product without that supplier
     GET  /preferences             {"csv_delimiter": "comma" | "semicolon" | null}; null: never chosen
     PUT  /preferences             {"csv_delimiter": "comma" | "semicolon"} -> the saved preferences
     POST /imports                 multipart: file, supplier_name, [sheet], [language],
@@ -134,6 +144,19 @@ has none) or `no_price`, with its reason (`no_markup`, `other_currency`, `no_cos
 beyond 30 % is `large_change`. `promotion` is `active`, `not_below_price`, `below_cost` or null.
 `pricing` says which markup was used: the one fixed at approval (`frozen`), else the current one.
 
+A compared product has one presentation per supplier: a code of its lists and how much its saved cost
+covers (`quantity` in `unit`: `piece`, `m`, `cm`, `mm`, `m2`, `kg`, `g`, `l`, `ml`), always confirmed by
+the user. `description` is the one the user read: when the code later brings a clearly different one,
+the supplier is `to_review` until it is sent again. Each supplier has {presentation, cost,
+repeated_rows, unit_cost, currency, comparable_cost, old_list, blockers}. `cost` is the saved net cost
+with its file, row and list date, `unit_cost` is per base unit in the supplier's currency, and
+`comparable_cost` is in the `currency` of the comparison. `cheapest` lists the suppliers with the
+lowest one (several when `tie`, none with fewer than two to compare). A supplier with `blockers`
+is never there: `missing_from_latest_list`, `ambiguous_code` (see `repeated_rows`), `to_review`,
+`zero_cost`, `no_exchange_rate`, `units_not_convertible`. A list older than 30 days (`old_list`) only
+warns. One rate converts every cost in USD, not the ones saved with each import; `exchange_rate` is
+null when no cost needs it, and its `snapshot` is null, with the `error`, when there is no rate.
+
 Both downloads are attachments (`Content-Disposition`) and exist only for approved
 sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the
 rejected rows as a second sheet. Column order and text/number rules are in
@@ -177,8 +200,8 @@ from fastapi import FastAPI
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.entrypoints.http import (
-    assistant, export, imports, memory, output_format, preferences, price_report, store_match, supplier_markup,
-    suppliers, system, usage,
+    assistant, compared_products, export, imports, memory, output_format, preferences, price_report,
+    store_match, supplier_markup, suppliers, system, usage,
 )
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
@@ -221,6 +244,7 @@ def create_app(
     app.include_router(memory.build_router(dependencies, plans))
     app.include_router(supplier_markup.build_router(dependencies))
     app.include_router(suppliers.build_router(dependencies))
+    app.include_router(compared_products.build_router(dependencies))
     app.include_router(preferences.build_router(dependencies))
     app.include_router(imports.build_router(dependencies, question_help))
     app.include_router(assistant.build_router(assistant_use_case))
