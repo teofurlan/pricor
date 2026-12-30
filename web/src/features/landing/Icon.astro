@@ -1,7 +1,7 @@
 ---
 /** Authored line icons, one stroke weight. */
 interface Props {
-  name: "file" | "arrow" | "check" | "minus";
+  name: "file" | "arrow" | "check" | "minus" | "chevron";
   size?: number;
 }
 const { name, size = 20 } = Astro.props;
@@ -12,4 +12,5 @@ const { name, size = 20 } = Astro.props;
   {name === "arrow" && <path d="M5 12h14M13 6l6 6-6 6" />}
   {name === "check" && <path d="M5 12.5l4.5 4.5L19 7.5" />}
   {name === "minus" && <path d="M6 12h12" />}
+  {name === "chevron" && <path d="M6 9.5l6 6 6-6" />}
 </svg>
