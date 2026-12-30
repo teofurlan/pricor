@@ -1431,12 +1431,52 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .compared-coverage { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 14rem); gap: 12px; align-items: end; }
 .supplier-panel .compared-equivalent { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; font-weight: 400; cursor: pointer; }
 .compared-scope { max-width: 72ch; font-size: 0.875rem; color: var(--muted); }
+.compared-open { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(0 98 204 / 0.45); overflow-wrap: anywhere; cursor: pointer; }
+.compared-open:hover { text-decoration-color: var(--accent); }
+.compared-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.compared-blank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.875rem; color: var(--muted); }
+.compared-retry { display: grid; gap: 8px; justify-items: start; }
+
+/* Adding a product: search a row, judge the ones of other suppliers, confirm and save. */
+.add-product { display: grid; gap: 20px; }
+.add-product > h2 { margin: 0; overflow-wrap: anywhere; }
+.add-product h2:focus, .add-product h3:focus { outline: none; }
+.add-product__step { display: grid; gap: 12px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--rule-strong); }
+.add-product__step > .button { justify-self: start; }
+.add-product h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.add-product h4 { margin: 0; font-size: 0.9375rem; font-weight: 650; overflow-wrap: anywhere; }
+.add-product__hint { max-width: 72ch; font-size: 0.875rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.add-product__supplier, .add-product__name { max-width: 28rem; }
+.product-search { display: grid; gap: 10px; min-width: 0; }
+.product-search > .compared-field { max-width: 36rem; }
+.product-search input { width: 100%; }
+.product-search__status { min-height: 1.45em; font-size: 0.875rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.found-group { display: grid; gap: 2px; min-width: 0; }
+.found-group + .found-group { margin-top: 12px; }
+.found-rows { list-style: none; margin: 0; padding: 0; }
+.found-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding-block: 12px; border-top: 1px solid var(--rule); min-width: 0; }
+.found-row:first-child { border-top: 0; }
+.found-row__description { font-weight: 560; overflow-wrap: anywhere; }
+.found-row__cost { font-size: 0.875rem; color: var(--muted); text-align: right; white-space: nowrap; }
+.found-row__source, .found-row__why { grid-column: 1 / -1; font-size: 0.875rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.found-row__why { color: var(--ink); }
+.found-row__why .badge--good { color: var(--green); }
+.found-row__keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.found-row__keys .button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.picked-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 16px 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface-subtle); min-width: 0; }
+.picked-row__supplier { grid-column: 1 / -1; }
+.picked-row__units { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
 @media (max-width: 640px) {
   .compared-line { grid-template-columns: minmax(0, 1fr) auto; }
   .compared-line > .action-menu { grid-column: 2; grid-row: 1; }
   .compared-line__cost { grid-column: 1 / -1; text-align: left; }
   .compared-line__saving { display: inline; }
   .compared-coverage { grid-template-columns: minmax(0, 1fr); }
+  .compared-add .button { width: 100%; }
+  .found-row, .picked-row { grid-template-columns: minmax(0, 1fr); }
+  .found-row__cost { text-align: left; }
+  .found-row__keys .button { flex: 1 1 auto; min-height: 44px; }
+  .picked-row { padding: 14px; }
   .compared-rate__form .compared-field { flex-basis: 100%; }
 }
 @media (max-width: 640px) {

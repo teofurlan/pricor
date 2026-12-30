@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { ComparedProduct, ComparisonRate, Presentation } from "../../shared/api/types";
+import type { ComparedCost, ComparedProduct, ComparisonRate, Presentation } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { ActionMenu } from "../../shared/ui/molecules/ActionMenu";
 import { ConfirmPanel } from "./ConfirmPanel";
 import { savingPercent, sortedLines } from "./figures";
+import type { AddTarget } from "./picks";
 import { SupplierLine, type LinePanel } from "./SupplierLine";
 
 /** The one open panel of the table: of a product, or of one of its suppliers. */
@@ -18,6 +19,11 @@ export interface ComparedProductRowProps {
   panel: ComparisonPanel | null;
   busy: boolean;
   error: string | null;
+  /** Whether there is a supplier that this product does not have. */
+  canAddSupplier: boolean;
+  onAdd(target: AddTarget): void;
+  canOpenRow?(cost: ComparedCost): boolean;
+  onOpenRow?(cost: ComparedCost, supplierCode: string, supplier: string): void;
   onOpenPanel(panel: ComparisonPanel | null): void;
   onRename(name: string): void;
   onDelete(): void;
@@ -26,7 +32,7 @@ export interface ComparedProductRowProps {
 }
 
 export function ComparedProductRow({
-  product, rate, panel, busy, error, onOpenPanel, onRename, onDelete, onSetPresentation, onRemoveSupplier,
+  product, rate, panel, busy, error, canAddSupplier, onAdd, canOpenRow, onOpenRow, onOpenPanel, onRename, onDelete, onSetPresentation, onRemoveSupplier,
 }: ComparedProductRowProps) {
   const { t, language } = useI18n();
   const id = useId();
@@ -67,6 +73,9 @@ export function ComparedProductRow({
           label={t("comparison.product.actions", { product: product.name })}
           disabled={busy}
           items={[
+            ...(canAddSupplier
+              ? [{ id: "supplier", label: t("comparison.action.addSupplier"), onSelect: () => onAdd({ kind: "supplier", product }) }]
+              : []),
             { id: "rename", label: t("suppliers.action.rename"), onSelect: () => onOpenPanel({ product: product.id, kind: "rename" }) },
             { id: "delete", label: t("suppliers.action.delete"), danger: true, onSelect: () => onOpenPanel({ product: product.id, kind: "delete" }) },
           ]}
@@ -124,6 +133,8 @@ export function ComparedProductRow({
               panel={open}
               busy={busy}
               error={open ? error : null}
+              onChooseRow={() => onAdd({ kind: "row", product, supplier })}
+              onOpenRow={line.cost?.file_name && canOpenRow?.(line.cost) ? onOpenRow : undefined}
               onOpenPanel={(kind) => onOpenPanel(kind && { product: product.id, kind, supplier })}
               onSetPresentation={onSetPresentation}
               onRemove={() => onRemoveSupplier(supplier)}

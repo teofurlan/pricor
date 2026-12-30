@@ -1,4 +1,6 @@
-import type { ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable } from "../../shared/api/types";
+import type {
+  ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
+} from "../../shared/api/types";
 
 /** Test data: one supplier's line whose list prices the same units it is compared in. */
 export function line(supplier: string, cost: string | null, more: Partial<ComparedLine> = {}): ComparedLine {
@@ -51,4 +53,21 @@ export function rate(more: Partial<ComparisonRate> = {}): ComparisonRate {
 
 export function table(products: ComparedProduct[], exchange_rate: ComparisonRate | null = null): ComparisonTable {
   return { exchange_rate, products };
+}
+
+/** A row of the latest approved list of `supplier`, as a search returns it. */
+export function found(supplier: string, more: Partial<ProductMatch> = {}): ProductMatch {
+  return {
+    supplier,
+    supplier_code: `${supplier}-1`,
+    cost: line(supplier, "870").cost!,
+    proposed: { quantity: "1", unit: "piece" },
+    repeated_code: false,
+    ...more,
+  };
+}
+
+export function candidate(supplier: string, more: Partial<ProductCandidate> = {}): ProductCandidate {
+  const { repeated_code: _, ...row } = found(supplier);
+  return { ...row, reasons: ["text"], differences: { product: [], candidate: [] }, ...more };
 }

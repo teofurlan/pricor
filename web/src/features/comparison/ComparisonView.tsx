@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { ComparedProduct, ComparisonRateChoice, ComparisonTable, Presentation } from "../../shared/api/types";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ComparedCost, ComparedProduct, ComparisonRateChoice, ComparisonTable, Presentation } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { foldText } from "../../shared/lib/foldText";
@@ -7,6 +7,7 @@ import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { ComparedProductRow, type ComparisonPanel } from "./ComparedProductRow";
 import { ExchangeRate } from "./ExchangeRate";
+import { missingSuppliers, type AddTarget } from "./picks";
 
 /** What a finished change did, and the product to go back to (none after deleting it). */
 export interface ComparisonOutcome {
@@ -17,15 +18,23 @@ export interface ComparisonOutcome {
 export interface ComparisonViewProps {
   state: "loading" | "ready" | "error";
   table: ComparisonTable | null;
-  supplierCount: number;
+  suppliers: string[];
   loadError: string | null;
   actionError: string | null;
   rateError: string | null;
+  /** Why the list of a cost could not be opened. */
+  openError: string | null;
+  /** What is being added, and its form, which takes the place of the table. */
+  adding: AddTarget | null;
+  addForm: ReactNode;
   busy: boolean;
   panel: ComparisonPanel | null;
   outcome: ComparisonOutcome | null;
   onRetry(): void;
   onUpload(): void;
+  onAdd(target: AddTarget): void;
+  canOpenRow?(cost: ComparedCost): boolean;
+  onOpenRow?(cost: ComparedCost, supplierCode: string, supplier: string): void;
   onChangeRate(choice: ComparisonRateChoice): Promise<boolean>;
   onOpenPanel(panel: ComparisonPanel | null): void;
   onRename(product: ComparedProduct, name: string): void;
@@ -46,23 +55,29 @@ function searchText(product: ComparedProduct): string {
 }
 
 export function ComparisonView(props: ComparisonViewProps) {
-  const { state, table, supplierCount, loadError, actionError, rateError, busy, panel, outcome } = props;
+  const { state, table, suppliers, loadError, actionError, rateError, openError, busy, panel, outcome, adding } = props;
   const { t, language } = useI18n();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLDivElement>(null);
+  const lastAdding = useRef<AddTarget | null>(null);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
 
-  // A finished change can remove what had the focus.
+  // A finished change can remove what had the focus, and so does leaving the form that adds a product.
   useEffect(() => {
-    if (!outcome || document.activeElement !== document.body) return;
+    const left = lastAdding.current;
+    lastAdding.current = adding;
+    if (adding || !(outcome || left) || document.activeElement !== document.body) return;
+    const id = outcome ? outcome.product : left && left.kind !== "product" ? left.product.id : null;
     const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-product]") ?? []);
-    const row = rows.find((element) => element.dataset.product === outcome.product);
-    (row?.querySelector<HTMLElement>("[aria-haspopup='menu']") ?? titleRef.current)?.focus();
-  }, [outcome]);
+    const row = rows.find((element) => element.dataset.product === id);
+    const back = outcome ? null : addRef.current?.querySelector("button");
+    (row?.querySelector<HTMLElement>("[aria-haspopup='menu']") ?? back ?? titleRef.current)?.focus();
+  }, [outcome, adding]);
 
   const products = useMemo(() => table?.products ?? [], [table]);
   const showToolbar = products.length >= TOOLBAR_THRESHOLD;
@@ -75,6 +90,24 @@ export function ComparisonView(props: ComparisonViewProps) {
       return product.id === openProduct || words.every((word) => text.includes(word));
     });
   }, [products, query, showToolbar, openProduct]);
+  const canAdd = suppliers.length >= 2;
+  const lockedRow = props.onOpenRow !== undefined && products.some((product) =>
+    product.suppliers.some(({ cost }) => cost?.file_name && !props.canOpenRow?.(cost)));
+  const addKey = (
+    <div ref={addRef} className="compared-add">
+      <Button
+        variant="primary"
+        disabled={busy}
+        onClick={() => {
+          setQuery(""); // so the new product is in sight when it is saved
+          props.onAdd({ kind: "product" });
+        }}
+      >
+        {t("comparison.add.action")}
+      </Button>
+    </div>
+  );
+  const showTable = state === "ready" && !adding;
   const total = formatInteger(products.length, language);
 
   return (
@@ -97,9 +130,13 @@ export function ComparisonView(props: ComparisonViewProps) {
         </section>
       )}
 
-      {state === "ready" && products.length === 0 && (
+      {openError && <p role="alert" className="error">{openError}</p>}
+
+      {state === "ready" && adding && props.addForm}
+
+      {showTable && products.length === 0 && (
         <section className="home-card suppliers-empty">
-          {supplierCount < 2 ? (
+          {!canAdd ? (
             <>
               <h2>{t("comparison.empty.suppliers.title")}</h2>
               <p className="lede">{t("comparison.empty.suppliers.body")}</p>
@@ -109,16 +146,19 @@ export function ComparisonView(props: ComparisonViewProps) {
             <>
               <h2>{t("comparison.empty.products.title")}</h2>
               <p className="lede">{t("comparison.empty.products.body")}</p>
+              {addKey}
             </>
           )}
         </section>
       )}
 
-      {state === "ready" && table?.exchange_rate && (
+      {showTable && canAdd && products.length > 0 && addKey}
+
+      {showTable && table?.exchange_rate && (
         <ExchangeRate rate={table.exchange_rate} busy={busy} error={rateError} onChange={props.onChangeRate} />
       )}
 
-      {state === "ready" && showToolbar && (
+      {showTable && showToolbar && (
         <div className="suppliers-toolbar">
           <p className="suppliers-toolbar__count" aria-live="polite">
             {visible.length === products.length
@@ -138,7 +178,7 @@ export function ComparisonView(props: ComparisonViewProps) {
         </div>
       )}
 
-      {state === "ready" && products.length > 0 && (
+      {showTable && products.length > 0 && (
         <>
           <section className="home-card suppliers-card" aria-label={t("comparison.title")}>
             {visible.length === 0 ? (
@@ -158,6 +198,10 @@ export function ComparisonView(props: ComparisonViewProps) {
                       panel={open}
                       busy={busy}
                       error={open ? actionError : null}
+                      canAddSupplier={missingSuppliers(product, suppliers).length > 0}
+                      onAdd={props.onAdd}
+                      canOpenRow={props.canOpenRow}
+                      onOpenRow={props.onOpenRow}
                       onOpenPanel={props.onOpenPanel}
                       onRename={(name) => props.onRename(product, name)}
                       onDelete={() => props.onDelete(product)}
@@ -170,6 +214,7 @@ export function ComparisonView(props: ComparisonViewProps) {
             )}
           </section>
           <p className="compared-scope">{t("comparison.scope")}</p>
+          {lockedRow && <p className="compared-scope">{t("comparison.rowsLocked")}</p>}
         </>
       )}
     </main>

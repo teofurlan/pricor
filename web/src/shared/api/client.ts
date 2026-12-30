@@ -25,6 +25,8 @@ import type {
   ResolveRowsResult,
   RowContext,
   SessionState,
+  ProductCandidates,
+  ProductMatches,
   SavedComparedProduct,
   ComparisonRateChoice,
   ComparisonTable,
@@ -153,6 +155,11 @@ export interface SupplierManagementApiClient {
 export interface ComparisonApiClient {
   /** Without `rate`, the server's usual one. It is not remembered: send it on every call. */
   compareProducts(rate?: ComparisonRateChoice): Promise<ComparisonTable>;
+  /** Rows of the latest approved lists with every word of `text`, of one supplier or of all. */
+  searchProducts(text: string, supplier?: string): Promise<ProductMatches>;
+  /** Rows of the other suppliers that may be the same product as this one. */
+  suggestCandidates(supplier: string, supplierCode: string): Promise<ProductCandidates>;
+  createComparedProduct(name: string, presentations: Presentation[]): Promise<SavedComparedProduct>;
   renameComparedProduct(id: string, name: string): Promise<SavedComparedProduct>;
   deleteComparedProduct(id: string): Promise<void>;
   /** Adds the supplier, changes what the store buys from it, or confirms it again. */
@@ -617,6 +624,12 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call<void>(`/suppliers?supplier=${encodeURIComponent(supplier)}`, { method: "DELETE" }),
     compareProducts: (rate) =>
       call<ComparisonTable>(rate ? `/compared-products?${new URLSearchParams(rate).toString()}` : "/compared-products"),
+    searchProducts: (text, supplier) =>
+      call<ProductMatches>(`/compared-products/search?${new URLSearchParams(supplier ? { q: text, supplier } : { q: text }).toString()}`),
+    suggestCandidates: (supplier, supplierCode) =>
+      call<ProductCandidates>(`/compared-products/candidates?${new URLSearchParams({ supplier, supplier_code: supplierCode }).toString()}`),
+    createComparedProduct: (name, presentations) =>
+      call<SavedComparedProduct>("/compared-products", json("POST", { name, presentations })),
     renameComparedProduct: (id, name) =>
       call<SavedComparedProduct>(comparedProduct(id), json("PATCH", { name })),
     deleteComparedProduct: (id) => call<void>(comparedProduct(id), { method: "DELETE" }),
