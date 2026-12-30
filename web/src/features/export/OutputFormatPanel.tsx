@@ -8,6 +8,7 @@ import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 import { OutputColumnsTable, nameInputId, type Row } from "./OutputColumnsTable";
 import { FileStyleControl } from "./FileStyleControl";
 import { NO_PRICING, PricingControl, draftFrom, parseMarkup, parseVat, pricingOf, type PricingChange, type PricingDraft } from "./PricingControl";
+import { PrivacyNotice } from "../../shared/ui/molecules/PrivacyNotice";
 
 /** The computed selling price, offered as a column source only once a markup is set. */
 const SELLING_PRICE_SOURCE = "field:selling_price";
@@ -295,6 +296,7 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
           )}
         </div>
         <span id={hintId} className="field__hint">{t("format.fileHint")}</span>
+        <PrivacyNotice notice="privacy.notice.list" />
       </div>
 
       {error && <p className="memory-panel__error" role="alert">{error}</p>}

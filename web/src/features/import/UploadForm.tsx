@@ -10,6 +10,7 @@ import { FileMark } from "../../shared/ui/atoms/FileMark";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { SamplePicker } from "./SamplePicker";
 import { SupplierCombobox } from "../../shared/ui/molecules/SupplierCombobox";
+import { PrivacyNotice } from "../../shared/ui/molecules/PrivacyNotice";
 
 /** One file of a queue, as the user left it before starting. */
 export interface QueueDraft {
@@ -257,6 +258,7 @@ export function UploadForm({ busy, reading, onSubmit, onSubmitMany, onInspectShe
             </li>
           </ul>
         )}
+        <PrivacyNotice notice="privacy.notice.list" />
       </div>
       {chosen.length > 0 && (
         <div className="file-list" role="group" aria-label={t("upload.suppliers")}>

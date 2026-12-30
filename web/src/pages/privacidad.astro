@@ -1,0 +1,86 @@
+---
+import Footer from "../features/landing/Footer.astro";
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { CONTACT_EMAIL, contactMailto } from "../shared/contact";
+import { tStatic as t } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/landing/compare.css";
+---
+
+<Page title={t("privacy.meta.title")} description={t("privacy.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band compare">
+      <h1 class="section-title">{t("privacy.title")}</h1>
+      <p class="section-body">{t("privacy.lede")}</p>
+
+      <section>
+        <h2>{t("privacy.who.title")}</h2>
+        <p>{t("privacy.who.body")}</p>
+        <p>{t("privacy.who.contact")} <a href={contactMailto()}>{CONTACT_EMAIL}</a>.</p>
+      </section>
+
+      <section>
+        <h2>{t("privacy.data.title")}</h2>
+        <ul>
+          <li>{t("privacy.data.work")}</li>
+          <li>{t("privacy.data.account")}</li>
+          <li>{t("privacy.data.browser")}</li>
+          <li>{t("privacy.data.usage")}</li>
+          <li>{t("privacy.data.logs")}</li>
+          <li>{t("privacy.data.chat")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("privacy.why.title")}</h2>
+        <p>{t("privacy.why.body")}</p>
+        <p>{t("privacy.why.required")}</p>
+      </section>
+
+      <section>
+        <h2>{t("privacy.who2.title")}</h2>
+        <ul>
+          <li>{t("privacy.who2.cloud")}</li>
+          <li>{t("privacy.who2.chat")}</li>
+          <li>{t("privacy.who2.notes")}</li>
+          <li>{t("privacy.who2.email")}</li>
+          <li>{t("privacy.who2.google")}</li>
+        </ul>
+        <p>{t("privacy.who2.retention")}</p>
+        <p>{t("privacy.who2.abroad")}</p>
+      </section>
+
+      <section>
+        <h2>{t("privacy.keep.title")}</h2>
+        <ul>
+          <li>{t("privacy.keep.anonymous")}</li>
+          <li>{t("privacy.keep.account")}</li>
+          <li>{t("privacy.keep.backups")}</li>
+          <li>{t("privacy.keep.other")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("privacy.signs.title")}</h2>
+        <p>{t("privacy.signs.body")}</p>
+      </section>
+
+      <section>
+        <h2>{t("privacy.rights.title")}</h2>
+        <p>{t("privacy.rights.delete")}</p>
+        <p>{t("privacy.rights.request")}</p>
+        <p>{t("privacy.rights.access")}</p>
+        <p>{t("privacy.rights.agency")}</p>
+      </section>
+
+      <section>
+        <h2>{t("privacy.changes.title")}</h2>
+        <p>{t("privacy.changes.body")}</p>
+      </section>
+    </main>
+    <Footer />
+  </div>
+</Page>

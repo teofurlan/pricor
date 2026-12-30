@@ -145,8 +145,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Formato de salida: configurá las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos. Si no definís columnas propias, se usan las estándar, que se eligen al revisar una lista.",
     },
     "settings": {
-        "en": "Profile and settings screen: change or create the password, link or unlink Google, choose the CSV separator, and delete the account or the saved work. The email cannot be changed.",
-        "es": "Pantalla Mi perfil (Ajustes si no iniciaste sesión): podés cambiar o crear la contraseña, vincular o desvincular Google, elegir el separador CSV y borrar la cuenta o el trabajo guardado con Borrar cuenta o Borrar mi trabajo. El correo no se puede cambiar.",
+        "en": "Profile and settings screen: change or create the password, link or unlink Google, choose the CSV separator, and delete the account or the saved work. The email cannot be changed. The privacy policy, at /privacidad, says what data is used, who receives it and how long it is kept.",
+        "es": "Pantalla Mi perfil (Ajustes si no iniciaste sesión): podés cambiar o crear la contraseña, vincular o desvincular Google, elegir el separador CSV y borrar la cuenta o el trabajo guardado con Borrar cuenta o Borrar mi trabajo. El correo no se puede cambiar. La política de privacidad, en /privacidad, dice qué datos se usan, quién los recibe y cuánto se guardan.",
     },
     "other": {
         "en": "General Pricor screen: ask about any step, active import, product price history, saved plan, or memory note.",
