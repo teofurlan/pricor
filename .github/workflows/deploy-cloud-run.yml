@@ -72,9 +72,9 @@ jobs:
         # page fault went over the network. --clear-volumes and --clear-volume-mounts drop that
         # mount, since a deploy keeps the service's existing volumes otherwise.
         #
-        # --max-instances 1: each server keeps its own copy of the accounts and of the deleted
-        # workspaces, so a second one could bring a deleted account back. Do not raise it before
-        # README "One server at a time" is solved.
+        # --max-instances 1: two servers cannot undo each other's stored changes, but rate limits
+        # are counted per server and more changes would be refused. See README "One server at a
+        # time" before raising it.
         run: |
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --source . \

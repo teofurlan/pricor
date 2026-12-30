@@ -4,10 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Final, Protocol
-
-# Passed as `expected` to replace whatever is stored, without checking it.
-ANY_VERSION: Final = -1
+from typing import Protocol
 
 
 class BackupConflictError(Exception):
@@ -32,8 +29,8 @@ class WorkspaceBackup(Protocol):
     def save(self, key: str, source: Path, expected: int | None) -> int | None:
         """Replace the copy stored under `key` with the file at `source` and return its version.
 
-        Only when the stored version is `expected` (None: there is no copy yet), unless it is
-        `ANY_VERSION`. Raises `BackupConflictError` otherwise, and stores nothing.
+        Only when the stored version is `expected` (None: there is no copy yet). Raises
+        `BackupConflictError` otherwise, and stores nothing.
         """
 
     def restore(self, key: str, target: Path) -> int | None:

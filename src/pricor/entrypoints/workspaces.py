@@ -10,6 +10,10 @@ The token is a bearer secret: files and backups are named by its SHA-256, and it
 logged. After every successful change the database is copied to the `WorkspaceBackup` before
 the answer completes, so a server that restarts with an empty disk restores it on return.
 
+More than one server may use the backup. Each request first compares the stored version with the
+one the local file came from, and downloads it again if another server changed it. A change is
+uploaded only over that version; otherwise it is refused (`workspace_conflict`).
+
 A workspace without an account is deleted after 90 days without use (`ExpireAnonymousWorkspaces`).
 Opening Pricor or changing something counts as use. `POST /workspace/delete` deletes a workspace,
 and its account, at once. `POST /workspace/password` and `POST /workspace/google/link` change how
@@ -18,6 +22,7 @@ the account signs in; changing the password moves the workspace to a new token.
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -35,6 +40,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from pricor.entrypoints.http.app import create_app
@@ -56,13 +62,13 @@ from pricor.entrypoints.workspace_accounts import (
 )
 from pricor.workspaces.ports.google_auth import GoogleTokenVerifier, InvalidGoogleTokenError
 from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError, PasswordResetMailer
-from pricor.workspaces.ports.workspace_backup import ANY_VERSION, WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import BackupConflictError, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 
 
 class WorkspaceRestoreError(Exception):
-    """Raised when restoring a workspace from backup fails during a strict operation."""
+    """Raised when the stored copy of a workspace cannot be read, so it is not known to be missing."""
 
 
 class WorkspaceBackupError(Exception):
@@ -101,6 +107,8 @@ _READ_ONLY_PATHS = frozenset({"/assistant/ask"})
 _RESOLUTIONS = ("auto", "use_account", "link_current")
 # Every password-reset request is answered this many seconds after it arrives (see `_dispatch_within`).
 PASSWORD_RESET_WINDOW = 3.0
+_CONFLICT_CODE = "workspace_conflict"
+_CONFLICT_MESSAGE = "the workspace changed on another server; nothing was saved, please try again"
 
 
 @dataclass(frozen=True)
@@ -113,7 +121,18 @@ class OpenWorkspace:
 class _Entry:
     workspace: OpenWorkspace
     users: int = 0
-    saving: threading.Lock = field(default_factory=threading.Lock)
+
+
+@dataclass
+class _Copy:
+    """What this server knows about the local file of one workspace; it outlives the open entry."""
+
+    lock: threading.Lock = field(default_factory=threading.Lock)  # one upload or check at a time
+    version: int | None = None  # the stored version it came from; None: never stored, or unknown
+    refused: bool = False  # it holds a change that was not stored: download again, never upload
+
+    def matches(self, stored: int | None) -> bool:
+        return not self.refused and stored == self.version
 
 
 @dataclass
@@ -157,6 +176,9 @@ class WorkspaceRegistry:
         self._cond = threading.Condition(self._lock)
         self._open: OrderedDict[str, _Entry] = OrderedDict()
         self._restoring: dict[str, _RestoreSlot] = {}
+        # Lock order: a restore slot, then a copy's lock, then `_cond`. The bucket is never
+        # called while `_cond` is held.
+        self._copies: dict[str, _Copy] = {}
         self._freezing: set[str] = set()
         self._revoked_local: set[str] = set()
         self._unfinished_deletions: set[str] = set()  # revoked, but a copy is still stored
@@ -175,6 +197,13 @@ class WorkspaceRegistry:
 
     def _path(self, key: str) -> Path:
         return self._directory / f"{key}.sqlite"
+
+    def _copy(self, key: str) -> _Copy:
+        return self._copies.setdefault(key, _Copy())
+
+    def _forget_version(self, key: str) -> None:
+        copy = self._copy(key)
+        copy.version, copy.refused = None, False
 
     def create(self) -> str:
         """A new empty workspace, backed up at once so its link survives a restart."""
@@ -239,7 +268,7 @@ class WorkspaceRegistry:
 
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
-            has_old = old_path.is_file() or self._restore(old_key, old_path, strict=True)
+            has_old = self._make_current(old_key, old_path)
             if has_old:
                 source = sqlite3.connect(old_path)
                 target = sqlite3.connect(new_path)
@@ -258,7 +287,7 @@ class WorkspaceRegistry:
                         finally:
                             dst.close()
                             src.close()
-                        self._backup.save(new_key, copy, ANY_VERSION)
+                        self._copy(new_key).version = self._backup.save(new_key, copy, None)
                         backup_saved = True
                 except Exception as error:
                     new_path.unlink(missing_ok=True)
@@ -272,13 +301,13 @@ class WorkspaceRegistry:
                     backup_saved = True
                 except Exception as error:
                     self.release(lease)
-                    self._discard_workspace(new_key, new_path)
+                    self._discard_workspace(new_key)
                     raise WorkspaceBackupError("failed to persist fresh workspace") from error
                 self.release(lease)
 
             yield new_token
         except BaseException:
-            self._discard_workspace(new_key, new_path, delete_backup=backup_saved)
+            self._discard_workspace(new_key, delete_backup=backup_saved)
             self._unfreeze(old_key)
             raise
         else:
@@ -298,6 +327,7 @@ class WorkspaceRegistry:
         self._close_revoked(old_key)
         try:
             old_path.unlink(missing_ok=True)
+            self._forget_version(old_key)
         except OSError:
             pass
         # The account already points at the clone, so nothing can open this copy again.
@@ -327,7 +357,7 @@ class WorkspaceRegistry:
             self._unfinished_deletions.add(key)
             self._close_revoked(key)
         failure: Exception | None = None
-        for remove in (lambda: self._path(key).unlink(missing_ok=True), lambda: self._backup.delete(key)):
+        for remove in (lambda: self._remove_local(key), lambda: self._backup.delete(key)):
             try:
                 remove()
             except Exception as error:
@@ -337,9 +367,11 @@ class WorkspaceRegistry:
             raise WorkspaceDeletionError("a copy of the workspace could not be deleted") from failure
         self._unfinished_deletions.discard(key)
 
-    def _discard_workspace(
-        self, key: str, path: Path, *, delete_backup: bool = False
-    ) -> None:
+    def _remove_local(self, key: str) -> None:
+        self._path(key).unlink(missing_ok=True)
+        self._forget_version(key)
+
+    def _discard_workspace(self, key: str, *, delete_backup: bool = False) -> None:
         to_close: OpenWorkspace | None = None
         with self._cond:
             entry = self._open.get(key)
@@ -349,7 +381,7 @@ class WorkspaceRegistry:
         if to_close is not None:
             to_close.close()
         try:
-            path.unlink(missing_ok=True)
+            self._remove_local(key)
         except OSError:
             pass
         if delete_backup:
@@ -375,7 +407,7 @@ class WorkspaceRegistry:
                 del self._open[key]
                 entry.workspace.close()
             try:
-                self._path(key).unlink(missing_ok=True)
+                self._remove_local(key)
             except OSError as error:
                 logger.warning("local workspace copy not deleted (%s)", type(error).__name__)
 
@@ -389,8 +421,9 @@ class WorkspaceRegistry:
             if lease.key in self._used_keys:
                 return
         try:
-            if not self._backup.touch(lease.key):
-                self.save(lease)  # it expired a moment ago, or its first backup failed
+            # A copy that was stored and is gone was deleted by another server: not uploaded again.
+            if not self._backup.touch(lease.key) and self._copy(lease.key).version is None:
+                self.save(lease)  # its first backup failed
         except Exception as error:
             logger.warning("workspace use not recorded (%s)", type(error).__name__)
             return
@@ -399,22 +432,11 @@ class WorkspaceRegistry:
                 self._used_keys.add(lease.key)
 
     def exists(self, token: str | None) -> bool:
-        """Whether the visitor's workspace is there; asking counts as using it."""
-        lease = self.acquire(token)
-        if lease is None:
-            return False
-        try:
-            self._mark_used(lease)
-        finally:
-            self.release(lease)
-        return True
+        """Whether the visitor's workspace is there; asking counts as using it.
 
-    def exists_strict(self, token: str | None) -> bool:
-        """Like `exists`, but raises `WorkspaceRestoreError` when backup restore fails."""
-        if not is_valid_token(token):
-            return False
-        assert token is not None
-        lease = self._acquire(token, create=False, strict_restore=True)
+        Raises `WorkspaceRestoreError` when the backup cannot tell.
+        """
+        lease = self.acquire(token)
         if lease is None:
             return False
         try:
@@ -467,11 +489,11 @@ class WorkspaceRegistry:
         assert token is not None
         return self._acquire(token, create=False)
 
-    def _acquire(
-        self, token: str, *, create: bool, strict_restore: bool = False
-    ) -> Lease | None:
+    def _acquire(self, token: str, *, create: bool) -> Lease | None:
         key = workspace_key(token)
         path = self._path(key)
+        if not create and not self._refresh(key, path):
+            return None
         with self._cond:
             if not create and key in self._freezing:
                 raise WorkspaceBusyError("workspace is rotating; retry shortly")
@@ -510,7 +532,8 @@ class WorkspaceRegistry:
                         entry.users += 1
                         self._evict_idle()
                         return Lease(key, entry.workspace)
-                restored = path.is_file() or self._restore(key, path, strict=strict_restore)
+                with self._copy(key).lock:
+                    restored = path.is_file() or self._download(key, path)
                 with self._cond:
                     if self._is_key_revoked(key):
                         path.unlink(missing_ok=True)
@@ -532,19 +555,82 @@ class WorkspaceRegistry:
                 slot.waiters -= 1
                 if slot.waiters == 0 and self._restoring.get(key) is slot:
                     self._restoring.pop(key, None)
+                    if not path.is_file():
+                        self._copies.pop(key, None)  # any well-formed cookie gets here
 
-    def _restore(self, key: str, path: Path, *, strict: bool = False) -> bool:
+    def _refresh(self, key: str, path: Path) -> bool:
+        """Drop the local file when another server changed or deleted the workspace, so that it is
+        downloaded again. False when it was deleted.
+        """
+        with self._cond:
+            if key in self._freezing:
+                raise WorkspaceBusyError("workspace is rotating; retry shortly")
+            # Without a local file, or while one is being downloaded, there is nothing to compare.
+            if self._is_key_revoked(key) or key in self._restoring or not path.is_file():
+                return True
+        copy = self._copy(key)
         try:
-            restored = self._backup.restore(key, path) is not None
+            if copy.matches(self._backup.version(key)):
+                return True
+            # This server's own upload changes the version too: wait for it and ask again.
+            with copy.lock:
+                stored = self._backup.version(key)
+                return copy.matches(stored) or self._drop_outdated(key, deleted=stored is None)
+        except (WorkspaceBusyError, WorkspaceRestoreError):
+            raise
+        except Exception as error:
+            logger.warning("workspace version not checked (%s)", type(error).__name__)
+            if copy.refused:
+                raise WorkspaceRestoreError("workspace backup could not be reached") from error
+            return True
+
+    def _drop_outdated(self, key: str, *, deleted: bool) -> bool:
+        """Close and remove an outdated local file, unless somebody is using it."""
+        with self._cond:
+            if key in self._restoring or key in self._freezing:
+                return True  # the caller waits for it, or is refused, when it opens the workspace
+            entry = self._open.get(key)
+            if entry is not None and entry.users > 0:
+                if deleted:
+                    return False
+                raise WorkspaceBusyError("workspace changed on another server; retry shortly")
+            self._close_and_remove(key)
+        return not deleted
+
+    def _close_and_remove(self, key: str) -> None:
+        """Remove an idle local file; the caller holds `_cond`."""
+        entry = self._open.pop(key, None)
+        if entry is not None:
+            entry.workspace.close()
+        self._remove_local(key)
+
+    def _make_current(self, key: str, path: Path) -> bool:
+        """Leave at `path` the stored copy of a frozen workspace; False when there is none."""
+        copy = self._copy(key)
+        with copy.lock:
+            try:
+                stored = self._backup.version(key)
+            except Exception as error:
+                raise WorkspaceRestoreError("workspace backup could not be reached") from error
+            if path.is_file() and copy.matches(stored):
+                return True
+            with self._cond:
+                self._close_and_remove(key)
+            return self._download(key, path)
+
+    def _download(self, key: str, path: Path) -> bool:
+        """Restore the stored copy, holding its lock; False when there is none."""
+        try:
+            version = self._backup.restore(key, path)
         except Exception as error:
             logger.warning("workspace restore failed (%s)", type(error).__name__)
             path.unlink(missing_ok=True)
-            if strict:
-                raise WorkspaceRestoreError("workspace backup could not be reached") from error
-            return False
-        if not restored:
+            raise WorkspaceRestoreError("workspace backup could not be reached") from error
+        if version is None:
             path.unlink(missing_ok=True)
-        return restored and path.is_file()
+        copy = self._copy(key)
+        copy.version, copy.refused = version, False
+        return path.is_file()
 
     def release(self, lease: Lease) -> None:
         with self._cond:
@@ -565,24 +651,34 @@ class WorkspaceRegistry:
                 entry.workspace.close()
 
     def save(self, lease: Lease) -> None:
-        """Copy the workspace database (SQLite backup API) and hand the copy to the backup."""
-        with self._lock:
-            entry = self._open.get(lease.key)
-        saving = entry.saving if entry is not None else threading.Lock()
-        with saving, tempfile.TemporaryDirectory(dir=self._directory) as scratch:
-            copy = Path(scratch) / "copy.sqlite"
+        """Copy the workspace database (SQLite backup API) and hand the copy to the backup.
+
+        Raises `BackupConflictError` when the stored copy is not the one this file came from.
+        """
+        copy = self._copy(lease.key)
+        with copy.lock, tempfile.TemporaryDirectory(dir=self._directory) as scratch:
+            if copy.refused or self._is_key_revoked(lease.key):
+                raise BackupConflictError("the local copy of the workspace is out of date")
+            snapshot = Path(scratch) / "copy.sqlite"
             source = sqlite3.connect(self._path(lease.key))
-            target = sqlite3.connect(copy)
+            target = sqlite3.connect(snapshot)
             try:
                 source.backup(target)
             finally:
                 target.close()
                 source.close()
-            self._backup.save(lease.key, copy, ANY_VERSION)
+            try:
+                copy.version = self._backup.save(lease.key, snapshot, copy.version)
+            except BackupConflictError:
+                copy.refused = True
+                raise
 
     def backup_quietly(self, lease: Lease) -> None:
+        """`save`, but an unreachable backup only leaves a warning; a conflict is still raised."""
         try:
             self.save(lease)
+        except BackupConflictError:
+            raise
         except Exception as error:
             logger.warning(
                 "workspace backup failed (%s); the change is kept on this server only",
@@ -837,6 +933,20 @@ def _workspace_unavailable() -> JSONResponse:
     )
 
 
+def _workspace_conflict() -> JSONResponse:
+    return _no_store(_error_response(409, _CONFLICT_CODE, _CONFLICT_MESSAGE))
+
+
+def _conflict_event() -> bytes:
+    """The same refusal as a last line of a progress stream, whose status is already sent."""
+    event = {
+        "type": "error",
+        "status": 409,
+        "error": {"code": _CONFLICT_CODE, "message": _CONFLICT_MESSAGE},
+    }
+    return (json.dumps(event) + "\n").encode("utf-8")
+
+
 async def _read_json_object(request: Request) -> tuple[dict[str, Any] | None, JSONResponse | None]:
     if not _is_json(request):
         return None, _no_store(_unsupported_media_type())
@@ -955,7 +1065,7 @@ async def _resolve_workspace_signin(
         )
         return _no_store(_with_cookie(response, account_token, request))
 
-    has_current = await run_in_threadpool(registry.exists_strict, current_token)
+    has_current = await run_in_threadpool(registry.exists, current_token)
     current_owned_by_other = False
     if has_current and current_token is not None:
         current_owner = await run_in_threadpool(
@@ -1116,7 +1226,7 @@ def install_workspace_routes(
         normalized = normalize_email(email_raw)
 
         current_token = request.cookies.get(COOKIE_NAME)
-        has_current = await run_in_threadpool(registry.exists_strict, current_token)
+        has_current = await run_in_threadpool(registry.exists, current_token)
         target_token: str | None = None
         if has_current and current_token is not None:
             current_owner = await run_in_threadpool(
@@ -1206,7 +1316,7 @@ def install_workspace_routes(
 
         account_token = (
             account.token
-            if await run_in_threadpool(registry.exists_strict, account.token)
+            if await run_in_threadpool(registry.exists, account.token)
             else None
         )
         return await _resolve_workspace_signin(
@@ -1252,7 +1362,7 @@ def install_workspace_routes(
 
         proof: dict[str, str] = {}
         if not registry.deletion_unfinished(token):
-            if not await run_in_threadpool(registry.exists_strict, token):
+            if not await run_in_threadpool(registry.exists, token):
                 return _no_store(_workspace_required())
             if accounts is not None:
                 confirmed = await run_in_threadpool(
@@ -1305,7 +1415,7 @@ def install_workspace_routes(
         token = _named_workspace(request, body)
         if isinstance(token, JSONResponse):
             return _no_store(token)
-        if not await run_in_threadpool(registry.exists_strict, token):
+        if not await run_in_threadpool(registry.exists, token):
             return _no_store(_workspace_required())
         key = workspace_key(token)
         email = (
@@ -1383,7 +1493,7 @@ def install_workspace_routes(
         token = _named_workspace(request, body)
         if isinstance(token, JSONResponse):
             return _no_store(token)
-        if not await run_in_threadpool(registry.exists_strict, token):
+        if not await run_in_threadpool(registry.exists, token):
             return _no_store(_workspace_required())
         account = await run_in_threadpool(
             accounts.get_password_by_workspace_key, workspace_key(token)
@@ -1550,7 +1660,7 @@ def install_workspace_routes(
                     return _no_store(_invalid_credentials())
                 pwd_token = (
                     verified.token
-                    if await run_in_threadpool(registry.exists_strict, verified.token)
+                    if await run_in_threadpool(registry.exists, verified.token)
                     else None
                 )
                 return await _resolve_workspace_signin(
@@ -1575,7 +1685,7 @@ def install_workspace_routes(
                 )
 
         if existing is not None and await run_in_threadpool(
-            registry.exists_strict, existing.token
+            registry.exists, existing.token
         ):
             account_token: str | None = existing.token
         else:
@@ -1632,6 +1742,45 @@ class WorkspaceDispatcher:
         self.registry = registry
         self.expire = expire
 
+    def _uploading(self, lease: Lease, scope: Scope, receive: Receive, send: Send) -> Send:
+        """A `send` that uploads a successful change before its answer is complete.
+
+        The answer is held until then, so that a refused upload can be answered instead. A
+        progress stream cannot wait: it gets a last error event.
+        """
+        held: list[Message] = []
+        succeeded = streaming = saved = False
+
+        async def relay(message: Message) -> None:
+            nonlocal succeeded, streaming, saved
+            if message["type"] == "http.response.start":
+                succeeded = 200 <= message["status"] < 300
+                content_type = Headers(raw=message.get("headers", [])).get("content-type", "")
+                streaming = content_type.startswith("application/x-ndjson")
+            if not succeeded or saved:
+                await send(message)
+                return
+            last = message["type"] != "http.response.start" and not message.get("more_body", False)
+            if not streaming:
+                held.append(message)
+            if last:
+                saved = True
+                try:
+                    await run_in_threadpool(self.registry.backup_quietly, lease)
+                except BackupConflictError:
+                    if not streaming:
+                        await _workspace_conflict()(scope, receive, send)
+                        return
+                    await send({**message, "more_body": True})
+                    message = {"type": "http.response.body", "body": _conflict_event()}
+                for earlier in held[:-1]:
+                    await send(earlier)
+                await send(message)
+            elif streaming:
+                await send(message)
+
+        return relay
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if self.expire is not None and scope["type"] == "http" and scope["path"] == "/warm-up":
             # Cloud Run only gives CPU while a request is open, and nobody waits for this one.
@@ -1646,28 +1795,14 @@ class WorkspaceDispatcher:
         except WorkspaceBusyError:
             await _workspace_busy()(scope, receive, send)
             return
-        except AccountStoreUnavailableError:
+        except (AccountStoreUnavailableError, WorkspaceRestoreError):
             await _workspace_unavailable()(scope, receive, send)
             return
         if lease is None:
             await _workspace_required()(scope, receive, send)
             return
         changes = scope["method"] not in _READS and scope["path"] not in _READ_ONLY_PATHS
-        state: dict[str, Any] = {"status": 0, "saved": False}
-
-        async def relay(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                state["status"] = message["status"]
-            elif (
-                message["type"] == "http.response.body"
-                and not message.get("more_body", False)
-                and changes
-                and 200 <= state["status"] < 300
-                and not state["saved"]
-            ):
-                state["saved"] = True
-                await run_in_threadpool(self.registry.backup_quietly, lease)
-            await send(message)
+        relay = self._uploading(lease, scope, receive, send) if changes else send
 
         try:
             await lease.workspace.app(scope, receive, relay)

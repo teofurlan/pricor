@@ -13,7 +13,6 @@ import pytest
 from pricor.workspaces.adapters.gcs_workspace_backup import GcsWorkspaceBackup
 from pricor.entrypoints.wiring import workspace_backup_from_env
 from pricor.workspaces.ports.workspace_backup import (
-    ANY_VERSION,
     BackupConflictError,
     NoWorkspaceBackup,
     StoredWorkspace,
@@ -55,16 +54,6 @@ def test_save_uploads_only_over_the_expected_version(tmp_path, expected, sent):
     client.bucket.assert_called_once_with("my-bucket")
     client.bucket.return_value.blob.assert_called_once_with("workspaces/test-key.sqlite")
     blob.upload_from_filename.assert_called_once_with(str(source), if_generation_match=sent)
-
-
-def test_save_of_any_version_sends_no_precondition(tmp_path):
-    source = tmp_path / "test.sqlite"
-    source.write_bytes(b"sqlite-data")
-    backup, _, blob = _backup_with_blob()
-
-    backup.save("test-key", source, ANY_VERSION)
-
-    blob.upload_from_filename.assert_called_once_with(str(source))
 
 
 @pytest.mark.parametrize("stored", [None, SimpleNamespace(md5_hash=_md5(b"other"), generation=9)])
