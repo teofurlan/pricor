@@ -10,6 +10,8 @@ interface Props {
   comparison: Comparison;
   assumptions: Assumption[];
   busy: boolean;
+  /** The start of the file to be downloaded. */
+  filePreview?: ReactNode;
   formatSummary?: string;
   onOpenFormat?: () => void;
   /** The markup of this supplier, when the file carries a selling price. */
@@ -30,6 +32,7 @@ export function ApproveStep({
   comparison,
   assumptions,
   busy,
+  filePreview,
   formatSummary,
   onOpenFormat,
   markup,
@@ -48,6 +51,7 @@ export function ApproveStep({
       assumptions={assumptions}
       signed={false}
       busy={busy}
+      filePreview={filePreview}
       formatSummary={formatSummary}
       onOpenFormat={onOpenFormat}
       markup={markup}

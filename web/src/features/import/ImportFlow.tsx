@@ -14,6 +14,7 @@ import { ColumnsStep } from "./ColumnsStep";
 import { HeaderStep } from "./HeaderStep";
 import { ImportProgress } from "./ImportProgress";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
+import { OutputPreview } from "./OutputPreview";
 import { PreviewReport, PreviewStep } from "./PreviewStep";
 import { QuestionsStep } from "./QuestionsStep";
 import { UploadQueueTray } from "./UploadQueueTray";
@@ -38,6 +39,8 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
   } = flow;
   const { apis, exportNudge, format, drawers, memories } = port;
   const [markupEditing, setMarkupEditing] = useState(false);
+  // The file preview shows prices with this supplier's markup, so saving one reads the file again.
+  const [markupRevision, setMarkupRevision] = useState(0);
   const workingText = t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working");
   const loadingPreview = <div className="stack"><TapeLoader text={t("common.loading")} /><div className="loading-rules" aria-hidden="true"><span /><span /><span /></div></div>;
 
@@ -195,6 +198,13 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             comparison={flow.comparison}
             assumptions={flow.assumptions}
             busy={busy}
+            filePreview={api.outputPreview && (
+              <OutputPreview
+                load={api.outputPreview}
+                sessionId={session.id}
+                revision={`${flow.planRevision}|${format.summary}|${markupRevision}`}
+              />
+            )}
             formatSummary={format.summary}
             onOpenFormat={format.open}
             markup={apis.supplierMarkup && format.pricedMarkup !== null && (
@@ -204,6 +214,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
                 supplier={session.supplier_name}
                 storeMarkup={format.pricedMarkup}
                 onEditing={setMarkupEditing}
+                onSaved={() => setMarkupRevision((value) => value + 1)}
               />
             )}
             signBlocked={markupEditing}

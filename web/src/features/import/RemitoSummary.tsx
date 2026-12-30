@@ -33,6 +33,8 @@ interface Props {
   /** The remito is signed: the figures stay, the controls go. */
   signed: boolean;
   busy?: boolean;
+  /** The start of the file to be downloaded, before signing. */
+  filePreview?: ReactNode;
   formatSummary?: string;
   onOpenFormat?(): void;
   markup?: ReactNode;
@@ -56,7 +58,7 @@ function Figure({ label, value, tone, note, children }: { label: string; value: 
 }
 
 /** The list as a remito: three figures, what changed, what was taken as true, and the signature. */
-export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, formatSummary, onOpenFormat, markup, signBlocked = false, onChange, onRows, onBack, onSign, onReport }: Props) {
+export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, filePreview, formatSummary, onOpenFormat, markup, signBlocked = false, onChange, onRows, onBack, onSign, onReport }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"sign">(busy);
   const count = (value: number) => formatInteger(value, language);
@@ -148,6 +150,7 @@ export function RemitoSummary({ totals, supplier, comparison, assumptions, signe
 
       {!signed && (
         <>
+          {filePreview}
           {formatSummary && onOpenFormat && (
             <div className="approve-format-bar">
               <span>{t("format.approveBar", { summary: formatSummary })}</span>

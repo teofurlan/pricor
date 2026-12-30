@@ -98,7 +98,9 @@ export interface ApiClient {
   report(id: string, threshold?: string): Promise<PriceReport>;
   /** Approved imports newest first, with price changes against each supplier's previous one. */
   activity?(): Promise<Activity>;
-  getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][] }>;
+  getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][]; row_numbers?: number[] }>;
+  /** The start of the products file as signing the list now would leave it. */
+  outputPreview?(id: string, limit: number): Promise<ExportSheet>;
   /** An approved file as written (CSV): its header, the first `limit` rows and the row count. */
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
   /** `delimiter` only changes CSV links; the default (comma) leaves the URL as it was. */
@@ -454,6 +456,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call(`${base(id)}/report${threshold === undefined ? "" : `?threshold=${encodeURIComponent(threshold)}`}`),
     activity: () => call("/activity"),
     getSample: (id, limit = 5) => call(`${base(id)}/sample?limit=${limit}`),
+    outputPreview: (id, limit) => call(`${base(id)}/output-preview?limit=${limit}`),
     async getOutputFormat() {
       try {
         return await call<OutputFormat>("/output-format");

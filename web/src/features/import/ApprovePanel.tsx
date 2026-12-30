@@ -5,6 +5,7 @@ import { useI18n } from "../../shared/i18n";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
 import { CountsSummary } from "./CountsSummary";
+import { SheetTable } from "./SheetTable";
 import { DownloadList, type DownloadLinks } from "../export";
 import { usePendingAction } from "../../shared/ui/atoms/usePendingAction";
 
@@ -77,18 +78,7 @@ export function SheetPreview({ sheet, file }: { sheet: ExportSheet; file: Export
       {sheet.total === 0 ? (
         <p className="empty-state">{t("rejected.none")}</p>
       ) : (
-        <div className="table-wrap">
-          <table className="table table--sheet" aria-labelledby={titleId}>
-            <thead>
-              <tr>{sheet.header.map((name, column) => <th key={column} scope="col">{name}</th>)}</tr>
-            </thead>
-            <tbody>
-              {sheet.rows.map((row, index) => (
-                <tr key={index}>{sheet.header.map((_, column) => <td key={column}>{row[column] ?? ""}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <SheetTable sheet={sheet} labelledBy={titleId} />
       )}
     </section>
   );

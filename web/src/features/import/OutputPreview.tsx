@@ -1,0 +1,56 @@
+import { useEffect, useId, useState } from "react";
+import type { ExportSheet } from "../../shared/api/client";
+import { useI18n } from "../../shared/i18n";
+import { formatInteger } from "../../shared/lib/decimalText";
+import { Button } from "../../shared/ui/atoms/Button";
+import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
+import { SheetTable } from "./SheetTable";
+
+const ROWS = 5;
+
+interface Props {
+  load(sessionId: string, limit: number): Promise<ExportSheet>;
+  sessionId: string;
+  /** Anything that changes the file; a new value reads it again. */
+  revision: string;
+}
+
+/** The start of the products file as it would be downloaded, before the list is signed. */
+export function OutputPreview({ load, sessionId, revision }: Props) {
+  const { t, language } = useI18n();
+  const titleId = useId();
+  const [sheet, setSheet] = useState<ExportSheet | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setState("loading");
+    load(sessionId, ROWS)
+      .then((loaded) => { if (active) { setSheet(loaded); setState("ready"); } })
+      // An older file is not what would be downloaded now, so it goes.
+      .catch(() => { if (active) { setSheet(null); setState("failed"); } });
+    return () => { active = false; };
+  }, [load, sessionId, revision, attempt]);
+
+  return (
+    <section className="remito__group" aria-labelledby={titleId} aria-busy={state === "loading"}>
+      <h2 id={titleId} className="remito__heading">{t("outputPreview.title")}</h2>
+      {state === "failed" && (
+        <div className="output-preview__failed" role="alert">
+          <p>{t("outputPreview.failed")}</p>
+          <Button variant="link" onClick={() => setAttempt((value) => value + 1)}>{t("outputPreview.retry")}</Button>
+        </div>
+      )}
+      {!sheet && state === "loading" && <TapeLoader size="small" text={t("common.loading")} />}
+      {sheet && (
+        <>
+          <SheetTable sheet={sheet} labelledBy={titleId} />
+          <p className="output-preview__range">
+            {t("approve.sheetRange", { shown: formatInteger(sheet.rows.length, language), total: formatInteger(sheet.total, language) })}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
