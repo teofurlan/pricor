@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "react";
-import type { ApiClient, MemoryApiClient, SampleApiClient, StoreUpdateApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../../shared/api/client";
+import type { ApiClient, MemoryApiClient, SampleApiClient, StandardColumnsApiClient, StoreUpdateApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../../shared/api/client";
 import type { FunnelEvent, Memory } from "../../shared/api/types";
 import type { ShellView } from "../../shared/ui/organisms/Sidebar";
 
@@ -35,6 +35,7 @@ export interface ImportShellPort {
     memory: (ApiClient & MemoryApiClient) | null;
     sample: (ApiClient & SampleApiClient) | null;
     suppliers: (ApiClient & SuppliersApiClient) | null;
+    standardColumns: (ApiClient & StandardColumnsApiClient) | null;
     supplierMarkup: (ApiClient & SupplierMarkupApiClient) | null;
     storeUpdate: (ApiClient & StoreUpdateApiClient) | null;
   };

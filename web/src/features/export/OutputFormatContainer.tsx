@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { OutputFormatApiClient } from "../../shared/api/client";
+import type { OutputFormatApiClient, StandardColumnsApiClient } from "../../shared/api/client";
 import type { FileStyle, OutputColumnDefinition, OutputFormat } from "../../shared/api/types";
 import type { PricingChange } from "./PricingControl";
 import { OutputFormatPanel } from "./OutputFormatPanel";
@@ -17,18 +17,22 @@ export const OUTPUT_FIELDS = [
 
 interface Props {
   api: OutputFormatApiClient;
+  /** Absent when the server cannot remember changes to the standard columns. */
+  standardColumnsApi?: StandardColumnsApiClient | null;
   /** The stored format after every load or change; null when the standard format applies. */
   onChange?(format: OutputFormat | null): void;
   /** Must keep the same identity between renders. */
   onDirtyChange?(dirty: boolean): void;
 }
 
-export function OutputFormatContainer({ api, onChange, onDirtyChange }: Props) {
+export function OutputFormatContainer({ api, standardColumnsApi, onChange, onDirtyChange }: Props) {
   const [format, setFormat] = useState<OutputFormat | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   // The failure itself, not its text, so the message follows the interface language.
   const [failure, setFailure] = useState<unknown>(null);
+
+  const [standardChanged, setStandardChanged] = useState(false);
 
   function publish(next: OutputFormat | null) {
     setFormat(next);
@@ -49,6 +53,29 @@ export function OutputFormatContainer({ api, onChange, onDirtyChange }: Props) {
     // The API instance is stable for the app lifetime; the format is loaded once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
+
+  useEffect(() => {
+    if (!standardColumnsApi) return;
+    let active = true;
+    // Only for the note about the standard columns; without it the page works the same.
+    standardColumnsApi.getStandardColumns()
+      .then((stored) => { if (active) setStandardChanged(stored.customized); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [standardColumnsApi]);
+
+  async function resetStandard(client: StandardColumnsApiClient) {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await client.resetStandardColumns();
+      setStandardChanged(false);
+    } catch (caught) {
+      setFailure(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function change(action: () => Promise<OutputFormat | null>) {
     setBusy(true);
@@ -97,6 +124,7 @@ export function OutputFormatContainer({ api, onChange, onDirtyChange }: Props) {
       error={failure === null ? null : message(failure)}
       fields={OUTPUT_FIELDS}
       onDirtyChange={onDirtyChange}
+      onResetStandard={standardColumnsApi && standardChanged ? () => void resetStandard(standardColumnsApi) : undefined}
       onUpload={(file) => void change(() => api.uploadOutputFormat(file))}
       onSave={(changes) => void save(changes)}
       onSavePricing={(pricing) => void change(() => api.setOutputPricing(pricing))}

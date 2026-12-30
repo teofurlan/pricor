@@ -30,6 +30,8 @@ interface Props {
   onSavePricing(pricing: PricingChange): void;
   /** Whether there are edits that leaving the editor would lose. */
   onDirtyChange?(dirty: boolean): void;
+  /** Undoes the changes to the standard columns; absent when there are none. */
+  onResetStandard?(): void;
 }
 
 /** What the rows are built from; the markup is not part of it. */
@@ -82,7 +84,7 @@ function problem(row: Row, earlier: Row[]): TextKey | null {
  * each column comes from), adds columns by hand, or both. The file has exactly these columns,
  * in this order, and only once the user saves them.
  */
-export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing, onDirtyChange }: Props) {
+export function OutputFormatPanel({ format, loading, busy, error, fields, onUpload, onSave, onRemove, onSavePricing, onDirtyChange, onResetStandard }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"upload" | "save" | "remove">(busy);
   const fileId = useId();
@@ -360,8 +362,11 @@ export function OutputFormatPanel({ format, loading, busy, error, fields, onUplo
 
       <div className="output-format__bar">
         <p className={`output-format__state output-format__state--${state}`} role="status">
-          {t(state === "standard" ? "format.standard" : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : styleOnly ? "format.stylePending" : "format.proposed")}
+          {t(state === "standard" ? (onResetStandard ? "format.standardChanged" : "format.standard") : state === "confirmed" ? "format.confirmed" : pricingOnly ? "format.pricingPending" : styleOnly ? "format.stylePending" : "format.proposed")}
         </p>
+        {state === "standard" && onResetStandard && (
+          <Button disabled={busy} onClick={onResetStandard}>{t("columnPicker.reset")}</Button>
+        )}
         {!blocked && (rows.length > 0 || format) && (
           <div className="actions">
             <Button className="button--danger" disabled={busy} loading={pending.isLoading("remove")} onClick={reset}>

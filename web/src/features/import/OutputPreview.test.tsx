@@ -32,6 +32,26 @@ describe("OutputPreview", () => {
     expect(screen.getByRole("region")).toHaveAttribute("aria-busy", "false");
   });
 
+  it("lets the standard columns be chosen and reads the file again once they are saved", async () => {
+    const columns = [{ field: "supplier_code", name: "SKU", standard_name: "supplier_code", visible: true }, { field: "description", name: "description", standard_name: "description", visible: true }];
+    const load = vi.fn().mockResolvedValue({ ...sheet, columns });
+    const saved = { customized: true, hidden: ["description"], names: {} };
+    const columnsApi = { getStandardColumns: vi.fn(), chooseStandardColumns: vi.fn().mockResolvedValue(saved), resetStandardColumns: vi.fn() };
+    renderWithI18n(<OutputPreview load={load} sessionId="s1" revision="a" columnsApi={columnsApi} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Choose columns" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Description" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save columns" }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers no choice of columns with a format of the store's own", async () => {
+    const columnsApi = { getStandardColumns: vi.fn(), chooseStandardColumns: vi.fn(), resetStandardColumns: vi.fn() };
+    renderWithI18n(<OutputPreview load={vi.fn().mockResolvedValue({ ...sheet, columns: null })} sessionId="s1" revision="a" columnsApi={columnsApi} />);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button", { name: "Choose columns" })).toBeNull();
+  });
+
   it("never leaves an outdated file on screen when it cannot be read again", async () => {
     const load = vi.fn().mockResolvedValueOnce(sheet).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(sheet);
     const { rerender } = renderWithI18n(<OutputPreview load={load} sessionId="s1" revision="a" />);

@@ -22,7 +22,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 
 ## Operating Context
 
-- **First import:** upload a list, confirm the header row and column roles (Laya, then Gemma, then the user), answer the plan questions (VAT included, price per pack, discounts, currency, exchange rate), review a per-step preview of original against transformed values, see the first rows of the exact file to be downloaded, approve, and export CSV/XLSX plus a rejected-rows report. An unfinished import can be resumed or discarded.
+- **First import:** upload a list, confirm the header row and column roles (Laya, then Gemma, then the user), answer the plan questions (VAT included, price per pack, discounts, currency, exchange rate), review a per-step preview of original against transformed values, see the first rows of the exact file to be downloaded and choose its columns, approve, and export CSV/XLSX plus a rejected-rows report. An unfinished import can be resumed or discarded.
 - **Reuse:** the next list from the same supplier reuses the saved plan. Moved, new or missing columns are flagged, and only what changed is asked again.
 - **Price report:** compare consecutive lists to see increases, decreases, new and discontinued products, and anomalies with an adjustable threshold.
 - **Suppliers:** a dedicated section listing every saved supplier with its last list, custom or store-wide markup (editable inline) and notes, filterable by name and sortable by latest list, where a menu on each row lets the user rename a supplier, merge duplicates (combining price history and notes while keeping the target's plan, markup and conflicting store links) or delete a supplier and all its associated data with an explicit impact summary.
@@ -41,6 +41,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 - Partial imports are allowed, but rejected rows are always visible and exportable. Nothing is omitted silently.
 - The interface is in Spanish only, with no language toggle. The questions of each import can be asked in Spanish (default) or English. English interface strings remain in the code.
 - Several price lists can be queued at once: each is reviewed and approved on its own, then all approved products download as one file with a supplier column.
+- Without an output format of its own, the store can hide, rename and reorder the standard columns while reviewing a list. Only those changes are remembered, for every supplier, so the optional columns still depend on what each list brings.
 - The output format can be defined from an Excel, CSV or PDF template (the first table's headers) or by hand, with simple column types (text, description, code, number, price). Supplier price lists accept Excel, CSV, and PDF: digital PDF tables (ruled or borderless column-aligned) are extracted deterministically across pages (`pdfplumber`), and scanned or non-tabular PDFs fall back to multimodal vision with an explicit warning notice so the user verifies codes and prices in the preview.
 - Out of scope: export formats for other store systems or ERPs (Tiendanube is the only one), an installable desktop app.
 
