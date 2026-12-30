@@ -49,7 +49,8 @@ export interface WorkspaceInfo {
 }
 
 export interface GoogleWorkspaceReply {
-  status: "linked" | "switched" | "conflict" | "password_required";
+  /** `terms_required`: this would be a new account, and it did not come with the current terms accepted. */
+  status: "linked" | "switched" | "conflict" | "password_required" | "terms_required";
   link?: string;
   account?: WorkspaceAccount | null;
 }

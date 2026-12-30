@@ -296,6 +296,7 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
 .footer a.footer__link:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: rgb(255 255 255 / 0.55); }
 .footer a.footer__link:focus-visible, .footer a.footer__brand:focus-visible { outline-offset: 2px; }
 .footer__bottom { margin-top: clamp(32px, 5vw, 48px); padding-top: 20px; border-top: 1px solid var(--tone-rule); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; color: var(--tone-muted); font-size: 0.875rem; }
+.footer__legal { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .footer .footer__credit a { color: var(--tone-ink); font-weight: 400; padding: 10px 0; border-radius: 6px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.4); transition: color 120ms ease-out, text-decoration-color 120ms ease-out; }
 .footer .footer__credit a:hover { color: #fff; text-decoration-color: rgb(255 255 255 / 0.85); }
 

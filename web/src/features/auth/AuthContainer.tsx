@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, createApiClient, type ApiClient, type WorkspaceApiClient } from "../../shared/api/client";
 import type { GoogleResolution } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { TERMS_VERSION } from "../../shared/terms";
 import { AuthView, type AuthField, type AuthViewState } from "./AuthView";
 
 const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
@@ -97,6 +98,8 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   const [notice, setNotice] = useState<string | null>(null);
   const [resetTokenInvalid, setResetTokenInvalid] = useState(false);
   const [pendingGoogleLink, setPendingGoogleLink] = useState<{ credential: string; email: string } | null>(null);
+  const [pendingTermsCredential, setPendingTermsCredential] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [pendingConflict, setPendingConflict] = useState<PendingConflict | null>(null);
 
   const gisButtonRef = useRef<HTMLDivElement>(null);
@@ -145,6 +148,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         if (err.code === "workspace_already_linked") return t("auth.error.workspaceAlreadyLinked");
         if (err.code === "rate_limited" || err.status === 429) return t("auth.error.rateLimited");
         if (err.code === "email_delivery_failed") return t("auth.error.emailDeliveryFailed");
+        if (err.code === "terms_required") return t("terms.consent.outdated");
         if (err.code === "invalid_input") return t("auth.error.invalidEmail");
       }
       return t(fallbackKey);
@@ -192,12 +196,28 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
   }, [api]);
 
   const handleGoogleCredential = useCallback(
-    async (credential: string, resolution: GoogleResolution = "auto", confirmPwd?: string) => {
+    async (
+      credential: string,
+      resolution: GoogleResolution = "auto",
+      confirmPwd?: string,
+      termsVersion?: string,
+    ) => {
       if (!api.googleSignIn || !acquireBusy()) return;
       clearErrorState();
       setNotice(null);
       try {
-        const reply = await api.googleSignIn(credential, resolution, confirmPwd);
+        const reply = await api.googleSignIn(credential, resolution, confirmPwd, termsVersion);
+        if (reply.status === "terms_required") {
+          if (termsVersion !== undefined) {
+            failField(t("terms.consent.outdated"), []);
+            return;
+          }
+          setPendingTermsCredential(credential);
+          setActiveEmail(reply.account?.email ?? "");
+          setTermsAccepted(false);
+          setView("accept-terms");
+          return;
+        }
         if (reply.status === "password_required") {
           const targetEmail = reply.account?.email ?? "";
           setPendingGoogleLink({ credential, email: targetEmail });
@@ -224,12 +244,13 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         releaseBusy();
       }
     },
-    [api, acquireBusy, clearErrorState, failField, mapApiError, navigate, releaseBusy],
+    [api, acquireBusy, clearErrorState, failField, mapApiError, navigate, releaseBusy, t],
   );
 
   onCredentialRef.current = (credential) => {
     if (busyRef.current) return Promise.resolve();
-    return handleGoogleCredential(credential, "auto");
+    const accepted = view === "sign-up" && termsAccepted;
+    return handleGoogleCredential(credential, "auto", undefined, accepted ? TERMS_VERSION : undefined);
   };
 
   const initGis = useCallback((clientId: string): boolean => {
@@ -393,6 +414,11 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     return true;
   }
 
+  function validateTerms(): boolean {
+    if (!termsAccepted) failField(t("terms.consent.required"), ["terms"]);
+    return termsAccepted;
+  }
+
   async function submitSignIn() {
     if (!api.signIn || busyRef.current) return;
     clearErrorState();
@@ -431,9 +457,10 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     setNotice(null);
     if (!validateEmail(email)) return;
     if (!validateNewPassword(password)) return;
+    if (!validateTerms()) return;
     if (!acquireBusy()) return;
     try {
-      await api.signUp(email.trim(), password);
+      await api.signUp(email.trim(), password, TERMS_VERSION);
       navigate("/app");
     } catch (err) {
       const fields: readonly AuthField[] =
@@ -502,6 +529,13 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     await handleGoogleCredential(pendingGoogleLink.credential, "auto", password);
   }
 
+  async function submitGoogleTerms() {
+    if (!pendingTermsCredential || busyRef.current) return;
+    clearErrorState();
+    if (!validateTerms()) return;
+    await handleGoogleCredential(pendingTermsCredential, "auto", undefined, TERMS_VERSION);
+  }
+
   async function resolveConflict(resolution: "use_account" | "link_current") {
     if (!pendingConflict || busyRef.current) return;
     if (pendingConflict.kind === "google") {
@@ -542,6 +576,8 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
     setResetToken(null);
     setResetTokenInvalid(false);
     setPendingGoogleLink(null);
+    setPendingTermsCredential(null);
+    setTermsAccepted(false);
     setPendingConflict(null);
     setPassword("");
     setConfirmPassword("");
@@ -555,6 +591,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       password={password}
       confirmPassword={confirmPassword}
       activeEmail={activeEmail}
+      termsAccepted={termsAccepted}
       googleEnabled={Boolean(googleClientId)}
       gisRendered={gisRendered}
       gisButtonRef={gisButtonRef}
@@ -575,10 +612,15 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
         setConfirmPassword(value);
         if (error) clearErrorState();
       }}
+      onTermsChange={(value) => {
+        setTermsAccepted(value);
+        if (error) clearErrorState();
+      }}
       onSelectMode={(mode) => {
         clearErrorState();
         setNotice(null);
         setPassword("");
+        setTermsAccepted(false);
         setView(mode);
       }}
       onSubmitSignIn={() => void submitSignIn()}
@@ -595,6 +637,7 @@ export function AuthContainer({ api: providedApi, initialResetToken, onNavigate 
       onSubmitResetRequest={() => void submitResetRequest()}
       onSubmitResetConfirm={() => void submitResetConfirm()}
       onSubmitGoogleLinkPassword={() => void submitGoogleLinkPassword()}
+      onSubmitGoogleTerms={() => void submitGoogleTerms()}
       onResolveConflict={(res) => void resolveConflict(res)}
       onCancelFlow={backToSignIn}
       onSignOut={() => void handleSignOut()}

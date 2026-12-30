@@ -33,6 +33,10 @@ _STORED_CHANGES_KEPT = 100
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 RESET_TOKEN_TTL_SECONDS = 3600
+
+# Date of the newest of the two texts a new account accepts, the terms of use and the privacy
+# policy. Change it with them, here and in `web/src/shared/terms.ts`.
+TERMS_VERSION = "2026-12-30"
 _RESET_TOKEN_RETENTION_SECONDS = 24 * 3600
 
 # OWASP-aligned interactive scrypt parameters fitting within 16 MiB RAM per hash.
@@ -216,6 +220,17 @@ def _revoked_keys(conn: sqlite3.Connection) -> set[str]:
     return {str(row[0]) for row in conn.execute("SELECT workspace_key FROM revoked_workspaces")}
 
 
+def _store_acceptance(
+    conn: sqlite3.Connection, email: str, version: str | None, accepted_at: str
+) -> None:
+    """Keep the first time `email` accepted `version`; None is a change that asked for nothing."""
+    if version is not None:
+        conn.execute(
+            "INSERT OR IGNORE INTO terms_acceptances (email, version, accepted_at) VALUES (?, ?, ?)",
+            (email, version, accepted_at),
+        )
+
+
 def _sqlite_copy(source_path: Path, target_path: Path) -> None:
     with (
         contextlib.closing(sqlite3.connect(source_path)) as source,
@@ -327,6 +342,16 @@ class WorkspaceAccountStore:
                 CREATE TABLE IF NOT EXISTS revoked_workspaces (
                     workspace_key TEXT PRIMARY KEY,
                     revoked_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS terms_acceptances (
+                    email TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    accepted_at TEXT NOT NULL,
+                    PRIMARY KEY (email, version)
                 )
                 """
             )
@@ -590,14 +615,16 @@ class WorkspaceAccountStore:
         *,
         allow_reassign: bool = True,
         allow_unconfirmed_password_email: bool = True,
+        terms_version: str | None = None,
     ) -> LinkedAccount:
+        """Link a Google account to `token`; `terms_version` is what a new account accepted."""
         normalized = normalize_email(email)
         key = _workspace_key(token)
 
         def change(conn: sqlite3.Connection) -> bool:
             now = self._clock().isoformat()
             prev = conn.execute(
-                "SELECT workspace_key FROM workspace_accounts WHERE google_sub = ?",
+                "SELECT workspace_key, email FROM workspace_accounts WHERE google_sub = ?",
                 (sub,),
             ).fetchone()
             pwd_exists = conn.execute(
@@ -639,6 +666,16 @@ class WorkspaceAccountStore:
                     """,
                     (token, key, now, old_key, normalized),
                 )
+            if prev is not None and prev[1] != normalized:
+                # The acceptance belongs to the account, whose Google email changed.
+                conn.execute(
+                    """
+                    UPDATE OR REPLACE terms_acceptances SET email = ?
+                    WHERE email = ? AND NOT EXISTS (SELECT 1 FROM password_accounts WHERE email = ?)
+                    """,
+                    (normalized, prev[1], prev[1]),
+                )
+            _store_acceptance(conn, normalized, terms_version, now)
             return is_new
 
         with self._lock:
@@ -728,7 +765,10 @@ class WorkspaceAccountStore:
         with self._lock:
             return self._commit(change)
 
-    def create_password_account(self, email: str, password: str, token: str) -> PasswordAccount:
+    def create_password_account(
+        self, email: str, password: str, token: str, *, terms_version: str | None = None
+    ) -> PasswordAccount:
+        """Create the account; `terms_version` is what its owner accepted when signing up."""
         normalized = normalize_email(email)
         if not is_valid_email(normalized):
             raise ValueError("invalid email address")
@@ -761,6 +801,7 @@ class WorkspaceAccountStore:
                 """,
                 (normalized, password_hash, token, key, now, now),
             )
+            _store_acceptance(conn, normalized, terms_version, now)
             return is_new
 
         with self._lock:
@@ -988,7 +1029,7 @@ class WorkspaceAccountStore:
                 (key,),
             ).fetchone()
             google = conn.execute(
-                "SELECT google_sub FROM workspace_accounts WHERE workspace_key = ?",
+                "SELECT google_sub, email FROM workspace_accounts WHERE workspace_key = ?",
                 (key,),
             ).fetchone()
             confirmed = (
@@ -1001,6 +1042,8 @@ class WorkspaceAccountStore:
                 conn.execute(
                     "DELETE FROM password_reset_tokens WHERE email = ?", (str(password[0]),)
                 )
+            for email in {str(row[column]) for row, column in ((password, 0), (google, 1)) if row}:
+                conn.execute("DELETE FROM terms_acceptances WHERE email = ?", (email,))
             for table in ("password_accounts", "workspace_accounts", "unlinked_workspaces"):
                 conn.execute(f"DELETE FROM {table} WHERE workspace_key = ?", (key,))
             conn.execute(

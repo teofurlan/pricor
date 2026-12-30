@@ -218,20 +218,20 @@ describe("api client", () => {
       .mockResolvedValueOnce(jsonResponse({ status: "switched", link: "https://pricor.test/app#w=a", account: { email: "ada@example.com" } }));
     const api = createApiClient(fetchMock);
 
-    await api.signUp!("ada@example.com", "secret-123");
+    await api.signUp!("ada@example.com", "secret-123", "2026-12-30");
     await api.signIn!("ada@example.com", "secret-123", "use_account");
     await api.signOut!();
     await api.requestPasswordReset!("ada@example.com");
     await api.confirmPasswordReset!("tok-reset", "new-secret-123");
-    await api.googleSignIn!("cred-1", "auto", "secret-123");
+    await api.googleSignIn!("cred-1", "auto", "secret-123", "2026-12-30");
 
     expect(fetchMock.mock.calls).toEqual([
-      ["/workspace/sign-up", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com", password: "secret-123" }) }],
+      ["/workspace/sign-up", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com", password: "secret-123", terms_version: "2026-12-30" }) }],
       ["/workspace/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com", password: "secret-123", resolution: "use_account" }) }],
       ["/workspace/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }],
       ["/workspace/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ada@example.com" }) }],
       ["/workspace/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "tok-reset", password: "new-secret-123" }) }],
-      ["/workspace/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "cred-1", resolution: "auto", password: "secret-123" }) }],
+      ["/workspace/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "cred-1", resolution: "auto", password: "secret-123", terms_version: "2026-12-30" }) }],
     ]);
   });
 

@@ -16,6 +16,7 @@ from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.entrypoints.api import ApiDependencies, create_app
+from pricor.entrypoints.workspace_accounts import TERMS_VERSION
 from pricor.entrypoints.workspaces import (
     COOKIE_NAME,
     OpenWorkspace,
@@ -26,6 +27,8 @@ from pricor.workspaces.ports.workspace_backup import BackupConflictError
 
 from ..application.fakes import FakeClassifier
 from .test_api import ROLES, upload
+
+TERMS = {"terms_version": TERMS_VERSION}
 
 TOKEN = re.compile(r"/app#w=([A-Za-z0-9_-]{43})$")
 
@@ -717,7 +720,7 @@ def test_post_workspace_google_returns_404_when_unconfigured(tmp_path):
     app, _, _ = make_host(tmp_path)
     client = client_for(app)
 
-    response = client.post("/workspace/google", json={"credential": "tok"})
+    response = client.post("/workspace/google", json={**TERMS, "credential": "tok"})
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "google_auth_unavailable"
@@ -750,7 +753,7 @@ def test_post_workspace_google_rejects_invalid_token_with_401(tmp_path):
     app, _, _, _ = make_google_host(tmp_path, tokens={"valid": ("sub-1", "ada@example.com")})
     client = client_for(app)
 
-    response = client.post("/workspace/google", json={"credential": "bad-token"})
+    response = client.post("/workspace/google", json={**TERMS, "credential": "bad-token"})
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "invalid_google_token"
@@ -762,7 +765,7 @@ def test_google_sign_in_creates_and_links_workspace_when_no_cookie(tmp_path):
     app, _, _, _ = make_google_host(tmp_path, tokens={"cred-ada": ("sub-ada", "ada@example.com")})
     client = client_for(app)
 
-    response = client.post("/workspace/google", json={"credential": "cred-ada"})
+    response = client.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -785,7 +788,7 @@ def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_
     created = upload(client)
     assert created.status_code == 201
 
-    response = client.post("/workspace/google", json={"credential": "cred-ada"})
+    response = client.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -794,7 +797,7 @@ def test_google_sign_in_links_existing_workspace_and_claim_includes_account(tmp_
         "account": {"email": "ada@example.com"},
     }
     # Re-signing in while already on the same workspace keeps status "linked"
-    again = client.post("/workspace/google", json={"credential": "cred-ada"})
+    again = client.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert again.status_code == 200
     assert again.json()["status"] == "linked"
 
@@ -813,11 +816,11 @@ def test_google_sign_in_switches_automatically_from_new_or_empty_device(tmp_path
     phone_token = new_workspace(phone)
     created = upload(phone)
     assert created.status_code == 201
-    assert phone.post("/workspace/google", json={"credential": "cred-ada"}).status_code == 200
+    assert phone.post("/workspace/google", json={**TERMS, "credential": "cred-ada"}).status_code == 200
 
     # Device with no cookie switches directly
     tablet = client_for(app)
-    switched = tablet.post("/workspace/google", json={"credential": "cred-ada"})
+    switched = tablet.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert switched.status_code == 200
     assert switched.json() == {
         "status": "switched",
@@ -831,7 +834,7 @@ def test_google_sign_in_switches_automatically_from_new_or_empty_device(tmp_path
     laptop = client_for(app)
     empty_token = new_workspace(laptop)
     assert empty_token != phone_token
-    switched2 = laptop.post("/workspace/google", json={"credential": "cred-ada"})
+    switched2 = laptop.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert switched2.status_code == 200
     assert switched2.json()["status"] == "switched"
     assert laptop.cookies.get(COOKIE_NAME) == phone_token
@@ -844,14 +847,14 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
     phone = client_for(app)
     phone_token = new_workspace(phone)
     phone_import = upload(phone).json()["id"]
-    assert phone.post("/workspace/google", json={"credential": "cred-ada"}).status_code == 200
+    assert phone.post("/workspace/google", json={**TERMS, "credential": "cred-ada"}).status_code == 200
 
     laptop = client_for(app)
     laptop_token = new_workspace(laptop)
     laptop_import = upload(laptop).json()["id"]
 
     # Auto mode detects conflict and leaves cookie + link untouched
-    conflict = laptop.post("/workspace/google", json={"credential": "cred-ada"})
+    conflict = laptop.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert conflict.status_code == 200
     assert conflict.json() == {
         "status": "conflict",
@@ -863,7 +866,7 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
 
     # Resolution "use_account" switches to the account's workspace
     use_acct = laptop.post(
-        "/workspace/google", json={"credential": "cred-ada", "resolution": "use_account"}
+        "/workspace/google", json={**TERMS, "credential": "cred-ada", "resolution": "use_account"}
     )
     assert use_acct.status_code == 200
     assert use_acct.json() == {
@@ -879,7 +882,7 @@ def test_google_sign_in_conflict_and_resolutions_when_current_workspace_has_data
     desktop_token = new_workspace(desktop)
     desktop_import = upload(desktop).json()["id"]
     relinked = desktop.post(
-        "/workspace/google", json={"credential": "cred-ada", "resolution": "link_current"}
+        "/workspace/google", json={**TERMS, "credential": "cred-ada", "resolution": "link_current"}
     )
     assert relinked.status_code == 200
     assert relinked.json() == {
@@ -917,14 +920,14 @@ def test_google_account_mapping_survives_server_restart_on_empty_disk(tmp_path):
     phone = client_for(first)
     phone_token = new_workspace(phone)
     created = upload(phone).json()["id"]
-    assert phone.post("/workspace/google", json={"credential": "cred-ada"}).status_code == 200
+    assert phone.post("/workspace/google", json={**TERMS, "credential": "cred-ada"}).status_code == 200
 
     # New instance with empty local disk restores both _accounts.sqlite and the workspace SQLite
     second, _, _, _ = make_google_host(
         tmp_path / "after", backup=backup, tokens={"cred-ada": ("sub-ada", "ada@example.com")}
     )
     laptop = client_for(second)
-    res = laptop.post("/workspace/google", json={"credential": "cred-ada"})
+    res = laptop.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert res.status_code == 200
     assert res.json() == {
         "status": "switched",
@@ -946,7 +949,7 @@ def test_wiring_enables_google_auth_when_client_id_env_is_set(tmp_path):
     )
     client = client_for(app)
     assert client.get("/config").json()["google_client_id"] == "my-client.apps.googleusercontent.com"
-    res = client.post("/workspace/google", json={"credential": "not-a-real-jwt"})
+    res = client.post("/workspace/google", json={**TERMS, "credential": "not-a-real-jwt"})
     assert res.status_code == 401
     assert res.json()["error"]["code"] == "invalid_google_token"
 

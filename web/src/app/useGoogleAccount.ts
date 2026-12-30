@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import type { ApiClient, OutputFormatApiClient, WorkspaceApiClient } from "../shared/api/client";
 import type { GoogleResolution, OutputFormat, WorkspaceAccount } from "../shared/api/types";
 import type { ImportFlowController } from "../features/import";
+import { TERMS_VERSION } from "../shared/terms";
 
 export interface GoogleConflict {
   credential: string;
@@ -16,9 +17,11 @@ export function useGoogleNotices() {
     googleConflictRef.current = next;
     setGoogleConflict(next);
   }, []);
+  /** A Google account Pricor does not know yet: it has to accept the terms first. */
+  const [googleTerms, setGoogleTerms] = useState<GoogleConflict | null>(null);
   const [googlePasswordEmail, setGooglePasswordEmail] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState(false);
-  return { googleConflict, googleConflictRef, updateGoogleConflict, googlePasswordEmail, setGooglePasswordEmail, googleError, setGoogleError };
+  return { googleConflict, googleConflictRef, updateGoogleConflict, googleTerms, setGoogleTerms, googlePasswordEmail, setGooglePasswordEmail, googleError, setGoogleError };
 }
 
 type Notices = ReturnType<typeof useGoogleNotices>;
@@ -42,9 +45,9 @@ export function useGoogleAccount({
   workspaceApi, formatApi, flow, notices, citationJumpRef, workspaceLinkRef,
   setWorkspaceLink, setWorkspaceAccount, setWorkspaceEpoch, setGlobalAssistantOpen, setSavedFormat,
 }: Args) {
-  const { updateGoogleConflict, setGoogleError, setGooglePasswordEmail } = notices;
+  const { updateGoogleConflict, setGoogleTerms, setGoogleError, setGooglePasswordEmail } = notices;
 
-  async function handleGoogleCredential(credential: string, resolution: GoogleResolution = "auto") {
+  async function handleGoogleCredential(credential: string, resolution: GoogleResolution = "auto", termsAccepted = false) {
     if (!workspaceApi?.googleSignIn) return;
     flow.busyCountRef.current += 1;
     flow.setBusy(true);
@@ -52,7 +55,16 @@ export function useGoogleAccount({
     setGoogleError(false);
     setGooglePasswordEmail(null);
     try {
-      const reply = await workspaceApi.googleSignIn(credential, resolution);
+      const reply = termsAccepted
+        ? await workspaceApi.googleSignIn(credential, resolution, undefined, TERMS_VERSION)
+        : await workspaceApi.googleSignIn(credential, resolution);
+      if (reply.status === "terms_required") {
+        // Asked again after accepting: this page is older than the terms, and only a reload brings them.
+        if (termsAccepted) window.location.assign("/ingresar#crear-cuenta");
+        else setGoogleTerms({ credential, email: reply.account?.email ?? "" });
+        return;
+      }
+      setGoogleTerms(null);
       if (reply.status === "password_required") {
         updateGoogleConflict(null);
         setGooglePasswordEmail(reply.account?.email ?? "");
@@ -88,14 +100,18 @@ export function useGoogleAccount({
 }
 
 /** Moves focus into the workspace-switch and Google-conflict dialogs when they open. */
-export function useAccountDialogFocus(switchPrompt: boolean, googleConflict: GoogleConflict | null) {
+export function useAccountDialogFocus(switchPrompt: boolean, googleConflict: GoogleConflict | null, googleTerms: GoogleConflict | null) {
   const switchDialogRef = useRef<HTMLDivElement>(null);
   const googleConflictDialogRef = useRef<HTMLDivElement>(null);
+  const googleTermsDialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (switchPrompt) switchDialogRef.current?.focus();
   }, [switchPrompt]);
   useEffect(() => {
     if (googleConflict) googleConflictDialogRef.current?.focus();
   }, [googleConflict]);
-  return { switchDialogRef, googleConflictDialogRef };
+  useEffect(() => {
+    if (googleTerms) googleTermsDialogRef.current?.focus();
+  }, [googleTerms]);
+  return { switchDialogRef, googleConflictDialogRef, googleTermsDialogRef };
 }

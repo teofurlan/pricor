@@ -15,7 +15,7 @@ from .test_workspace_deletion import (
     failing_host,
     signed_up,
 )
-from .test_workspaces import client_for, new_workspace
+from .test_workspaces import TERMS, client_for, new_workspace
 
 NEW_PASSWORD = "otra-clave-mas-larga"
 
@@ -33,7 +33,7 @@ def link_google(client, token: str, credential: str = "ada-credential", password
 def google_only(app):
     client = client_for(app)
     token = new_workspace(client)
-    assert client.post("/workspace/google", json={"credential": "ada-credential"}).status_code == 200
+    assert client.post("/workspace/google", json={**TERMS, "credential": "ada-credential"}).status_code == 200
     return client, token
 
 
@@ -152,7 +152,7 @@ def test_linking_google_asks_for_the_password_and_then_opens_the_same_work(tmp_p
     assert response.status_code == 200
     assert response.json()["account"] == {"email": EMAIL, "sign_in_methods": ["password", "google"]}
     laptop = client_for(app)
-    assert laptop.post("/workspace/google", json={"credential": "ada-credential"}).status_code == 200
+    assert laptop.post("/workspace/google", json={**TERMS, "credential": "ada-credential"}).status_code == 200
     assert laptop.get(f"/imports/{import_id}").status_code == 200
 
 

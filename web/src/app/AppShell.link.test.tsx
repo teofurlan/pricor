@@ -6,6 +6,7 @@ import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { ServerConfig } from "../shared/api/types";
 import { renderWithI18n } from "../test/render";
 import { AppShell } from "./AppShell";
+import { TERMS_VERSION } from "../shared/terms";
 
 const TOKEN = "A".repeat(43);
 const OTHER = "B".repeat(43);
@@ -336,6 +337,41 @@ describe("Google Sign-In in workspace (S1, S3, S4)", () => {
     expect(screen.getByRole("button", { name: "Abrir el espacio de mi cuenta" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Guardar el espacio actual en mi cuenta" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+  });
+
+  it("asks a new Google account for the terms before saving the work in it", async () => {
+    installGooglePrompt("cred-new");
+    const googleSignIn = vi
+      .fn()
+      .mockResolvedValueOnce({ status: "terms_required", account: { email: "ada@example.com" } })
+      .mockResolvedValueOnce({ status: "linked", link: link(OTHER), account: { email: "ada@example.com" } });
+    mount(api(GOOGLE_CONFIG, { googleSignIn }), "es");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("ada@example.com");
+    await waitFor(() => expect(dialog).toHaveFocus());
+    const create = screen.getByRole("button", { name: "Crear cuenta" });
+    expect(create).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Leí y acepto los Términos de uso/ }));
+    await userEvent.click(create);
+
+    await waitFor(() => expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-new", "auto", undefined, TERMS_VERSION));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("creates no account when the terms are cancelled", async () => {
+    installGooglePrompt("cred-new");
+    const googleSignIn = vi.fn().mockResolvedValue({ status: "terms_required", account: { email: "ada@example.com" } });
+    mount(api(GOOGLE_CONFIG, { googleSignIn }), "es");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    await screen.findByRole("alertdialog");
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(googleSignIn).toHaveBeenCalledTimes(1);
   });
 
   it("does not mark the workspace linked when Google sign-in requires password confirmation", async () => {

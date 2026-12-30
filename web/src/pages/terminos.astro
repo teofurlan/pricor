@@ -1,0 +1,93 @@
+---
+import Footer from "../features/landing/Footer.astro";
+import TopBar from "../features/landing/TopBar.astro";
+import Page from "../layouts/Page.astro";
+import { CONTACT_EMAIL, contactMailto } from "../shared/contact";
+import { tStatic as t } from "../shared/i18n/static";
+import "../tokens.css";
+import "../features/landing/landing.css";
+import "../features/landing/compare.css";
+---
+
+<Page title={t("terms.meta.title")} description={t("terms.meta.description")}>
+  <div class="landing">
+    <TopBar />
+    <main class="band compare">
+      <h1 class="section-title">{t("terms.title")}</h1>
+      <p class="section-body">{t("terms.lede")}</p>
+
+      <section>
+        <h2>{t("terms.who.title")}</h2>
+        <p>{t("terms.who.body")}</p>
+        <p>{t("terms.who.contact")} <a href={contactMailto()}>{CONTACT_EMAIL}</a>.</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.accept.title")}</h2>
+        <p>{t("terms.accept.account")}</p>
+        <p>{t("terms.accept.upload")}</p>
+        <p>{t("terms.accept.store")}</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.what.title")}</h2>
+        <ul>
+          <li>{t("terms.what.does")}</li>
+          <li>{t("terms.what.models")}</li>
+          <li>{t("terms.what.not")}</li>
+          <li>{t("terms.what.comparison")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("terms.review.title")}</h2>
+        <p>{t("terms.review.before")}</p>
+        <p>{t("terms.review.scanned")}</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.answer.title")}</h2>
+        <p>{t("terms.answer.as_is")}</p>
+        <p>{t("terms.answer.limits")}</p>
+        <p>{t("terms.answer.law")}</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.files.title")}</h2>
+        <p>{t("terms.files.owner")}</p>
+        <p>{t("terms.files.privacy")} <a href="/privacidad/">{t("privacy.link")}</a>.</p>
+        <p>{t("terms.files.right")}</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.use.title")}</h2>
+        <ul>
+          <li>{t("terms.use.abuse")}</li>
+          <li>{t("terms.use.keys")}</li>
+          <li>{t("terms.use.license")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("terms.service.title")}</h2>
+        <ul>
+          <li>{t("terms.service.down")}</li>
+          <li>{t("terms.service.anonymous")}</li>
+          <li>{t("terms.service.terms")}</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{t("terms.close.title")}</h2>
+        <p>{t("terms.close.you")}</p>
+        <p>{t("terms.close.us")}</p>
+      </section>
+
+      <section>
+        <h2>{t("terms.law.title")}</h2>
+        <p>{t("terms.law.body")}</p>
+      </section>
+    </main>
+    <Footer />
+  </div>
+</Page>

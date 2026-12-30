@@ -187,6 +187,13 @@ gcloud logging read 'textPayload:"pricor_event"' --project pricor --limit 200
 
 The web app calls `POST /warm-up` once per page load and sends it again while the answer is `loading` (at most 5 requests, about ten minutes), so a request stays open for the whole load; any other answer or a failure ends it. The endpoint waits (up to 120 seconds) for the Laya warm-up that starts with the server, and answers `200` with `{"models": "ready" | "loading" | "unavailable"}`: `loading` when the wait ran out, `unavailable` when no warm-up is configured or it failed. It never starts a second load and never answers with a model error. It exists because Cloud Run throttles the CPU outside requests, so the background load only crawls until a request is open. The endpoint is public: it needs no workspace cookie and never creates a workspace.
 
+### Creating an account
+
+A new account is created only with `terms_version`, the current version of the terms of use and the privacy policy, which is stored with the date and deleted with the account. The version is `TERMS_VERSION` in `src/pricor/entrypoints/workspace_accounts.py` and in `web/src/shared/terms.ts`; change both when either text changes. Existing accounts are not asked again.
+
+- `POST /workspace/sign-up`, body `{"email", "password", "terms_version"}`: returns `{"status": "linked", ...}`; 422 `terms_required` when the version is missing or old.
+- `POST /workspace/google`, body `{"credential", "resolution", "terms_version"}`: signs in, or creates the account. A Google account that Pricor does not know gets `{"status": "terms_required", "account": {"email"}}` and creates nothing until the credential is sent again with the version.
+
 ### Changing the password and linking Google
 
 Both `POST` bodies carry `token`, the one in the workspace link; it must match the cookie (409 `workspace_changed` otherwise).

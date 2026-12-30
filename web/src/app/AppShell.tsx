@@ -111,6 +111,7 @@ export function AppShell({ api }: { api: ApiClient }) {
       resetNotices: () => {
         notices.setGoogleError(false);
         notices.setGooglePasswordEmail(null);
+        notices.setGoogleTerms(null);
       },
     },
     apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, standardColumns: standardColumnsApi, supplierMarkup: markupApi, storeUpdate: storeApi },
@@ -142,7 +143,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     setGlobalAssistantOpen: drawers.setGlobalAssistantOpen,
     setSavedFormat,
   });
-  const { switchDialogRef, googleConflictDialogRef } = useAccountDialogFocus(workspace.switchPrompt, notices.googleConflict);
+  const { switchDialogRef, googleConflictDialogRef, googleTermsDialogRef } = useAccountDialogFocus(workspace.switchPrompt, notices.googleConflict, notices.googleTerms);
 
   /** Runs `leave` now, or asks first when it would drop unsaved format edits. */
   function guardFormatLeave(leave: () => void) {
@@ -359,6 +360,10 @@ export function AppShell({ api }: { api: ApiClient }) {
                   googleConflictDialogRef={googleConflictDialogRef}
                   onResolveConflict={(resolution) => void google.handleGoogleCredential(notices.googleConflict!.credential, resolution)}
                   onCancelConflict={() => notices.updateGoogleConflict(null)}
+                  googleTerms={notices.googleTerms}
+                  googleTermsDialogRef={googleTermsDialogRef}
+                  onAcceptTerms={() => void google.handleGoogleCredential(notices.googleTerms!.credential, "auto", true)}
+                  onCancelTerms={() => notices.setGoogleTerms(null)}
                   workspaceLink={workspace.workspaceLink}
                   workspaceAccount={workspace.workspaceAccount}
                   googleClientId={workspace.googleClientId}

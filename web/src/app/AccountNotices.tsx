@@ -1,7 +1,8 @@
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import type { WorkspaceAccount } from "../shared/api/types";
 import { useI18n } from "../shared/i18n";
 import { Button } from "../shared/ui/atoms/Button";
+import { TermsConsent } from "../shared/ui/molecules/TermsConsent";
 import { WorkspacePanel } from "./WorkspacePanel";
 import type { GoogleConflict } from "./useGoogleAccount";
 
@@ -32,10 +33,43 @@ interface DialogsProps {
   googleConflictDialogRef: RefObject<HTMLDivElement | null>;
   onResolveConflict(resolution: "use_account" | "link_current"): void;
   onCancelConflict(): void;
+  googleTerms: GoogleConflict | null;
+  googleTermsDialogRef: RefObject<HTMLDivElement | null>;
+  onAcceptTerms(): void;
+  onCancelTerms(): void;
   workspaceLink: string | null;
   workspaceAccount: WorkspaceAccount | null;
   googleClientId: string | null;
   onGoogleCredential(credential: string): void;
+}
+
+/** Asks a new Google account for the terms; mounted anew each time, so the box starts unticked. */
+function GoogleTermsDialog({ busy, email, dialogRef, onAccept, onCancel }: {
+  busy: boolean;
+  email: string;
+  dialogRef: RefObject<HTMLDivElement | null>;
+  onAccept(): void;
+  onCancel(): void;
+}) {
+  const { t } = useI18n();
+  const [accepted, setAccepted] = useState(false);
+  return (
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      className="workspace-switch"
+      role="alertdialog"
+      aria-labelledby="workspace-google-terms-body"
+      onKeyDown={(event) => { if (event.key === "Escape") onCancel(); }}
+    >
+      <p id="workspace-google-terms-body">{t("workspace.google.terms.body", { email })}</p>
+      <TermsConsent checked={accepted} onChange={setAccepted} disabled={busy} />
+      <div className="workspace-switch__actions">
+        <Button variant="primary" disabled={busy || !accepted} onClick={onAccept}>{t("auth.signUp.submit")}</Button>
+        <Button variant="quiet" disabled={busy} onClick={onCancel}>{t("workspace.google.conflict.cancel")}</Button>
+      </div>
+    </div>
+  );
 }
 
 /** The dialogs about the workspace and the Google account, and the offer to sign in on the upload step. */
@@ -84,6 +118,15 @@ export function AccountDialogs(props: DialogsProps) {
             </Button>
           </div>
         </div>
+      )}
+      {props.googleTerms && (
+        <GoogleTermsDialog
+          busy={busy}
+          email={props.googleTerms.email}
+          dialogRef={props.googleTermsDialogRef}
+          onAccept={props.onAcceptTerms}
+          onCancel={props.onCancelTerms}
+        />
       )}
       {props.onUpload && props.workspaceLink && !props.workspaceAccount && (
         <WorkspacePanel

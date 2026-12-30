@@ -33,6 +33,7 @@ from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryE
 
 from .test_api import upload
 from .test_workspaces import (
+    TERMS,
     TOKEN,
     RecordingBackup,
     client_for,
@@ -148,7 +149,7 @@ def test_sign_up_sign_in_and_sign_out_end_to_end(tmp_path: Path):
 
     res = phone.post(
         "/workspace/sign-up",
-        json={"email": "Ada@Example.com", "password": "mi-clave-super-segura"},
+        json={**TERMS, "email": "Ada@Example.com", "password": "mi-clave-super-segura"},
     )
     assert res.status_code == 201
     assert res.headers["cache-control"] == "no-store"
@@ -195,21 +196,21 @@ def test_sign_up_sign_in_and_sign_out_end_to_end(tmp_path: Path):
 def test_duplicate_sign_up_and_second_account_do_not_hijack_or_leak_workspaces(tmp_path: Path):
     app, _, _, _ = make_auth_host(tmp_path)
     alice = client_for(app)
-    r1 = alice.post("/workspace/sign-up", json={"email": "alice@example.com", "password": "password-one"})
+    r1 = alice.post("/workspace/sign-up", json={**TERMS, "email": "alice@example.com", "password": "password-one"})
     assert r1.status_code == 201
     alice_token = TOKEN.search(r1.json()["link"]).group(1)
 
     # Duplicate email from a new browser fails 409 without creating a new sqlite workspace
     before_files = set((tmp_path / "workspaces").glob("*.sqlite"))
     dup = client_for(app).post(
-        "/workspace/sign-up", json={"email": "ALICE@example.com", "password": "password-two"}
+        "/workspace/sign-up", json={**TERMS, "email": "ALICE@example.com", "password": "password-two"}
     )
     assert dup.status_code == 409
     assert dup.json()["error"]["code"] == "email_in_use"
     assert set((tmp_path / "workspaces").glob("*.sqlite")) == before_files
 
     # Signing up a second user while holding Alice's cookie creates a separate workspace for Bob
-    r2 = alice.post("/workspace/sign-up", json={"email": "bob@example.com", "password": "password-bob"})
+    r2 = alice.post("/workspace/sign-up", json={**TERMS, "email": "bob@example.com", "password": "password-bob"})
     assert r2.status_code == 201
     bob_token = TOKEN.search(r2.json()["link"]).group(1)
     assert bob_token != alice_token
@@ -233,7 +234,7 @@ def test_wrong_password_and_unknown_email_return_identical_generic_error_and_nev
     with caplog.at_level(logging.DEBUG):
         assert (
             client.post(
-                "/workspace/sign-up", json={"email": "ada@example.com", "password": secret_pw}
+                "/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": secret_pw}
             ).status_code
             == 201
         )
@@ -262,7 +263,7 @@ def test_wrong_password_and_unknown_email_return_identical_generic_error_and_nev
 def test_password_sign_in_conflict_resolution_and_cross_account_protection(tmp_path: Path):
     app, _, _, _ = make_auth_host(tmp_path)
     phone = client_for(app)
-    r_phone = phone.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-valida"})
+    r_phone = phone.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "clave-valida"})
     phone_token = TOKEN.search(r_phone.json()["link"]).group(1)
     phone_import = upload(phone).json()["id"]
 
@@ -305,7 +306,7 @@ def test_password_sign_in_conflict_resolution_and_cross_account_protection(tmp_p
 
     # Trying link_current while holding Bob's owned workspace is refused with 409
     bob = client_for(app)
-    assert bob.post("/workspace/sign-up", json={"email": "bob@example.com", "password": "clave-de-bob"}).status_code == 201
+    assert bob.post("/workspace/sign-up", json={**TERMS, "email": "bob@example.com", "password": "clave-de-bob"}).status_code == 201
     steal = bob.post(
         "/workspace/sign-in",
         json={"email": "ada@example.com", "password": "clave-valida", "resolution": "link_current"},
@@ -322,7 +323,7 @@ def test_password_reset_logs_link_without_smtp_and_is_single_use_and_expiring(
     app, _, _, _ = make_auth_host(tmp_path, clock=clock)
     client = client_for(app)
     assert (
-        client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code
+        client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code
         == 201
     )
 
@@ -393,7 +394,7 @@ def test_password_reset_uses_public_url_over_host_header_and_hides_smtp_failure(
     mailer = RecordingMailer()
     app, _, _, _ = make_auth_host(tmp_path, mailer=mailer, public_url="https://pricor.app")
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "clave-segura"}).status_code == 201
 
     res = request_reset(
         client,
@@ -413,7 +414,7 @@ def test_password_reset_uses_public_url_over_host_header_and_hides_smtp_failure(
     local_mailer = RecordingMailer()
     local_app, _, _, _ = make_auth_host(tmp_path / "local", mailer=local_mailer)
     local_client = client_for(local_app)
-    assert local_client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+    assert local_client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "clave-segura"}).status_code == 201
     assert (
         request_reset(
             local_client,
@@ -444,14 +445,14 @@ def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacki
         google_tokens={"cred-ada": ("sub-ada", "ada@example.com")},
     )
     owner = client_for(app)
-    r_up = owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "owner-password"})
+    r_up = owner.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "owner-password"})
     assert r_up.status_code == 201
     owner_token = TOKEN.search(r_up.json()["link"]).group(1)
     owner_import = upload(owner).json()["id"]
 
     # Same-email Google sign-in WITHOUT password cannot reach the password workspace
     google_visitor = client_for(app)
-    probe = google_visitor.post("/workspace/google", json={"credential": "cred-ada"})
+    probe = google_visitor.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert probe.status_code == 200
     assert probe.headers["cache-control"] == "no-store"
     assert probe.json() == {"status": "password_required", "account": {"email": "ada@example.com"}}
@@ -460,7 +461,7 @@ def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacki
 
     # Wrong password still cannot link or reach the password workspace
     wrong = google_visitor.post(
-        "/workspace/google", json={"credential": "cred-ada", "password": "wrong-password"}
+        "/workspace/google", json={**TERMS, "credential": "cred-ada", "password": "wrong-password"}
     )
     assert wrong.status_code == 401
     assert wrong.json()["error"]["code"] == "invalid_credentials"
@@ -472,7 +473,7 @@ def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacki
     local_token = new_workspace(local_ws)
     upload(local_ws)
     conflict = local_ws.post(
-        "/workspace/google", json={"credential": "cred-ada", "password": "owner-password"}
+        "/workspace/google", json={**TERMS, "credential": "cred-ada", "password": "owner-password"}
     )
     assert conflict.status_code == 200
     assert conflict.json()["status"] == "conflict"
@@ -481,7 +482,7 @@ def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacki
     # Entering the right password once (with use_account) links Google and opens owner's workspace
     linked = local_ws.post(
         "/workspace/google",
-        json={"credential": "cred-ada", "password": "owner-password", "resolution": "use_account"},
+        json={**TERMS, "credential": "cred-ada", "password": "owner-password", "resolution": "use_account"},
     )
     assert linked.status_code == 200
     assert linked.json() == {
@@ -494,7 +495,7 @@ def test_same_email_google_sign_in_requires_password_once_and_blocks_pre_hijacki
 
     # Future Google sign-ins succeed without asking for the password again
     later = client_for(app)
-    again = later.post("/workspace/google", json={"credential": "cred-ada"})
+    again = later.post("/workspace/google", json={**TERMS, "credential": "cred-ada"})
     assert again.status_code == 200
     assert again.json()["status"] == "switched"
     assert later.cookies.get(COOKIE_NAME) == owner_token
@@ -506,12 +507,12 @@ def test_google_first_blocks_unlinked_password_signup_with_same_email(tmp_path: 
         google_tokens={"cred-ada": ("sub-ada", "ada@example.com")},
     )
     google_owner = client_for(app)
-    assert google_owner.post("/workspace/google", json={"credential": "cred-ada"}).status_code == 200
+    assert google_owner.post("/workspace/google", json={**TERMS, "credential": "cred-ada"}).status_code == 200
     owner_import = upload(google_owner).json()["id"]
 
     attacker = client_for(app)
     res = attacker.post(
-        "/workspace/sign-up", json={"email": "ada@example.com", "password": "attacker-password"}
+        "/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "attacker-password"}
     )
     assert res.status_code == 409
     assert res.json()["error"]["code"] == "email_in_use"
@@ -558,7 +559,7 @@ def test_wiring_enables_password_auth_without_google_and_rate_limits_auth(tmp_pa
     # Email/password auth works even without PRICOR_GOOGLE_CLIENT_ID
     app = workspace_app_from_env({"PRICOR_MODEL_PROVIDER": "ollama"}, tmp_path / "ws1")
     c = client_for(app)
-    assert c.post("/workspace/sign-up", json={"email": "a@b.com", "password": "password-123"}).status_code == 201
+    assert c.post("/workspace/sign-up", json={**TERMS, "email": "a@b.com", "password": "password-123"}).status_code == 201
 
     # app_for_env applies RateLimitMiddleware heavy bucket to auth endpoints (deterministic clock)
     limited = app_for_env(
@@ -620,7 +621,7 @@ def test_password_reset_rotates_and_revokes_pre_hijacked_workspace_across_restar
     app1, _, _ = build(tmp_path / "boot1")
     attacker = client_for(app1)
     r_up = attacker.post(
-        "/workspace/sign-up", json={"email": "victim@example.com", "password": "attacker-password"}
+        "/workspace/sign-up", json={**TERMS, "email": "victim@example.com", "password": "attacker-password"}
     )
     assert r_up.status_code == 201
     hijacked_token = TOKEN.search(r_up.json()["link"]).group(1)
@@ -672,7 +673,7 @@ def test_concurrent_sign_ups_sharing_anonymous_cookie_never_share_a_workspace(tm
     def register(email: str):
         c = client_for(app)
         c.cookies.set(COOKIE_NAME, anon_token)
-        return c.post("/workspace/sign-up", json={"email": email, "password": "password-123"})
+        return c.post("/workspace/sign-up", json={**TERMS, "email": email, "password": "password-123"})
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         r_alice, r_bob = list(pool.map(register, ["alice@example.com", "bob@example.com"]))
@@ -692,10 +693,10 @@ def test_google_link_current_moves_co_linked_password_account_too(tmp_path: Path
         google_tokens={"cred-ada": ("sub-ada", "ada@example.com")},
     )
     first = client_for(app)
-    assert first.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "owner-password"}).status_code == 201
+    assert first.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "owner-password"}).status_code == 201
     assert (
         first.post(
-            "/workspace/google", json={"credential": "cred-ada", "password": "owner-password"}
+            "/workspace/google", json={**TERMS, "credential": "cred-ada", "password": "owner-password"}
         ).status_code
         == 200
     )
@@ -704,7 +705,7 @@ def test_google_link_current_moves_co_linked_password_account_too(tmp_path: Path
     second_token = new_workspace(second)
     upload(second)
     moved = second.post(
-        "/workspace/google", json={"credential": "cred-ada", "resolution": "link_current"}
+        "/workspace/google", json={**TERMS, "credential": "cred-ada", "resolution": "link_current"}
     )
     assert moved.status_code == 200
     assert moved.json()["status"] == "linked"
@@ -729,7 +730,7 @@ def test_failed_resend_keeps_earlier_reset_link_valid_and_backup_failure_preserv
         public_url="https://pricor.app",
     )
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(client).json()["id"]
 
     # First reset email succeeds; second resend fails on SMTP -> first link MUST still work
@@ -785,7 +786,7 @@ def test_reset_confirm_fails_503_when_restore_fails_instead_of_creating_empty_wo
         public_url="https://pricor.app",
     )
     c1 = client_for(app1)
-    assert c1.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert c1.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(c1).json()["id"]
     assert request_reset(c1, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
@@ -837,7 +838,7 @@ def test_concurrent_reset_confirm_returns_200_and_400_never_503(
         public_url="https://pricor.app",
     )
     owner = client_for(app)
-    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert owner.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     assert request_reset(owner, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
 
@@ -892,7 +893,7 @@ def test_password_reset_deletes_the_backup_of_the_old_workspace(
         public_url="https://pricor.app",
     )
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     import_id = upload(client).json()["id"]
     old_key = workspace_key(client.cookies[COOKIE_NAME])
     assert old_key in backup.saved
@@ -951,7 +952,7 @@ def test_discarded_clone_backup_is_deleted_unless_accounts_already_referenced_it
         public_url="https://pricor.app",
     )
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     upload(client)
     assert request_reset(client, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
@@ -1007,7 +1008,7 @@ def test_frozen_workspace_rejects_concurrent_requests_fast_with_503_workspace_bu
     accounts = WorkspaceAccountStore(ws_dir, backup, clock=clock)
     app = create_workspace_app(public_dependencies(), registry, accounts=accounts)
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(client).json()["id"]
     token = client.cookies.get(COOKIE_NAME)
     assert token is not None
@@ -1063,7 +1064,7 @@ def test_signin_returns_503_on_workspace_restore_outage_instead_of_overwriting_l
         accounts=WorkspaceAccountStore(tmp_path / "b1", backup, clock=clock),
     )
     c1 = client_for(app1)
-    assert c1.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert c1.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(c1).json()["id"]
 
     # Restart on fresh disk during a workspace-restore outage
@@ -1103,7 +1104,7 @@ def test_stale_password_signin_and_google_link_reject_401_after_concurrent_reset
         public_url="https://pricor.app",
     )
     owner = client_for(app)
-    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert owner.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     imp = upload(owner).json()["id"]
     assert request_reset(owner, mailer, "ada@example.com").status_code == 200
     reset_tok = RESET_LINK_RE.search(mailer.sent[0][1]).group(1)
@@ -1190,7 +1191,7 @@ def test_link_current_returns_503_when_current_workspace_restore_fails(tmp_path:
         accounts=WorkspaceAccountStore(tmp_path / "b1", backup, clock=clock),
     )
     owner = client_for(app1)
-    assert owner.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "old-password"}).status_code == 201
+    assert owner.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "old-password"}).status_code == 201
     account_imp = upload(owner).json()["id"]
 
     anon = client_for(app1)
@@ -1345,7 +1346,7 @@ def test_password_reset_mail_leaves_before_the_response(tmp_path: Path):
     events: list[str] = []
     app, _, _, _ = make_auth_host(tmp_path, mailer=GatedMailer(events), password_reset_window=1.0)
     client = client_for(OrderRecordingApp(app, events))
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "clave-segura"}).status_code == 201
     events.clear()
 
     res = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
@@ -1373,7 +1374,7 @@ def test_password_reset_answers_without_waiting_for_smtp_slower_than_the_window(
     mailer = GatedMailer(events, release)
     app, _, _, _ = make_auth_host(tmp_path, mailer=mailer, password_reset_window=0.1)
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": "ada@example.com", "password": "clave-segura"}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "clave-segura"}).status_code == 201
 
     res = client.post("/workspace/password-reset", json={"email": "ada@example.com"})
 

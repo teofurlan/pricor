@@ -16,6 +16,7 @@ from pricor.entrypoints.workspace_accounts import (
 from pricor.entrypoints.workspaces import COOKIE_NAME, WorkspaceRegistry, create_workspace_app, workspace_key
 from pricor.workspaces.ports.workspace_backup import BackupConflictError
 from tests.entrypoints.test_workspaces import (
+    TERMS,
     RecordingBackup,
     client_for,
     opener,
@@ -225,7 +226,7 @@ def test_sign_up_answers_503_without_a_cookie_when_the_accounts_cannot_be_upload
     backup.refuse = True
 
     response = client_for(app).post(
-        "/workspace/sign-up", json={"email": "ada@example.com", "password": PASSWORD}
+        "/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": PASSWORD}
     )
 
     assert response.status_code == 503

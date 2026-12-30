@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import { Logo } from "../../shared/ui/atoms/Logo";
 import { useI18n } from "../../shared/i18n";
 import { PrivacyNotice } from "../../shared/ui/molecules/PrivacyNotice";
+import { TermsConsent } from "../../shared/ui/molecules/TermsConsent";
 
 export type AuthViewState =
   | "loading"
@@ -14,9 +15,10 @@ export type AuthViewState =
   | "reset-confirm"
   | "reset-done"
   | "link-google-password"
+  | "accept-terms"
   | "conflict";
 
-export type AuthField = "email" | "password" | "confirmPassword";
+export type AuthField = "email" | "password" | "confirmPassword" | "terms";
 
 export interface AuthViewProps {
   view: AuthViewState;
@@ -24,6 +26,7 @@ export interface AuthViewProps {
   password: string;
   confirmPassword: string;
   activeEmail: string;
+  termsAccepted: boolean;
   googleEnabled: boolean;
   gisRendered: boolean;
   gisButtonRef: RefObject<HTMLDivElement | null>;
@@ -35,6 +38,7 @@ export interface AuthViewProps {
   onEmailChange(value: string): void;
   onPasswordChange(value: string): void;
   onConfirmPasswordChange(value: string): void;
+  onTermsChange(value: boolean): void;
   onSelectMode(mode: "sign-in" | "sign-up"): void;
   onSubmitSignIn(): void;
   onSubmitSignUp(): void;
@@ -43,6 +47,7 @@ export interface AuthViewProps {
   onSubmitResetRequest(): void;
   onSubmitResetConfirm(): void;
   onSubmitGoogleLinkPassword(): void;
+  onSubmitGoogleTerms(): void;
   onResolveConflict(resolution: "use_account" | "link_current"): void;
   onCancelFlow(): void;
   onSignOut(): void;
@@ -256,7 +261,9 @@ export function AuthView(props: AuthViewProps) {
                   </div>
                 )}
 
-                <PrivacyNotice notice="privacy.notice.account" className="auth-hint" />
+                {props.view === "sign-in" && (
+                  <PrivacyNotice notice="privacy.notice.account" className="auth-hint" />
+                )}
 
                 {props.googleEnabled && (
                   <div className="auth-google">
@@ -363,6 +370,16 @@ export function AuthView(props: AuthViewProps) {
                       </p>
                     )}
                   </div>
+
+                  {props.view === "sign-up" && (
+                    <TermsConsent
+                      checked={props.termsAccepted}
+                      onChange={props.onTermsChange}
+                      disabled={props.busy}
+                      invalid={isInvalid("terms")}
+                      describedBy={describedBy("terms")}
+                    />
+                  )}
 
                   <button type="submit" className="auth-btn auth-btn--primary" disabled={props.busy}>
                     {props.view === "sign-in"
@@ -585,6 +602,49 @@ export function AuthView(props: AuthViewProps) {
                     {t("auth.tab.signIn")}
                   </button>
                 </div>
+              </>
+            )}
+
+            {props.view === "accept-terms" && (
+              <>
+                <div className="auth-head">
+                  <h1 ref={headingRef} tabIndex={-1} className="auth-title">
+                    {t("auth.terms.title")}
+                  </h1>
+                  <p className="auth-lead">{t("auth.terms.lead", { email: props.activeEmail })}</p>
+                </div>
+                {props.error && (
+                  <div id="auth-error" role="alert" className="auth-banner auth-banner--error">
+                    <AlertIcon />
+                    <span>{props.error}</span>
+                  </div>
+                )}
+                <form
+                  className="auth-form"
+                  noValidate
+                  onSubmit={(event) => handleSubmit(event, props.onSubmitGoogleTerms)}
+                >
+                  <TermsConsent
+                    checked={props.termsAccepted}
+                    onChange={props.onTermsChange}
+                    disabled={props.busy}
+                    invalid={isInvalid("terms")}
+                    describedBy={describedBy("terms")}
+                  />
+                  <div className="auth-actions">
+                    <button type="submit" className="auth-btn auth-btn--primary" disabled={props.busy}>
+                      {props.busy ? t("auth.signUp.submitting") : t("auth.signUp.submit")}
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-btn auth-btn--secondary"
+                      disabled={props.busy}
+                      onClick={props.onCancelFlow}
+                    >
+                      {t("auth.conflict.cancel")}
+                    </button>
+                  </div>
+                </form>
               </>
             )}
 
