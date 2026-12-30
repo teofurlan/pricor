@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
 
+from pricor.comparison.adapters.sqlite_comparison_store import SqliteComparedProductStore
 from pricor.domain.contract import ContractRecord, TargetField
 from pricor.domain.plan import (
     ColumnRef,
@@ -15,6 +16,7 @@ from pricor.domain.plan import (
     ParseNumber,
     Rounding,
 )
+from pricor.domain.supplier_comparison import ComparedProduct, Presentation, Unit
 from pricor.entrypoints.http.app import create_app
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
@@ -161,3 +163,31 @@ def test_supplier_endpoints_accept_names_with_slashes_on_delete():
     response = client.delete("/suppliers", params={"supplier": "Hnos. A/B"})
     assert response.status_code == 204
     assert client.get("/suppliers/details").json()["suppliers"] == []
+
+
+def test_supplier_changes_say_how_many_compared_products_they_touch():
+    client, db, memories = _client()
+    t1 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    _seed(db, memories, "Dup", "imp-1", t1)
+    _seed(db, memories, "Main", "imp-2", t1)
+    compared = SqliteComparedProductStore(db)
+
+    def item(supplier: str) -> Presentation:
+        return Presentation(supplier, "C1", "Item C1", Decimal("1"), Unit.PIECE)
+
+    compared.add(ComparedProduct("shared", "Tornillo", (item("Dup"), item("Main"))))
+    compared.add(ComparedProduct("moved", "Clavo", (item("Dup"),)))
+
+    listed = client.get("/suppliers/details").json()["suppliers"]
+    assert {s["name"]: s["compared_products_count"] for s in listed} == {"Dup": 2, "Main": 1}
+
+    renamed = client.post("/suppliers/rename", json={"supplier": "Dup", "new_name": "Doble"}).json()
+    assert renamed["compared_products_count"] == 2
+    assert "compared_products_kept" not in renamed
+
+    merged = client.post("/suppliers/merge", json={"source": "Doble", "target": "Main"}).json()
+    assert merged["compared_products_count"] == 2
+    assert merged["compared_products_kept"] == 1
+
+    assert client.delete("/suppliers", params={"supplier": "Main"}).status_code == 204
+    assert all(product.presentations == () for product in compared.list())

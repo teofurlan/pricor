@@ -24,6 +24,7 @@ def _summary_body(summary: SupplierSummary) -> dict[str, Any]:
         else format(summary.markup_percent, "f"),
         "store_links_count": summary.store_links_count,
         "sessions_count": summary.sessions_count,
+        "compared_products_count": summary.compared_products_count,
         "notes": [
             {
                 "id": note.id,
@@ -61,7 +62,11 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
 
     @router.post("/suppliers/merge")
     def merge_suppliers(body: SupplierMergeBody) -> dict[str, Any]:
-        return _summary_body(manager().merge(body.source, body.target))
+        merged = manager().merge(body.source, body.target)
+        return {
+            **_summary_body(merged.supplier),
+            "compared_products_kept": merged.compared_products_kept,
+        }
 
     # Supplier name travels as a query parameter, not a path segment: names can contain slashes.
     @router.delete("/suppliers", status_code=204)

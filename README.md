@@ -244,10 +244,10 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 ### Saved suppliers
 
 - `GET /suppliers` returns `{"suppliers": ["..."]}` (saved supplier names with an approved plan).
-- `GET /suppliers/details` returns `{"store_markup_percent", "suppliers": [{name, last_import_at, import_count, plan_versions, markup_percent, store_links_count, sessions_count, notes}]}`.
-- `POST /suppliers/rename` with `{"supplier": "Old", "new_name": "New"}` updates the name across plans, price history, markup, store links, notes and sessions (404 `supplier_not_found`, 409 `supplier_already_exists`).
-- `POST /suppliers/merge` with `{"source": "Dup", "target": "Main"}` moves price history, notes and sessions to `target`; `target` wins on plan, markup and conflicting store links (inheriting markup and non-conflicting links when absent).
-- `DELETE /suppliers?supplier=NAME` deletes all data associated with that supplier (plans, price history, markup, store links, supplier-linked notes and sessions) while keeping general notes, and returns 204.
+- `GET /suppliers/details` returns `{"store_markup_percent", "suppliers": [{name, last_import_at, import_count, plan_versions, markup_percent, store_links_count, sessions_count, compared_products_count, notes}]}`. `compared_products_count` is in how many compared products the supplier takes part.
+- `POST /suppliers/rename` with `{"supplier": "Old", "new_name": "New"}` updates the name across plans, price history, markup, store links, notes, sessions and compared products (404 `supplier_not_found`, 409 `supplier_already_exists`).
+- `POST /suppliers/merge` with `{"source": "Dup", "target": "Main"}` moves price history, notes and sessions to `target`; `target` wins on plan, markup and conflicting store links (inheriting markup and non-conflicting links when absent). In compared products, `source`'s presentations move to `target`; where both take part, `target`'s stays and `source`'s is removed. The response is the summary of `target` plus `compared_products_kept`, the number of products where that happened.
+- `DELETE /suppliers?supplier=NAME` deletes all data associated with that supplier (plans, price history, markup, store links, supplier-linked notes, sessions and its presentations in compared products) while keeping general notes and the compared products themselves, and returns 204.
 
 ### Compared products
 

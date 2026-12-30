@@ -14,6 +14,7 @@ const norte: SupplierSummary = {
   markup_percent: "35.5",
   store_links_count: 4,
   sessions_count: 2,
+  compared_products_count: 5,
   notes: [
     {
       id: "m1",
@@ -33,6 +34,7 @@ const sur: SupplierSummary = {
   markup_percent: null,
   store_links_count: 0,
   sessions_count: 1,
+  compared_products_count: 0,
   notes: [],
 };
 
@@ -40,7 +42,7 @@ function makeApi(overview: SuppliersOverview): SupplierManagementApiClient & Sup
   return {
     listSupplierDetails: vi.fn().mockResolvedValue(overview),
     renameSupplier: vi.fn().mockResolvedValue({ ...sur, name: "Acero del Sur" }),
-    mergeSuppliers: vi.fn().mockResolvedValue({ ...sur, import_count: 4 }),
+    mergeSuppliers: vi.fn().mockResolvedValue({ ...sur, import_count: 4, compared_products_kept: 0 }),
     deleteSupplier: vi.fn().mockResolvedValue(undefined),
     getSupplierMarkup: vi.fn(),
     setSupplierMarkup: vi.fn().mockResolvedValue({
@@ -158,6 +160,11 @@ describe("SuppliersContainer", () => {
     expect(within(dialog).getByText(/4 Tiendanube links from "Ferretería Norte"/)).toBeInTheDocument();
 
     expect(within(dialog).getByText(/2 saved imports move to "Acero Sur"/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        '"Acero Sur" takes the place of "Ferretería Norte" in 5 compared products. Where both already are, what you buy from "Acero Sur" stays.',
+      ),
+    ).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: 'Merge into "Acero Sur"' }));
     expect(api.mergeSuppliers).toHaveBeenCalledWith("Ferretería Norte", "Acero Sur");
@@ -190,6 +197,7 @@ describe("SuppliersContainer", () => {
     expect(within(dialog).getByText("4 saved Tiendanube links")).toBeInTheDocument();
     expect(within(dialog).getByText("1 supplier note")).toBeInTheDocument();
     expect(within(dialog).getByText("2 saved import sessions")).toBeInTheDocument();
+    expect(within(dialog).getByText("Its place in 5 compared products (the products stay)")).toBeInTheDocument();
     expect(within(dialog).getByText(/general notes \(for all suppliers\) are not deleted/i)).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete supplier" }));
@@ -237,6 +245,41 @@ describe("SuppliersContainer", () => {
     await userEvent.click(within(norteRow).getByRole("button", { name: "Delete supplier" }));
     expect(await screen.findByText('"Ferretería Norte" was deleted.')).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Suppliers" })).toHaveFocus();
+  });
+
+  it.each([
+    [0, '"Ferretería Norte" was merged into "Acero Sur".'],
+    [
+      1,
+      '"Ferretería Norte" was merged into "Acero Sur". Both were in 1 compared product: what you buy from "Acero Sur" stayed.',
+    ],
+    [
+      2,
+      '"Ferretería Norte" was merged into "Acero Sur". Both were in 2 compared products: what you buy from "Acero Sur" stayed.',
+    ],
+  ])("says in how many compared products the target's presentation stayed (%i)", async (kept, message) => {
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
+    vi.mocked(api.mergeSuppliers).mockResolvedValue({ ...sur, compared_products_kept: kept });
+    renderWithI18n(<SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} />);
+
+    const norteRow = await screen.findByRole("article", { name: "Ferretería Norte" });
+    await chooseAction(norteRow, "Merge with another supplier");
+    await userEvent.selectOptions(within(norteRow).getByLabelText("Supplier to keep"), "Acero Sur");
+    await userEvent.click(within(norteRow).getByRole("button", { name: 'Merge into "Acero Sur"' }));
+
+    expect((await screen.findByText(/was merged into/)).textContent).toBe(message);
+  });
+
+  it("does not mention compared products when the supplier is in none", async () => {
+    const api = makeApi({ store_markup_percent: "40", suppliers: [sur, norte] });
+    renderWithI18n(<SuppliersContainer api={api} markupApi={api} dataReady onUpload={vi.fn()} />);
+
+    const surRow = await screen.findByRole("article", { name: "Acero Sur" });
+    await chooseAction(surRow, "Delete");
+    expect(within(surRow).queryByText(/compared product/)).not.toBeInTheDocument();
+    await chooseAction(surRow, "Merge with another supplier");
+    await userEvent.selectOptions(within(surRow).getByLabelText("Supplier to keep"), "Ferretería Norte");
+    expect(within(surRow).queryByText(/compared product/)).not.toBeInTheDocument();
   });
 
   it("does not report a saved change as failed when only the refresh fails", async () => {

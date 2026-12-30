@@ -6,7 +6,7 @@ from decimal import Decimal
 from pricor.domain.parsing import lookup_key, normalize_text
 from pricor.shared.application.errors import InvalidInputError
 from pricor.shared.ports.output_format import OutputFormatStore
-from pricor.suppliers.ports.supplier_store import SupplierStore, SupplierSummary
+from pricor.suppliers.ports.supplier_store import SupplierMerge, SupplierStore, SupplierSummary
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class ManageSuppliers:
         renamed = _required_name(new_name, "new_name")
         return self._store.rename(current, renamed)
 
-    def merge(self, source: str, target: str) -> SupplierSummary:
+    def merge(self, source: str, target: str) -> SupplierMerge:
         clean_source = _required_name(source, "source")
         clean_target = _required_name(target, "target")
         if lookup_key(clean_source) == lookup_key(clean_target):

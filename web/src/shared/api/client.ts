@@ -29,6 +29,7 @@ import type {
   StoreItemId, StoreReview,
   SupplierMarkup,
   SuppliersOverview,
+  SupplierMergeResult,
   SupplierSummary,
   DailyTotals,
   FunnelEvent,
@@ -130,7 +131,7 @@ export interface SupplierMarkupApiClient {
 export interface SupplierManagementApiClient {
   listSupplierDetails(): Promise<SuppliersOverview>;
   renameSupplier(supplier: string, newName: string): Promise<SupplierSummary>;
-  mergeSuppliers(source: string, target: string): Promise<SupplierSummary>;
+  mergeSuppliers(source: string, target: string): Promise<SupplierMergeResult>;
   deleteSupplier(supplier: string): Promise<void>;
 }
 
@@ -573,7 +574,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     renameSupplier: (supplier, newName) =>
       call<SupplierSummary>("/suppliers/rename", json("POST", { supplier, new_name: newName })),
     mergeSuppliers: (source, target) =>
-      call<SupplierSummary>("/suppliers/merge", json("POST", { source, target })),
+      call<SupplierMergeResult>("/suppliers/merge", json("POST", { source, target })),
     deleteSupplier: (supplier) =>
       call<void>(`/suppliers?supplier=${encodeURIComponent(supplier)}`, { method: "DELETE" }),
     async downloadSample(sample) {

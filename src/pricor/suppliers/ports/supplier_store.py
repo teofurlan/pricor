@@ -33,6 +33,15 @@ class SupplierSummary:
     store_links_count: int
     notes: tuple[SupplierNote, ...]
     sessions_count: int
+    compared_products_count: int
+
+
+@dataclass(frozen=True)
+class SupplierMerge:
+    supplier: SupplierSummary
+    """The target, with what it received."""
+    compared_products_kept: int
+    """Compared products that had both suppliers: the target's presentation stayed in them."""
 
 
 class SupplierStore(Protocol):
@@ -40,6 +49,6 @@ class SupplierStore(Protocol):
 
     def rename(self, supplier: str, new_name: str) -> SupplierSummary: ...
 
-    def merge(self, source: str, target: str) -> SupplierSummary: ...
+    def merge(self, source: str, target: str) -> SupplierMerge: ...
 
     def delete(self, supplier: str) -> None: ...

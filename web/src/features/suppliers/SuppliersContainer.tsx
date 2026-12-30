@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SupplierManagementApiClient, SupplierMarkupApiClient } from "../../shared/api/client";
 import type { SuppliersOverview } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
+import { formatInteger } from "../../shared/lib/decimalText";
 import { percentText } from "../../shared/lib/markup";
 import { describeFailure } from "../../shared/i18n/serverText";
 import type { SupplierPanel } from "./SupplierRow";
@@ -147,8 +148,14 @@ export function SuppliersContainer({
       }}
       onMerge={(source, target) => {
         void runAction(async () => {
-          const { name } = await api.mergeSuppliers(source, target);
-          return { supplier: name, message: t("suppliers.done.merge", { source, target: name }) };
+          const { name, compared_products_kept: kept } = await api.mergeSuppliers(source, target);
+          const merged = t("suppliers.done.merge", { source, target: name });
+          if (kept === 0) return { supplier: name, message: merged };
+          const stayed = t(kept === 1 ? "suppliers.done.mergeKept.one" : "suppliers.done.mergeKept.other", {
+            count: formatInteger(kept, language),
+            target: name,
+          });
+          return { supplier: name, message: `${merged} ${stayed}` };
         });
       }}
       onDelete={(supplier) => {

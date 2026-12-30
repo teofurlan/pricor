@@ -11,6 +11,7 @@ from typing import Protocol
 from pricor.domain.parsing import lookup_key
 from pricor.suppliers.ports.supplier_store import (
     SupplierAlreadyExistsError,
+    SupplierMerge,
     SupplierNote,
     SupplierNotFoundError,
     SupplierSummary,
@@ -58,7 +59,7 @@ def _rewrite_plan_json(plan_json: str, new_name: str) -> str:
 
 
 class SqliteSupplierStore:
-    """Reads and mutates supplier data across plans, history, markups, links, notes and sessions."""
+    """Reads and mutates supplier data across every table that names a supplier."""
 
     def __init__(
         self,
@@ -90,12 +91,18 @@ class SqliteSupplierStore:
             )
             self._rename_markup(connection, old_key, new_key, new_name)
             self._rename_store_links(connection, old_key, new_key)
+            # `or replace`: a deleted supplier may have left a presentation under the new name.
+            connection.execute(
+                "update or replace compared_presentations "
+                "set supplier_key = ?, supplier_name = ? where supplier_key = ?",
+                (new_key, new_name, old_key),
+            )
             self._rename_memories(connection, old_key, new_name)
             self._rename_sessions(connection, old_key, new_name)
 
             return self._require_summary(connection, new_key)
 
-    def merge(self, source: str, target: str) -> SupplierSummary:
+    def merge(self, source: str, target: str) -> SupplierMerge:
         source_key = lookup_key(source)
         target_key = lookup_key(target)
         with self._db.transaction() as connection:
@@ -154,12 +161,25 @@ class SqliteSupplierStore:
             )
             connection.execute("delete from store_links where supplier_key = ?", (source_key,))
 
+            # `or ignore` skips the products that already have the target: its presentation stays.
+            connection.execute(
+                "update or ignore compared_presentations "
+                "set supplier_key = ?, supplier_name = ? where supplier_key = ?",
+                (target_key, target_name, source_key),
+            )
+            compared_products_kept = connection.execute(
+                "delete from compared_presentations where supplier_key = ?", (source_key,)
+            ).rowcount
+
             self._rename_memories(connection, source_key, target_name)
             self._rename_sessions(
                 connection, source_key, target_name, clear_unapproved_reuse=target_has_plans
             )
 
-            return self._require_summary(connection, target_key)
+            return SupplierMerge(
+                supplier=self._require_summary(connection, target_key),
+                compared_products_kept=compared_products_kept,
+            )
 
     def delete(self, supplier: str) -> None:
         key = lookup_key(supplier)
@@ -187,6 +207,7 @@ class SqliteSupplierStore:
             connection.execute("delete from price_imports where supplier_key = ?", (key,))
             connection.execute("delete from supplier_markups where supplier_key = ?", (key,))
             connection.execute("delete from store_links where supplier_key = ?", (key,))
+            connection.execute("delete from compared_presentations where supplier_key = ?", (key,))
 
             memory_ids = [
                 row[0]
@@ -263,6 +284,13 @@ class SqliteSupplierStore:
             ).fetchall()
         }
 
+        compared_product_counts = {
+            row[0]: int(row[1])
+            for row in connection.execute(
+                "select supplier_key, count(*) from compared_presentations group by supplier_key"
+            ).fetchall()
+        }
+
         notes_by_key: dict[str, list[SupplierNote]] = {}
         for mem_id, text, supplier_name, source, created_at, updated_at in connection.execute(
             "select id, text, supplier_name, source, created_at, updated_at "
@@ -306,6 +334,7 @@ class SqliteSupplierStore:
                     store_links_count=store_link_counts.get(key, 0),
                     notes=tuple(notes_by_key.get(key, ())),
                     sessions_count=session_counts.get(key, 0),
+                    compared_products_count=compared_product_counts.get(key, 0),
                 )
             )
         return tuple(summaries)
