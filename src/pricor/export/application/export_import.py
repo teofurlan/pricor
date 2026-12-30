@@ -2,7 +2,8 @@
 
 Only an approved session can be exported: the files are built from the frozen
 `approved_result` and the products layout in force at approval, so they always
-match what the user approved.
+match what the user approved. `preview` shows the start of the products file
+earlier, from the session as signing it now would freeze it.
 """
 
 import re
@@ -18,6 +19,8 @@ from pricor.shared.ports.exporter import (
     DEFAULT_DELIMITER,
     Exporter,
     ImportExport,
+    ProductsPreview,
+    ProductsPreviewer,
     RejectedEntry,
 )
 from pricor.shared.ports.import_session import ImportSession
@@ -28,6 +31,7 @@ _SLUG_CHARS = re.compile(r"[^a-z0-9]+")
 _SLUG_MAX = 40
 _ID_CHARS = 8
 MAX_COMBINED = 50
+MAX_PREVIEW_ROWS = 50
 
 
 def _signature(layout: OutputFormat | None) -> tuple[tuple[str, str | None, str | None], ...] | None:
@@ -85,10 +89,15 @@ class ExportImport:
     def __init__(
         self, get_session: Callable[[str], ImportSession], exporters: Sequence[Exporter],
         output_format: OutputFormatStore | None = None,
+        *,
+        as_approved: Callable[[str], ImportSession] | None = None,
+        previewer: ProductsPreviewer | None = None,
     ):
         self._get_session = get_session
         self._exporters = {exporter.format: exporter for exporter in exporters}
         self._output_format = output_format
+        self._as_approved = as_approved
+        self._previewer = previewer
 
     def _layout(self, session: ImportSession) -> OutputFormat | None:
         """The confirmed products layout of an approved session, `None` for the standard columns."""
@@ -107,6 +116,15 @@ class ExportImport:
         else:
             content = exporter.export(view)
         return self._file(session, exporter, "products", content)
+
+    def preview(self, session_id: str, limit: int = 10) -> ProductsPreview:
+        """The first rows of the products file, before or after approval."""
+        if not 1 <= limit <= MAX_PREVIEW_ROWS:
+            raise InvalidInputError(f"limit must be between 1 and {MAX_PREVIEW_ROWS}")
+        if self._as_approved is None or self._previewer is None:
+            raise InvalidOperationError("the file preview is not configured")
+        session = self._as_approved(session_id)
+        return self._previewer.preview(self._view(session), self._layout(session), limit)
 
     def combined(
         self, session_ids: Sequence[str], format: str, kind: str = "products",

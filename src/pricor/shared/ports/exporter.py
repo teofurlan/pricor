@@ -63,6 +63,23 @@ class ImportExport:
     pricing: "Pricing | None" = None  # the selling-price setting this import was approved with
 
 
+@dataclass(frozen=True)
+class ProductsPreview:
+    """The start of the products file, cell for cell as text."""
+
+    header: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    total: int  # rows in the whole file
+
+
+class ProductsPreviewer(Protocol):
+    def preview(
+        self, data: ImportExport, output_format: "OutputFormat | None", limit: int
+    ) -> ProductsPreview:
+        """The header and first `limit` rows `export` (or `export_formatted`) would write."""
+        ...
+
+
 class Exporter(Protocol):
     format: str  # "csv", "xlsx": the value of the `format` request parameter
     media_type: str

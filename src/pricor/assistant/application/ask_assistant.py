@@ -121,8 +121,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Paso de tipo de cambio: actualizá la cotización automática o ingresá un tipo de cambio manual para convertir precios en moneda extranjera.",
     },
     "preview": {
-        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, and approve the import when ready.",
-        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas y aprobá la importación.",
+        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, see the first rows of the exact file that will be downloaded, and approve the import when ready.",
+        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas, mirá las primeras filas del archivo tal como se va a descargar y aprobá la importación.",
     },
     "approved": {
         "en": "Approved import: the plan and result are frozen; you can export products, download rejected rows, or inspect price changes against the previous import.",

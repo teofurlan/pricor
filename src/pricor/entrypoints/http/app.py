@@ -78,7 +78,8 @@ Endpoints:
     GET  /imports                 ?limit=20 (1..50) -> the unfinished imports, most recently changed first
     GET  /imports/{id}            current state
     DELETE /imports/{id}          discards an unfinished import; 409 once it is approved
-    GET  /imports/{id}/sample     ?limit=5 (1..20) -> {"header": [...], "rows": [[...], ...]}
+    GET  /imports/{id}/sample     ?limit=5 (1..20) -> {"header": [...], "rows": [[...], ...],
+                                  "row_numbers": [3, ...]}  (rows with a price first)
     PUT  /imports/{id}/header     {"row_index": 3 | null}   (null = the sheet has no header)
     PUT  /imports/{id}/roles      {"roles": {"2": "cost_price"}}   (column index -> role)
     POST /imports/{id}/answers    {"question_id": "currency", "option": "ARS"}
@@ -91,6 +92,8 @@ Endpoints:
                                   -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model)
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
+    GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total"}: the start of
+                                  the products file as text, before or after approval
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
     POST /imports/{id}/approve    freezes the plan and the result
     GET  /imports/{id}/export     ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the products file
