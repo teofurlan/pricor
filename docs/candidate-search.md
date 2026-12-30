@@ -76,9 +76,23 @@ A pair counts as flagged when something says it is another product: for the rule
 | Offered to the person | Wrong, flagged | 54/75 | 66, 66, 67 | 63, 65, 63 |
 | | Right, flagged by mistake | 13/30 | 4, 4, 7 | 1, 2, 3 |
 
-- **The second attempt was designed after seeing the mistakes of the first, on the same labels.** It needs other products to be confirmed: `label --confirm` chooses them and `comments --confirm` measures them.
-- **The provider refuses some products.** The same 12 calls failed in both attempts, always for black articles ("negro" in Spanish). The answer is a refusal with the finish reason `content_filter`. Other products with that word are answered. They count as pairs without comments.
+- **The second attempt was designed after seeing the mistakes of the first, on the same labels.** So it was measured again on other products, see below.
+- **The provider refuses some products.** The same 12 calls failed in both attempts, always for black articles ("negro" in Spanish), and none failed in the confirmation. The answer is a refusal with the finish reason `content_filter`. Other products with that word are answered. They count as pairs without comments.
 - **Time:** 2.0 s median and 4.7 s at worst per product, against 0.3 s for the search.
+
+### Confirmation with other products
+
+20 stationery products chosen after the second attempt was designed, with every candidate that the app shows for them, labeled by the same person: 31 pairs, 9 right and 22 wrong. Three runs, 60 calls, USD 0.005. The bar was set before the calls: in all runs, flag at least half of the wrong pairs that the rules miss, and flag by mistake at most 10% of the right ones.
+
+| | Rules | Model |
+|---|---|---|
+| Wrong, flagged | 13/22 | 17, 19, 19 |
+| Wrong that the rules miss, flagged | 0/9 | **8, 8, 8** |
+| Right, flagged by mistake | 5/9 | **1, 2, 1** |
+
+**It met the first half of the bar and not the second.** With 9 right pairs, a single mistake is already 11%, so the sample is too small to tell 5% from 20%.
+
+Of the 4 mistakes, 2 take a short form of a brand for another brand, 1 is the same measure written in other units, and 1 compares two different counts. The search already treats the first two kinds as equal. Applying those rules to the saved replies leaves 1, 0 and 0 mistakes and loses no wrong pair in any of the measurements, but that was also decided after seeing the mistakes.
 
 ## Limits
 
