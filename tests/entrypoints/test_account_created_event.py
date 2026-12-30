@@ -1,21 +1,14 @@
 import logging
 
 from pricor.entrypoints.workspace_accounts import WorkspaceAccountStore
+from pricor.workspaces.ports.workspace_backup import NoWorkspaceBackup
 
 CREATED = "pricor_event event=account_created group=-"
 
 
-class NoBackup:
-    def restore(self, key, destination):
-        return False
-
-    def save(self, key, source):
-        return None
-
-
 def make_store(tmp_path, caplog) -> WorkspaceAccountStore:
     caplog.set_level(logging.INFO, logger="pricor.events")
-    return WorkspaceAccountStore(tmp_path, NoBackup())
+    return WorkspaceAccountStore(tmp_path, NoWorkspaceBackup())
 
 
 def event_lines(caplog) -> list[str]:

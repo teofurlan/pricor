@@ -42,9 +42,7 @@ from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.workspace_accounts import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
-    AccountBackupError,
     AccountEmailExistsError,
-    AccountLocalInstallError,
     AccountStoreUnavailableError,
     LastSignInMethodError,
     PasswordConfirmationRequiredError,
@@ -58,7 +56,7 @@ from pricor.entrypoints.workspace_accounts import (
 )
 from pricor.workspaces.ports.google_auth import GoogleTokenVerifier, InvalidGoogleTokenError
 from pricor.workspaces.ports.password_reset_mailer import PasswordResetDeliveryError, PasswordResetMailer
-from pricor.workspaces.ports.workspace_backup import WorkspaceBackup
+from pricor.workspaces.ports.workspace_backup import ANY_VERSION, WorkspaceBackup
 
 logger = logging.getLogger(__name__)
 
@@ -260,7 +258,7 @@ class WorkspaceRegistry:
                         finally:
                             dst.close()
                             src.close()
-                        self._backup.save(new_key, copy)
+                        self._backup.save(new_key, copy, ANY_VERSION)
                         backup_saved = True
                 except Exception as error:
                     new_path.unlink(missing_ok=True)
@@ -279,11 +277,6 @@ class WorkspaceRegistry:
                 self.release(lease)
 
             yield new_token
-        except AccountLocalInstallError:
-            # Remote `_accounts` already references `new_key` and revoked `old_key`; preserve
-            # the remote clone and finish revoking `old_key` locally.
-            self._evict_revoked_old(old_key, old_path)
-            raise
         except BaseException:
             self._discard_workspace(new_key, new_path, delete_backup=backup_saved)
             self._unfreeze(old_key)
@@ -328,8 +321,6 @@ class WorkspaceRegistry:
             self._freeze(key)
             try:
                 revoke()
-            except AccountLocalInstallError:
-                pass  # already published: this server catches up on the next access
             except BaseException:
                 self._unfreeze(key)
                 raise
@@ -544,7 +535,7 @@ class WorkspaceRegistry:
 
     def _restore(self, key: str, path: Path, *, strict: bool = False) -> bool:
         try:
-            restored = self._backup.restore(key, path)
+            restored = self._backup.restore(key, path) is not None
         except Exception as error:
             logger.warning("workspace restore failed (%s)", type(error).__name__)
             path.unlink(missing_ok=True)
@@ -587,7 +578,7 @@ class WorkspaceRegistry:
             finally:
                 target.close()
                 source.close()
-            self._backup.save(lease.key, copy)
+            self._backup.save(lease.key, copy, ANY_VERSION)
 
     def backup_quietly(self, lease: Lease) -> None:
         try:
@@ -772,10 +763,6 @@ def _confirm_reset_and_rotate(
                 if completed is None:
                     raise _ResetTokenInvalidError()
                 return ("ok", current_token)
-        except AccountLocalInstallError:
-            # Remote `_accounts` already published the new password, token consumption, and
-            # old-key revocation; local disk will reconcile automatically on the next access.
-            return ("ok", current_token)
         except WorkspaceMovedError as moved:
             current_token = moved.current_token
             continue
@@ -1283,7 +1270,7 @@ def install_workspace_routes(
             await run_in_threadpool(registry.delete, token, revoke)
         except (StaleCredentialsError, _WorkspaceRevokedError):
             return _no_store(_workspace_changed())
-        except AccountBackupError:
+        except AccountStoreUnavailableError:
             return _no_store(
                 _error_response(503, "delete_unavailable", "nothing was deleted; please try again")
             )
@@ -1358,7 +1345,6 @@ def install_workspace_routes(
         except (
             WorkspaceRestoreError,
             WorkspaceBackupError,
-            AccountBackupError,
             AccountStoreUnavailableError,
             WorkspaceBusyError,
         ):
@@ -1481,7 +1467,6 @@ def install_workspace_routes(
         except (
             WorkspaceRestoreError,
             WorkspaceBackupError,
-            AccountBackupError,
             AccountStoreUnavailableError,
             WorkspaceBusyError,
         ):
