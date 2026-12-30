@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useServerConfig } from "../../shared/api/serverConfig";
 import type { AssistantCitation, AssistantScreen } from "../../shared/api/types";
 import { useI18n, type TextKey } from "../../shared/i18n";
@@ -92,6 +92,12 @@ export function AssistantPanel({
     setMessage("");
   }
 
+  function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  }
+
   const contextParts = [t(CONTEXT_KEYS[screen]), supplierName, fileName].filter(
     (part): part is string => Boolean(part && part.trim()),
   );
@@ -174,14 +180,19 @@ export function AssistantPanel({
           </div>
           <form className="ask__form" onSubmit={submit}>
             <label htmlFor={fieldId} className="ask__label">{t("assistant.label")}</label>
-            <div className="ask__row">
-              <input
-                id={fieldId}
-                value={message}
-                maxLength={500}
-                placeholder={t("assistant.placeholder")}
-                onChange={(event) => setMessage(event.target.value)}
-              />
+            <div className="ask__row ask__row--grow">
+              {/* The wrapper mirrors the text, so the field takes its height without measuring it. */}
+              <div className="ask__grow" data-value={message}>
+                <textarea
+                  id={fieldId}
+                  rows={1}
+                  value={message}
+                  maxLength={500}
+                  placeholder={t("assistant.placeholder")}
+                  onChange={(event) => setMessage(event.target.value)}
+                  onKeyDown={sendOnEnter}
+                />
+              </div>
               <Button type="submit" variant="primary" disabled={trimmed === ""} loading={pending}>
                 {t("assistant.send")}
               </Button>
