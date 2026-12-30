@@ -57,6 +57,23 @@ def _put(connection: Connection, product_id: str, item: Presentation) -> None:
     )
 
 
+def _presentations(
+    connection: Connection, where: str = "", parameters: tuple[str, ...] = ()
+) -> list[tuple[str, Presentation]]:
+    rows = connection.execute(
+        "select product_id, supplier_name, supplier_code, description, quantity, unit, "
+        f"equivalent from compared_presentations {where} order by rowid",
+        parameters,
+    ).fetchall()
+    return [
+        (
+            product_id,
+            Presentation(supplier, code, text, Decimal(quantity), Unit(unit), bool(equivalent)),
+        )
+        for product_id, supplier, code, text, quantity, unit, equivalent in rows
+    ]
+
+
 class SqliteComparedProductStore:
     def __init__(self, database: _Database):
         self._db = database
@@ -67,7 +84,7 @@ class SqliteComparedProductStore:
                 "select id, name from compared_products order by rowid"
             ).fetchall()
             presentations: dict[str, list[Presentation]] = {}
-            for product_id, item in self._presentations(connection):
+            for product_id, item in _presentations(connection):
                 presentations.setdefault(product_id, []).append(item)
         return tuple(
             ComparedProduct(product_id, name, tuple(presentations.get(product_id, ())))
@@ -77,7 +94,7 @@ class SqliteComparedProductStore:
     def get(self, product_id: str) -> ComparedProduct:
         with self._db.transaction() as connection:
             name = _require(connection, product_id)
-            items = self._presentations(connection, "where product_id = ?", (product_id,))
+            items = _presentations(connection, "where product_id = ?", (product_id,))
         return ComparedProduct(product_id, name, tuple(item for _, item in items))
 
     def add(self, product: ComparedProduct) -> None:
@@ -116,23 +133,6 @@ class SqliteComparedProductStore:
             _require(connection, product_id)
             # The presentations go with it (on delete cascade).
             connection.execute("delete from compared_products where id = ?", (product_id,))
-
-    @staticmethod
-    def _presentations(
-        connection: Connection, where: str = "", parameters: tuple[str, ...] = ()
-    ) -> list[tuple[str, Presentation]]:
-        rows = connection.execute(
-            "select product_id, supplier_name, supplier_code, description, quantity, unit, "
-            f"equivalent from compared_presentations {where} order by rowid",
-            parameters,
-        ).fetchall()
-        return [
-            (
-                product_id,
-                Presentation(supplier, code, text, Decimal(quantity), Unit(unit), bool(equivalent)),
-            )
-            for product_id, supplier, code, text, quantity, unit, equivalent in rows
-        ]
 
 
 class SqliteSupplierLists:
