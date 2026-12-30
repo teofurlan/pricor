@@ -1379,6 +1379,49 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .supplier-panel__impact { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.875rem; line-height: 1.45; color: var(--ink); font-variant-numeric: tabular-nums; }
 .supplier-panel__warning { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--red); }
 .supplier-panel__note { margin: 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.45; }
+
+/* Compare suppliers: a product with one ruled line per supplier, figures aligned on the right. */
+.compared-rate { display: grid; gap: 14px; }
+.compared-rate__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.compared-rate__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 0.9375rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.compared-rate__text strong { color: var(--ink); font-weight: 650; }
+.compared-rate__form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+.compared-rate__form .field__hint, .compared-rate__form .output-format__issue { flex-basis: 100%; }
+.compared-field { display: grid; gap: 6px; min-width: 0; }
+.compared-field label { font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+.compared-rate__form .compared-field { flex: 0 1 13rem; }
+.compared-product { display: grid; gap: 10px; padding-block: 22px 14px; border-top: 1px solid var(--rule-strong); min-width: 0; }
+.compared-product:first-child { border-top: 0; }
+.compared-product__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.compared-product .compared-product__name { margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.compared-product__note { font-size: 0.875rem; color: var(--muted); }
+.compared-lines { list-style: none; margin: 0; padding: 0; }
+.compared-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; padding-block: 12px; border-top: 1px solid var(--rule); min-width: 0; }
+.compared-line__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.compared-line__supplier { min-width: 0; font-weight: 560; overflow-wrap: anywhere; }
+.compared-line--cheapest .compared-line__supplier { font-weight: 700; }
+.compared-line .badge--good { color: var(--green); }
+.compared-line .badge--bad { color: var(--red); }
+.compared-line__cost { text-align: right; font-size: 0.875rem; color: var(--muted); }
+.compared-line__figure { font: 500 1.0625rem/1.3 var(--figures); font-variant-numeric: tabular-nums; color: var(--ink); }
+.compared-line--cheapest .compared-line__figure { font-weight: 700; }
+.compared-line__cost--out .compared-line__figure { color: var(--muted); }
+.compared-line__saving { display: block; font-weight: 600; color: var(--green); }
+.compared-line__detail { grid-column: 1 / -1; display: grid; gap: 2px; justify-items: start; font-size: 0.875rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+.compared-line__detail .button { margin-top: 6px; }
+.compared-line__why { color: var(--ink); }
+.compared-line__panel { grid-column: 1 / -1; margin-top: 8px; min-width: 0; }
+.compared-coverage { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 14rem); gap: 12px; align-items: end; }
+.supplier-panel .compared-equivalent { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; font-weight: 400; cursor: pointer; }
+.compared-scope { max-width: 72ch; font-size: 0.875rem; color: var(--muted); }
+@media (max-width: 640px) {
+  .compared-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .compared-line > .action-menu { grid-column: 2; grid-row: 1; }
+  .compared-line__cost { grid-column: 1 / -1; text-align: left; }
+  .compared-line__saving { display: inline; }
+  .compared-coverage { grid-template-columns: minmax(0, 1fr); }
+  .compared-rate__form .compared-field { flex-basis: 100%; }
+}
 @media (max-width: 640px) {
   .suppliers-card { padding: 4px 16px; }
   .suppliers-toolbar__filter { order: -1; flex: 1 1 100%; min-width: 0; }
