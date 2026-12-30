@@ -1,7 +1,7 @@
 """Whether the comments of a model help to tell the labeled products apart.
 
 A pair is flagged when something says it is another product: a size that only one of the two
-states (the rules), or a comment about anything but the pack count (the model).
+states (the rules), or a difference in anything but the pack count (the model).
 """
 
 import json
@@ -9,9 +9,10 @@ import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Any
 
 from pricor.comparison.ports.difference_reader import (
-    DifferenceComment,
+    Difference,
     DifferenceKind,
     DifferenceReader,
 )
@@ -23,7 +24,7 @@ from .evaluate import Result
 from .labels import NONE, UNKNOWN, Labels
 from .products import Product
 
-WORKERS = 6
+WORKERS = 8
 
 
 @dataclass(frozen=True)
@@ -36,8 +37,8 @@ class Pair:
 
 @dataclass(frozen=True)
 class Verdict:
-    comments: tuple[DifferenceComment, ...]
-    flagged: tuple[bool, ...]  # one per pair of the group
+    found: tuple[tuple[Difference, ...], ...]  # per pair of the group
+    flagged: tuple[bool, ...]
     seconds: float
     error: str | None
 
@@ -102,17 +103,15 @@ def found_pairs(
 
 def _judge(reader: DifferenceReader, group: Sequence[Pair]) -> Verdict:
     started = time.perf_counter()
-    comments: tuple[DifferenceComment, ...] = ()
+    found: tuple[tuple[Difference, ...], ...] = ((),) * len(group)
     error = None
     try:
-        comments = reader.read(group[0].product, [pair.candidate for pair in group], "es")
+        found = reader.read(group[0].product, [pair.candidate for pair in group])
     except ModelError as failure:
         error = f"{type(failure).__name__}: {failure}"
     seconds = time.perf_counter() - started
-    another = {
-        comment.candidate for comment in comments if set(comment.kinds) != {DifferenceKind.PACK}
-    }
-    return Verdict(comments, tuple(at in another for at in range(len(group))), seconds, error)
+    flagged = tuple(any(item.kind != DifferenceKind.PACK for item in items) for items in found)
+    return Verdict(found, flagged, seconds, error)
 
 
 def judge(reader: DifferenceReader, groups: Sequence[Sequence[Pair]]) -> list[Verdict]:
@@ -148,18 +147,31 @@ def tally(groups: Sequence[Sequence[Pair]], verdicts: Sequence[Verdict]) -> Tall
 
 
 class UsageMeter:
-    """An OpenRouter transport that adds up what the calls cost."""
+    """An OpenRouter transport that adds up what the calls cost and keeps the odd answers."""
 
     def __init__(self, transport: Transport):
         self._transport = transport
         self.calls = 0
         self.cost = 0.0
+        self.odd: list[dict[str, Any]] = []  # cut off, filtered or not JSON
 
     def __call__(self, url: str, headers: Mapping[str, str], body: bytes, timeout: float) -> bytes:
         raw = self._transport(url, headers, body, timeout)
         self.calls += 1
         try:
-            self.cost += json.loads(raw)["usage"]["cost"]
-        except (ValueError, KeyError, TypeError):
-            pass  # the client reports a reply that it cannot read
+            envelope = json.loads(raw)
+        except ValueError:
+            return raw  # the client reports a reply that it cannot read
+        self.cost += envelope.get("usage", {}).get("cost") or 0
+        for choice in envelope.get("choices", ()):
+            if choice.get("finish_reason") != "stop" or not _is_json(choice["message"]["content"]):
+                self.odd.append(choice)
         return raw
+
+
+def _is_json(text: str | None) -> bool:
+    try:
+        json.loads(text or "")
+    except ValueError:
+        return False
+    return True

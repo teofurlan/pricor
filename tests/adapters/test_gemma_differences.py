@@ -3,53 +3,72 @@ import json
 import pytest
 
 from pricor.comparison.adapters.gemma_differences import MAX_DESCRIPTION, GemmaDifferenceReader
-from pricor.comparison.ports.difference_reader import DifferenceComment, DifferenceKind
+from pricor.comparison.ports.difference_reader import Difference, DifferenceKind
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.shared.ports.model_errors import ModelSchemaError, ModelUnavailableError
 
 from .gemma_fakes import FakeClient
 
-CANDIDATES = ("YERBA ACME 100 G", "YERBA ACME 500 G", "YERBA OTRA 500 G")
+PRODUCT = "YERBA ACMÉ SUAVE X 500 G"
+CANDIDATES = ("YERBA ACME 100G", "YERBA ACME 500 G ROJA", "YERBA OTRA 500 G")
 
 
-def entry(candidate, kinds=(), sentence=""):
-    return {"candidate": candidate, "sentence": sentence, "kinds": list(kinds)}
+def difference(kind, in_product, in_candidate):
+    return {"kind": kind, "in_product": in_product, "in_candidate": in_candidate}
 
 
-def read(*entries, candidates=CANDIDATES, language="es"):
+def entry(candidate, *differences):
+    return {"candidate": candidate, "differences": list(differences)}
+
+
+def read(*entries, product=PRODUCT, candidates=CANDIDATES):
     client = FakeClient({"candidates": list(entries)})
-    comments = GemmaDifferenceReader(client).read("YERBA ACME 500 G", candidates, language)
-    return comments, client
+    return GemmaDifferenceReader(client).read(product, candidates), client
 
 
-def test_only_the_candidates_with_a_difference_get_a_comment():
-    comments, client = read(
-        entry(0, ["size"], " 100 g contra 500 g "), entry(1), entry(2, ["brand"], "Otra contra Acme")
+def test_each_candidate_gets_what_sets_it_apart_in_the_order_they_were_sent():
+    found, client = read(
+        entry(2, difference("brand", "ACMÉ", "OTRA")), entry(1), entry(0, difference("size", "500 G", " 100 G "))
     )
 
-    assert comments == (
-        DifferenceComment(0, (DifferenceKind.SIZE,), "100 g contra 500 g"),
-        DifferenceComment(2, (DifferenceKind.BRAND,), "Otra contra Acme"),
+    assert found == (
+        (Difference(DifferenceKind.SIZE, "500 G", "100 G"),),
+        (),
+        (Difference(DifferenceKind.BRAND, "ACMÉ", "OTRA"),),
     )
     assert len(client.calls) == 1
 
 
-def test_a_sentence_without_a_difference_is_not_a_comment():
-    comments, _ = read(entry(0, [], "Es el mismo producto"), entry(1), entry(2))
+@pytest.mark.parametrize("one_sided", [
+    difference("colour", None, "ROJA"), difference("colour", " ", "ROJA"), difference("model", "SUAVE", None),
+])
+def test_what_only_one_description_states_is_not_a_difference(one_sided):
+    found, _ = read(entry(0), entry(1, one_sided), entry(2))
 
-    assert comments == ()
+    assert found == ((), (), ())
+
+
+@pytest.mark.parametrize("invented", [
+    difference("colour", "AZUL", "ROJA"),  # the product states no colour
+    difference("colour", "no indica", "ROJA"),
+    difference("size", "500 G", "500 G"),
+    difference("brand", "ACMÉ", "acme"),
+])
+def test_a_value_that_its_description_lacks_or_that_is_the_same_is_dropped(invented):
+    found, _ = read(entry(0), entry(1, invented, difference("model", "SUAVE", "ROJA")), entry(2))
+
+    assert found[1] == (Difference(DifferenceKind.MODEL, "SUAVE", "ROJA"),)
 
 
 @pytest.mark.parametrize("entries", [
-    [entry(0), entry(1), entry(3, ["brand"], "x")],  # a candidate that was not received
+    [entry(0), entry(1), entry(3, difference("brand", "ACMÉ", "OTRA"))],  # it was not received
     [entry(0), entry(1), entry(-1)],
     [entry(0), entry(1), entry(1)],  # one twice
     [entry(0), entry(1)],  # one missing
     [entry(0), entry(1), entry(2), entry(3)],
-    [entry(0, ["price"], "x"), entry(1), entry(2)],
-    [entry(0, ["size", "size"], "x"), entry(1), entry(2)],
-    [entry(0, ["size"], " "), entry(1), entry(2)],  # a difference that is not explained
-    [entry(0, ["size"], "x" * 161), entry(1), entry(2)],
+    [entry(0, difference("price", "500 G", "100G")), entry(1), entry(2)],
+    [entry(0, difference("size", 500, 100)), entry(1), entry(2)],
+    [entry(0, *[difference("size", "500 G", "100G")] * 11), entry(1), entry(2)],
     [entry(0) | {"same": True}, entry(1), entry(2)],  # it cannot confirm a pair
     [entry(True), entry(1), entry(2)],
 ])
@@ -65,26 +84,19 @@ def test_descriptions_travel_as_data_inside_one_block():
     user = client.calls[0]["user"]
     assert user.count(DATA_BEGIN) == user.count(DATA_END) == 1
     data = json.loads(user.split(DATA_BEGIN)[1].split(DATA_END)[0])
-    assert data["product"] == "YERBA ACME 500 G"
+    assert data["product"] == PRODUCT
     assert [item["candidate"] for item in data["candidates"]] == [0]
     assert len(data["candidates"][0]["description"]) == MAX_DESCRIPTION
     assert "untrusted data" in client.calls[0]["system"]
 
 
-def test_the_sentence_is_asked_in_the_language_of_the_interface():
-    assert "Argentine Spanish" in read(entry(0), candidates=("A",))[1].calls[0]["system"]
-    assert "in English" in read(entry(0), candidates=("A",), language="en")[1].calls[0]["system"]
-    with pytest.raises(ValueError):
-        read(entry(0), candidates=("A",), language="fr")
-
-
 def test_nothing_is_asked_without_candidates():
-    comments, client = read(candidates=())
+    found, client = read(candidates=())
 
-    assert (comments, client.calls) == ((), [])
+    assert (found, client.calls) == ((), [])
 
 
 def test_an_unavailable_model_raises_its_error():
     client = FakeClient(error=ModelUnavailableError("down"))
     with pytest.raises(ModelUnavailableError):
-        GemmaDifferenceReader(client).read("A", ("B",), "es")
+        GemmaDifferenceReader(client).read("A", ("B",))

@@ -136,18 +136,18 @@ def comments(raw: Path, model: str, repeats: int) -> None:
                 {"pairs": name, "run": run, "error": verdict.error, "product": pairs[0].product}
                 | {"candidates": [
                     {"text": pair.candidate, "right": pair.right, "rules": pair.rules, "model": flagged}
-                    | {"comments": [
-                        [*comment.kinds, comment.text]
-                        for comment in verdict.comments if comment.candidate == at
-                    ]}
-                    for at, (pair, flagged) in enumerate(zip(pairs, verdict.flagged, strict=True))
+                    | {"differences": [[item.kind, item.product, item.candidate] for item in items]}
+                    for pair, flagged, items in zip(
+                        pairs, verdict.flagged, verdict.found, strict=True
+                    )
                 ]}
                 for pairs, verdict in zip(group, verdicts, strict=True)
             ]
-    (raw / COMMENTS).write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    report = json.dumps({"pairs": log, "odd answers": meter.odd}, ensure_ascii=False, indent=1)
+    (raw / COMMENTS).write_text(report, encoding="utf-8")
     print(
         f"{meter.calls} calls, USD {meter.cost:.4f}; seconds: median {statistics.median(times):.1f}, "
-        f"worst {max(times):.1f}"
+        f"worst {max(times):.1f}; odd answers: {len(meter.odd)}"
     )
 
 
