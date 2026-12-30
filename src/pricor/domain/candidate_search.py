@@ -24,7 +24,7 @@ from .contract import ContractRecord
 from .description_sizes import SizeDifferences, compare_sizes, read_description, rough_terms
 from .supplier_comparison import ApprovedList, ListRow
 
-MIN_SCORE = 0.5
+MIN_SCORE = 0.6
 PER_SUPPLIER = 5
 SIZE_CONFLICT = 0.6  # multiplies the score
 _ABBREVIATION = 0.8  # how much of a word its abbreviation is worth
