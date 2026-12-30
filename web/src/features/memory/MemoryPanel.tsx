@@ -9,6 +9,7 @@ import { SupplierCombobox } from "../../shared/ui/molecules/SupplierCombobox";
 interface Props {
   memories: Memory[];
   savedSuppliers?: string[];
+  initialSupplier?: string | null;
   loading: boolean;
   busy: boolean;
   error?: string | null;
@@ -18,14 +19,52 @@ interface Props {
   onDelete(id: string): void;
 }
 
-export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, error = null, highlightedId = null, onAdd, onEdit, onDelete }: Props) {
+type NoteScope = "general" | "supplier";
+
+/** The same comparison the server uses for supplier names: spacing and case do not count. */
+const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+export function MemoryPanel({
+  memories,
+  savedSuppliers = [],
+  initialSupplier = null,
+  loading,
+  busy,
+  error = null,
+  highlightedId = null,
+  onAdd,
+  onEdit,
+  onDelete,
+}: Props) {
   const { t, language } = useI18n();
   const [text, setText] = useState("");
-  const [supplier, setSupplier] = useState("");
+  const [scope, setScope] = useState<NoteScope>(initialSupplier ? "supplier" : "general");
+  const [supplier, setSupplier] = useState(initialSupplier ?? "");
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (initialSupplier) {
+      setScope("supplier");
+      setSupplier(initialSupplier);
+    } else {
+      setScope("general");
+      setSupplier("");
+    }
+    setShowAll(false);
+  }, [initialSupplier]);
+
+  // Opened from one supplier, the drawer starts with the notes that apply to it.
+  const relevant = initialSupplier
+    ? memories.filter((memory) => !memory.supplier_name || nameKey(memory.supplier_name) === nameKey(initialSupplier))
+    : memories;
+  const canNarrow = relevant.length < memories.length;
+  const highlightHidden = highlightedId !== null && !relevant.some((memory) => memory.id === highlightedId);
+  const narrowed = canNarrow && !showAll && !highlightHidden;
+  const shown = narrowed ? relevant : memories;
 
   useEffect(() => {
     if (!highlightedId || loading) return;
@@ -34,13 +73,21 @@ export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, erro
     match?.scrollIntoView?.({ block: "nearest" });
   }, [highlightedId, loading, memories.length]);
 
+  const trimmedNote = text.trim();
+  const trimmedSupplier = supplier.trim();
+  const canSubmit = trimmedNote !== "" && (scope === "general" || trimmedSupplier !== "");
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    const note = text.trim();
-    if (!note) return;
-    onAdd(note, supplier.trim() || undefined);
+    if (!canSubmit) return;
+    // A note for another supplier would otherwise vanish right after being added.
+    if (initialSupplier && scope === "supplier" && nameKey(trimmedSupplier) !== nameKey(initialSupplier)) setShowAll(true);
+    onAdd(trimmedNote, scope === "supplier" ? trimmedSupplier : undefined);
     setText("");
-    setSupplier("");
+    if (!initialSupplier) {
+      setSupplier("");
+      setScope("general");
+    }
   }
 
   const date = new Intl.DateTimeFormat(language === "es" ? "es-AR" : "en-US", { dateStyle: "medium" });
@@ -57,15 +104,46 @@ export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, erro
       <form className="memory-note" onSubmit={submit}>
         <label htmlFor="memory-note-text">{t("memory.note.label")}</label>
         <textarea id="memory-note-text" value={text} onChange={(event) => setText(event.target.value)} rows={3} />
-        <label htmlFor="memory-note-supplier">{t("memory.supplier.label")}</label>
-        <SupplierCombobox
-          id="memory-note-supplier"
-          value={supplier}
-          suppliers={savedSuppliers}
-          disabled={busy}
-          onChange={setSupplier}
-        />
-        <Button variant="primary" type="submit" disabled={busy || text.trim() === ""} loading={busy && text.trim() !== ""}>{t("memory.add")}</Button>
+        <fieldset className="memory-scope" disabled={busy}>
+          <legend className="memory-scope__legend">{t("memory.scope.label")}</legend>
+          <div className="memory-scope__options">
+            <label className={`memory-scope__option${scope === "general" ? " memory-scope__option--active" : ""}`}>
+              <input
+                type="radio"
+                name="memory-note-scope"
+                value="general"
+                checked={scope === "general"}
+                onChange={() => setScope("general")}
+              />
+              <span>{t("memory.scope.general")}</span>
+            </label>
+            <label className={`memory-scope__option${scope === "supplier" ? " memory-scope__option--active" : ""}`}>
+              <input
+                type="radio"
+                name="memory-note-scope"
+                value="supplier"
+                checked={scope === "supplier"}
+                onChange={() => setScope("supplier")}
+              />
+              <span>{t("memory.scope.supplier")}</span>
+            </label>
+          </div>
+        </fieldset>
+        {scope === "general" ? (
+          <p className="memory-scope__hint">{t("memory.scope.generalHint")}</p>
+        ) : (
+          <>
+            <label htmlFor="memory-note-supplier">{t("memory.supplier.label")}</label>
+            <SupplierCombobox
+              id="memory-note-supplier"
+              value={supplier}
+              suppliers={savedSuppliers}
+              disabled={busy}
+              onChange={setSupplier}
+            />
+          </>
+        )}
+        <Button variant="primary" type="submit" disabled={busy || !canSubmit} loading={busy && canSubmit}>{t("memory.add")}</Button>
       </form>
 
       {error && <p className="memory-panel__error" role="alert">{error}</p>}
@@ -75,7 +153,18 @@ export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, erro
         <p className="memory-panel__empty">{t("memory.empty")}</p>
       ) : (
         <div className="memory-list" ref={listRef}>
-          {memories.map((memory) => (
+          {canNarrow && !highlightHidden && initialSupplier && (
+            <div className="memory-filter">
+              <p aria-live="polite">
+                {narrowed ? t("memory.filter.supplier", { supplier: initialSupplier }) : t("memory.filter.all")}
+              </p>
+              <Button className="button--action" onClick={() => setShowAll(narrowed)}>
+                {narrowed ? t("memory.filter.showAll") : t("memory.filter.showSupplier", { supplier: initialSupplier })}
+              </Button>
+            </div>
+          )}
+          {shown.length === 0 && <p className="memory-panel__empty">{t("memory.filter.empty")}</p>}
+          {shown.map((memory) => (
             <article
               key={memory.id}
               data-memory-id={memory.id}
@@ -86,7 +175,11 @@ export function MemoryPanel({ memories, savedSuppliers = [], loading, busy, erro
                 <Badge tone={memory.source === "user_note" ? "user" : "gemma"}>
                   {t(memory.source === "user_note" ? "memory.source.note" : "memory.source.suggestion")}
                 </Badge>
-                {memory.supplier_name && <span>{memory.supplier_name}</span>}
+                {memory.supplier_name ? (
+                  <span>{memory.supplier_name}</span>
+                ) : (
+                  <span className="memory-card__scope">{t("memory.scope.generalBadge")}</span>
+                )}
                 <time dateTime={memory.updated_at}>{date.format(new Date(memory.updated_at))}</time>
               </div>
               {editing === memory.id ? (

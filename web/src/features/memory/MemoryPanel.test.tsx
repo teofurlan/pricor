@@ -44,19 +44,31 @@ describe("MemoryPanel", () => {
     expect(screen.getByRole("status")).toHaveClass("tape-loader");
   });
 
-  it("lists text, supplier, source and date", () => {
+  it("lists text, supplier, general scope badge, source and date", () => {
     renderPanel();
     const first = screen.getByRole("article", { name: /Prices include VAT/ });
     expect(within(first).getByText("Acme")).toBeInTheDocument();
     expect(within(first).getByText("Your note")).toBeInTheDocument();
     expect(within(first).getByText(/Oct 18, 2026/)).toBeInTheDocument();
+    const second = screen.getByRole("article", { name: /Use 12 units per pack/ });
+    expect(within(second).getByText("General · all suppliers")).toBeInTheDocument();
     expect(screen.getByText("Accepted suggestion")).toBeInTheDocument();
   });
 
-  it("submits a note with an optional supplier", async () => {
+  it("creates a general note applying to all suppliers by default", async () => {
+    const props = renderPanel({ memories: [] });
+    expect(screen.getByRole("radio", { name: "General (all suppliers)" })).toBeChecked();
+    await userEvent.type(screen.getByLabelText("Note"), "Always round up to 100");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenCalledWith("Always round up to 100", undefined);
+  });
+
+  it("submits a note scoped to one supplier", async () => {
     const props = renderPanel({ memories: [] });
     await userEvent.type(screen.getByLabelText("Note"), "Currency is always USD");
-    await userEvent.type(screen.getByLabelText("Supplier (optional)"), "Acme");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Supplier"), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(props.onAdd).toHaveBeenCalledWith("Currency is always USD", "Acme");
   });
@@ -67,7 +79,8 @@ describe("MemoryPanel", () => {
       savedSuppliers: ["Distribuidora Masiva", "Ferretería Norte", "Mayorista Sur"],
     });
     const note = screen.getByLabelText("Note");
-    const supplier = screen.getByLabelText("Supplier (optional)");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    const supplier = screen.getByLabelText("Supplier");
 
     // Pick with keyboard (accent-insensitive filter) without submitting the form early.
     await userEvent.type(note, "Prices are in USD");
@@ -87,15 +100,17 @@ describe("MemoryPanel", () => {
 
     // Pick with mouse.
     await userEvent.type(note, "10+5 discount");
-    await userEvent.type(supplier, "Masiva");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    await userEvent.type(screen.getByLabelText("Supplier"), "Masiva");
     await userEvent.click(screen.getByRole("option", { name: "Distribuidora Masiva" }));
-    expect(supplier).toHaveValue("Distribuidora Masiva");
+    expect(screen.getByLabelText("Supplier")).toHaveValue("Distribuidora Masiva");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(props.onAdd).toHaveBeenLastCalledWith("10+5 discount", "Distribuidora Masiva");
 
     // Type a brand-new supplier name.
     await userEvent.type(note, "Net prices");
-    await userEvent.type(supplier, "Proveedor Nuevo");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    await userEvent.type(screen.getByLabelText("Supplier"), "Proveedor Nuevo");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(props.onAdd).toHaveBeenLastCalledWith("Net prices", "Proveedor Nuevo");
@@ -125,8 +140,28 @@ describe("MemoryPanel", () => {
     expect(props.onDelete).toHaveBeenCalledWith("m1");
   });
 
+  it("starts with one supplier's notes and the general ones when opened from it, and can show all", async () => {
+    const other: Memory = { ...memories[0], id: "m3", text: "Prices in USD", supplier_name: "Other Co" };
+    const props = renderPanel({ memories: [...memories, other], initialSupplier: "ACME" });
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("article", { name: "Prices in USD" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: 'Show only "ACME"' }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+
+    // A note added for someone else must not disappear behind the filter
+    await userEvent.type(screen.getByLabelText("Note"), "Ask for the PDF");
+    await userEvent.clear(screen.getByLabelText("Supplier"));
+    await userEvent.type(screen.getByLabelText("Supplier"), "Other Co");
+    await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(props.onAdd).toHaveBeenCalledWith("Ask for the PDF", "Other Co");
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+  });
+
   it("shows an inviting empty state", () => {
     renderPanel({ memories: [] });
-    expect(screen.getByText("No notes yet. Add a supplier rule so Pricor can apply it on future lists.")).toBeInTheDocument();
+    expect(screen.getByText("No notes yet. Add a general note or a supplier rule so Pricor can apply it on future lists.")).toBeInTheDocument();
   });
 });

@@ -14,6 +14,8 @@ interface Props {
   memoryApi: (ApiClient & MemoryApiClient) | null;
   assistantApi: (ApiClient & AssistantApiClient) | null;
   savedSuppliers?: string[];
+  suppliersRefreshVersion?: number;
+  onMemoriesMutated?: () => void;
   view: ShellView;
   step: StepId;
   session: SessionState | null;
@@ -24,12 +26,14 @@ interface Props {
 /** The notes and assistant drawers; each exists only when the API offers it and the data is ready. */
 export function ShellDrawers({
   drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi, savedSuppliers = [],
+  suppliersRefreshVersion = 0, onMemoriesMutated,
   view, step, session, canOpenCitation, onOpenCitation,
 }: Props) {
   const assistantScreen: AssistantScreen = useMemo(() => {
     if (view === "home") return "home";
+    if (view === "suppliers") return "suppliers";
+    if (view === "format") return "output_format";
     if (view === "settings") return "settings";
-    if (view === "format") return "other";
     if (step === "upload") return "upload";
     if (step === "header") return "header";
     if (step === "columns") return "roles";
@@ -46,9 +50,18 @@ export function ShellDrawers({
           api={memoryApi}
           open={drawers.memoryOpen}
           savedSuppliers={savedSuppliers}
+          initialSupplier={drawers.memoryInitialSupplier}
+          refreshVersion={suppliersRefreshVersion}
           highlightedId={drawers.highlightedMemoryId}
-          onClose={() => { drawers.setMemoryOpen(false); drawers.setHighlightedMemoryId(null); }}
-          onMemoriesChange={drawers.setMemories}
+          onClose={() => {
+            drawers.setMemoryOpen(false);
+            drawers.setHighlightedMemoryId(null);
+            drawers.setMemoryInitialSupplier(null);
+          }}
+          onMemoriesChange={(next) => {
+            drawers.setMemories(next);
+            if (drawers.memoryOpen) onMemoriesMutated?.();
+          }}
         />
       )}
       {assistantApi && dataReady && (

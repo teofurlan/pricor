@@ -40,6 +40,15 @@ Endpoints:
     DELETE /output-format         remove the store-wide format -> 204
     POST /sheets                  multipart: file -> {"sheets": ["..."]}
     GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
+    GET  /suppliers/details       {"store_markup_percent", "suppliers": [{name, last_import_at,
+                                   import_count, plan_versions, markup_percent, store_links_count,
+                                   sessions_count, notes}]}
+    POST /suppliers/rename        {"supplier", "new_name"} -> updated supplier summary
+                                  (404 supplier_not_found, 409 supplier_already_exists, 422 invalid_input)
+    POST /suppliers/merge         {"source", "target"} -> merged target summary (moves history &
+                                  notes; target wins on plan, markup & conflicting store links)
+    DELETE /suppliers             ?supplier=NAME -> 204; removes plans, price history, markup,
+                                  store links, supplier notes and sessions (404 supplier_not_found)
     GET  /suppliers/markup        ?supplier=NAME -> {"supplier", "markup_percent", "store_markup_percent"}
     PUT  /suppliers/markup        {"supplier": "NAME", "markup_percent": "45" | null}
                                   replaces the store-wide markup for that supplier; null clears it
@@ -168,7 +177,8 @@ from fastapi import FastAPI
 from pricor.importing.application.ask_about_question import AskAboutQuestion
 from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.entrypoints.http import (
-    assistant, export, imports, memory, output_format, preferences, price_report, store_match, supplier_markup, system, usage,
+    assistant, export, imports, memory, output_format, preferences, price_report, store_match, supplier_markup,
+    suppliers, system, usage,
 )
 from pricor.entrypoints.http.system import _WarmUp
 from pricor.entrypoints.http.dependencies import ApiDependencies
@@ -210,6 +220,7 @@ def create_app(
     app.include_router(imports.build_sheets_router(dependencies, reader))
     app.include_router(memory.build_router(dependencies, plans))
     app.include_router(supplier_markup.build_router(dependencies))
+    app.include_router(suppliers.build_router(dependencies))
     app.include_router(preferences.build_router(dependencies))
     app.include_router(imports.build_router(dependencies, question_help))
     app.include_router(assistant.build_router(assistant_use_case))

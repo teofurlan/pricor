@@ -255,7 +255,8 @@ describe("MemoryPanelContainer", () => {
     );
     await screen.findByText("Prices include VAT");
 
-    const supplier = screen.getByLabelText("Supplier (optional)");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    const supplier = screen.getByLabelText("Supplier");
     await userEvent.click(supplier);
     expect(screen.getByRole("listbox", { name: "Saved suppliers" })).toBeInTheDocument();
 
@@ -287,7 +288,8 @@ describe("MemoryPanelContainer", () => {
     await screen.findByText("Prices include VAT");
 
     await userEvent.type(screen.getByLabelText("Note"), "Always USD");
-    await userEvent.type(screen.getByLabelText("Supplier (optional)"), "Proveedor Nuevo{Enter}");
+    await userEvent.click(screen.getByRole("radio", { name: "One supplier" }));
+    await userEvent.type(screen.getByLabelText("Supplier"), "Proveedor Nuevo{Enter}");
 
     expect(await screen.findByText("Always USD")).toBeInTheDocument();
     expect(api.createMemoryNote).toHaveBeenCalledWith("Always USD", "Proveedor Nuevo");

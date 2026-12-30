@@ -9,6 +9,7 @@ export interface HomeContainerProps {
   dataReady: boolean;
   onUpload(): void;
   onOpenFormat?: () => void;
+  onOpenSuppliers?: () => void;
   formatHint?: string;
 }
 
@@ -16,7 +17,7 @@ export interface HomeContainerProps {
  * Loads the recent activity every time Home is shown, so a list approved a moment ago appears
  * when the user comes back. A failure never blocks loading a list.
  */
-export function HomeContainer({ api, dataReady, onUpload, onOpenFormat, formatHint }: HomeContainerProps) {
+export function HomeContainer({ api, dataReady, onUpload, onOpenFormat, onOpenSuppliers, formatHint }: HomeContainerProps) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -52,6 +53,7 @@ export function HomeContainer({ api, dataReady, onUpload, onOpenFormat, formatHi
       onUpload={onUpload}
       onRetry={() => setAttempt((count) => count + 1)}
       onOpenFormat={onOpenFormat}
+      onOpenSuppliers={onOpenSuppliers}
       formatHint={formatHint}
     />
   );

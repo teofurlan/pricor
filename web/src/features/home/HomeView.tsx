@@ -11,6 +11,7 @@ export interface HomeViewProps {
   onUpload(): void;
   onRetry?: () => void;
   onOpenFormat?: () => void;
+  onOpenSuppliers?: () => void;
   formatHint?: string;
   /** Injected so the greeting and the 7-day window are deterministic in tests. */
   now?: Date;
@@ -54,6 +55,7 @@ export function HomeView({
   onUpload,
   onRetry,
   onOpenFormat,
+  onOpenSuppliers,
   formatHint,
   now = new Date(),
 }: HomeViewProps) {
@@ -214,6 +216,11 @@ export function HomeView({
                     </li>
                   ))}
                 </ul>
+                {onOpenSuppliers && (
+                  <button type="button" className="home-card__action" onClick={onOpenSuppliers}>
+                    {t("home.suppliers.action")}
+                  </button>
+                )}
               </section>
             )}
             {onOpenFormat && <FormatCard formatHint={formatHint} onOpenFormat={onOpenFormat} />}

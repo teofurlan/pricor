@@ -154,6 +154,8 @@ from pricor.store_update.adapters.tiendanube_update_writer import TiendanubeUpda
 from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
 from pricor.store_update.application.prepare_store_update import PrepareStoreUpdate
+from pricor.suppliers.adapters.sqlite_supplier_store import SqliteSupplierStore
+from pricor.suppliers.application.manage_suppliers import ManageSuppliers
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import MARKET_RATE_TYPES
 from pricor.entrypoints.http.app import create_app
@@ -499,6 +501,10 @@ def database_dependencies(
             style_reader=OpenpyxlTemplateStyleReader(),
         ),
         supplier_markup=ManageSupplierMarkup(database.supplier_markups, database.output_format),
+        suppliers=ManageSuppliers(
+            SqliteSupplierStore(database, forget_session=database.sessions.forget),
+            database.output_format,
+        ),
         preferences=ManagePreferences(database.preferences),
         store_match=store_match,
         store_update=PrepareStoreUpdate(store_match, TiendanubeUpdateWriter()),

@@ -3,11 +3,13 @@ import { useI18n } from "../../i18n";
 import { Logo } from "../atoms/Logo";
 
 /** The places a user can be in the shell. "home" is slotted in once the Home view exists. */
-export type ShellView = "home" | "upload" | "format" | "settings";
+export type ShellView = "home" | "upload" | "suppliers" | "format" | "settings";
 
 export interface SidebarProps {
   view: ShellView;
   onNavigate(view: ShellView): void;
+  /** When omitted, the item is not shown: only working destinations appear. */
+  showSuppliers?: boolean;
   /** When omitted, the item is not shown: only working destinations appear. */
   showFormat?: boolean;
   formatHint?: string;
@@ -48,6 +50,16 @@ function IconFormat() {
   );
 }
 
+function IconSuppliers() {
+  return (
+    <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 9h18v11H3z" />
+      <path d="M3 9 5.5 4h13L21 9" />
+      <path d="M9 20v-6h6v6" />
+    </svg>
+  );
+}
+
 function IconNotes() {
   return (
     <svg className="sidebar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -79,6 +91,7 @@ function IconToggle({ collapsed }: { collapsed: boolean }) {
 export function Sidebar({
   view,
   onNavigate,
+  showSuppliers = false,
   showFormat = false,
   formatHint,
   onOpenNotes,
@@ -140,6 +153,21 @@ export function Sidebar({
             <span className="sidebar__text">{t("nav.upload")}</span>
           </button>
         </li>
+        {showSuppliers && (
+          <li>
+            <button
+              type="button"
+              className="sidebar__item"
+              aria-current={view === "suppliers" ? "page" : undefined}
+              aria-label={collapsed ? t("nav.suppliers") : undefined}
+              title={collapsed ? t("nav.suppliers") : undefined}
+              onClick={() => onNavigate("suppliers")}
+            >
+              <IconSuppliers />
+              <span className="sidebar__text">{t("nav.suppliers")}</span>
+            </button>
+          </li>
+        )}
         {showFormat && (
           <li>
             <button

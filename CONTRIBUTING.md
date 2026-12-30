@@ -40,6 +40,7 @@ src/pricor/
   price_report/   application/, ports/, adapters/ (price-change reports, recent activity)
   store_update/   application/, ports/, adapters/ (price update of an online store: reading its products export, matching by code)
   usage/          application/, ports/, adapters/ (daily totals of anonymous usage events)
+  suppliers/      application/, ports/, adapters/ (saved suppliers overview, rename, merge, delete)
   memory/         application/, ports/, adapters/ (semantic memory, embedders, memory store)
   assistant/      application/, ports/, adapters/ (in-app assistant)
   workspaces/     ports/, adapters/ (Google sign-in, password reset mailer, GCS workspace backup)
@@ -56,7 +57,7 @@ The web app (`web/src/`) is one React application organized by feature:
 ```
 web/src/
   app/            shell, providers, entry point
-  features/       one folder per feature: import, export, price-report, memory, home, assistant, account, plus auth, files and landing
+  features/       one folder per feature: import, export, price-report, memory, suppliers, home, assistant, account, plus auth, files and landing
   shared/
     ui/           reusable components, organized with atomic design (atoms, molecules, organisms)
     api/          the only code that talks to the backend

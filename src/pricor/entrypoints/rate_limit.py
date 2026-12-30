@@ -28,8 +28,8 @@ Bucket = Literal["heavy", "general"]
 
 _RATE_LIMITED_PREFIXES = frozenset(
     {
-        "assistant", "imports", "output-format", "preferences", "sheets", "memories", "workspace", "events",
-        "warm-up", "usage",
+        "assistant", "imports", "output-format", "preferences", "sheets", "memories", "suppliers", "workspace",
+        "events", "warm-up", "usage",
     }
 )
 # `warm-up` stays in the general bucket: the model load runs once per process and the request

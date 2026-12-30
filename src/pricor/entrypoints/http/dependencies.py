@@ -22,6 +22,7 @@ from pricor.shared.ports.spreadsheet import SpreadsheetReader
 from pricor.store_update.application.link_store_products import LinkStoreProducts
 from pricor.store_update.application.match_store_export import MatchStoreExport
 from pricor.store_update.application.prepare_store_update import PrepareStoreUpdate
+from pricor.suppliers.application.manage_suppliers import ManageSuppliers
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class ApiDependencies:
     history: PriceHistory | None = None  # price history; falls back to reports._history
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
     supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
+    suppliers: ManageSuppliers | None = None  # supplier management; unavailable if None
     preferences: ManagePreferences | None = None  # choices kept with the work; unavailable if None
     store_match: MatchStoreExport | None = None  # match with the shop's store; unavailable if None
     store_links: LinkStoreProducts | None = None  # links made by hand; unavailable if None

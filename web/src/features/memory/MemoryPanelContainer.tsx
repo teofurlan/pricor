@@ -11,11 +11,22 @@ interface Props {
   open: boolean;
   onClose(): void;
   savedSuppliers?: string[];
+  initialSupplier?: string | null;
+  refreshVersion?: number;
   highlightedId?: string | null;
   onMemoriesChange?(memories: Memory[]): void;
 }
 
-export function MemoryPanelContainer({ api, open, onClose, savedSuppliers = [], highlightedId = null, onMemoriesChange }: Props) {
+export function MemoryPanelContainer({
+  api,
+  open,
+  onClose,
+  savedSuppliers = [],
+  initialSupplier = null,
+  refreshVersion = 0,
+  highlightedId = null,
+  onMemoriesChange,
+}: Props) {
   const { t, language } = useI18n();
   const describe = (failure: unknown) =>
     failure instanceof ApiError
@@ -85,9 +96,9 @@ export function MemoryPanelContainer({ api, open, onClose, savedSuppliers = [], 
         readInFlightRef.current = false;
       }
     };
-    // The API instance is stable for the app lifetime; memory is loaded on mount and refreshed on missing citations.
+    // The API instance is stable for the app lifetime; memory is loaded on mount, when suppliers mutate, and on missing citations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+  }, [api, refreshVersion]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,6 +223,7 @@ export function MemoryPanelContainer({ api, open, onClose, savedSuppliers = [], 
       <MemoryPanel
         memories={memories}
         savedSuppliers={savedSuppliers}
+        initialSupplier={initialSupplier}
         loading={loading}
         busy={busy}
         error={error}

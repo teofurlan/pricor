@@ -165,6 +165,8 @@ const SPANISH_ERRORS: Record<string, string> = {
   question_not_found: "Esa pregunta ya no está abierta en esta importación.",
   output_format_not_found: "Todavía no hay columnas propias guardadas.",
   memory_not_found: "Esa nota ya no existe.",
+  supplier_not_found: "Ese proveedor ya no existe. Volvé a cargar la lista.",
+  supplier_already_exists: "Ya existe otro proveedor con ese nombre. Si es un duplicado, usá Fusionar.",
   invalid_memory_text: "La nota no es válida. Revisá el texto e intentá de nuevo.",
   accepted_suggestion_conflict: "Esa sugerencia ya no coincide con tu respuesta, así que no se guardó.",
   model_unavailable: "Los modelos locales no responden ahora. Podés seguir respondiendo vos.",

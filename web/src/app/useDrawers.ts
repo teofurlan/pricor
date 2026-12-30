@@ -9,7 +9,21 @@ export function useDrawers() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [globalAssistantOpen, setGlobalAssistantOpen] = useState(false);
   const [highlightedMemoryId, setHighlightedMemoryId] = useState<string | null>(null);
-  const openNotesDrawer = () => { setAssistantOpen(false); setGlobalAssistantOpen(false); setHighlightedMemoryId(null); setMemoryOpen(true); };
+  const [memoryInitialSupplier, setMemoryInitialSupplier] = useState<string | null>(null);
+  const openNotesDrawer = () => {
+    setAssistantOpen(false);
+    setGlobalAssistantOpen(false);
+    setHighlightedMemoryId(null);
+    setMemoryInitialSupplier(null);
+    setMemoryOpen(true);
+  };
+  const openNotesForSupplier = (supplierName: string) => {
+    setAssistantOpen(false);
+    setGlobalAssistantOpen(false);
+    setHighlightedMemoryId(null);
+    setMemoryInitialSupplier(supplierName);
+    setMemoryOpen(true);
+  };
   const toggleGlobalAssistantDrawer = () => {
     setGlobalAssistantOpen((currentlyOpen) => {
       if (!currentlyOpen) {
@@ -27,10 +41,11 @@ export function useDrawers() {
     setAssistantOpen(next);
   }, []);
   return {
-    memories, setMemories, memoryOpen, setMemoryOpen, 
+    memories, setMemories, memoryOpen, setMemoryOpen,
     assistantOpen, setAssistantOpen, globalAssistantOpen, setGlobalAssistantOpen,
     highlightedMemoryId, setHighlightedMemoryId,
-    openNotesDrawer, toggleGlobalAssistantDrawer, handleAssistantOpenChange,
+    memoryInitialSupplier, setMemoryInitialSupplier,
+    openNotesDrawer, openNotesForSupplier, toggleGlobalAssistantDrawer, handleAssistantOpenChange,
   };
 }
 
