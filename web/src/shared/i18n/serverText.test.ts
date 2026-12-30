@@ -283,3 +283,10 @@ describe("a server that cannot be reached", () => {
     expect(describeFailure(failure, language)).toBe(texts["error.network_error"]);
   });
 });
+
+describe("choosing the standard columns", () => {
+  it("explains in Spanish a name taken by a column this list does not bring", () => {
+    const error = { code: "invalid_input", message: "column names must be unique; 'barcode' is repeated" };
+    expect(describeError(error, "es")).toBe("Ya hay otra columna llamada «barcode», aunque esta lista no la traiga. Elegí otro nombre.");
+  });
+});

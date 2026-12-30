@@ -63,6 +63,19 @@ describe("OutputFormatContainer", () => {
     expect(screen.getByText(/Pricor's standard columns/)).toBeInTheDocument();
   });
 
+  it("says when the standard columns were changed and undoes the changes", async () => {
+    const standardColumnsApi = {
+      getStandardColumns: vi.fn().mockResolvedValue({ customized: true, hidden: ["currency"], names: {} }),
+      chooseStandardColumns: vi.fn(),
+      resetStandardColumns: vi.fn().mockResolvedValue(undefined),
+    };
+    renderWithI18n(<OutputFormatContainer api={fakeApi()} standardColumnsApi={standardColumnsApi} />);
+    expect(await screen.findByText(/with the changes you made while reviewing a list/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Go back to the standard columns" }));
+    expect(standardColumnsApi.resetStandardColumns).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/You can hide, rename and reorder them while reviewing a list/)).toBeInTheDocument();
+  });
+
   it("shows the server's message when a template cannot be read", async () => {
     const api = fakeApi({ uploadOutputFormat: vi.fn().mockRejectedValue(new ApiError(422, "invalid_template", "The template has no column names.")) });
     renderWithI18n(<OutputFormatContainer api={api} />);

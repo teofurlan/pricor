@@ -39,6 +39,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
   } = flow;
   const { apis, exportNudge, format, drawers, memories } = port;
   const [markupEditing, setMarkupEditing] = useState(false);
+  const [columnsEditing, setColumnsEditing] = useState(false);
   // The file preview shows prices with this supplier's markup, so saving one reads the file again.
   const [markupRevision, setMarkupRevision] = useState(0);
   const workingText = t(slowStart ? "common.working.slowStart" : hosted ? "common.working.hosted" : "common.working");
@@ -203,6 +204,8 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
                 load={api.outputPreview}
                 sessionId={session.id}
                 revision={`${flow.planRevision}|${format.summary}|${markupRevision}`}
+                columnsApi={apis.standardColumns}
+                onEditing={setColumnsEditing}
               />
             )}
             formatSummary={format.summary}
@@ -217,7 +220,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
                 onSaved={() => setMarkupRevision((value) => value + 1)}
               />
             )}
-            signBlocked={markupEditing}
+            signBlocked={markupEditing || columnsEditing}
             onChange={flow.changeAssumption}
             onRows={flow.openRows}
             onBack={previousStep ? () => select(previousStep.id) : undefined}

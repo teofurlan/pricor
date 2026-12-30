@@ -121,8 +121,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Paso de tipo de cambio: actualizá la cotización automática o ingresá un tipo de cambio manual para convertir precios en moneda extranjera.",
     },
     "preview": {
-        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, see the first rows of the exact file that will be downloaded, and approve the import when ready.",
-        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas, mirá las primeras filas del archivo tal como se va a descargar y aprobá la importación.",
+        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, see the first rows of the exact file that will be downloaded, use Choose columns there to hide, rename or reorder the standard columns (remembered for later lists), and approve the import when ready.",
+        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas, mirá las primeras filas del archivo tal como se va a descargar, usá Elegir columnas para ocultar, renombrar u ordenar las columnas estándar (se recuerda para las próximas listas) y aprobá la importación.",
     },
     "approved": {
         "en": "Approved import: the plan and result are frozen; you can export products, download rejected rows, or inspect price changes against the previous import.",
@@ -137,8 +137,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Pantalla de proveedores: consultá tus proveedores guardados con su última lista, ganancia y notas; desde el menú de tres puntos de cada uno podés cambiar su ganancia, ver sus notas, renombrarlo, fusionarlo con otro o eliminar todo lo asociado.",
     },
     "output_format": {
-        "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports.",
-        "es": "Formato de salida: configurá las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos.",
+        "en": "Output format screen: configure the store-wide columns, markup, VAT, rounding, and template style used for product exports. Without columns of its own, the store uses the standard ones, which are chosen while reviewing a list.",
+        "es": "Formato de salida: configurá las columnas, margen, IVA, redondeo y estilo de plantilla usados al exportar productos. Si no definís columnas propias, se usan las estándar, que se eligen al revisar una lista.",
     },
     "settings": {
         "en": "Profile and settings screen: change or create the password, link or unlink Google, choose the CSV separator, and delete the account or the saved work. The email cannot be changed.",

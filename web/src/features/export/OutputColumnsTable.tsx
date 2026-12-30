@@ -2,6 +2,7 @@ import { isTextKey, useI18n, type TextKey } from "../../shared/i18n";
 import type { OutputFormatColumn, OutputKind } from "../../shared/api/types";
 import { confidenceLevel } from "../../shared/lib/confidence";
 import { OUTPUT_KINDS } from "./outputKind";
+import { ReorderHandle } from "./ReorderHandle";
 import { useColumnReorder } from "./useColumnReorder";
 
 /** A column as it is being edited. */
@@ -47,7 +48,7 @@ interface Props {
  */
 export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet, sellingPrice, busy, onName, onFixed, onType, onSource, onMove, onMoveTo, onRemove }: Props) {
   const { t } = useI18n();
-  const reorder = useColumnReorder(rows, onMoveTo);
+  const reorder = useColumnReorder<HTMLTableSectionElement>(rows, onMoveTo);
   const helpId = `${idPrefix}-reorder-help`;
   const fieldLabel = (name: string) => {
     const key = `field.${name}`;
@@ -79,11 +80,7 @@ export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet
           return (
             <tr key={row.key} role="row" data-column-key={row.key} className={`output-format__column${reorder.activeKey === row.key ? " output-format__column--moving" : ""}`}>
               <td role="cell" className="output-format__position">
-                <button type="button" className="output-format__handle" aria-label={t("format.reorder.handle", { name: label })} aria-describedby={helpId} disabled={busy || rows.length < 2} {...reorder.handleProps(row, index)}>
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    {[3, 8, 13].map((y) => <g key={y}><circle cx="5.5" cy={y} r="1.4" /><circle cx="10.5" cy={y} r="1.4" /></g>)}
-                  </svg>
-                </button>
+                <ReorderHandle label={label} describedBy={helpId} disabled={busy || rows.length < 2} {...reorder.handleProps(row, index)} />
                 <span>{index + 1}</span>
               </td>
               <td role="cell" className="output-format__name-cell">

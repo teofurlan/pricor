@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
+import type { ApiClient, AssistantApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StandardColumnsApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
@@ -50,6 +50,7 @@ export function AppShell({ api }: { api: ApiClient }) {
   const suppliersApi = typeof (api as Partial<SuppliersApiClient>).listSuppliers === "function" ? (api as ApiClient & SuppliersApiClient) : null;
   const supplierMgmtApi = typeof (api as Partial<SupplierManagementApiClient>).listSupplierDetails === "function" ? (api as ApiClient & SupplierManagementApiClient) : null;
   const markupApi = typeof (api as Partial<SupplierMarkupApiClient>).getSupplierMarkup === "function" ? (api as ApiClient & SupplierMarkupApiClient) : null;
+  const standardColumnsApi = typeof (api as Partial<StandardColumnsApiClient>).getStandardColumns === "function" ? (api as ApiClient & StandardColumnsApiClient) : null;
   const storeApi = typeof (api as Partial<StoreUpdateApiClient>).matchStore === "function" ? (api as ApiClient & StoreUpdateApiClient) : null;
   const formatApi = "getOutputFormat" in api ? (api as ApiClient & OutputFormatApiClient) : null;
   const [suppliersRefreshVersion, setSuppliersRefreshVersion] = useState(0);
@@ -91,7 +92,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         notices.setGooglePasswordEmail(null);
       },
     },
-    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, supplierMarkup: markupApi, storeUpdate: storeApi },
+    apis: { memory: memoryApi, sample: sampleApi, suppliers: suppliersApi, standardColumns: standardColumnsApi, supplierMarkup: markupApi, storeUpdate: storeApi },
     memories: drawers.memories,
     setMemories: drawers.setMemories,
     suppliersRefreshVersion,
@@ -300,7 +301,7 @@ export function AppShell({ api }: { api: ApiClient }) {
               onStay: () => setPendingLeave(null),
             }}
           >
-            {dataReady && <OutputFormatContainer key={workspace.workspaceIdentityKey} api={formatApi} onChange={setSavedFormat} onDirtyChange={trackFormatDirty} />}
+            {dataReady && <OutputFormatContainer key={workspace.workspaceIdentityKey} api={formatApi} standardColumnsApi={standardColumnsApi} onChange={setSavedFormat} onDirtyChange={trackFormatDirty} />}
           </FormatView>
         ) : (
           <ImportFlow

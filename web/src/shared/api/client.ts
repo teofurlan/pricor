@@ -2,6 +2,9 @@ import type { CsvDelimiter } from "../lib/csvDelimiter";
 import { createAskAssistant, type AssistantApiClient } from "./assistant";
 import { parseCsv } from "./csv";
 import type {
+  ColumnChoice,
+  PreviewColumn,
+  StandardColumns,
   OutputColumnDefinition,
   FileStyle,
   OutputFormat,
@@ -66,6 +69,11 @@ export interface ExportSheet {
   total: number;
 }
 
+export interface OutputPreviewSheet extends ExportSheet {
+  /** The standard columns this list brings, hidden ones too; null with a format of the store's own. */
+  columns?: PreviewColumn[] | null;
+}
+
 export interface ApiClient {
   listSheets(file: File): Promise<string[]>;
   createImport(input: CreateImportInput): Promise<SessionState>;
@@ -100,7 +108,7 @@ export interface ApiClient {
   activity?(): Promise<Activity>;
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][]; row_numbers?: number[] }>;
   /** The start of the products file as signing the list now would leave it. */
-  outputPreview?(id: string, limit: number): Promise<ExportSheet>;
+  outputPreview?(id: string, limit: number): Promise<OutputPreviewSheet>;
   /** An approved file as written (CSV): its header, the first `limit` rows and the row count. */
   exportSheet(id: string, file: ExportFile, limit?: number): Promise<ExportSheet>;
   /** `delimiter` only changes CSV links; the default (comma) leaves the URL as it was. */
@@ -225,6 +233,14 @@ export interface OutputFormatApiClient {
   setOutputPricing(pricing: OutputPricing): Promise<OutputFormat>;
   /** Chooses the look of the XLSX file: Pricor's standard style or the template's. */
   setOutputStyle(fileStyle: FileStyle): Promise<OutputFormat>;
+}
+
+/** The store's changes to the standard columns, used while it has no format of its own (`/output-format/standard-columns`). */
+export interface StandardColumnsApiClient {
+  getStandardColumns(): Promise<StandardColumns>;
+  /** The columns of one list, in the wanted order; what was changed about any other column stays. */
+  chooseStandardColumns(columns: ColumnChoice[]): Promise<StandardColumns>;
+  resetStandardColumns(): Promise<void>;
 }
 
 /** One file made from several approved imports (`POST /imports/combined-export`). */
@@ -372,7 +388,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
 /** Paths that work without the workspace cookie, or are the ones that set it. */
 const UNGATED_PATHS = /^\/(config|workspace|events|samples)(?=[/?]|$)/;
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & PreferencesApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & PreferencesApiClient & SampleApiClient & StandardColumnsApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
   let requestGate: () => Promise<void> | void = () => {};
   /** Every request but the warm-up goes through here, so a connection failure is always `network_error`. */
   async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -570,6 +586,9 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     },
     getPreferences: () => call<{ csv_delimiter: CsvDelimiter | null }>("/preferences"),
     setPreferences: (preferences) => call<{ csv_delimiter: CsvDelimiter | null }>("/preferences", json("PUT", preferences)),
+    getStandardColumns: () => call<StandardColumns>("/output-format/standard-columns"),
+    chooseStandardColumns: (columns) => call<StandardColumns>("/output-format/standard-columns", json("PUT", { columns })),
+    resetStandardColumns: () => call<void>("/output-format/standard-columns", { method: "DELETE" }),
     getSupplierMarkup: (supplier) => call<SupplierMarkup>(`/suppliers/markup?supplier=${encodeURIComponent(supplier)}`),
     setSupplierMarkup: (supplier, markup) =>
       call<SupplierMarkup>("/suppliers/markup", json("PUT", { supplier, markup_percent: markup })),

@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useI18n } from "../../shared/i18n";
-import type { Row } from "./OutputColumnsTable";
+
+interface Row {
+  key: number;
+  name: string;
+}
 
 /** How close to an edge a dragged row starts scrolling the page; the bottom one clears the save bar. */
 const EDGE_TOP = 80;
@@ -11,9 +15,9 @@ const SCROLL_STEP = 12;
  * Reordering by the row's handle. A pointer drags it, moving the row as it passes the others; a
  * keyboard picks it up, moves it with the arrow keys and drops it. Escape puts it back.
  */
-export function useColumnReorder(rows: Row[], onMoveTo: (key: number, index: number) => void) {
+export function useColumnReorder<Body extends HTMLElement>(rows: Row[], onMoveTo: (key: number, index: number) => void) {
   const { t } = useI18n();
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const bodyRef = useRef<Body>(null);
   const [active, setActive] = useState<{ key: number; from: number; by: "pointer" | "keyboard" } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   // Moving a row can blur its handle; that blur is not the user leaving it.
