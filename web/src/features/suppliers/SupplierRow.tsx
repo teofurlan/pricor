@@ -168,6 +168,16 @@ export function SupplierRow({
       ),
     );
   }
+  if (supplier.compared_products_count > 0) {
+    deleteItems.push(
+      t(
+        supplier.compared_products_count === 1
+          ? "suppliers.delete.item.compared.one"
+          : "suppliers.delete.item.compared.other",
+        { count: formatInteger(supplier.compared_products_count, language) },
+      ),
+    );
+  }
 
   const mergeImpacts: string[] = [];
   if (mergeTarget) {
@@ -227,6 +237,20 @@ export function SupplierRow({
           supplier.store_links_count === 1 ? "suppliers.merge.impactLinks.one" : "suppliers.merge.impactLinks.other",
           {
             count: formatInteger(supplier.store_links_count, language),
+            source: supplier.name,
+            target: mergeTarget.name,
+          },
+        ),
+      );
+    }
+    if (supplier.compared_products_count > 0) {
+      mergeImpacts.push(
+        t(
+          supplier.compared_products_count === 1
+            ? "suppliers.merge.impactCompared.one"
+            : "suppliers.merge.impactCompared.other",
+          {
+            count: formatInteger(supplier.compared_products_count, language),
             source: supplier.name,
             target: mergeTarget.name,
           },

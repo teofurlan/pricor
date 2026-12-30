@@ -23,6 +23,7 @@ const initialOverview: SuppliersOverview = {
       markup_percent: null,
       store_links_count: 0,
       sessions_count: 1,
+      compared_products_count: 0,
       notes: [],
     },
     {
@@ -33,6 +34,7 @@ const initialOverview: SuppliersOverview = {
       markup_percent: "35",
       store_links_count: 1,
       sessions_count: 1,
+      compared_products_count: 0,
       notes: [
         {
           id: "m1",
@@ -108,7 +110,7 @@ function makeShellApi(): ApiClient & MemoryApiClient & SuppliersApiClient & Supp
       ...initialOverview.suppliers[0],
       name: "Acero del Sur",
     }),
-    mergeSuppliers: vi.fn().mockResolvedValue(initialOverview.suppliers[1]),
+    mergeSuppliers: vi.fn().mockResolvedValue({ ...initialOverview.suppliers[1], compared_products_kept: 0 }),
     deleteSupplier: vi.fn().mockResolvedValue(undefined),
   };
 }

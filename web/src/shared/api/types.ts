@@ -228,7 +228,13 @@ export interface SupplierSummary {
   markup_percent: string | null;
   store_links_count: number;
   sessions_count: number;
+  compared_products_count: number;
   notes: SupplierNote[];
+}
+
+/** The supplier that is left, and in how many compared products its own presentation stayed. */
+export interface SupplierMergeResult extends SupplierSummary {
+  compared_products_kept: number;
 }
 
 export interface SuppliersOverview {
