@@ -15,13 +15,17 @@ from pricor.comparison.application.manage_compared_products import (
     ManageComparedProducts,
     PresentationInput,
 )
+from pricor.comparison.application.suggest_candidates import SuggestCandidates, Suggestions
 from pricor.domain.fx import TARGET_CURRENCY
 from pricor.domain.supplier_comparison import (
+    ApprovedList,
     ComparedProduct,
     Comparison,
+    ListRow,
     Presentation,
     SavedCost,
     SupplierCost,
+    Unit,
 )
 from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.http.presenters import fx_snapshot_body
@@ -106,6 +110,38 @@ def _rate(rate: TableRate | None) -> dict[str, Any] | None:
     }
 
 
+def _found_row(
+    supplier: str, source: ApprovedList, row: ListRow, pieces: Decimal | None
+) -> dict[str, Any]:
+    saved = SavedCost(
+        source.import_id, source.file_name, source.listed_at, row.row_number, row.record
+    )
+    proposed = None if pieces is None else {"quantity": _exact(pieces), "unit": Unit.PIECE.value}
+    return {
+        "supplier": supplier,
+        "supplier_code": row.record.supplier_code,
+        "cost": _cost(saved),
+        "proposed": proposed,
+    }
+
+
+def _suggestions(found: Suggestions) -> dict[str, Any]:
+    return {
+        "product": _found_row(found.supplier, found.source, found.row, found.pieces),
+        "candidates": [
+            {
+                **_found_row(item.supplier, item.source, item.row, item.pieces),
+                "reasons": [reason.value for reason in item.reasons],
+                "differences": {
+                    "product": list(item.differences.product),
+                    "candidate": list(item.differences.candidate),
+                },
+            }
+            for item in found.candidates
+        ],
+    }
+
+
 def _input(body: PresentationBody) -> PresentationInput:
     return PresentationInput(
         body.supplier,
@@ -139,6 +175,16 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             "exchange_rate": _rate(table.rate),
             "products": [_compared(product, result) for product, result in table.products],
         }
+
+    def suggester() -> SuggestCandidates:
+        if dependencies.candidates is None:
+            raise InvalidOperationError("comparing products is not configured")
+        return dependencies.candidates
+
+    # Before `/{product_id}`, which would take "candidates" as an id.
+    @router.get("/compared-products/candidates")
+    def suggest(supplier: str, supplier_code: str) -> dict[str, Any]:
+        return _suggestions(suggester().suggest(supplier, supplier_code))
 
     @router.get("/compared-products/{product_id}")
     def compare_one(
