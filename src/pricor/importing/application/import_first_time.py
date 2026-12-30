@@ -525,7 +525,8 @@ class ImportFirstTime:
             ]
             for idx in sampled_indexes
         ]
-        return {"header": header, "rows": rows}
+        # Priced rows come first, so a row's place here says nothing about its place in the file.
+        return {"header": header, "rows": rows, "row_numbers": [idx + 1 for idx in sampled_indexes]}
 
     @staticmethod
     def _sample_price_column(session: ImportSession) -> int | None:
@@ -547,17 +548,7 @@ class ImportFirstTime:
             raise NoAcceptedRowsError(
                 "the plan accepts none of the data rows; review the column roles and answers"
             )
-        session.approved_plan = session.plan
-        session.approved_result = result
-        session.approved = True
-        if self._output_formats is not None:
-            # The download must match what was approved, even if the layout changes later.
-            stored = self._output_formats.get()
-            markup = self._supplier_markups.get(session.supplier_name) if self._supplier_markups else None
-            if stored:
-                stored = replace(stored, pricing=with_supplier_markup(stored.pricing, markup))
-            session.approved_output_format = stored if stored and stored.state == "confirmed" else None
-            session.output_format_frozen = True
+        self._freeze(session, result)
         try:
             self._persist_approval(session, result)
         except BaseException:
@@ -570,6 +561,32 @@ class ImportFirstTime:
             session.output_format_frozen = False
             raise
         return session
+
+    def as_approved(self, session_id: str) -> ImportSession:
+        """The session as signing it now would leave it, for a preview: nothing is saved or changed."""
+        session = self._repository.get(session_id)
+        if session.approved:
+            return session
+        if session.status is not SessionStatus.READY_FOR_PREVIEW:
+            raise InvalidOperationError(
+                f"the session is {session.status.value}; answer the open questions first"
+            )
+        draft = replace(session)  # the repository may hand out live objects
+        self._freeze(draft, self._execute(session))
+        return draft
+
+    def _freeze(self, session: ImportSession, result: ImportResult) -> None:
+        session.approved_plan = session.plan
+        session.approved_result = result
+        session.approved = True
+        if self._output_formats is not None:
+            # The download must match what was approved, even if the layout changes later.
+            stored = self._output_formats.get()
+            markup = self._supplier_markups.get(session.supplier_name) if self._supplier_markups else None
+            if stored:
+                stored = replace(stored, pricing=with_supplier_markup(stored.pricing, markup))
+            session.approved_output_format = stored if stored and stored.state == "confirmed" else None
+            session.output_format_frozen = True
 
     def _persist_approval(self, session: ImportSession, result: ImportResult) -> None:
         """Without a unit of work only the session is saved; with one, plan, history and

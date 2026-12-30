@@ -133,3 +133,5 @@ def test_sample_skips_rows_without_cost_price_when_priced_rows_exist():
         ["A1", "Detergente motor", "1286.26", "21%"],
         ["A2", "Limpiacarroceria", "2196.39", "21%"],
     ]
+    # The rows are not in file order, so each one says which row of the file it is.
+    assert sample_res.json()["row_numbers"] == [3, 4]

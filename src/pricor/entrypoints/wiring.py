@@ -452,9 +452,11 @@ def with_default_exports(dependencies: ApiDependencies) -> ApiDependencies:
     if dependencies.exports is not None:
         return dependencies
     output_format = dependencies.output_format
+    csv_exporter = CsvExporter()
     exports = ExportImport(
-        dependencies.use_case.get, [CsvExporter(), XlsxExporter()],
+        dependencies.use_case.get, [csv_exporter, XlsxExporter()],
         output_format=output_format.store if output_format else None,
+        as_approved=lambda session_id: dependencies.use_case.as_approved(session_id), previewer=csv_exporter,
     )
     return replace(dependencies, exports=exports)
 

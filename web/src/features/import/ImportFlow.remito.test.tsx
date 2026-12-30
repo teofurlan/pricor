@@ -87,6 +87,15 @@ describe("ImportWizard remito", () => {
     expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
   });
 
+  it("shows the file to be downloaded before signing", async () => {
+    const outputPreview = vi.fn().mockResolvedValue({ header: ["SKU", "Costo"], rows: [["00123", "1000.00"]], total: 5 });
+    await toRemito(fakeApi({ outputPreview }));
+
+    const table = await screen.findByRole("table", { name: "Your file will look like this" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["SKU", "Costo"]);
+    expect(outputPreview).toHaveBeenCalledWith("s1", 5);
+  });
+
   it("lists what was taken as true, one line per answered question", async () => {
     await toRemito(fakeApi());
 

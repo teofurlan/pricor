@@ -4,6 +4,8 @@ import { useI18n } from "../../shared/i18n";
 export interface SampleData {
   header: string[];
   rows: string[][];
+  /** The row of the file each sampled row is, starting at 1. */
+  row_numbers?: number[];
 }
 
 interface Props {

@@ -1288,6 +1288,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .remito__rows small { display: block; color: var(--muted); font-size: 0.85rem; }
 .remito__v { font-variant-numeric: tabular-nums; font-weight: 650; }
 .remito__v--down { color: var(--down); }
+.output-preview__range { margin-inline: 4px; color: var(--muted); font-size: 0.875rem; }
+.output-preview__failed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .remito__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .remito__sign { margin-left: auto; min-height: 56px; padding-inline: 32px; font-size: 1.1rem; }
 .remito__done { display: grid; gap: 20px; padding: 26px; border-radius: var(--radius-card); background: var(--green-bg); }

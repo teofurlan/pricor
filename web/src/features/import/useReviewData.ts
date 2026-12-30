@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, ApiError, ExportFile, ExportSheet, SuppliersApiClient } from "../../shared/api/client";
 import type { PriceReport, ResolveRowsInput, ResolveRowsResult, SessionState } from "../../shared/api/types";
-import { formatFigure, formatInteger } from "../../shared/lib/decimalText";
+import { formatInteger } from "../../shared/lib/decimalText";
 import { useI18n } from "../../shared/i18n";
 import { toApiError, usePreview } from "../../shared/lib/usePreview";
 import type { StepId } from "../../shared/ui/organisms/Stepper";
 import type { Comparison } from "./RemitoSummary";
 import type { SampleData } from "./SamplePreview";
+import { sampleCosts } from "./sampleCosts";
 import { isStageThree } from "./useStageModel";
 
 interface Args {
@@ -137,12 +138,8 @@ export function useReviewData({ api, session, step, dataReady, workspaceLink, su
     }
   };
 
-  const finalCosts = preview.page?.items
-    ? preview.page.items
-        .slice(0, 5)
-        .map((item) =>
-          item.record?.unit_cost_net ? formatFigure(`${item.record.unit_cost_net} ${item.record.currency ?? ""}`.trim(), language) : null,
-        )
+  const finalCosts = preview.page && sample?.row_numbers
+    ? sampleCosts(sample.row_numbers, preview.page.items, language)
     : undefined;
 
   const comparison: Comparison = reportSessionId ? reportState ?? { kind: "loading" } : { kind: "unknown" };

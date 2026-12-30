@@ -11,7 +11,8 @@ needs `delimiter=semicolon` on the download (`CsvExporter(delimiter=";")`).
 Text that a spreadsheet would run as a formula is neutralized (see `neutralize`).
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from itertools import islice
 
 from pricor.export.adapters.export_common import (
     combined_products,
@@ -24,9 +25,22 @@ from pricor.export.adapters.export_common import (
     rejected_width,
 )
 from pricor.export.adapters.reason_text import join_reasons
-from pricor.shared.ports.exporter import ImportExport
+from pricor.shared.ports.exporter import ImportExport, ProductsPreview
 from pricor.shared.ports.output_format import OutputFormat
-from pricor.shared.adapters.csv_writing import csv_bytes
+from pricor.shared.adapters.csv_writing import csv_bytes, csv_cell
+
+
+def _products(data: ImportExport, output_format: OutputFormat | None) -> tuple[list[str], Iterator[list[object]]]:
+    """Header and rows of the products file: the confirmed layout's columns, or the standard ones."""
+    if output_format is not None and output_format.state == "confirmed":
+        layout = output_format
+        return [column.name for column in layout.columns], (
+            formatted_product_values(item.row_number, item.record, layout) for item in data.accepted
+        )
+    columns = product_columns(data)
+    return list(product_headers(columns, data.language)), (
+        product_values(item.row_number, item.record, columns) for item in data.accepted
+    )
 
 
 class CsvExporter:
@@ -42,15 +56,18 @@ class CsvExporter:
         return CsvExporter(delimiter)
 
     def export(self, data: ImportExport) -> bytes:
-        columns = product_columns(data)
-        rows = (product_values(item.row_number, item.record, columns) for item in data.accepted)
-        return csv_bytes(product_headers(columns, data.language), rows, self.delimiter)
+        return csv_bytes(*_products(data, None), self.delimiter)
 
     def export_formatted(self, data: ImportExport, output_format: OutputFormat) -> bytes:
-        if output_format.state != "confirmed":
-            return self.export(data)
-        rows = (formatted_product_values(item.row_number, item.record, output_format) for item in data.accepted)
-        return csv_bytes((column.name for column in output_format.columns), rows, self.delimiter)
+        return csv_bytes(*_products(data, output_format), self.delimiter)
+
+    def preview(self, data: ImportExport, output_format: OutputFormat | None, limit: int) -> ProductsPreview:
+        header, rows = _products(data, output_format)
+        return ProductsPreview(
+            tuple(csv_cell(name) for name in header),
+            tuple(tuple(csv_cell(value) for value in row) for row in islice(rows, limit)),
+            len(data.accepted),
+        )
 
     def export_rejected(self, data: ImportExport) -> bytes:
         width = rejected_width(data)
