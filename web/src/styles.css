@@ -520,6 +520,16 @@ input[inputmode="decimal"], input[type="number"] { font-family: var(--figures); 
 .ask__reference-remove:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
 .ask__row { display: flex; gap: 10px; align-items: center; }
 .ask__row input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 12px; }
+/* A field that grows with its text: the hidden copy and the textarea share one cell, so the copy sets the height. */
+.ask__row--grow { align-items: flex-end; }
+.ask__row--grow .button { min-height: 42px; }
+.ask__grow { flex: 1; min-width: 0; display: grid; }
+.ask__grow::after { content: attr(data-value) " "; visibility: hidden; white-space: pre-wrap; border: 1px solid transparent; }
+.ask__grow::after, .ask__grow textarea { grid-area: 1 / 1; min-width: 0; min-height: 42px; max-height: 9.5rem; padding: 9px 12px; font: inherit; line-height: 1.4; overflow-wrap: anywhere; }
+.ask__grow::after { overflow: hidden; }
+.ask__grow textarea { resize: none; overflow-y: auto; }
+/* The hint stays on one line, so an empty field is one line tall. */
+.ask__grow textarea:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ask__error { padding: 12px 14px; border: 1px solid var(--red-border); border-radius: 14px; background: var(--red-bg); color: var(--red); font-size: 0.875rem; font-weight: 560; }
 .badge--chat { color: var(--ink-sage); margin-left: auto; }
 .memory-citation { border-top: 1px dashed var(--muted); padding-top: 12px; font-size: 0.8125rem; }
@@ -1253,6 +1263,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
   .stage__title { font-size: 1.75rem; }
   .form, .sign, .exchange-current, .fx, .tape { padding: 20px 18px; }
   .ask__row { flex-direction: column; align-items: stretch; }
+  .ask__grow { flex: none; }
   .question__options { grid-template-columns: minmax(0, 1fr); }
   .question__prefill-bar { align-items: stretch; }
   .question__prefill-bar .button { width: 100%; }

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantCitation } from "../../shared/api/types";
@@ -50,6 +50,39 @@ describe("AssistantPanel", () => {
     await userEvent.type(screen.getByLabelText("Consultar al asistente de Pricor"), "  ¿Cuánto cuesta A100?  ");
     await userEvent.click(screen.getByRole("button", { name: "Consultar" }));
     expect(onAsk).toHaveBeenCalledWith("¿Cuánto cuesta A100?");
+  });
+
+  it("sends with Enter and adds a line break with Shift+Enter", async () => {
+    const onAsk = vi.fn();
+    render(
+      <I18nProvider>
+        <AssistantPanel
+          screen="home"
+          turns={[]}
+          pending={false}
+          unavailable={false}
+          error={null}
+          onAsk={onAsk}
+          onClear={vi.fn()}
+          onRetryUnavailable={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const field = screen.getByLabelText("Consultar al asistente de Pricor");
+    expect(field.tagName).toBe("TEXTAREA");
+
+    await userEvent.type(field, "Primera{Shift>}{Enter}{/Shift}Segunda");
+    expect(field).toHaveValue("Primera\nSegunda");
+    expect(onAsk).not.toHaveBeenCalled();
+
+    // Enter that confirms an IME composition must not send.
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(onAsk).not.toHaveBeenCalled();
+
+    await userEvent.type(field, "{Enter}");
+    expect(onAsk).toHaveBeenCalledWith("Primera\nSegunda");
+    expect(field).toHaveValue("");
   });
 
   it("renders clickable and static verified citations and clears conversation", async () => {
