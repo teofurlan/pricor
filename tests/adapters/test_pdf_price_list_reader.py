@@ -473,6 +473,157 @@ def test_a_text_only_pdf_without_a_vision_client_reports_the_missing_model(tmp_p
         PdfPriceListReader().read_sheet(path)
 
 
+UNSURE_PDF_LINES = [
+    "Catalogo general sin encabezados de columna",
+    "Aceite de girasol 1 litro",
+    "Producto A 1.520,50",
+    "Consultar disponibilidad y demora de entrega",
+    "Condiciones comerciales vigentes para cuentas activas",
+    "Envios programados los martes y jueves",
+]
+
+
+class FakePdfPriceListClassifier:
+    def __init__(self, verdict=None, error=None):
+        self.verdict = verdict
+        self.error = error
+        self.text_calls = []
+
+    def classify_rows(self, rows):
+        raise AssertionError("classify_rows must not be called by PdfPriceListReader")
+
+    def classify_text(self, lines):
+        self.text_calls.append(list(lines))
+        if self.error is not None:
+            raise self.error
+        return self.verdict
+
+
+def test_unsure_pdf_text_without_classifier_is_rejected_before_vision(tmp_path):
+    path = write_pdf(tmp_path, [UNSURE_PDF_LINES])
+    vision = FakeVisionClient(error=AssertionError("vision must not be called"))
+
+    with pytest.raises(NotAPriceListError) as raised:
+        PdfPriceListReader(vision_client=vision).read_sheet(path)
+
+    assert raised.value.verdict == "unsure"
+    assert vision.calls == []
+
+
+def test_unsure_pdf_text_continues_to_vision_when_model_says_price_list(tmp_path, caplog):
+    import logging
+    from pricor.domain.price_list_check import Verdict
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    path = write_pdf(tmp_path, [UNSURE_PDF_LINES])
+    vision = FakeVisionClient(
+        replies=[{"columns": ["Descripcion", "Precio"], "rows": [["Producto A", "1.520,50"]]}]
+    )
+    classifier = FakePdfPriceListClassifier(verdict=Verdict.PRICE_LIST)
+
+    sheet = PdfPriceListReader(
+        vision_client=vision, price_list_classifier=classifier
+    ).read_sheet(path)
+
+    assert sheet.extraction == "pdf_vision"
+    assert len(classifier.text_calls) == 1
+    assert len(vision.calls) == 1
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        "pricor_event event=price_list_check_model source=pdf_text deterministic=unsure "
+        "reasons=- model=price_list"
+    ]
+
+
+@pytest.mark.parametrize("verdict_name", ["not_price_list", "unsure"])
+def test_unsure_pdf_text_stays_rejected_when_model_does_not_confirm_price_list(
+    tmp_path, verdict_name, caplog
+):
+    import logging
+    from pricor.domain.price_list_check import Verdict
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    path = write_pdf(tmp_path, [UNSURE_PDF_LINES])
+    vision = FakeVisionClient(error=AssertionError("vision must not be called"))
+    classifier = FakePdfPriceListClassifier(verdict=Verdict(verdict_name))
+
+    with pytest.raises(NotAPriceListError) as raised:
+        PdfPriceListReader(vision_client=vision, price_list_classifier=classifier).read_sheet(path)
+
+    assert raised.value.verdict == "unsure"
+    assert len(classifier.text_calls) == 1
+    assert vision.calls == []
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        f"pricor_event event=price_list_check_model source=pdf_text deterministic=unsure "
+        f"reasons=- model={verdict_name}"
+    ]
+
+
+def test_unsure_pdf_text_falls_back_to_rejection_on_model_error(tmp_path, caplog):
+    import logging
+    from pricor.shared.ports.model_errors import ModelTimeoutError
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    path = write_pdf(tmp_path, [UNSURE_PDF_LINES])
+    vision = FakeVisionClient(error=AssertionError("vision must not be called"))
+    classifier = FakePdfPriceListClassifier(error=ModelTimeoutError("timed out"))
+
+    with pytest.raises(NotAPriceListError) as raised:
+        PdfPriceListReader(vision_client=vision, price_list_classifier=classifier).read_sheet(path)
+
+    assert raised.value.verdict == "unsure"
+    assert len(classifier.text_calls) == 1
+    assert vision.calls == []
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        "pricor_event event=price_list_check_model source=pdf_text deterministic=unsure "
+        "reasons=- model=error"
+    ]
+
+
+def test_pdf_text_model_classifier_is_not_called_for_clear_verdicts_or_scanned_pdfs(tmp_path):
+    from pricor.domain.price_list_check import Verdict
+
+    classifier = FakePdfPriceListClassifier(verdict=Verdict.PRICE_LIST)
+
+    cv_path = write_pdf(tmp_path, [CV_LINES])
+    cv_vision = FakeVisionClient(error=AssertionError("vision must not be called"))
+    with pytest.raises(NotAPriceListError) as raised:
+        PdfPriceListReader(vision_client=cv_vision, price_list_classifier=classifier).read_sheet(
+            cv_path
+        )
+    assert raised.value.verdict == "not_price_list"
+    assert classifier.text_calls == []
+
+    clear_path = write_pdf(
+        tmp_path,
+        [["Codigo Descripcion Precio", "A001 Aceite 1520,50", "A002 Arroz 1100,00", "A003 Fideos 890,00"]],
+    )
+    clear_vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["A001", "1520,50"]]}]
+    )
+    assert (
+        PdfPriceListReader(
+            vision_client=clear_vision, price_list_classifier=classifier
+        ).read_sheet(clear_path).extraction
+        == "pdf_vision"
+    )
+    assert classifier.text_calls == []
+
+    scanned_path = write_pdf(tmp_path, [[]])
+    scanned_vision = FakeVisionClient(
+        replies=[{"columns": ["Codigo", "Precio"], "rows": [["001", "10,00"]]}]
+    )
+    assert (
+        PdfPriceListReader(
+            vision_client=scanned_vision, price_list_classifier=classifier
+        ).read_sheet(scanned_path).extraction
+        == "pdf_vision"
+    )
+    assert classifier.text_calls == []
+
+
 QUOTE_HEADER = ["Item", "Codigo", "Detalle", "Marca", "Precio"]
 QUOTE_ITEMS = [
     [["1"], ["A-1"], ["Rollo de prueba pH", "x 5 metros"], ["Arcano", "Green"], ["$ 9.746,10"]],

@@ -99,6 +99,7 @@ from pricor.memory.adapters.gemini_embedder import (
 from pricor.importing.adapters.gemma_advisor import GemmaPlanAdvisor
 from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
 from pricor.importing.adapters.gemma_classifier import GemmaColumnClassifier
+from pricor.importing.adapters.gemma_price_list_classifier import GemmaPriceListClassifier
 from pricor.export.adapters.gemma_output_format import GemmaOutputFormat
 from pricor.importing.adapters.gemma_question_helper import GemmaQuestionHelper
 from pricor.workspaces.adapters.google_auth import GoogleOidcVerifier
@@ -474,12 +475,17 @@ def database_dependencies(
 ) -> ApiDependencies:
     """The API over one database (the local one, or one visitor's workspace)."""
     client = shared.client
+    price_list_classifier = GemmaPriceListClassifier(client)
     memory = ManageMemory(
         SqliteMemoryStore(database, shared.embedder.model), shared.embedder, database.sessions.get
     )
     rates = DolarApiProvider(cache=database.fx_quotes, timeout=shared.fx_timeout)
     use_case = ReuseSupplierPlan(
-        FileSpreadsheetReader(pdf_reader=PdfPriceListReader(vision_client=client)),
+        FileSpreadsheetReader(
+            pdf_reader=PdfPriceListReader(
+                vision_client=client, price_list_classifier=price_list_classifier
+            )
+        ),
         database.sessions,
         shared.stages,
         GemmaPlanAdvisor(client),
@@ -493,6 +499,7 @@ def database_dependencies(
         supplier_markups=database.supplier_markups,
         standard_columns=database.standard_columns,
         parallel_cascade=shared.provider in HOSTED_PROVIDERS,
+        price_list_classifier=price_list_classifier,
     )
     compared_products = SqliteComparedProductStore(database)
     supplier_lists = SqliteSupplierLists(database)

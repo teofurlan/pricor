@@ -61,6 +61,7 @@ from pricor.shared.ports.import_session import (
 )
 from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.import_session_repository import ImportSessionRepository, UnfinishedImport
+from pricor.importing.ports.price_list_classifier import PriceListClassifier
 from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
 from pricor.shared.ports.output_format import OutputFormatStore, with_supplier_markup
 from pricor.shared.ports.standard_columns import StandardColumns, StandardColumnsStore
@@ -73,6 +74,7 @@ from pricor.shared.ports.spreadsheet import NotAPriceListError, SpreadsheetReade
 __all__ = ["UNCALIBRATED_THRESHOLD", "ClassifierStage", "ImportFirstTime"]
 
 logger = logging.getLogger(__name__)
+events_logger = logging.getLogger("pricor.events")
 
 _MAX_HEADER_CANDIDATES = 8
 _CELL_PREVIEW_CHARS = 40
@@ -128,6 +130,7 @@ class ImportFirstTime:
         supplier_markups: SupplierMarkupStore | None = None,
         standard_columns: StandardColumnsStore | None = None,
         parallel_cascade: bool = False,
+        price_list_classifier: PriceListClassifier | None = None,
     ):
         self._reader = reader
         self._repository = repository
@@ -144,6 +147,7 @@ class ImportFirstTime:
         self._supplier_markups = supplier_markups
         self._standard_columns = standard_columns
         self._parallel_cascade = parallel_cascade
+        self._price_list_classifier = price_list_classifier
 
     # -- operations ------------------------------------------------------------
 
@@ -211,11 +215,7 @@ class ImportFirstTime:
         # Vision output is already paid for and model-structured, so only table and spreadsheet
         # rows are checked; the PDF text gate before vision stays in the reader.
         if not skip_price_list_check and data.extraction != "pdf_vision":
-            assessment = assess_price_list(data.rows)
-            if assessment.verdict != Verdict.PRICE_LIST and not self._is_approved_layout(
-                supplier_name, data.rows
-            ):
-                raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
+            self._check_price_list(supplier_name, data.rows)
         profile = profile_sheet(data.rows)
         source_notices = (
             (
@@ -243,6 +243,35 @@ class ImportFirstTime:
             source_notices=source_notices,
             note=(note or "").strip() or None,
         )
+
+    def _check_price_list(self, supplier_name: str, rows: Sequence[Sequence[Any]]) -> None:
+        assessment = assess_price_list(rows)
+        if assessment.verdict is Verdict.PRICE_LIST or self._is_approved_layout(supplier_name, rows):
+            return
+        if assessment.verdict is Verdict.UNSURE and self._price_list_classifier is not None:
+            reasons = ",".join(assessment.reasons) or "-"
+            try:
+                model_verdict = self._price_list_classifier.classify_rows(rows)
+            except ModelError as error:
+                logger.warning(
+                    "Price-list model check failed (%s); keeping deterministic verdict",
+                    type(error).__name__,
+                )
+                events_logger.info(
+                    "pricor_event event=price_list_check_model source=sheet deterministic=%s reasons=%s model=error",
+                    assessment.verdict.value,
+                    reasons,
+                )
+            else:
+                events_logger.info(
+                    "pricor_event event=price_list_check_model source=sheet deterministic=%s reasons=%s model=%s",
+                    assessment.verdict.value,
+                    reasons,
+                    model_verdict.value,
+                )
+                if model_verdict is Verdict.PRICE_LIST:
+                    return
+        raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
 
     def _is_approved_layout(self, supplier_name: str, rows: Sequence[Sequence[Any]]) -> bool:
         """Whether the user already approved a file with this layout for the supplier."""

@@ -27,6 +27,7 @@ from pricor.shared.ports.import_session import (
     StageProposal,
 )
 from pricor.importing.ports.import_session_repository import ImportSessionRepository
+from pricor.importing.ports.price_list_classifier import PriceListClassifier
 from pricor.shared.ports.output_format import OutputFormatStore
 from pricor.shared.ports.standard_columns import StandardColumnsStore
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
@@ -77,6 +78,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         supplier_markups: SupplierMarkupStore | None = None,
         standard_columns: StandardColumnsStore | None = None,
         parallel_cascade: bool = False,
+        price_list_classifier: PriceListClassifier | None = None,
     ):
         extra = {}
         if id_factory is not None:
@@ -97,6 +99,7 @@ class ReuseSupplierPlan(ImportFirstTime):
             supplier_markups=supplier_markups,
             standard_columns=standard_columns,
             parallel_cascade=parallel_cascade,
+            price_list_classifier=price_list_classifier,
             **extra,
         )
         self._plans = plans
