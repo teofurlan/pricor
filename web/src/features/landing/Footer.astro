@@ -1,4 +1,5 @@
 ---
+import { CONTACT_EMAIL, contactMailto } from "../../shared/contact";
 import Logo from "../../shared/Logo.astro";
 import { t } from "./text";
 
@@ -29,6 +30,10 @@ const groups = [
       <div class="footer__identity">
         <a class="footer__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="foot" tone="dark" /></a>
         <p class="footer__scope">{t("landing.footer.scope")}</p>
+        <div class="footer__contact">
+          <h2 id="footer-contact" class="footer__heading">{t("landing.footer.group.contact")}</h2>
+          <a class="footer__link" href={contactMailto()}>{CONTACT_EMAIL}</a>
+        </div>
       </div>
 
       <nav class="footer__nav" aria-label={t("landing.footer.nav")}>

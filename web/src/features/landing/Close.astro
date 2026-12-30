@@ -1,4 +1,5 @@
 ---
+import { CONTACT_EMAIL, contactMailto } from "../../shared/contact";
 import Icon from "./Icon.astro";
 import { SAMPLE } from "./sample";
 import { t } from "./text";
@@ -22,6 +23,13 @@ import { t } from "./text";
   <p class="close__signin">
     {t("landing.close.account")} <a href="/ingresar#crear-cuenta">{t("landing.close.signUp")}</a> {t("landing.close.or")} <a href="/ingresar">{t("landing.close.signIn")}</a>.
   </p>
+  <div class="close__contact">
+    <p class="close__contact-lead">
+      {t("landing.close.contactLead")}{" "}
+      <a href={contactMailto(t("landing.close.contactSubject"))}>{CONTACT_EMAIL}</a>.
+    </p>
+    <p class="close__contact-note">{t("landing.close.contactNote")}</p>
+  </div>
 </div>
 </section>
 

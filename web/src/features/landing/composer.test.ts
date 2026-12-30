@@ -332,4 +332,18 @@ describe("landing markup", () => {
     expect(close).toContain('href="/ingresar#crear-cuenta"');
     expect(close).toContain('href="/ingresar"');
   });
+
+  it("exposes the shared contact channel in both the closing section and the footer", () => {
+    const close = read("Close.astro");
+    const footer = read("Footer.astro");
+
+    expect(close).toContain("CONTACT_EMAIL");
+    expect(close).toContain("contactMailto");
+    expect(close).toContain('t("landing.close.contactLead")');
+    expect(close).toContain('t("landing.close.contactNote")');
+
+    expect(footer).toContain("CONTACT_EMAIL");
+    expect(footer).toContain("contactMailto");
+    expect(footer).toContain('t("landing.footer.group.contact")');
+  });
 });

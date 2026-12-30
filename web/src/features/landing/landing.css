@@ -215,7 +215,7 @@ noscript .composer__status { color: var(--muted); }
 .tone { color: var(--tone-ink); background-color: var(--tone-ground); }
 .tone--dark { background: radial-gradient(60% 70% at 88% 0%, rgb(255 112 52 / 0.32), transparent 70%), radial-gradient(55% 60% at 0% 100%, rgb(226 62 38 / 0.24), transparent 70%), #151516; --tone-ground: #151516; --tone-ink: #f5f5f7; --tone-muted: #a1a1a6; --tone-rule: rgb(255 255 255 / 0.14); --tone-panel: #2c2c2e; }
 .tone--ember { background: radial-gradient(70% 90% at 12% 0%, rgb(255 170 90 / 0.38), transparent 65%), radial-gradient(60% 80% at 100% 100%, rgb(120 24 10 / 0.45), transparent 70%), linear-gradient(135deg, #7c2410 0%, #ad3a10 48%, #c84d14 100%); --tone-ground: #ad3a10; --tone-ink: #fff; --tone-muted: rgb(255 255 255 / 0.9); --tone-rule: rgb(255 255 255 / 0.3); }
-.tone .section-body, .tone .close__body, .tone .duel__caption, .tone .close__signin { color: var(--tone-muted); }
+.tone .section-body, .tone .close__body, .tone .duel__caption, .tone .close__signin, .tone .close__contact-lead, .tone .close__contact-note { color: var(--tone-muted); }
 .tone a:not(.cta) { color: var(--tone-ink); text-decoration-color: rgb(255 255 255 / 0.6); }
 .tone :focus-visible { outline-color: var(--tone-ink); }
 .tone ::selection { background: var(--tone-ink); color: var(--tone-ground); }
@@ -236,6 +236,10 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
 .close__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; margin-top: 36px; }
 .close__signin { margin-top: 28px; color: var(--muted); }
 .close__signin a { font-weight: 600; }
+.close__contact { max-width: 44ch; margin: clamp(32px, 4.5vw, 44px) auto 0; padding-top: clamp(24px, 3vw, 28px); border-top: 1px solid var(--tone-rule); display: grid; gap: 6px; }
+.close__contact-lead { font-size: 0.9375rem; line-height: 1.5; }
+.close__contact-lead a { font-weight: 600; white-space: nowrap; text-underline-offset: 4px; }
+.close__contact-note { font-size: 0.875rem; line-height: 1.5; }
 
 /* Footer: dark Sereno colophon that grounds the ember closing band and keeps the page's 5:6 rail. */
 .tone--footer { background: #151516; border-top: 1px solid rgb(255 255 255 / 0.08); --tone-ground: #151516; --tone-ink: #f5f5f7; --tone-muted: rgb(245 245 247 / 0.68); --tone-rule: rgb(255 255 255 / 0.12); }
@@ -245,6 +249,7 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
 .footer a.footer__brand { display: inline-flex; align-items: center; margin: -4px -6px; padding: 4px 6px; border-radius: 8px; color: var(--tone-ink); font-size: 1.375rem; text-decoration: none; transition: opacity 120ms ease-out; }
 .footer a.footer__brand:hover { opacity: 0.85; text-decoration: none; }
 .footer__scope { max-width: 34ch; color: var(--tone-muted); font-size: 0.9375rem; line-height: 1.55; }
+.footer__contact { margin-top: 12px; display: grid; gap: 4px; justify-items: start; }
 .footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 48px); }
 .footer__group { display: grid; gap: 8px; align-content: start; }
 .footer__heading { margin: 0; font-family: var(--ui); font-size: 0.8125rem; font-weight: 600; line-height: 1.3; letter-spacing: 0.01em; color: var(--tone-muted); }
@@ -288,6 +293,7 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
   .sheet__cell { padding: 9px 8px; font-size: 0.8125rem; }
   .duel__panel { padding: 22px; }
   .footer__top { gap: 32px; }
+  .footer__contact { margin-top: 8px; }
   .footer__nav { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .footer__group { gap: 4px; }
   .footer a.footer__link { min-height: 44px; padding: 8px 6px; }
