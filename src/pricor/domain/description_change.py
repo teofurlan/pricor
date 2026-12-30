@@ -12,28 +12,10 @@ confirmation while a missed change can name the wrong cheapest supplier, so doub
 `1.000` may be a thousand, and is therefore never read as `1`.
 """
 
-import re
-import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
-_UNITS = {
-    spelling: unit
-    for unit, spellings in {
-        "mm": "mm milimetro milimetros",
-        "cm": "cm cms centimetro centimetros",
-        "m": "m mt mts metro metros",
-        "g": "g gr grs gramo gramos",
-        "kg": "kg kgs kilo kilos kilogramo kilogramos",
-        "ml": "ml cc",
-        "l": "l lt lts litro litros",
-        "u": "u un und uds unid unidad unidades",
-    }.items()
-    for spelling in spellings.split()
-}
-_NUMBER = r"[0-9]+(?:[.,][0-9]+)?(?:/[0-9]+)?"
-_TOKEN = re.compile(rf"{_NUMBER}|[a-z]+")
-_TIMES = "x"  # `20x30`: separates measures, it is not a word
+from .description_text import TIMES, UNITS, canonical_number, tokens
 
 
 @dataclass(frozen=True)
@@ -42,34 +24,19 @@ class _Description:
     words: frozenset[str]
 
 
-def _tokens(text: str) -> list[str]:
-    spaced = re.sub(r"(?<=[0-9])(?=[¼½¾⅓⅔⅛⅜⅝⅞])", " ", text)  # `1½` is `1 1/2`, not `11/2`
-    decomposed = unicodedata.normalize("NFKD", spaced.casefold())
-    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
-    plain = plain.replace("⁄", "/").replace("×", _TIMES)
-    return _TOKEN.findall(re.sub(r"(?<=[0-9])\s*/\s*(?=[0-9])", "/", plain))
-
-
-def _number(token: str) -> str:
-    whole, dot, decimals = token.replace(",", ".").partition(".")
-    if dot and "/" not in decimals and len(decimals) != 3:
-        decimals = decimals.rstrip("0")
-    return f"{whole}.{decimals}" if decimals else whole
-
-
 def _read(text: str) -> _Description:
     measures: dict[str, Counter[str]] = {}
     words = set()
     number = None  # the number just before this token
-    for token in _tokens(text):
+    for token in tokens(text):
         if token[0].isdigit():
-            number = _number(token)
+            number = canonical_number(token)
             measures.setdefault(number, Counter())[""] += 1
             continue
-        if number is not None and token in _UNITS:
+        if number is not None and token in UNITS:
             measures[number][""] -= 1
-            measures[number][_UNITS[token]] += 1
-        elif token != _TIMES:
+            measures[number][UNITS[token]] += 1
+        elif token != TIMES:
             words.add(token)
         number = None
     return _Description(measures, frozenset(words))
