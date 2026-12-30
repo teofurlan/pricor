@@ -16,6 +16,7 @@ A change is not done until the text that describes it is true. Before opening a 
 | Code structure or architecture rules | `CONTRIBUTING.md`, `docs/architecture/` (both files) |
 | Product principles or workflow | `.github/ISSUE_TEMPLATE/`, `CONTRIBUTING.md`, this file |
 | Column classifier, thresholds | `docs/benchmark.md` |
+| Search for the same product in other lists, its thresholds | `docs/candidate-search.md` |
 | Screens shown in screenshots or demo media | `web/src/features/landing/SCREENSHOTS.md` and its images, `docs/media/` |
 
 Pricor is offered as a web product only: do not describe a local install or promise that uploaded lists stay on the user's computer. The exception is price signs (`/carteles`), where the file is read in the browser. When a new kind of document appears, add it to this table.

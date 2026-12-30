@@ -299,6 +299,8 @@ The benchmark and the Laya training use public price lists that distributors lin
 uv run python -m tools.corpus.download                 # one request per listed file
 uv run python -m tools.corpus.simulate_week <file>     # a clearly labeled SIMULATED "next week" list
 uv run python -m tools.benchmark --help                # collect, calibrate, compare cascades, write docs/benchmark.md
+uv run python -m tools.matching label                 # a page to label by hand which products are the same (answers stay in data/raw)
+uv run python -m tools.matching evaluate              # how well the candidate search does on those answers (docs/candidate-search.md)
 ```
 
 ## Project layout
@@ -318,7 +320,7 @@ The backend follows a hexagonal (ports-and-adapters) architecture sliced by feat
 | `src/pricor/shared` | Shared application errors, multi-slice ports, chat clients (Gemini/OpenRouter/Ollama) and CSV/XLSX writing helpers |
 | `src/pricor/entrypoints` | FastAPI HTTP routers, CLI, web host and `wiring.py` (composition root) |
 | `web` | Astro + React + TypeScript front end organized by feature (English and Spanish) |
-| `tools` | Corpus download, Laya training and the benchmark |
+| `tools` | Corpus download, Laya training, the benchmark and the labeled product pairs |
 | `tests` | Backend and tooling tests, plus opt-in live tests against Ollama |
 
 ## License

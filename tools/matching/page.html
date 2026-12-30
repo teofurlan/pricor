@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Es el mismo producto?</title>
+<style>
+  body { margin: 0; background: #f6f5f1; color: #1d1d1b; font: 18px/1.45 system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }
+  progress { width: 100%; height: 8px; accent-color: #1f6f43; }
+  .top { display: flex; justify-content: space-between; color: #5c5a54; font-size: 15px; }
+  .product { margin: 20px 0 8px; padding: 18px 20px; background: #1d1d1b; color: #fff; border-radius: 8px; }
+  .product strong { display: block; font-size: 25px; line-height: 1.25; }
+  .product small { color: #c9c7bf; }
+  h2 { font-size: 17px; margin: 22px 0 10px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 2px solid #cfccc2; background: #fff; color: inherit; }
+  button:hover { border-color: #1d1d1b; }
+  button:focus-visible { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+  .option { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 13px 16px; margin-bottom: 10px; }
+  .option[aria-pressed=true] { border-color: #1f6f43; background: #e6f3ea; }
+  .option span { font-size: 20px; }
+  .option small { display: block; color: #5c5a54; font-size: 14px; }
+  mark { background: #ffe08a; color: inherit; border-radius: 3px; padding: 0 2px; }
+  kbd { display: inline-block; font: 600 14px system-ui; min-width: 24px; padding: 3px 0; text-align: center; border: 1px solid #b7b4a9; border-radius: 5px; background: #f6f5f1; color: #1d1d1b; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .actions button { padding: 11px 16px; }
+  .actions .chosen { border-color: #1f6f43; background: #e6f3ea; }
+  #next { background: #1f6f43; border-color: #1f6f43; color: #fff; }
+  #next kbd { background: #fff; padding: 3px 6px; }
+  #next:disabled { opacity: .35; cursor: default; }
+  .help { margin-top: 26px; padding-top: 14px; border-top: 1px solid #dad7cc; color: #45433d; font-size: 16px; }
+  .help li { margin: 4px 0; }
+  #error { color: #a32020; font-weight: 600; }
+</style>
+<main>
+  <div class="top"><span id="count"></span><span id="left"></span></div>
+  <progress id="bar" value="0" max="1" aria-label="Avance"></progress>
+  <p id="error" role="alert"></p>
+  <div id="work">
+    <div class="product"><small id="supplier"></small><strong id="product"></strong></div>
+    <h2>¿Alguno de estos es el mismo?</h2>
+    <div id="options"></div>
+    <div class="actions">
+      <button id="none"><kbd>0</kbd> Ninguno</button>
+      <button id="unknown"><kbd>N</kbd> No sé</button>
+      <button id="next">Es el mismo, seguir <kbd>Enter</kbd></button>
+      <button id="back"><kbd>←</kbd> Volver</button>
+    </div>
+    <div class="help">
+      En amarillo, las palabras que no están en el producto de arriba.
+      <ul>
+        <li><b>Es el mismo</b> aunque cambie la cantidad por caja, o si solo uno de los dos dice el color.</li>
+        <li><b>No es el mismo</b> si cambia la marca, el modelo, la medida o el color.</li>
+        <li>«Ninguno» y «No sé» también sirven. Si dudás más de unos segundos, elegí «No sé».</li>
+      </ul>
+    </div>
+  </div>
+  <div id="done" hidden>
+    <h2>Listo, terminaste. Las respuestas ya están guardadas.</h2>
+    <p>Podés cerrar esta página.</p>
+    <button id="review" class="option">Revisar las respuestas</button>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let cases = [], at = 0, chosen = new Set(), saving = false;
+
+const wordsOf = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[0-9]+|[a-z]+/g) || [];
+
+function write(element, text, known) {
+  // Only literal words are compared: the page gives no opinion about the answer.
+  for (const part of text.split(/([0-9]+|[\p{L}]+)/u)) {
+    const [word] = wordsOf(part);
+    if (word && word !== "x" && !known.has(word)) element.append(Object.assign(document.createElement("mark"), {textContent: part}));
+    else element.append(part);
+  }
+}
+
+function show() {
+  const answered = cases.filter(item => item.answer !== null).length;
+  $("bar").max = cases.length;
+  $("bar").value = answered;
+  $("left").textContent = `${answered} de ${cases.length} con respuesta`;
+  $("work").hidden = at >= cases.length;
+  $("done").hidden = at < cases.length;
+  $("count").textContent = at < cases.length ? `Producto ${at + 1}` : "";
+  if (at >= cases.length) return;
+  const {query, options, answer} = cases[at];
+  chosen = new Set(Array.isArray(answer) ? answer : []);
+  $("supplier").textContent = `${query.source} · precio en su lista: ${query.price}`;
+  $("product").textContent = query.description;
+  const known = new Set(wordsOf(query.description));
+  $("options").replaceChildren(...options.map((option, index) => {
+    const button = document.createElement("button");
+    button.className = "option";
+    button.setAttribute("aria-pressed", chosen.has(option.id));
+    button.append(Object.assign(document.createElement("kbd"), {textContent: index + 1}));
+    const text = document.createElement("span");
+    write(text, option.description, known);
+    text.append(Object.assign(document.createElement("small"), {textContent: `${option.source} · ${option.price}`}));
+    button.append(text);
+    button.onclick = () => {
+      chosen.has(option.id) ? chosen.delete(option.id) : chosen.add(option.id);
+      button.setAttribute("aria-pressed", chosen.has(option.id));
+      $("next").disabled = !chosen.size;
+    };
+    return button;
+  }));
+  $("none").classList.toggle("chosen", answer === "none");
+  $("unknown").classList.toggle("chosen", answer === "unknown");
+  $("next").disabled = !chosen.size;
+  $("back").disabled = at === 0;
+}
+
+async function save(answer) {
+  if (saving) return;
+  saving = true;
+  try {
+    const response = await fetch("/answer", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({case: at, answer}),
+    });
+    if (!response.ok) throw new Error();
+    cases[at].answer = answer;
+    at += 1;
+    $("error").textContent = "";
+    show();
+  } catch {
+    $("error").textContent = "No se pudo guardar. Fijate que el programa siga abierto y probá de nuevo.";
+  } finally {
+    saving = false;
+  }
+}
+
+$("none").onclick = () => save("none");
+$("unknown").onclick = () => save("unknown");
+$("next").onclick = () => chosen.size && save([...chosen]);
+$("back").onclick = () => { if (at > 0) { at -= 1; show(); } };
+$("review").onclick = () => { at = 0; show(); };
+document.addEventListener("keydown", event => {
+  if (at >= cases.length || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  const option = $("options").children[Number(event.key) - 1];
+  if (option) option.click();
+  else if (event.key === "0") $("none").click();
+  else if (event.key.toLowerCase() === "n") $("unknown").click();
+  else if (event.key === "ArrowLeft") $("back").click();
+  else if (event.key === "Enter" && chosen.size) $("next").click();
+  else return;
+  event.preventDefault();
+});
+
+fetch("/cases").then(response => response.json()).then(data => {
+  cases = data.cases;
+  const pending = cases.findIndex(item => item.answer === null);
+  at = pending < 0 ? cases.length : pending;
+  show();
+});
+</script>
+</html>
