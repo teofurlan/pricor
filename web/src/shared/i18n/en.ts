@@ -1090,6 +1090,7 @@ export const en = {
   "privacy.who2.notes": "OpenRouter sends a Google model the text of your notes and of searches over them.",
   "privacy.who2.email": "An email provider receives your address and the link when you ask to reset your password.",
   "privacy.who2.google": "If you use Google sign-in or open a screen that offers it, your browser connects to Google.",
+  "privacy.who2.contact": "If you write to us or email us a list, your message and files reach a Gmail inbox through Cloudflare. We use them to answer you, fix the error and improve Pricor, and we delete them if you ask.",
   "privacy.who2.retention": "We ask OpenRouter for providers that neither keep your content nor train models on it. Even so, Microsoft could review content to detect abuse and Google may keep what it flags for up to 90 days. We cannot promise that nobody will ever review it.",
   "privacy.who2.abroad": "These companies process data outside Argentina, mainly in the United States.",
   "privacy.keep.title": "How long it is kept",

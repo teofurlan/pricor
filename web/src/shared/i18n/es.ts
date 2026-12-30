@@ -1093,6 +1093,7 @@ export const es: Record<TextKey, string> = {
   "privacy.who2.notes": "OpenRouter envía a un modelo de Google el texto de tus notas y de las búsquedas en ellas.",
   "privacy.who2.email": "Un proveedor de correo recibe tu dirección y el enlace cuando pedís recuperar la contraseña.",
   "privacy.who2.google": "Si usás el inicio de sesión con Google o abrís una pantalla que lo ofrece, tu navegador se conecta con Google.",
+  "privacy.who2.contact": "Si nos escribís o nos mandás una lista por correo, tu mensaje y tus archivos llegan a una casilla de Gmail a través de Cloudflare. Los usamos para responderte, corregir el error y mejorar Pricor, y los borramos si nos lo pedís.",
   "privacy.who2.retention": "A OpenRouter le pedimos proveedores que no guarden tu contenido ni entrenen modelos con él. Aun así, Microsoft podría revisar contenido para detectar abusos y Google puede guardar hasta 90 días lo que considere sospechoso. No podemos prometer que ninguna persona llegue a verlo.",
   "privacy.who2.abroad": "Estas empresas procesan datos fuera de la Argentina, principalmente en Estados Unidos.",
   "privacy.keep.title": "Cuánto tiempo se guardan",

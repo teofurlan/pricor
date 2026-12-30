@@ -15,7 +15,7 @@ describe("the privacy policy", () => {
   });
 
   it("names who is responsible, how to reach them and who receives the data", () => {
-    for (const fact of ["Teo Javier Furlan", "Juan de Garay 1906", "Villa Ocampo, Santa Fe", "OpenRouter", "Azure", "Google Cloud", "90 días", "7 días", "25.326"]) {
+    for (const fact of ["Teo Javier Furlan", "Juan de Garay 1906", "Villa Ocampo, Santa Fe", "OpenRouter", "Azure", "Google Cloud", "Cloudflare", "Gmail", "90 días", "7 días", "25.326"]) {
       expect(privacyCopy).toContain(fact);
     }
     expect(read("pages/privacidad.astro")).toContain("CONTACT_EMAIL");
