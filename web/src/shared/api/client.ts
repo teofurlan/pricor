@@ -22,6 +22,10 @@ import type {
   ResolveRowsResult,
   RowContext,
   SessionState,
+  SavedComparedProduct,
+  ComparisonRateChoice,
+  ComparisonTable,
+  Presentation,
   ColumnRole,
   Memory,
   ServerConfig,
@@ -135,6 +139,17 @@ export interface SupplierManagementApiClient {
   renameSupplier(supplier: string, newName: string): Promise<SupplierSummary>;
   mergeSuppliers(source: string, target: string): Promise<SupplierMergeResult>;
   deleteSupplier(supplier: string): Promise<void>;
+}
+
+/** The products the user compares across suppliers (`/compared-products`). */
+export interface ComparisonApiClient {
+  /** Without `rate`, the server's usual one. It is not remembered: send it on every call. */
+  compareProducts(rate?: ComparisonRateChoice): Promise<ComparisonTable>;
+  renameComparedProduct(id: string, name: string): Promise<SavedComparedProduct>;
+  deleteComparedProduct(id: string): Promise<void>;
+  /** Adds the supplier, changes what the store buys from it, or confirms it again. */
+  setPresentation(id: string, presentation: Presentation): Promise<SavedComparedProduct>;
+  removePresentation(id: string, supplier: string): Promise<SavedComparedProduct>;
 }
 
 /** The choices kept with the account (`/preferences`); null while the user has not chosen. */
@@ -372,7 +387,7 @@ function delimiterQuery(format: ExportFormat, delimiter?: CsvDelimiter): string 
 /** Paths that work without the workspace cookie, or are the ones that set it. */
 const UNGATED_PATHS = /^\/(config|workspace|events|samples)(?=[/?]|$)/;
 
-export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & MemoryApiClient & OutputFormatApiClient & PreferencesApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
+export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), baseUrl = ""): ApiClient & AssistantApiClient & ComparisonApiClient & MemoryApiClient & OutputFormatApiClient & PreferencesApiClient & SampleApiClient & StoreUpdateApiClient & SupplierMarkupApiClient & SupplierManagementApiClient & SuppliersApiClient & WorkspaceApiClient & CombinedExportApiClient & EventsApiClient & UsageApiClient & WarmUpApiClient {
   let requestGate: () => Promise<void> | void = () => {};
   /** Every request but the warm-up goes through here, so a connection failure is always `network_error`. */
   async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -408,6 +423,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
   }
 
   const base = (id: string) => `/imports/${encodeURIComponent(id)}`;
+  const comparedProduct = (id: string) => `/compared-products/${encodeURIComponent(id)}`;
 
   return {
     listSheets: async (file) => {
@@ -580,6 +596,17 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call<SupplierMergeResult>("/suppliers/merge", json("POST", { source, target })),
     deleteSupplier: (supplier) =>
       call<void>(`/suppliers?supplier=${encodeURIComponent(supplier)}`, { method: "DELETE" }),
+    compareProducts: (rate) =>
+      call<ComparisonTable>(rate ? `/compared-products?${new URLSearchParams(rate).toString()}` : "/compared-products"),
+    renameComparedProduct: (id, name) =>
+      call<SavedComparedProduct>(comparedProduct(id), json("PATCH", { name })),
+    deleteComparedProduct: (id) => call<void>(comparedProduct(id), { method: "DELETE" }),
+    setPresentation: (id, presentation) =>
+      call<SavedComparedProduct>(`${comparedProduct(id)}/presentation`, json("PUT", presentation)),
+    removePresentation: (id, supplier) =>
+      call<SavedComparedProduct>(`${comparedProduct(id)}/presentation?supplier=${encodeURIComponent(supplier)}`, {
+        method: "DELETE",
+      }),
     async downloadSample(sample) {
       const response = await send(`/samples/${encodeURIComponent(sample.id)}`);
       if (!response.ok) await fail(response);
