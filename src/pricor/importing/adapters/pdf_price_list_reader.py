@@ -26,6 +26,7 @@ from pricor.shared.adapters.prompt_safety import defang
 from pricor.shared.adapters.model_output import expect_list, expect_object, fail
 from pricor.shared.ports.chat_client import VisionChatClient
 from pricor.domain.price_list_check import Verdict, assess_price_list_text, has_meaningful_text
+from pricor.importing.ports.price_list_classifier import PriceListClassifier
 from pricor.shared.ports.model_errors import ModelError
 from pricor.shared.ports.spreadsheet import (
     FileTooLargeError,
@@ -46,6 +47,7 @@ _MAX_FILE_BYTES = 20 * 1024 * 1024
 _MAX_ROWS = 200_000
 _PDF_SIGNATURE = b"%PDF-"
 logger = logging.getLogger(__name__)
+events_logger = logging.getLogger("pricor.events")
 
 _TEXT_GATE_PAGES = 3
 # Items stacked in one ruled-table row are split at blank bands taller than this share of
@@ -447,6 +449,7 @@ class PdfPriceListReader:
         vision_batch_pages: int = VISION_BATCH_PAGES,
         vision_dpi: int = VISION_DPI,
         page_renderer: Callable[[Path, int, int], list[bytes]] | None = None,
+        price_list_classifier: PriceListClassifier | None = None,
     ):
         self._vision_client = vision_client
         self.max_file_bytes = max_file_bytes
@@ -456,6 +459,7 @@ class PdfPriceListReader:
         self.vision_batch_pages = max(1, vision_batch_pages)
         self.vision_dpi = vision_dpi
         self._render_pages = page_renderer or _render_pdf_pages
+        self._price_list_classifier = price_list_classifier
 
     def sheet_names(self, path: Path) -> list[str]:
         self._validate_pdf(path)
@@ -497,8 +501,32 @@ class PdfPriceListReader:
         if not has_meaningful_text(lines):
             return
         assessment = assess_price_list_text(lines)
-        if assessment.verdict != Verdict.PRICE_LIST:
-            raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
+        if assessment.verdict is Verdict.PRICE_LIST:
+            return
+        if assessment.verdict is Verdict.UNSURE and self._price_list_classifier is not None:
+            reasons = ",".join(assessment.reasons) or "-"
+            try:
+                model_verdict = self._price_list_classifier.classify_text(lines)
+            except ModelError as error:
+                logger.warning(
+                    "PDF price-list model check failed (%s); keeping deterministic verdict",
+                    type(error).__name__,
+                )
+                events_logger.info(
+                    "pricor_event event=price_list_check_model source=pdf_text deterministic=%s reasons=%s model=error",
+                    assessment.verdict.value,
+                    reasons,
+                )
+            else:
+                events_logger.info(
+                    "pricor_event event=price_list_check_model source=pdf_text deterministic=%s reasons=%s model=%s",
+                    assessment.verdict.value,
+                    reasons,
+                    model_verdict.value,
+                )
+                if model_verdict is Verdict.PRICE_LIST:
+                    return
+        raise NotAPriceListError(assessment.verdict.value, assessment.reasons)
 
     def _first_pages_text(self, path: Path) -> list[str]:
         try:

@@ -44,7 +44,7 @@ NOW = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
 
 class Harness:
-    def __init__(self, table=ROLES, clock=lambda: NOW):
+    def __init__(self, table=ROLES, clock=lambda: NOW, price_list_classifier=None):
         self.reader = FakeReader(FIRST)
         self.classifier = FakeClassifier(table)
         self.database = SqliteDatabase(":memory:")
@@ -57,6 +57,7 @@ class Harness:
             approvals=self.database,
             clock=clock,
             id_factory=lambda: next(ids),
+            price_list_classifier=price_list_classifier,
         )
 
     def start(self, rows, **kwargs):
@@ -557,3 +558,20 @@ def test_a_saved_header_row_beyond_the_new_file_is_still_rejected(harness):
 
     with pytest.raises(NotAPriceListError):
         harness.start([["Hola", "mundo"]])
+
+
+def test_approved_layout_skips_model_price_list_classifier():
+    class ExplodingPriceListClassifier:
+        def classify_rows(self, rows):
+            raise AssertionError("model classifier must not run for an approved layout")
+
+        def classify_text(self, lines):
+            raise AssertionError("model classifier must not run for an approved layout")
+
+    custom = Harness(price_list_classifier=ExplodingPriceListClassifier())
+    try:
+        approve_headerless(custom)
+        session = custom.start(HEADERLESS_NEXT)
+        assert session.mode == "reuse"
+    finally:
+        custom.database.close()

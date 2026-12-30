@@ -51,13 +51,18 @@ ROWS = [
 ]
 
 
-def make(rows=ROWS, stages=None, advisor=None, reader=None):
+def make(rows=ROWS, stages=None, advisor=None, reader=None, price_list_classifier=None):
     reader = reader or FakeReader(rows)
     if stages is None:
         stages = [ClassifierStage("heuristics", FakeClassifier(ROLES))]
     repository = InMemoryImportSessionRepository()
     use_case = ImportFirstTime(
-        reader, repository, stages, advisor, id_factory=iter("abcdef").__next__
+        reader,
+        repository,
+        stages,
+        advisor,
+        id_factory=iter("abcdef").__next__,
+        price_list_classifier=price_list_classifier,
     )
     return use_case, repository
 
@@ -526,3 +531,122 @@ def test_the_check_runs_with_the_override_off_by_default():
     start(use_case)
 
     assert reader.skip_flags == [False]
+
+
+# Headerless description + price rows without codes land in `unsure`.
+UNSURE_ROWS = [
+    ("Aceite de girasol 1L", "1.520,50"),
+    ("Arroz largo fino 1kg", "1.100,00"),
+    ("Fideos secos 500g", "890,00"),
+]
+
+
+class FakePriceListClassifier:
+    def __init__(self, verdict=None, error=None):
+        self.verdict = verdict
+        self.error = error
+        self.row_calls = []
+        self.text_calls = []
+
+    def classify_rows(self, rows):
+        self.row_calls.append(rows)
+        if self.error is not None:
+            raise self.error
+        return self.verdict
+
+    def classify_text(self, lines):
+        self.text_calls.append(lines)
+        if self.error is not None:
+            raise self.error
+        return self.verdict
+
+
+def test_unsure_sheet_with_no_model_classifier_keeps_current_rejection():
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    use_case, _ = make(rows=UNSURE_ROWS)
+
+    with pytest.raises(NotAPriceListError) as raised:
+        start(use_case)
+
+    assert raised.value.verdict == "unsure"
+    assert "no_codes" in raised.value.reasons
+
+
+def test_unsure_sheet_continues_when_model_says_price_list_and_logs_verdict(caplog):
+    from pricor.domain.price_list_check import Verdict
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    classifier = FakePriceListClassifier(verdict=Verdict.PRICE_LIST)
+    use_case, _ = make(rows=UNSURE_ROWS, price_list_classifier=classifier)
+
+    session = start(use_case)
+
+    assert session.rows == tuple(UNSURE_ROWS)
+    assert len(classifier.row_calls) == 1
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        "pricor_event event=price_list_check_model source=sheet deterministic=unsure "
+        "reasons=no_codes model=price_list"
+    ]
+
+
+@pytest.mark.parametrize("verdict_name", ["not_price_list", "unsure"])
+def test_unsure_sheet_still_rejects_when_model_does_not_confirm_price_list(verdict_name, caplog):
+    from pricor.domain.price_list_check import Verdict
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    classifier = FakePriceListClassifier(verdict=Verdict(verdict_name))
+    use_case, _ = make(rows=UNSURE_ROWS, price_list_classifier=classifier)
+
+    with pytest.raises(NotAPriceListError) as raised:
+        start(use_case)
+
+    assert raised.value.verdict == "unsure"
+    assert len(classifier.row_calls) == 1
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        f"pricor_event event=price_list_check_model source=sheet deterministic=unsure "
+        f"reasons=no_codes model={verdict_name}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ModelTimeoutError("timed out"), ModelUnavailableError("down"), ModelSchemaError("bad json")],
+)
+def test_unsure_sheet_falls_back_to_rejection_on_model_error(error, caplog):
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    caplog.set_level(logging.INFO, logger="pricor.events")
+    classifier = FakePriceListClassifier(error=error)
+    use_case, _ = make(rows=UNSURE_ROWS, price_list_classifier=classifier)
+
+    with pytest.raises(NotAPriceListError) as raised:
+        start(use_case)
+
+    assert raised.value.verdict == "unsure"
+    assert len(classifier.row_calls) == 1
+    events = [r.getMessage() for r in caplog.records if r.name == "pricor.events"]
+    assert events == [
+        "pricor_event event=price_list_check_model source=sheet deterministic=unsure "
+        "reasons=no_codes model=error"
+    ]
+
+
+def test_model_classifier_is_never_called_for_clear_price_list_or_clear_not_price_list():
+    from pricor.domain.price_list_check import Verdict
+    from pricor.shared.ports.spreadsheet import NotAPriceListError
+
+    classifier = FakePriceListClassifier(verdict=Verdict.PRICE_LIST)
+
+    clear_list_use_case, _ = make(rows=ROWS, price_list_classifier=classifier)
+    start(clear_list_use_case)
+    assert classifier.row_calls == []
+
+    clear_not_list_use_case, _ = make(rows=NOT_A_LIST, price_list_classifier=classifier)
+    with pytest.raises(NotAPriceListError) as raised:
+        start(clear_not_list_use_case)
+    assert raised.value.verdict == "not_price_list"
+    assert classifier.row_calls == []
