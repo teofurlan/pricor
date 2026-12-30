@@ -8,7 +8,7 @@ Every request goes to OpenRouter and asks for zero-data-retention endpoints and 
 
 | Content | Model and upstream |
 |---|---|
-| Column headers and sample values, page images of scanned PDFs, import questions, assistant messages and their context | GPT-6 Luna on Azure |
+| Column headers and sample values, page images of scanned PDFs, import questions, assistant messages and their context, descriptions of a product and of similar rows of other suppliers | GPT-6 Luna on Azure |
 | Text of saved notes and of note searches | `gemini-embedding-001` on Google Vertex AI |
 
 ## Summary

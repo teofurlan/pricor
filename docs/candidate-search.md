@@ -57,7 +57,7 @@ One product against the lists of other suppliers, without a cache:
 | 5 | 24,467 | 212 ms | 312 ms |
 | 5, through the HTTP API and SQLite | 24,467 | 322 ms | 424 ms |
 
-## Comments of a model (not shipped yet)
+## Comments of a model
 
 Issue #254 asked whether a model can point out differences in brand, model, size or pack between a product and the candidates that the search found. Measured on 2026-12-30 with `uv run python -m tools.matching comments`: GPT-6 Luna through OpenRouter, two attempts of three runs and 204 calls each, USD 0.04 in all.
 
@@ -92,7 +92,9 @@ A pair counts as flagged when something says it is another product: for the rule
 
 **It met the first half of the bar and not the second.** With 9 right pairs, a single mistake is already 11%, so the sample is too small to tell 5% from 20%.
 
-Of the 4 mistakes, 2 take a short form of a brand for another brand, 1 is the same measure written in other units, and 1 compares two different counts. The search already treats the first two kinds as equal. Applying those rules to the saved replies leaves 1, 0 and 0 mistakes and loses no wrong pair in any of the measurements, but that was also decided after seeing the mistakes.
+**It was shipped as an exception to that bar**, decided by the owner of the project on 2026-12-30: it finds most of the wrong pairs that nothing else points out, it is shown as a suggestion with the two values in view, and the person still decides.
+
+Of the 4 mistakes, 2 take a short form of a brand for another brand, 1 is the same measure written in other units, and 1 compares two different counts. The search already treats the first two kinds as equal. The app applies those rules too. On the saved replies that leaves 1, 0 and 0 mistakes and loses no wrong pair in any of the measurements, but that was also decided after seeing the mistakes, so it still needs other products to be confirmed. The app also leaves out a size or a pack count that the search already points out.
 
 ## Limits
 
