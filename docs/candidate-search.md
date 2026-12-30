@@ -1,6 +1,6 @@
 # Candidate search: thresholds and results
 
-How the search for the same product in other suppliers' lists (`src/pricor/domain/candidate_search.py`) was measured, and why its thresholds have the values they have. It calls no model, and it only proposes: a person confirms every pair.
+How the search for the same product in other suppliers' lists (`src/pricor/domain/candidate_search.py`) was measured, and why its thresholds have the values they have. The search calls no model, and it only proposes: a person confirms every pair.
 
 The real lists and the labels are not published. This page has aggregate numbers only. Measured on 2026-12-30 with `uv run python -m tools.matching evaluate`, on a desktop computer.
 
@@ -56,6 +56,28 @@ One product against the lists of other suppliers, without a cache:
 | 1 | 4,348 | 41 ms | 90 ms |
 | 5 | 24,467 | 212 ms | 312 ms |
 | 5, through the HTTP API and SQLite | 24,467 | 322 ms | 424 ms |
+
+## Comments of a model (not shipped)
+
+Issue #254 asked whether a model can point out differences in brand, model, size or pack between a product and the candidates that the search found. Measured on 2026-12-30 with `uv run python -m tools.matching comments`: GPT-6 Luna through OpenRouter, three runs, 204 calls, USD 0.02 in all. **It did not meet the bar, so the app does not use it.**
+
+The bar was set before the first call: in all three runs, flag at least 7 of the 13 wrong pairs that the rules miss, and flag by mistake at most 3 of the 29 right pairs.
+
+A pair counts as flagged when something says it is another product: for the rules, a size that only one of the two descriptions states; for the model, a comment on anything but the pack count. Each cell has the three runs.
+
+| Pairs | | Rules | Model | Both |
+|---|---|---|---|---|
+| Found by the search | Wrong, flagged | 11/24 | 21, 19, 21 | 23, 23, 23 |
+| | Right, flagged by mistake | 12/29 | **7, 8, 5** | 19, 20, 17 |
+| Offered to the person | Wrong, flagged | 54/75 | 66, 66, 67 | 72, 71, 72 |
+| | Right, flagged by mistake | 13/30 | 4, 4, 7 | 17, 17, 19 |
+
+- **It finds what the rules miss:** 12 of the 13 wrong pairs, in every run.
+- **It also flags right pairs.** Of the 20 mistakes in the three runs of the first group, 16 are about a colour that only one of the two descriptions states, although the prompt says that this is not a difference. Three take the abbreviation of a brand for another brand, and one is about the packaging.
+- **Some calls always fail.** The same product in the first group (of 33) and the same three in the second (of 35) got a reply that is not valid JSON in every run. All of them are black articles, but other comments with that word arrived well, so the cause is not known. They count as pairs without comments.
+- **Time:** 2.0 s median and 4.7 s at worst per product, against 0.3 s for the search.
+
+The limits below apply here too: the sample is small and has stationery only.
 
 ## Limits
 
