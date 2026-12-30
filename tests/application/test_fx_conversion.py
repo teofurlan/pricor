@@ -13,7 +13,7 @@ from pricor.price_report.application.report_price_changes import ReportPriceChan
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.roles import ColumnRole as R
-from pricor.importing.ports.fx_rates import FxUnavailableError
+from pricor.shared.ports.fx_rates import FxUnavailableError
 from pricor.shared.ports.import_session import SessionStatus
 
 from .fakes import FakeClassifier, FakeReader

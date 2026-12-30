@@ -11,7 +11,7 @@ from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.roles import ColumnRole as R
 from pricor.entrypoints.api import ApiDependencies, create_app
-from pricor.importing.ports.fx_rates import FxUnavailableError
+from pricor.shared.ports.fx_rates import FxUnavailableError
 
 from ..application.fakes import FakeClassifier
 from .test_api import answer, upload

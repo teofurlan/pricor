@@ -48,7 +48,7 @@ from pricor.domain.price_list_check import Verdict, assess_price_list
 from pricor.domain.profile import HEADER_SEARCH_ROWS, RowClass, SheetProfile, profile_sheet, section_categories
 from pricor.domain.roles import ColumnRole
 from pricor.shared.ports.column_classifier import ColumnClassification
-from pricor.importing.ports.fx_rates import FxError, FxRateProvider
+from pricor.shared.ports.fx_rates import FxError, FxRateProvider
 from pricor.shared.ports.import_session import (
     ColumnDecision,
     HeaderCandidate,

@@ -31,7 +31,7 @@ from pricor.domain.fx import FxSnapshot
 from pricor.domain.parsing import lookup_key
 from pricor.domain.plan import ImportPlan, parse_plan, plan_to_dict
 from pricor.domain.store_match import StoreLink
-from pricor.importing.ports.fx_rates import CachedQuote
+from pricor.shared.ports.fx_rates import CachedQuote
 from pricor.shared.ports.import_session import ImportSession
 from pricor.shared.ports.output_format import OutputColumn, OutputFormat, OutputProposal, Pricing
 from pricor.shared.ports.template_style import FILE_STYLE_STANDARD, FILE_STYLES, template_style_from_data
