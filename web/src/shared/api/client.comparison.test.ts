@@ -43,6 +43,14 @@ describe("compared products", () => {
     expect(fetchImpl).toHaveBeenCalledWith("/compared-products/candidates?supplier=A&supplier_code=10%2F20", undefined);
   });
 
+  it("asks for the comments of a model apart from the candidates", async () => {
+    const { api, fetchImpl } = setup();
+    await api.commentCandidates("A", "10/20");
+    expect(fetchImpl).toHaveBeenCalledWith("/compared-products/candidates/comments", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ supplier: "A", supplier_code: "10/20" }),
+    }));
+  });
+
   it("creates a product with everything the user confirmed", async () => {
     const { api, fetchImpl } = setup(201);
     const presentations = [{

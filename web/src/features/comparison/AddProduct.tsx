@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { ComparisonApiClient } from "../../shared/api/client";
-import type { FoundProduct, Presentation, ProductCandidate } from "../../shared/api/types";
+import type { FoundProduct, Presentation } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
-import { describeFailure } from "../../shared/i18n/serverText";
 import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
 import { Candidates } from "./Candidates";
 import { CoverageFields } from "./CoverageFields";
+import { CommentsStatus } from "./CommentsStatus";
 import { FoundRow } from "./FoundRow";
 import { PickKeys } from "./PickKeys";
 import { ProductSearch } from "./ProductSearch";
 import {
   isCovered, missingSuppliers, pickRow, referenceOf, sameRow, sameSupplier, toPresentation, type AddTarget, type Pick,
 } from "./picks";
+import { useCandidates } from "./useCandidates";
 
 const NAME_LENGTH = 200;
 
@@ -38,16 +39,14 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
   const isNew = target.kind === "product";
   const [picks, setPicks] = useState<Pick[]>([]);
   const [name, setName] = useState("");
-  const [candidates, setCandidates] = useState<ProductCandidate[] | null>(null);
-  const [candidatesError, setCandidatesError] = useState<string | null>(null);
   const [byHand, setByHand] = useState("");
-  const turn = useRef(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const othersRef = useRef<HTMLHeadingElement>(null);
 
   const reference = referenceOf(target, picks[0]);
   const referenceSupplier = reference?.supplier;
   const referenceCode = reference?.supplier_code;
+  const { candidates, comments, error: candidatesError, retry } = useCandidates(api, referenceSupplier, referenceCode);
   const choosingFirst = isNew && picks.length === 0;
   const open = target.kind === "row"
     ? [target.supplier]
@@ -56,26 +55,6 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
       : suppliers.filter((supplier) => !referenceSupplier || !sameSupplier(supplier, referenceSupplier));
   const handSupplier = open.includes(byHand) ? byHand : open[0];
   const offered = candidates?.filter(({ supplier }) => open.some((item) => sameSupplier(item, supplier))) ?? [];
-
-  const suggest = useCallback(async () => {
-    if (referenceSupplier === undefined || referenceCode === undefined) return;
-    const current = ++turn.current;
-    setCandidates(null);
-    setCandidatesError(null);
-    try {
-      const found = await api.suggestCandidates(referenceSupplier, referenceCode);
-      if (current === turn.current) setCandidates(found.candidates);
-    } catch (failure) {
-      if (current === turn.current) setCandidatesError(describeFailure(failure, language));
-    }
-  }, [api, language, referenceSupplier, referenceCode]);
-
-  useEffect(() => {
-    void suggest();
-    return () => {
-      turn.current += 1;
-    };
-  }, [suggest]);
 
   // Each step takes the place of the control that had the focus.
   useEffect(() => {
@@ -162,14 +141,17 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
             {candidatesError ? (
               <div role="alert" className="compared-retry">
                 <p className="output-format__issue">{candidatesError}</p>
-                <Button className="button--action" onClick={() => void suggest()}>{t("admin.retry")}</Button>
+                <Button className="button--action" onClick={() => void retry()}>{t("admin.retry")}</Button>
               </div>
             ) : reference && (candidates === null ? (
               <TapeLoader text={t("comparison.add.looking")} />
             ) : offered.length === 0 ? (
               <p>{t("comparison.add.noCandidates")}</p>
             ) : (
-              <Candidates candidates={offered} reference={reference.supplier} renderKeys={keys} />
+              <>
+                <CommentsStatus comments={comments} offered={offered} />
+                <Candidates candidates={offered} comments={comments} reference={reference.supplier} renderKeys={keys} />
+              </>
             ))}
           </section>
 
