@@ -7,19 +7,29 @@ hold the contents of real lists. Run it again to go on where it was left.
 `python -m tools.matching evaluate` says how the search does on those answers, for several minimum
 scores, for how many products of any kind it finds nothing, and how long it takes (over a minute
 in all). The results are in `docs/candidate-search.md`.
+
+`python -m tools.matching comments` sends the labeled products to a model through OpenRouter and
+says how many wrong and right pairs its comments flag. It needs `PRICOR_OPENROUTER_API_KEY`, and it
+writes every comment next to the labels so that a person can read them.
 """
 
 import argparse
+import json
+import os
 import statistics
 import time
 import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
+from pricor.comparison.adapters.gemma_differences import GemmaDifferenceReader
 from pricor.domain.candidate_search import MIN_SCORE, find_candidates
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
+from pricor.shared.adapters.openrouter_client import DEFAULT_MODEL, OpenRouterChatClient
+from pricor.shared.adapters.openrouter_http import urllib_transport
 from tools.laya.dataset import find_snapshot_file
 
+from .comments import UsageMeter, found_pairs, judge, pairs_of, tally
 from .evaluate import as_list, best_scores, rank, record_of, summarize
 from .labels import Labels
 from .pool import Case, build_cases
@@ -28,6 +38,7 @@ from .server import make_server
 
 RAW = Path("data/raw")
 LABELS = Path("matching/labels.json")  # inside the raw folder
+COMMENTS = Path("matching/comments.json")
 PER_SUPPLIER = 20
 SEED = 252
 RANDOM_PER_LIST = 100
@@ -96,6 +107,50 @@ def evaluate(raw: Path) -> None:
         )
 
 
+def comments(raw: Path, model: str, repeats: int) -> None:
+    api_key = os.environ.get("PRICOR_OPENROUTER_API_KEY", "").strip()
+    if not api_key:
+        raise SystemExit("PRICOR_OPENROUTER_API_KEY is not set")
+    labels = Labels.load(raw / LABELS)
+    lists = read_lists(raw, STATIONERY)
+    groups = {
+        "found by the search": found_pairs(labels, rank(labels, lists), lists, MIN_SCORE),
+        "offered to the person": pairs_of(labels),
+    }
+    meter = UsageMeter(urllib_transport)
+    reader = GemmaDifferenceReader(OpenRouterChatClient(api_key, model, transport=meter))
+    log, times = [], []
+    print(f"{model}\npairs | run | wrong flagged: rules, model, both | right flagged | failed calls")
+    for name, group in groups.items():
+        for run in range(1, repeats + 1):
+            verdicts = judge(reader, group)
+            t = tally(group, verdicts)
+            print(
+                f"{name} | {run} | {t.rules_wrong}, {t.model_wrong}, {t.both_wrong} of {t.wrong} | "
+                f"{t.rules_right}, {t.model_right}, {t.both_right} of {t.right} | "
+                f"{t.failed}/{len(group)}",
+                flush=True,
+            )
+            times += [verdict.seconds for verdict in verdicts]
+            log += [
+                {"pairs": name, "run": run, "error": verdict.error, "product": pairs[0].product}
+                | {"candidates": [
+                    {"text": pair.candidate, "right": pair.right, "rules": pair.rules, "model": flagged}
+                    | {"comments": [
+                        [*comment.kinds, comment.text]
+                        for comment in verdict.comments if comment.candidate == at
+                    ]}
+                    for at, (pair, flagged) in enumerate(zip(pairs, verdict.flagged, strict=True))
+                ]}
+                for pairs, verdict in zip(group, verdicts, strict=True)
+            ]
+    (raw / COMMENTS).write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(
+        f"{meter.calls} calls, USD {meter.cost:.4f}; seconds: median {statistics.median(times):.1f}, "
+        f"worst {max(times):.1f}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m tools.matching", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -104,11 +159,16 @@ def main() -> None:
     page.add_argument("--port", type=int, default=8252)
     page.add_argument("--no-browser", action="store_true")
     measure = commands.add_parser("evaluate", help="measure the search on the labels")
-    for command in (page, measure):
+    ask = commands.add_parser("comments", help="measure the comments of a model on the labels")
+    ask.add_argument("--model", default=DEFAULT_MODEL)
+    ask.add_argument("--repeats", type=int, default=3)
+    for command in (page, measure, ask):
         command.add_argument("--raw", type=Path, default=RAW)
     args = parser.parse_args()
     if args.command == "label":
         label(args.raw, args.seed, args.port, not args.no_browser)
+    elif args.command == "comments":
+        comments(args.raw, args.model, args.repeats)
     else:
         evaluate(args.raw)
 
