@@ -300,6 +300,7 @@ uv run python -m tools.corpus.download                 # one request per listed 
 uv run python -m tools.corpus.simulate_week <file>     # a clearly labeled SIMULATED "next week" list
 uv run python -m tools.benchmark --help                # collect, calibrate, compare cascades, write docs/benchmark.md
 uv run python -m tools.matching label                 # a page to label by hand which products are the same (answers stay in data/raw)
+uv run python -m tools.matching evaluate              # how well the candidate search does on those answers (docs/candidate-search.md)
 ```
 
 ## Project layout
