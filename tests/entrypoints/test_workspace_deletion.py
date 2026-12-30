@@ -20,6 +20,7 @@ from .test_workspace_auth import (
     wait_until,
 )
 from .test_workspaces import (
+    TERMS,
     RecordingBackup,
     client_for,
     make_host,
@@ -73,7 +74,7 @@ def failing_host(tmp_path: Path):
 def signed_up(app, email: str = EMAIL):
     """A browser signed in with a password, with one import; its client, token and import id."""
     client = client_for(app)
-    assert client.post("/workspace/sign-up", json={"email": email, "password": PASSWORD}).status_code == 201
+    assert client.post("/workspace/sign-up", json={**TERMS, "email": email, "password": PASSWORD}).status_code == 201
     return client, client.cookies[COOKIE_NAME], upload(client).json()["id"]
 
 
@@ -127,7 +128,7 @@ def test_signing_up_again_with_the_same_email_starts_empty(tmp_path: Path):
     client, token, import_id = signed_up(app)
     assert delete(client, token, password=PASSWORD).status_code == 200
 
-    again = client.post("/workspace/sign-up", json={"email": EMAIL, "password": PASSWORD})
+    again = client.post("/workspace/sign-up", json={**TERMS, "email": EMAIL, "password": PASSWORD})
 
     assert again.status_code == 201
     assert client.cookies[COOKIE_NAME] != token
@@ -203,7 +204,7 @@ def test_an_open_session_is_not_enough_to_delete_an_account(tmp_path: Path, proo
 def test_a_google_account_is_deleted_with_a_new_sign_in_of_that_account(tmp_path: Path, proof, status, code):
     app, _, accounts, _ = make_auth_host(tmp_path, google_tokens=GOOGLE)
     client = client_for(app)
-    assert client.post("/workspace/google", json={"credential": "ada-credential"}).status_code == 200
+    assert client.post("/workspace/google", json={**TERMS, "credential": "ada-credential"}).status_code == 200
     token = client.cookies[COOKIE_NAME]
     assert client.get("/workspace/current").json()["account"]["sign_in_methods"] == ["google"]
 
@@ -219,7 +220,7 @@ def test_a_google_account_is_deleted_with_a_new_sign_in_of_that_account(tmp_path
 def test_an_account_with_both_sign_ins_needs_only_one_and_loses_both(tmp_path: Path, proof):
     app, _, accounts, _ = make_auth_host(tmp_path, google_tokens=GOOGLE)
     client, token, _ = signed_up(app)
-    linked = client.post("/workspace/google", json={"credential": "ada-credential", "password": PASSWORD})
+    linked = client.post("/workspace/google", json={**TERMS, "credential": "ada-credential", "password": PASSWORD})
     assert linked.status_code == 200
     assert client.get("/workspace/current").json()["account"]["sign_in_methods"] == ["password", "google"]
 

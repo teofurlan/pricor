@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError, type ApiClient, type WorkspaceApiClient } from "../../shared/api/client";
 import type { ServerConfig } from "../../shared/api/types";
 import { I18nProvider } from "../../shared/i18n";
+import { TERMS_VERSION } from "../../shared/terms";
 import { AuthContainer } from "./AuthContainer";
 
 type AuthApi = Pick<ApiClient, "config"> & WorkspaceApiClient;
@@ -76,6 +77,8 @@ function installGooglePrompt(credential: string) {
     (cb) => cb(credential);
 }
 
+const consent = () => screen.getByRole("checkbox", { name: /Leí y acepto los Términos de uso y la Política de privacidad/ });
+
 describe("AuthContainer (/ingresar)", () => {
   it("opens on account creation when the link asks for it", async () => {
     window.history.replaceState(null, "", "/ingresar#crear-cuenta");
@@ -124,10 +127,79 @@ describe("AuthContainer (/ingresar)", () => {
 
     await userEvent.clear(screen.getByLabelText("Contraseña"));
     await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(consent());
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
 
-    await waitFor(() => expect(api.signUp).toHaveBeenCalledWith("nueva@example.com", "clave-larga-123"));
+    await waitFor(() => expect(api.signUp).toHaveBeenCalledWith("nueva@example.com", "clave-larga-123", TERMS_VERSION));
     expect(onNavigate).toHaveBeenCalledWith("/app");
+  });
+
+  it("creates no account until the unticked terms box is ticked", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE);
+    mountAuth(api);
+    await screen.findByRole("heading", { name: "Iniciá sesión" });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Crear cuenta" }));
+    expect(consent()).not.toBeChecked();
+    expect(screen.getByRole("link", { name: "Términos de uso" })).toHaveAttribute("href", "/terminos/");
+    expect(screen.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute("href", "/privacidad/");
+
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "nueva@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("marcá la casilla");
+    expect(consent()).toHaveAttribute("aria-invalid", "true");
+    expect(api.signUp).not.toHaveBeenCalled();
+  });
+
+  it("asks to reload when the terms changed while the page was open", async () => {
+    const api = makeApi(HOSTED_NO_GOOGLE, {
+      signUp: vi.fn().mockRejectedValue(new ApiError(422, "terms_required", "accept the current terms")),
+    });
+    mountAuth(api);
+    await userEvent.click(await screen.findByRole("tab", { name: "Crear cuenta" }));
+    await userEvent.type(screen.getByLabelText("Correo electrónico"), "nueva@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(consent());
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Los términos cambiaron");
+  });
+
+  it("asks a new Google account for the terms before creating it", async () => {
+    installGooglePrompt("cred-nueva");
+    const googleSignIn = vi
+      .fn()
+      .mockResolvedValueOnce({ status: "terms_required", account: { email: "nueva@example.com" } })
+      .mockResolvedValueOnce({ status: "linked", link: "https://pricor.test/app#w=tok", account: { email: "nueva@example.com" } });
+    const { onNavigate } = mountAuth(makeApi(HOSTED_WITH_GOOGLE, { googleSignIn }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    expect(await screen.findByRole("heading", { name: "Falta un paso para crear tu cuenta" })).toBeInTheDocument();
+    expect(screen.getByText(/nueva@example\.com/)).toBeInTheDocument();
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("marcá la casilla");
+    expect(googleSignIn).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(consent());
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/app"));
+    expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-nueva", "auto", undefined, TERMS_VERSION);
+  });
+
+  it("does not ask twice when the box was ticked before continuing with Google", async () => {
+    installGooglePrompt("cred-nueva");
+    const api = makeApi(HOSTED_WITH_GOOGLE);
+    mountAuth(api);
+    await userEvent.click(await screen.findByRole("tab", { name: "Crear cuenta" }));
+    await userEvent.click(consent());
+    await userEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
+
+    await waitFor(() => expect(api.googleSignIn).toHaveBeenCalledWith("cred-nueva", "auto", undefined, TERMS_VERSION));
   });
 
   it("shows a generic error on invalid_credentials without distinguishing email vs password", async () => {
@@ -200,7 +272,7 @@ describe("AuthContainer (/ingresar)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirmar y vincular Google" }));
 
     await waitFor(() =>
-      expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-ada", "auto", "mi-clave-real"),
+      expect(googleSignIn).toHaveBeenNthCalledWith(2, "cred-ada", "auto", "mi-clave-real", undefined),
     );
     expect(onNavigate).toHaveBeenCalledWith("/app");
   });
@@ -295,6 +367,7 @@ describe("AuthContainer (/ingresar)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Crear cuenta" }));
     await userEvent.type(screen.getByLabelText("Correo electrónico"), "a@b..com");
     await userEvent.type(screen.getByLabelText("Contraseña"), "clave-larga-123");
+    await userEvent.click(consent());
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Escribí un correo electrónico válido.");
     const emailInput = screen.getByLabelText("Correo electrónico");
@@ -443,7 +516,7 @@ describe("AuthContainer (/ingresar)", () => {
 
       await waitFor(() => expect(gisCallback).not.toBe(staleCallback));
       gisCallback!({ credential: "fresh-cred" });
-      await waitFor(() => expect(googleSignIn).toHaveBeenCalledWith("fresh-cred", "auto", undefined));
+      await waitFor(() => expect(googleSignIn).toHaveBeenCalledWith("fresh-cred", "auto", undefined, undefined));
     } finally {
       delete (window as Window & { google?: unknown }).google;
     }

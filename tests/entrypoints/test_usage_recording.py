@@ -2,7 +2,7 @@ from pricor.entrypoints.wiring import usage_totals_from_env, workspace_app_from_
 from pricor.usage.adapters.file_usage_totals import FileUsageTotals
 from pricor.usage.adapters.gcs_usage_totals import GcsUsageTotals
 
-from .test_workspaces import client_for
+from .test_workspaces import TERMS, client_for
 
 
 def test_totals_live_in_the_workspaces_bucket_when_there_is_one(tmp_path):
@@ -16,7 +16,7 @@ def test_hosted_app_keeps_visits_and_sign_ups(tmp_path):
 
     assert client.post("/events", json={"event": "visit"}).status_code == 204
     registered = client.post(
-        "/workspace/sign-up", json={"email": "ada@example.com", "password": "a-long-password"}
+        "/workspace/sign-up", json={**TERMS, "email": "ada@example.com", "password": "a-long-password"}
     )
     assert registered.status_code < 300
 

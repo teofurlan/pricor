@@ -16,7 +16,7 @@ from pricor.workspaces.application.expire_anonymous_workspaces import ExpireAnon
 from pricor.workspaces.ports.workspace_backup import StoredWorkspace
 
 from .test_api import upload
-from .test_workspaces import RecordingBackup, client_for, opener, public_dependencies
+from .test_workspaces import TERMS, RecordingBackup, client_for, opener, public_dependencies
 
 
 class DatedBackup(RecordingBackup):
@@ -78,7 +78,7 @@ class Server:
 
     def with_account(self, email="ada@example.com"):
         client = self.visitor()
-        signed_up = client.post("/workspace/sign-up", json={"email": email, "password": "a-long-password"})
+        signed_up = client.post("/workspace/sign-up", json={**TERMS, "email": email, "password": "a-long-password"})
         assert signed_up.status_code == 201
         return client
 

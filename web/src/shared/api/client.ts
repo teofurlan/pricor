@@ -211,9 +211,10 @@ export interface WorkspaceApiClient {
     credential: string,
     resolution?: GoogleResolution,
     password?: string,
+    termsVersion?: string,
   ): Promise<GoogleWorkspaceReply>;
   unlinkGoogleAccount?(): Promise<WorkspaceInfo>;
-  signUp?(email: string, password: string): Promise<AuthWorkspaceReply>;
+  signUp?(email: string, password: string, termsVersion: string): Promise<AuthWorkspaceReply>;
   signIn?(
     email: string,
     password: string,
@@ -551,18 +552,19 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     },
     setRequestGate: (gate) => { requestGate = gate; },
     claimWorkspace: (token) => call<WorkspaceInfo>("/workspace/claim", json("POST", { token })),
-    googleSignIn: (credential, resolution = "auto", password) =>
+    googleSignIn: (credential, resolution = "auto", password, termsVersion) =>
       call<GoogleWorkspaceReply>(
         "/workspace/google",
         json("POST", {
           credential,
           resolution,
           ...(password !== undefined ? { password } : {}),
+          ...(termsVersion !== undefined ? { terms_version: termsVersion } : {}),
         }),
       ),
     unlinkGoogleAccount: () => call<WorkspaceInfo>("/workspace/google", { method: "DELETE" }),
-    signUp: (email, password) =>
-      call<AuthWorkspaceReply>("/workspace/sign-up", json("POST", { email, password })),
+    signUp: (email, password, termsVersion) =>
+      call<AuthWorkspaceReply>("/workspace/sign-up", json("POST", { email, password, terms_version: termsVersion })),
     signIn: (email, password, resolution = "auto") =>
       call<AuthWorkspaceReply>(
         "/workspace/sign-in",

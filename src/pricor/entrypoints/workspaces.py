@@ -18,6 +18,11 @@ A workspace without an account is deleted after 90 days without use (`ExpireAnon
 Opening Pricor or changing something counts as use. `POST /workspace/delete` deletes a workspace,
 and its account, at once. `POST /workspace/password` and `POST /workspace/google/link` change how
 the account signs in; changing the password moves the workspace to a new token.
+
+An account is created only with `terms_version`, the current version of the terms its owner
+accepted, which is stored with the date. Without it `POST /workspace/sign-up` answers 422
+`terms_required`; `POST /workspace/google` answers `{"status": "terms_required"}` for a Google
+account that Pricor does not know yet, and the web app asks and sends the credential again.
 """
 
 import asyncio
@@ -48,6 +53,7 @@ from pricor.entrypoints.http.dependencies import ApiDependencies
 from pricor.entrypoints.workspace_accounts import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
+    TERMS_VERSION,
     AccountEmailExistsError,
     AccountStoreUnavailableError,
     LastSignInMethodError,
@@ -1222,6 +1228,12 @@ def install_workspace_routes(
         pwd_error = _validate_new_password(body.get("password"))
         if pwd_error is not None:
             return _no_store(_error_response(422, "invalid_input", pwd_error))
+        if body.get("terms_version") != TERMS_VERSION:
+            return _no_store(
+                _error_response(
+                    422, "terms_required", "accept the current terms of use to create an account"
+                )
+            )
         password = str(body["password"])
         normalized = normalize_email(email_raw)
 
@@ -1254,14 +1266,22 @@ def install_workspace_routes(
 
         try:
             created = await run_in_threadpool(
-                accounts.create_password_account, normalized, password, target_token
+                accounts.create_password_account,
+                normalized,
+                password,
+                target_token,
+                terms_version=TERMS_VERSION,
             )
         except WorkspaceAlreadyLinkedError:
             # Another concurrent request claimed that anonymous workspace; allocate a clean one.
             fresh_token = await run_in_threadpool(registry.create)
             try:
                 created = await run_in_threadpool(
-                    accounts.create_password_account, normalized, password, fresh_token
+                    accounts.create_password_account,
+                    normalized,
+                    password,
+                    fresh_token,
+                    terms_version=TERMS_VERSION,
                 )
             except AccountEmailExistsError:
                 return _no_store(
@@ -1684,6 +1704,16 @@ def install_workspace_routes(
                     ),
                 )
 
+            if body.get("terms_version") != TERMS_VERSION:
+                return _no_store(
+                    JSONResponse(
+                        {
+                            "status": "terms_required",
+                            "account": {"email": normalize_email(identity.email)},
+                        }
+                    )
+                )
+
         if existing is not None and await run_in_threadpool(
             registry.exists, existing.token
         ):
@@ -1704,6 +1734,7 @@ def install_workspace_routes(
                 token,
                 allow_reassign=False,
                 allow_unconfirmed_password_email=False,
+                terms_version=TERMS_VERSION if existing is None else None,
             ),
         )
 
