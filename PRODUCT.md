@@ -32,7 +32,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 - **Price signs (`/carteles`):** free, no signup: load a list, pick products and print signs on A4 sheets. The browser reads the file and never sends it; only visits, lists opened and prints are counted.
 - **Account and settings:** an account menu in the app and on the landing opens "Mi perfil": change or create the password, link or unlink Google, choose the CSV separator (kept in the account) and delete the account. A visitor without an account opens the same page as "Ajustes", with the separator (kept in the browser) and the deletion of their work. The email cannot be changed.
 - **Help:** a read-only in-app assistant and per-question help.
-- **Public pages:** the landing page (`/`), the supported files page (`/archivos`), a guide to comparing two price lists in Excel (`/comparar-listas-de-precios`), a guide to turning a PDF price list into Excel (`/lista-de-precios-pdf-a-excel`) and a guide to calculating chained discounts in Excel (`/descuentos-en-cascada-excel`).
+- **Public pages:** the landing page (`/`), the supported files page (`/archivos`), a guide to comparing two price lists in Excel (`/comparar-listas-de-precios`), a guide to turning a PDF price list into Excel (`/lista-de-precios-pdf-a-excel`) a guide to calculating chained discounts in Excel (`/descuentos-en-cascada-excel`) and the privacy policy (`/privacidad`), linked from the footer and shown before a file or account data is sent.
 
 ## Capabilities and Constraints
 

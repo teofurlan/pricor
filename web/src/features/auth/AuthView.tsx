@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Logo } from "../../shared/ui/atoms/Logo";
 import { useI18n } from "../../shared/i18n";
+import { PrivacyNotice } from "../../shared/ui/molecules/PrivacyNotice";
 
 export type AuthViewState =
   | "loading"
@@ -254,6 +255,8 @@ export function AuthView(props: AuthViewProps) {
                     <span>{props.error}</span>
                   </div>
                 )}
+
+                <PrivacyNotice notice="privacy.notice.account" className="auth-hint" />
 
                 {props.googleEnabled && (
                   <div className="auth-google">

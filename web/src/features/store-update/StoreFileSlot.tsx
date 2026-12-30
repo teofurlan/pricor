@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { useI18n } from "../../shared/i18n";
+import { PrivacyNotice } from "../../shared/ui/molecules/PrivacyNotice";
 
 interface Props {
   file: File | null;
@@ -64,6 +65,7 @@ export function StoreFileSlot({ file, busy, onFile }: Props) {
         )}
       </div>
       <span id={`${id}-hint`} className="field__hint">{t("store.fileHint")}</span>
+      <PrivacyNotice notice="privacy.notice.store" />
     </div>
   );
 }
