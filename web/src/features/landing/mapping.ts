@@ -7,7 +7,7 @@
  * finished mapping is shown as a static figure.
  */
 
-export const LIVE_QUERY = "(min-width: 721px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)";
+export const LIVE_QUERY = "(min-width: 721px) and (min-height: 540px) and (prefers-reduced-motion: no-preference)";
 
 /** How far the visitor has scrolled through a section taller than the viewport, from 0 to 1. */
 export function scrollProgress(top: number, height: number, viewportHeight: number): number {
@@ -85,7 +85,6 @@ function layoutTree(tree: HTMLElement): void {
 export function initMapping(section: HTMLElement): void {
   const tree = section.querySelector<HTMLElement>("[data-tree]");
   if (tree) {
-    layoutTree(tree);
     new ResizeObserver(() => layoutTree(tree)).observe(tree);
     void document.fonts?.ready.then(() => layoutTree(tree));
   }
@@ -126,6 +125,7 @@ export function initMapping(section: HTMLElement): void {
 
   function apply(): void {
     section.classList.toggle("is-live", live.matches);
+    if (tree) layoutTree(tree);
     shown = -1;
     if (live.matches) {
       render();
