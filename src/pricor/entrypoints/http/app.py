@@ -38,6 +38,11 @@ Endpoints:
                                   kind the source suggests. Every format body also carries
                                   "fit": {"matched", "total", "unmatched": [names], "mismatch"}
     DELETE /output-format         remove the store-wide format -> 204
+    GET  /output-format/standard-columns  {"customized", "hidden", "names"}: what the store changed
+                                  about the standard columns, used while it has no format of its own
+    PUT  /output-format/standard-columns  {"columns": [{"field", "visible", "name"?}]}: the columns of
+                                  one list, in order; columns left out keep what they had
+    DELETE /output-format/standard-columns  undo every change -> 204
     POST /sheets                  multipart: file -> {"sheets": ["..."]}
     GET  /suppliers               {"suppliers": ["..."]}  saved suppliers with an approved plan
     GET  /suppliers/details       {"store_markup_percent", "suppliers": [{name, last_import_at,
@@ -92,7 +97,7 @@ Endpoints:
                                   -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model)
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
-    GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total"}: the start of
+    GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total", "columns"}: the start of
                                   the products file as text, before or after approval
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
     POST /imports/{id}/approve    freezes the plan and the result

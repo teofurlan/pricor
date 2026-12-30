@@ -13,6 +13,7 @@ from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.export.application.manage_output_format import ManageOutputFormat
 from pricor.export.application.manage_preferences import ManagePreferences
+from pricor.export.application.manage_standard_columns import ManageStandardColumns
 from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 from pricor.price_report.application.recent_activity import RecentActivity
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -43,6 +44,7 @@ class ApiDependencies:
     assistant: AssistantModel | None = None  # read-only in-app assistant model; optional
     history: PriceHistory | None = None  # price history; falls back to reports._history
     output_format: ManageOutputFormat | None = None  # one persistent store-wide template
+    standard_columns: ManageStandardColumns | None = None  # changes to the standard file's columns
     supplier_markup: ManageSupplierMarkup | None = None  # markup per supplier; unavailable if None
     suppliers: ManageSuppliers | None = None  # supplier management; unavailable if None
     compared_products: ManageComparedProducts | None = None  # one product across suppliers

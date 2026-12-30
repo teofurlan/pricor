@@ -13,6 +13,7 @@ from pricor.domain.plan_builder import RoleAssignment
 from pricor.domain.profile import SheetProfile
 from pricor.domain.roles import ColumnRole
 from pricor.shared.ports.output_format import OutputFormat
+from pricor.shared.ports.standard_columns import StandardColumns
 from pricor.shared.ports.plan_advisor import ParameterId, PlanProposal
 
 
@@ -151,6 +152,8 @@ class ImportSession:
     # store-wide layout, as they always did.
     approved_output_format: OutputFormat | None = None
     output_format_frozen: bool = False
+    # What the store had changed about the standard columns at approval (None: nothing).
+    approved_standard_columns: StandardColumns | None = None
     ignored_rows: set[int] = field(default_factory=set)  # 1-based file row numbers ignored by user
     cell_overrides: dict[tuple[int, int], str] = field(default_factory=dict)  # (row_number, col_index) -> text
 

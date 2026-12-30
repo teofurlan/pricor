@@ -13,6 +13,7 @@ from pricor.shared.ports.price_history import ImportedRecord
 
 if TYPE_CHECKING:
     from pricor.shared.ports.output_format import OutputFormat, Pricing
+    from pricor.shared.ports.standard_columns import StandardColumns
 
 # Fixed order of the exported product columns: the target contract fields in
 # declaration order, then traceability.
@@ -61,6 +62,18 @@ class ImportExport:
     source_headers: tuple[str, ...]  # names for the original cells in the rejected report
     language: str = "en"
     pricing: "Pricing | None" = None  # the selling-price setting this import was approved with
+    # What the store had changed about the standard columns at approval (None: nothing).
+    standard_columns: "StandardColumns | None" = None
+
+
+@dataclass(frozen=True)
+class PreviewColumn:
+    """A standard column a list brings, whether or not the store writes it."""
+
+    field: str
+    name: str
+    standard_name: str
+    visible: bool
 
 
 @dataclass(frozen=True)
@@ -70,6 +83,7 @@ class ProductsPreview:
     header: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
     total: int  # rows in the whole file
+    columns: tuple[PreviewColumn, ...] | None  # None: a format of the store's own, with fixed columns
 
 
 class ProductsPreviewer(Protocol):

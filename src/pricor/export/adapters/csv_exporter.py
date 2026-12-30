@@ -18,6 +18,7 @@ from pricor.export.adapters.export_common import (
     combined_products,
     combined_rejected,
     formatted_product_values,
+    previewed_columns,
     product_columns,
     product_headers,
     product_values,
@@ -38,7 +39,7 @@ def _products(data: ImportExport, output_format: OutputFormat | None) -> tuple[l
             formatted_product_values(item.row_number, item.record, layout) for item in data.accepted
         )
     columns = product_columns(data)
-    return list(product_headers(columns, data.language)), (
+    return list(product_headers(columns, data.language, data)), (
         product_values(item.row_number, item.record, columns) for item in data.accepted
     )
 
@@ -67,6 +68,7 @@ class CsvExporter:
             tuple(csv_cell(name) for name in header),
             tuple(tuple(csv_cell(value) for value in row) for row in islice(rows, limit)),
             len(data.accepted),
+            None if output_format is not None and output_format.state == "confirmed" else previewed_columns(data),
         )
 
     def export_rejected(self, data: ImportExport) -> bytes:

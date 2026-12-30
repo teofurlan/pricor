@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints
 
 from pricor.domain.roles import ColumnRole
 from pricor.assistant.ports.assistant import (
@@ -123,6 +123,20 @@ class OutputColumnsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     columns: list[OutputColumnBody]
+
+
+class StandardColumnBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: StrictStr
+    visible: StrictBool
+    name: StrictStr | None = None
+
+
+class StandardColumnsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    columns: list[StandardColumnBody]
 
 
 class CombinedExportBody(BaseModel):

@@ -63,6 +63,7 @@ from pricor.importing.ports.approval_unit_of_work import ApprovalUnitOfWork
 from pricor.importing.ports.import_session_repository import ImportSessionRepository, UnfinishedImport
 from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, ModelUnavailableError
 from pricor.shared.ports.output_format import OutputFormatStore, with_supplier_markup
+from pricor.shared.ports.standard_columns import StandardColumns, StandardColumnsStore
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
 from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
 from pricor.shared.ports.price_history import ImportedRecord
@@ -125,6 +126,7 @@ class ImportFirstTime:
         memory_top_k: int = 3,
         output_formats: OutputFormatStore | None = None,
         supplier_markups: SupplierMarkupStore | None = None,
+        standard_columns: StandardColumnsStore | None = None,
         parallel_cascade: bool = False,
     ):
         self._reader = reader
@@ -140,6 +142,7 @@ class ImportFirstTime:
         self._memory_top_k = memory_top_k
         self._output_formats = output_formats
         self._supplier_markups = supplier_markups
+        self._standard_columns = standard_columns
         self._parallel_cascade = parallel_cascade
 
     # -- operations ------------------------------------------------------------
@@ -559,6 +562,7 @@ class ImportFirstTime:
             session.approved_result = None
             session.approved_output_format = None
             session.output_format_frozen = False
+            session.approved_standard_columns = None
             raise
         return session
 
@@ -587,6 +591,9 @@ class ImportFirstTime:
                 stored = replace(stored, pricing=with_supplier_markup(stored.pricing, markup))
             session.approved_output_format = stored if stored and stored.state == "confirmed" else None
             session.output_format_frozen = True
+        if self._standard_columns is not None:
+            changes = self._standard_columns.get()
+            session.approved_standard_columns = None if changes == StandardColumns() else changes
 
     def _persist_approval(self, session: ImportSession, result: ImportResult) -> None:
         """Without a unit of work only the session is saved; with one, plan, history and
