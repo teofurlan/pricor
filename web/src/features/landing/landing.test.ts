@@ -1,5 +1,5 @@
 import { appAssetUrls, preloadApp } from "./preload";
-import { pointOnWire, scrollProgress, stepFor, wirePath, pinOffset } from "./mapping";
+import { LIVE_QUERY, initMapping, pointOnWire, scrollProgress, stepFor, wirePath, pinOffset } from "./mapping";
 import { CELL, columnOrigin, initTexture, samplePrices, snapToCell } from "./texture";
 
 describe("appAssetUrls", () => {
@@ -153,5 +153,71 @@ describe("mapping pin", () => {
 
   it("keeps the supplier lists below the top bar on short screens", () => {
     expect(pinOffset(1064, 760, 65, 323)).toBe(-258);
+  });
+
+  it("shows the full tree below the top bar at 650 px viewport height when compact", () => {
+    expect(pinOffset(770, 650, 65, 275)).toBe(-120);
+  });
+});
+
+describe("mapping live query", () => {
+  function matchesViewport(query: string, width: number, height: number, reducedMotion = false): boolean {
+    const minWidth = Number(query.match(/\(min-width:\s*(\d+)px\)/)?.[1] ?? 0);
+    const minHeight = Number(query.match(/\(min-height:\s*(\d+)px\)/)?.[1] ?? 0);
+    const needsMotion = query.includes("(prefers-reduced-motion: no-preference)");
+    return width >= minWidth && height >= minHeight && (!needsMotion || !reducedMotion);
+  }
+
+  it("runs on shorter desktop screens such as 1280 x 650", () => {
+    expect(matchesViewport(LIVE_QUERY, 1280, 650)).toBe(true);
+    expect(matchesViewport(LIVE_QUERY, 1440, 900)).toBe(true);
+  });
+
+  it("stays off on small widths, very short viewports, and reduced motion", () => {
+    expect(matchesViewport(LIVE_QUERY, 720, 650)).toBe(false);
+    expect(matchesViewport(LIVE_QUERY, 375, 812)).toBe(false);
+    expect(matchesViewport(LIVE_QUERY, 844, 390)).toBe(false);
+    expect(matchesViewport(LIVE_QUERY, 1280, 650, true)).toBe(false);
+  });
+});
+
+describe("initMapping", () => {
+  function fakeQuery(matches: boolean) {
+    const listeners = new Set<() => void>();
+    return {
+      matches,
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      set(value: boolean) {
+        this.matches = value;
+        for (const listener of listeners) listener();
+      },
+    };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("toggles live mode and clears pinned state when the media query changes", () => {
+    const query = fakeQuery(true);
+    vi.stubGlobal("matchMedia", () => query);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const page = document.createElement("div");
+    page.className = "landing";
+    page.innerHTML = `<section class="mapping"><div class="mapping__stage"><div class="tree__sources"></div><span data-at="1"></span></div></section>`;
+    const section = page.querySelector<HTMLElement>(".mapping")!;
+    const stage = page.querySelector<HTMLElement>(".mapping__stage")!;
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1120, 650));
+    vi.spyOn(section, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -100, 1120, 1430));
+
+    initMapping(section);
+    expect(section.classList.contains("is-live")).toBe(true);
+    expect(page.classList.contains("is-pinned")).toBe(true);
+
+    query.set(false);
+    expect(section.classList.contains("is-live")).toBe(false);
+    expect(page.classList.contains("is-pinned")).toBe(false);
   });
 });

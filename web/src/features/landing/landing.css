@@ -186,6 +186,23 @@ noscript .composer__status { color: var(--muted); }
 /* A value not reached yet is a faint bar, so the cell reads as "to be filled", not as missing. */
 .mapping.is-live .tree__value[data-at]:not(.is-on) { color: transparent; background-image: linear-gradient(var(--surface-subtle), var(--surface-subtle)); background-size: min(64px, 60%) 10px; background-position: 14px center; background-repeat: no-repeat; transition-delay: 0ms; }
 .mapping.is-live .map__result[data-at]:not(.is-on) { opacity: 0; transform: translateY(12px); }
+/* Shorter desktop viewports (e.g. 1280 x 650 on scaled laptops): tighten the live stage so both
+   tables, the wires and the result stay visible below the top bar while pinned. */
+@media (min-width: 721px) and (max-height: 780px) {
+  .mapping.is-live .mapping__stage { padding-top: 68px; padding-bottom: 16px; }
+  .mapping.is-live .mapping__progress { margin-top: 12px; }
+  .mapping.is-live .tree { margin-top: 18px; }
+  .mapping.is-live .tree__caption { margin-bottom: 6px; font-size: 0.875rem; }
+  .mapping.is-live .tree__head { padding: 7px 12px; font-size: 0.75rem; }
+  .mapping.is-live .tree__value { padding: 8px 12px; font-size: 0.875rem; }
+  .mapping.is-live .tree__value[data-at]:not(.is-on) { background-position: 12px center; }
+  .mapping.is-live .tree__list--to .tree__head { font-size: 0.875rem; }
+  .mapping.is-live .tree__gap { height: clamp(148px, 24vh, 210px); }
+  .mapping.is-live .tree__ask { gap: 2px; padding: 7px 11px; border-radius: 12px; font-size: 0.8125rem; line-height: 1.25; }
+  .mapping.is-live .map__result { gap: 6px; margin-top: 12px; padding: 12px 18px; border-radius: 14px; }
+  .mapping.is-live .map__result-line + .map__result-line { padding-top: 6px; }
+  .mapping.is-live .map__result-total { font-size: 1.25rem; }
+}
 
 /* Does and does not. */
 .does__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 6vw, 72px); margin-top: clamp(32px, 5vw, 48px); }
