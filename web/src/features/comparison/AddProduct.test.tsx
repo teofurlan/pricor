@@ -2,10 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type ComparisonApiClient, type SuppliersApiClient } from "../../shared/api/client";
-import type { ComparedProduct } from "../../shared/api/types";
+import type { CandidateComments, ComparedProduct } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { ComparisonContainer } from "./ComparisonContainer";
-import { candidate, found, line, product, table } from "./fixtures";
+import { candidate, comment, found, line, product, table } from "./fixtures";
 
 type Api = ComparisonApiClient & SuppliersApiClient;
 
@@ -15,6 +15,7 @@ function makeApi(products: ComparedProduct[] = [], suppliers = ["A", "B", "C"]):
     compareProducts: vi.fn().mockResolvedValue(table(products)),
     searchProducts: vi.fn().mockResolvedValue({ total: 1, products: [found("A")] }),
     suggestCandidates: vi.fn().mockResolvedValue({ product: found("A"), candidates: [candidate("B"), candidate("C")] }),
+    commentCandidates: vi.fn().mockResolvedValue({ comments: [] }),
     createComparedProduct: vi.fn().mockResolvedValue(saved),
     renameComparedProduct: vi.fn(),
     deleteComparedProduct: vi.fn(),
@@ -105,6 +106,43 @@ describe("adding a compared product", () => {
     expect(await row("B")).toHaveTextContent("This row says 10 m, 50 units. The one from A says 20 m.");
   });
 
+  it("shows the candidates at once and adds what the model suggests when it answers", async () => {
+    const api = makeApi();
+    let answer = (_: CandidateComments) => {};
+    vi.mocked(api.commentCandidates).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await chooseFirst(api);
+
+    const same = within(await row("B")).getByRole("button", { name: "It is the same" });
+    expect(screen.getByText("Looking for more differences")).toBeInTheDocument();
+    expect(screen.getByText(/An AI model in the cloud reads these descriptions/)).toBeInTheDocument();
+    await userEvent.click(same); // nobody has to wait for it
+
+    answer({ comments: [comment("B", [{ kind: "brand", product: "Acme", candidate: "Otra" }, { kind: "colour", product: "roja", candidate: "azul" }])] });
+    expect(await screen.findByText("It suggested differences in 1 row.")).toBeInTheDocument();
+    expect(await row("B")).toHaveTextContent(
+      "AI suggestion Brand: this row says Otra, the one from A says Acme. Color: this row says azul, the one from A says roja.",
+    );
+    expect(await row("C")).not.toHaveTextContent("AI suggestion");
+    expect(same).toHaveAttribute("aria-pressed", "true"); // a suggestion chooses nothing
+    expect(api.commentCandidates).toHaveBeenCalledTimes(1);
+    expect(api.commentCandidates).toHaveBeenCalledWith("A", "A-1");
+  });
+
+  it("does not take the silence of the model for a confirmation", async () => {
+    await chooseFirst(makeApi());
+
+    expect(await screen.findByText("It suggested no other difference. That does not confirm that they are the same product.")).toBeInTheDocument();
+  });
+
+  it("says so when the model is not available, and the candidates stay", async () => {
+    const api = makeApi();
+    vi.mocked(api.commentCandidates).mockRejectedValue(new ApiError(503, "model_unavailable", "down"));
+    await chooseFirst(api);
+
+    expect(await screen.findByText(/The AI suggestions are not available/)).toBeInTheDocument();
+    expect(within(await row("B")).getByRole("button", { name: "It is the same" })).toBeEnabled();
+  });
+
   it("explains a repeated code instead of letting it be chosen", async () => {
     const api = makeApi();
     vi.mocked(api.searchProducts).mockResolvedValue({ total: 1, products: [found("A", { repeated_code: true })] });
@@ -122,6 +160,7 @@ describe("adding a compared product", () => {
     await chooseFirst(api);
 
     expect(await screen.findByText(/No similar product was found/)).toBeInTheDocument();
+    expect(api.commentCandidates).not.toHaveBeenCalled();
     vi.mocked(api.searchProducts).mockResolvedValue({ total: 30, products: [found("C")] });
     await userEvent.selectOptions(screen.getByLabelText("Supplier"), "C");
     await userEvent.type(screen.getByRole("searchbox"), "20 m");

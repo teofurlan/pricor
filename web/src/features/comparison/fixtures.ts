@@ -1,5 +1,5 @@
 import type {
-  ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
+  CandidateComment, ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
 } from "../../shared/api/types";
 
 /** Test data: one supplier's line whose list prices the same units it is compared in. */
@@ -70,4 +70,10 @@ export function found(supplier: string, more: Partial<ProductMatch> = {}): Produ
 export function candidate(supplier: string, more: Partial<ProductCandidate> = {}): ProductCandidate {
   const { repeated_code: _, ...row } = found(supplier);
   return { ...row, reasons: ["text"], differences: { product: [], candidate: [] }, ...more };
+}
+
+/** What the model says of the row of `candidate(supplier)`. */
+export function comment(supplier: string, differences: CandidateComment["differences"]): CandidateComment {
+  const { import_id, row_number } = candidate(supplier).cost;
+  return { import_id, row_number, differences };
 }

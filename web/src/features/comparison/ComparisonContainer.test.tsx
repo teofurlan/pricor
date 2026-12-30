@@ -15,6 +15,7 @@ function makeApi(data: ComparisonTable, suppliers = ["A", "B"]): Api {
     compareProducts: vi.fn().mockResolvedValue(data),
     searchProducts: vi.fn().mockResolvedValue({ total: 0, products: [] }),
     suggestCandidates: vi.fn(),
+    commentCandidates: vi.fn(),
     createComparedProduct: vi.fn().mockResolvedValue(saved),
     renameComparedProduct: vi.fn().mockResolvedValue(saved),
     deleteComparedProduct: vi.fn().mockResolvedValue(undefined),

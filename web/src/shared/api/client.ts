@@ -29,6 +29,7 @@ import type {
   ProductMatches,
   SavedComparedProduct,
   ComparisonRateChoice,
+  CandidateComments,
   ComparisonTable,
   Presentation,
   ColumnRole,
@@ -159,6 +160,8 @@ export interface ComparisonApiClient {
   searchProducts(text: string, supplier?: string): Promise<ProductMatches>;
   /** Rows of the other suppliers that may be the same product as this one. */
   suggestCandidates(supplier: string, supplierCode: string): Promise<ProductCandidates>;
+  /** What a model suggests that sets those rows apart. Slower, and it can fail on its own. */
+  commentCandidates(supplier: string, supplierCode: string): Promise<CandidateComments>;
   createComparedProduct(name: string, presentations: Presentation[]): Promise<SavedComparedProduct>;
   renameComparedProduct(id: string, name: string): Promise<SavedComparedProduct>;
   deleteComparedProduct(id: string): Promise<void>;
@@ -628,6 +631,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call<ProductMatches>(`/compared-products/search?${new URLSearchParams(supplier ? { q: text, supplier } : { q: text }).toString()}`),
     suggestCandidates: (supplier, supplierCode) =>
       call<ProductCandidates>(`/compared-products/candidates?${new URLSearchParams({ supplier, supplier_code: supplierCode }).toString()}`),
+    commentCandidates: (supplier, supplierCode) =>
+      call<CandidateComments>("/compared-products/candidates/comments", json("POST", { supplier, supplier_code: supplierCode })),
     createComparedProduct: (name, presentations) =>
       call<SavedComparedProduct>("/compared-products", json("POST", { name, presentations })),
     renameComparedProduct: (id, name) =>

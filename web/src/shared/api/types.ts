@@ -458,6 +458,24 @@ export interface ProductCandidates {
   candidates: ProductCandidate[];
 }
 
+/** A detail that a model says is different, with what each description states. A suggestion only. */
+export interface CandidateDifference {
+  kind: "brand" | "model" | "colour" | "size" | "pack";
+  product: string;
+  candidate: string;
+}
+
+export interface CandidateComment {
+  import_id: string;
+  row_number: number;
+  differences: CandidateDifference[];
+}
+
+export interface CandidateComments {
+  /** Only of the candidates with something to say. */
+  comments: CandidateComment[];
+}
+
 /** Why a supplier cannot be the cheapest. */
 export type ComparisonBlocker =
   | "missing_from_latest_list"
