@@ -109,7 +109,7 @@ def pool_options(
     return _pool(query, products, indexes, limit, rng)
 
 
-def _repeats(product: Product, chosen: Sequence[Product]) -> bool:
+def repeats(product: Product, chosen: Sequence[Product]) -> bool:
     """Whether a chosen product shares half of its words: another colour teaches nothing new."""
     own = set(words(product.text))
     return any(
@@ -143,12 +143,12 @@ def build_cases(
             if len(chosen) == round(quota * likely_share):
                 break
             best = indexes[0].search(product.text, 1)
-            if best and best[0][1] >= LIKELY_SCORE and not _repeats(product, chosen):
+            if best and best[0][1] >= LIKELY_SCORE and not repeats(product, chosen):
                 chosen.append(product)
         for product in rng.sample(shuffled, len(shuffled)):
             if len(chosen) == quota:
                 break
-            if not _repeats(product, chosen):
+            if not repeats(product, chosen):
                 chosen.append(product)
         cases += [Case(p, _pool(p, others, indexes, options, rng)) for p in chosen]
     rng.shuffle(cases)

@@ -11,6 +11,7 @@ from pricor.domain.contract import ContractRecord
 from pricor.domain.supplier_comparison import ApprovedList, ListRow
 
 from .labels import NONE, UNKNOWN, Answer, Labels
+from .pool import Case, repeats
 from .products import Product
 
 LOWEST = 0.1  # low enough to try every threshold on the same ranking
@@ -70,6 +71,38 @@ def best_scores(
             for p in chosen.sample(list(products), min(per_list, len(products)))
         ]
     return scores
+
+
+def shown_cases(
+    lists: Mapping[str, Sequence[Product]], per_list: int, seed: int, labeled: Sequence[Case]
+) -> list[Case]:
+    """Products unlike the labeled ones, with every candidate that the app shows for each.
+
+    They measure what is said about the candidates. They cannot measure the search, because what
+    it misses is not here.
+    """
+    rng = random.Random(seed)
+    suppliers = {source: as_list(products) for source, products in lists.items()}
+    by_id = {product.id: product for products in lists.values() for product in products}
+    used = [product for case in labeled for product in (case.query, *case.options)]
+    cases = []
+    for source, products in lists.items():
+        others = [item for other, item in suppliers.items() if other != source]
+        quota = per_list
+        for product in rng.sample(list(products), len(products)):
+            if not quota:
+                break
+            if repeats(product, used):
+                continue
+            found = find_candidates(record_of(product), others)
+            if found:
+                options = [by_id[f"{item.supplier}#{item.row.row_number}"] for item in found]
+                rng.shuffle(options)
+                cases.append(Case(product, tuple(options)))
+                used += (product, *options)
+                quota -= 1
+    rng.shuffle(cases)
+    return cases
 
 
 def summarize(results: Sequence[Result], minimum: float) -> Summary:

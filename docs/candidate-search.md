@@ -1,6 +1,6 @@
 # Candidate search: thresholds and results
 
-How the search for the same product in other suppliers' lists (`src/pricor/domain/candidate_search.py`) was measured, and why its thresholds have the values they have. It calls no model, and it only proposes: a person confirms every pair.
+How the search for the same product in other suppliers' lists (`src/pricor/domain/candidate_search.py`) was measured, and why its thresholds have the values they have. The search calls no model, and it only proposes: a person confirms every pair.
 
 The real lists and the labels are not published. This page has aggregate numbers only. Measured on 2026-12-30 with `uv run python -m tools.matching evaluate`, on a desktop computer.
 
@@ -56,6 +56,43 @@ One product against the lists of other suppliers, without a cache:
 | 1 | 4,348 | 41 ms | 90 ms |
 | 5 | 24,467 | 212 ms | 312 ms |
 | 5, through the HTTP API and SQLite | 24,467 | 322 ms | 424 ms |
+
+## Comments of a model (not shipped yet)
+
+Issue #254 asked whether a model can point out differences in brand, model, size or pack between a product and the candidates that the search found. Measured on 2026-12-30 with `uv run python -m tools.matching comments`: GPT-6 Luna through OpenRouter, two attempts of three runs and 204 calls each, USD 0.04 in all.
+
+The bar was set before the first call: in all three runs, flag at least 7 of the 13 wrong pairs that the rules miss, and flag by mistake at most 3 of the 29 right pairs.
+
+- **First attempt: did not meet it.** The model wrote a sentence per candidate. Of its 20 mistakes in the first group, 16 were about a colour that only one of the two descriptions states, although the prompt said that this is not a difference.
+- **Second attempt: met it.** The model copies the value that each description states, and the code drops a difference that only one of them states, or whose words are not in its description.
+
+A pair counts as flagged when something says it is another product: for the rules, a size that only one of the two descriptions states; for the model, a difference in anything but the pack count. Each cell has the three runs.
+
+| Pairs | | Rules | First attempt | Second attempt |
+|---|---|---|---|---|
+| Found by the search | Wrong, flagged | 11/24 | 21, 19, 21 | 17, 19, 18 |
+| | Wrong that the rules miss, flagged | 0/13 | 12, 12, 12 | **11, 12, 11** |
+| | Right, flagged by mistake | 12/29 | 7, 8, 5 | **1, 1, 1** |
+| Offered to the person | Wrong, flagged | 54/75 | 66, 66, 67 | 63, 65, 63 |
+| | Right, flagged by mistake | 13/30 | 4, 4, 7 | 1, 2, 3 |
+
+- **The second attempt was designed after seeing the mistakes of the first, on the same labels.** So it was measured again on other products, see below.
+- **The provider refuses some products.** The same 12 calls failed in both attempts, always for black articles ("negro" in Spanish), and none failed in the confirmation. The answer is a refusal with the finish reason `content_filter`. Other products with that word are answered. They count as pairs without comments.
+- **Time:** 2.0 s median and 4.7 s at worst per product, against 0.3 s for the search.
+
+### Confirmation with other products
+
+20 stationery products chosen after the second attempt was designed, with every candidate that the app shows for them, labeled by the same person: 31 pairs, 9 right and 22 wrong. Three runs, 60 calls, USD 0.005. The bar was set before the calls: in all runs, flag at least half of the wrong pairs that the rules miss, and flag by mistake at most 10% of the right ones.
+
+| | Rules | Model |
+|---|---|---|
+| Wrong, flagged | 13/22 | 17, 19, 19 |
+| Wrong that the rules miss, flagged | 0/9 | **8, 8, 8** |
+| Right, flagged by mistake | 5/9 | **1, 2, 1** |
+
+**It met the first half of the bar and not the second.** With 9 right pairs, a single mistake is already 11%, so the sample is too small to tell 5% from 20%.
+
+Of the 4 mistakes, 2 take a short form of a brand for another brand, 1 is the same measure written in other units, and 1 compares two different counts. The search already treats the first two kinds as equal. Applying those rules to the saved replies leaves 1, 0 and 0 mistakes and loses no wrong pair in any of the measurements, but that was also decided after seeing the mistakes.
 
 ## Limits
 
