@@ -198,4 +198,5 @@ class ExportImport:
             ),
             tuple(column.plan_header for column in session.profile.columns),
             language=session.language,
+            standard_columns=session.approved_standard_columns,
         )

@@ -12,6 +12,7 @@ from pricor.importing.application.questions import Question, option_groups, ques
 from pricor.shared.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
 from pricor.memory.ports.memory import Memory
 from pricor.shared.ports.output_format import OUTPUT_FIELDS, SELLING_PRICE_SOURCE, OutputFormat, check_fit
+from pricor.shared.ports.standard_columns import StandardColumns
 from pricor.shared.ports.question_model import Option
 
 
@@ -101,6 +102,14 @@ def output_format_body(output_format: OutputFormat) -> dict[str, Any]:
             "matched": fit.matched, "total": fit.total,
             "unmatched": list(fit.unmatched), "mismatch": fit.mismatch,
         },
+    }
+
+
+def standard_columns_body(columns: StandardColumns) -> dict[str, Any]:
+    return {
+        "customized": columns != StandardColumns(),
+        "hidden": list(columns.hidden),
+        "names": dict(columns.names),
     }
 
 

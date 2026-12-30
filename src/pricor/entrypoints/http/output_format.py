@@ -11,16 +11,19 @@ from fastapi.responses import Response
 
 from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 from pricor.export.application.manage_output_format import ManageOutputFormat
+from pricor.export.application.manage_standard_columns import ManageStandardColumns
 from pricor.entrypoints.http.dependencies import ApiDependencies
-from pricor.entrypoints.http.presenters import output_format_body
+from pricor.entrypoints.http.presenters import output_format_body, standard_columns_body
 from pricor.entrypoints.http.schemas import (
     OutputColumnsBody,
     OutputMappingBody,
     OutputPricingBody,
     OutputStyleBody,
+    StandardColumnsBody,
 )
 from pricor.entrypoints.http.uploads import TEMPLATE_EXTENSIONS, _store_upload
 from pricor.shared.ports.output_format import parse_decimal_text
+from pricor.shared.ports.standard_columns import ColumnChoice
 
 
 def parse_percent(value: str | int | None, name: str) -> Decimal | None:
@@ -78,6 +81,25 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             (column.name, column.source, column.template_index, column.kind) for column in body.columns
         ]
         return output_format_body(output_formats().define(columns))
+
+    def standard_columns() -> ManageStandardColumns:
+        if dependencies.standard_columns is None:
+            raise InvalidOperationError("the choice of standard columns is not configured")
+        return dependencies.standard_columns
+
+    @router.get("/output-format/standard-columns")
+    def get_standard_columns() -> dict[str, Any]:
+        return standard_columns_body(standard_columns().get())
+
+    @router.put("/output-format/standard-columns")
+    def choose_standard_columns(body: StandardColumnsBody) -> dict[str, Any]:
+        choices = [ColumnChoice(column.field, column.visible, column.name) for column in body.columns]
+        return standard_columns_body(standard_columns().choose(choices))
+
+    @router.delete("/output-format/standard-columns", status_code=204)
+    def reset_standard_columns() -> Response:
+        standard_columns().reset()
+        return Response(status_code=204)
 
     @router.delete("/output-format", status_code=204)
     def delete_output_format() -> Response:

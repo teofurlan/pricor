@@ -13,6 +13,7 @@ from pricor.shared.ports.exporter import (
     TRACEABILITY_COLUMNS,
     UNIT_PRICE_COLUMNS,
     ImportExport,
+    PreviewColumn,
 )
 
 from pricor.shared.ports.output_format import (
@@ -21,35 +22,18 @@ from pricor.shared.ports.output_format import (
     parse_decimal_text,
     selling_price,
 )
+from pricor.shared.ports.standard_columns import StandardColumns, standard_label
 from pricor.shared.adapters.csv_writing import decimal_text
 from pricor.export.adapters.reason_text import join_reasons
 
-SPANISH_COLUMN_HEADERS: dict[str, str] = {
-    "supplier_code": "Código",
-    "description": "Descripción",
-    "unit_cost_net": "Costo neto",
-    "currency": "Moneda",
-    "vat_rate": "IVA",
-    "units_per_pack": "Unidades por bulto",
-    "barcode": "Código de barras",
-    "suggested_retail_price": "Precio sugerido",
-    "category": "Categoría",
-    "unit_price": "Precio unitario",
-    "unit_cost_net_converted": "Costo convertido",
-    "fx_rate": "Cotización",
-    "fx_source": "Fuente de cotización",
-    "fx_date": "Fecha de cotización",
-    "source_row": "Fila original",
-    "reasons": "Motivos",
-    "supplier": "Proveedor",
-}
+_SPANISH_REPORT_HEADERS = {"reasons": "Motivos", SUPPLIER_COLUMN: "Proveedor"}
 
 
 def column_label(name: str, language: str = "en") -> str:
     """Display header for a canonical export column name."""
-    if language == "es":
-        return SPANISH_COLUMN_HEADERS.get(name, name)
-    return name
+    if language == "es" and name in _SPANISH_REPORT_HEADERS:
+        return _SPANISH_REPORT_HEADERS[name]
+    return standard_label(name, language)
 
 
 def rejected_header(data: ImportExport) -> list[str]:
@@ -91,8 +75,8 @@ def _filled(value: object) -> bool:
     return value is not None and value != ""
 
 
-def product_columns(*parts: ImportExport) -> tuple[str, ...]:
-    """The standard columns with a value in some row of `parts`, in file order.
+def present_columns(*parts: ImportExport) -> tuple[str, ...]:
+    """The standard columns with a value in some row of `parts`, in Pricor's order.
 
     Several parts (a combined export) are decided together so they share one header.
     """
@@ -104,9 +88,36 @@ def product_columns(*parts: ImportExport) -> tuple[str, ...]:
     return tuple(columns)
 
 
-def product_headers(columns: Sequence[str], language: str = "en") -> tuple[str, ...]:
-    """Display headers for `columns` in the export's language."""
-    return tuple(column_label(col, language) for col in columns)
+def _changes(*parts: ImportExport) -> StandardColumns:
+    """What the store had changed when the last of `parts` was approved.
+
+    Hiding, renaming or moving a column changes no value, so files approved before and after
+    a change can still be combined: the most recent choice holds for all of them.
+    """
+    return parts[-1].standard_columns or StandardColumns()
+
+
+def product_columns(*parts: ImportExport) -> tuple[str, ...]:
+    """The columns of the standard file, with the store's changes applied."""
+    return _changes(*parts).visible(present_columns(*parts))
+
+
+def product_headers(columns: Sequence[str], language: str, *parts: ImportExport) -> tuple[str, ...]:
+    """Display headers for `columns` of the standard file of `parts`."""
+    changes = _changes(*parts)
+    return tuple(changes.name_of(col, language) for col in columns)
+
+
+def previewed_columns(data: ImportExport) -> tuple[PreviewColumn, ...]:
+    """Every column this list brings, hidden ones too, so the store can choose."""
+    changes = _changes(data)
+    return tuple(
+        PreviewColumn(
+            field, changes.name_of(field, data.language), standard_label(field, data.language),
+            field not in changes.hidden,
+        )
+        for field in changes.arranged(present_columns(data))
+    )
 
 
 def product_fields(row_number: int, record: ContractRecord) -> dict[str, object]:
@@ -207,7 +218,7 @@ def combined_products(
         header = [column.name for column in output_format.columns]
     else:
         columns = product_columns(*parts)
-        header = list(product_headers(columns, language))
+        header = list(product_headers(columns, language, *parts))
     rows: list[list[object]] = []
     for part in parts:
         # The columns are shared, but each import keeps the markup it was approved with.

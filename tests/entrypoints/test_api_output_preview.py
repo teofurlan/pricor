@@ -14,6 +14,7 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.importing.application.import_first_time import ImportFirstTime
+from pricor.export.application.manage_standard_columns import ManageStandardColumns
 from pricor.export.application.manage_supplier_markup import ManageSupplierMarkup
 
 from ..application.fakes import FakeClassifier
@@ -42,11 +43,13 @@ def client():
     use_case = ImportFirstTime(
         reader, InMemoryImportSessionRepository(), [ClassifierStage("heuristics", FakeClassifier(ROLES))],
         output_formats=db.output_format, supplier_markups=db.supplier_markups,
+        standard_columns=db.standard_columns,
     )
     yield TestClient(create_app(ApiDependencies(
         use_case,
         output_format=ManageOutputFormat(reader, db.output_format, HeuristicOutputFormat()),
         supplier_markup=ManageSupplierMarkup(db.supplier_markups, db.output_format),
+        standard_columns=ManageStandardColumns(db.standard_columns),
     )))
     db.close()
 
