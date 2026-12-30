@@ -1,11 +1,27 @@
 ---
 import Logo from "../../shared/Logo.astro";
+import Icon from "./Icon.astro";
 import { t } from "./text";
+
+// Rooted at "/" because the bar is shared with pages that do not have these sections.
+const links = [
+  { href: "/#como-funciona", label: t("landing.nav.how") },
+  { href: "/carteles/", label: t("landing.nav.signs") },
+  { href: "/#contacto", label: t("landing.nav.contact") },
+];
 ---
 
 <header class="topbar">
   <div class="topbar__inner">
     <a class="topbar__brand" href="/" aria-label={t("landing.nav.home")}><Logo id="top" /></a>
+    <nav class="topbar__nav" aria-label={t("landing.nav.sections")} data-sections>
+      <button type="button" class="topbar__menu" aria-expanded="false" aria-controls="section-links" data-sections-key>
+        {t("landing.nav.menu")}<Icon name="chevron" size={16} />
+      </button>
+      <ul id="section-links" class="topbar__links">
+        {links.map((link) => <li><a class="topbar__link" href={link.href}>{link.label}</a></li>)}
+      </ul>
+    </nav>
     <a class="topbar__signin" href="/ingresar" data-signed-out>{t("landing.nav.signIn")}</a>
     <div class="topbar__account" data-signed-in data-msg-error={t("account.signOutError")} data-msg-busy={t("account.signingOut")} hidden>
       <button type="button" class="topbar__key" aria-expanded="false" aria-controls="account-menu" aria-label={t("account.menu")} title={t("account.menu")} data-menu-key>
@@ -24,6 +40,8 @@ import { t } from "./text";
 
 <script>
   import { initAccountHeader } from "./accountHeader";
+  import { initSectionMenu } from "./sectionMenu";
 
   initAccountHeader();
+  initSectionMenu();
 </script>

@@ -21,6 +21,29 @@
 .topbar__key { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .topbar__key:hover .account-initial, .topbar__key[aria-expanded="true"] .account-initial { background: var(--accent); color: #fff; }
 .account-menu--topbar { top: calc(100% + 8px); right: 0; }
+/* Section links: a quiet row on wide screens, a menu behind a button on narrow ones. */
+.topbar__nav { margin-left: auto; }
+.topbar__links { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.topbar__link, .topbar__menu { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; border-radius: var(--radius-field); color: var(--ink); font-size: 0.9375rem; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color 120ms ease-out; }
+.topbar__link:hover, .topbar__menu:hover, .topbar__menu[aria-expanded="true"] { background: rgb(0 0 0 / 0.06); text-decoration: none; }
+.topbar__menu { display: none; gap: 4px; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.topbar__menu .icon { transition: transform 120ms ease-out; }
+.topbar__menu[aria-expanded="true"] .icon { transform: rotate(180deg); }
+@media (max-width: 720px) {
+  .topbar__inner { position: relative; gap: 8px; }
+  .topbar__menu { display: inline-flex; min-height: 44px; }
+  .topbar__links { position: absolute; z-index: 20; top: calc(100% + 8px); right: var(--gutter); display: grid; gap: 2px; width: 15rem; max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); box-shadow: 0 2px 6px rgb(0 0 0 / 0.06), 0 14px 36px rgb(0 0 0 / 0.14); }
+  .topbar__menu[aria-expanded="false"] + .topbar__links { display: none; }
+  .topbar__link { display: flex; min-height: 44px; }
+}
+@media (max-width: 360px) {
+  .topbar__inner { gap: 4px; }
+  .topbar__menu { padding-inline: 4px; }
+  .topbar__signin { padding-inline: 10px; white-space: nowrap; }
+}
+/* Sections reached from the bar stop below it. */
+.mapping { scroll-margin-top: 40px; }
+.footer__contact { scroll-margin-top: 88px; }
 @media (prefers-reduced-transparency: reduce) { .topbar { background: var(--ground); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 /* The single primary action. */
@@ -316,7 +339,7 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer__choose, .cta, .topbar__signin, .composer__stage, .composer__control, .footer a.footer__brand, .footer a.footer__link, .footer .footer__credit a { transition: none !important; }
+  .composer__choose, .cta, .topbar__signin, .topbar__link, .topbar__menu, .topbar__menu .icon, .composer__stage, .composer__control, .footer a.footer__brand, .footer a.footer__link, .footer .footer__credit a { transition: none !important; }
 }
 
 /* Azeret Mono keeps the comma in a full cell; large figures close it up a little. */
