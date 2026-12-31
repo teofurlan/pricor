@@ -22,7 +22,7 @@ Pricor is a web app: lists are processed on its server with cloud models through
 
 ## Use it
 
-Open Pricor in the browser, with nothing to install, at **[pricor-5j263sdefq-uc.a.run.app](https://pricor-5j263sdefq-uc.a.run.app)** (Google Cloud Run).
+Open Pricor in the browser, with nothing to install, at **[pricor-5j263sdefq-uc.a.run.app](https://pricor-5j263sdefq-uc.a.run.app)** (Google Cloud Run). It is free during the beta; the later price is not decided.
 
 - Each visitor gets an isolated private workspace backed by its own SQLite database and a personal link (`/#w=...`) to resume later; files are never shared across visitors. Anyone can delete their workspace, and their account, from the app.
 - After an idle period, the first import can take up to about a minute while the Laya column classifier warms up on CPU.

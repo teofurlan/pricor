@@ -758,6 +758,7 @@ export const en = {
   "landing.composer.scanLimit": "Scanned PDF: page limit applies.",
   "landing.composer.submit": "Try it with your list",
   "landing.composer.sample": "Try it with a sample list",
+  "landing.price": "Free during the beta.",
   "landing.composer.noAccount": "No account needed.",
   "landing.composer.sampleTitle": "Distribuidora Ejemplo, week 1",
   "landing.composer.sampleTag": "Sample list",

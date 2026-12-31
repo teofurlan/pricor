@@ -761,6 +761,7 @@ export const es: Record<TextKey, string> = {
   "landing.composer.scanLimit": "PDF escaneado: con límite de páginas.",
   "landing.composer.submit": "Probalo con tu lista",
   "landing.composer.sample": "Probalo con una lista de ejemplo",
+  "landing.price": "Gratis durante la beta.",
   "landing.composer.noAccount": "No hace falta crear una cuenta.",
   "landing.composer.sampleTitle": "Distribuidora Ejemplo, semana 1",
   "landing.composer.sampleTag": "Lista de ejemplo",
