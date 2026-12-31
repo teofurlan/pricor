@@ -5,7 +5,7 @@ import { useI18n } from "../../shared/i18n";
 import { describeFailure } from "../../shared/i18n/serverText";
 import { formatInteger } from "../../shared/lib/decimalText";
 import { Button } from "../../shared/ui/atoms/Button";
-import { FoundRow } from "./FoundRow";
+import { FoundRows } from "./FoundRows";
 
 /** A search reads whole lists on the server, so it waits for a pause in the typing. */
 const PAUSE_MS = 350;
@@ -107,19 +107,7 @@ export function ProductSearch({ api, label, supplier, autoFocus = false, renderK
         </div>
       )}
       {found && found.products.length > 0 && (
-        <ul className="found-rows">
-          {found.products.map((row, index) => (
-            <li key={`${row.cost.import_id}:${row.cost.row_number}`} className="found-row" aria-label={`${row.supplier}: ${row.cost.description}`}>
-              <FoundRow row={row} descriptionId={`${id}-${index}`}>
-                {row.repeated_code ? (
-                  <p className="found-row__why">{t("comparison.add.repeated", { code: row.supplier_code })}</p>
-                ) : (
-                  renderKeys(row, `${id}-${index}`)
-                )}
-              </FoundRow>
-            </li>
-          ))}
-        </ul>
+        <FoundRows rows={found.products} renderKeys={renderKeys} />
       )}
     </div>
   );

@@ -1,22 +1,16 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ComparisonApiClient } from "../../shared/api/client";
 import type { FoundProduct, Presentation } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
-import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
-import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
-import { Candidates } from "./Candidates";
-import { CoverageFields } from "./CoverageFields";
-import { CommentsStatus } from "./CommentsStatus";
-import { FoundRow } from "./FoundRow";
+import { CandidateChoices } from "./CandidateChoices";
+import { ConfirmPicks, NAME_LENGTH } from "./ConfirmPicks";
 import { PickKeys } from "./PickKeys";
 import { ProductSearch } from "./ProductSearch";
 import {
-  isCovered, missingSuppliers, pickRow, referenceOf, sameRow, sameSupplier, toPresentation, type AddTarget, type Pick,
+  missingSuppliers, pickRow, referenceOf, sameSupplier, withAnswer, withCoverage, type AddTarget, type Pick,
 } from "./picks";
 import { useCandidates } from "./useCandidates";
-
-const NAME_LENGTH = 200;
 
 interface Props {
   api: ComparisonApiClient;
@@ -54,7 +48,7 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
       ? missingSuppliers(target.product, suppliers)
       : suppliers.filter((supplier) => !referenceSupplier || !sameSupplier(supplier, referenceSupplier));
   const handSupplier = open.includes(byHand) ? byHand : open[0];
-  const offered = candidates?.filter(({ supplier }) => open.some((item) => sameSupplier(item, supplier))) ?? [];
+  const offered = candidates?.filter(({ supplier }) => open.some((item) => sameSupplier(item, supplier))) ?? null;
 
   // Each step takes the place of the control that had the focus.
   useEffect(() => {
@@ -69,34 +63,14 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
     setName(row.cost.description.slice(0, NAME_LENGTH));
   }
 
-  /** One row per supplier, and only one supplier when the product already exists. */
-  function pick(row: FoundProduct, equivalent: boolean | null) {
-    setPicks((current) => {
-      const before = current.find((item) => sameRow(item.row, row));
-      if (equivalent !== null && before) {
-        return current.map((item) => (item === before ? { ...item, equivalent } : item)); // keeps the typed units
-      }
-      const others = isNew ? current.filter((item) => !sameSupplier(item.row.supplier, row.supplier)) : [];
-      return equivalent === null ? others : [...others, pickRow(row, equivalent, language)];
-    });
-  }
-
-  const uncovered = picks.find((item) => !isCovered(item));
-  const missing = picks.length < (isNew ? 2 : 1)
-    ? t(isNew ? "comparison.add.missing.supplier" : "comparison.add.missing.row")
-    : uncovered
-      ? t("comparison.add.missing.units", { supplier: uncovered.row.supplier })
-      : isNew && name.trim() === ""
-        ? t("comparison.add.missing.name")
-        : null;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (missing === null && !busy) onSave(name.trim(), picks.map(toPresentation));
-  }
-
   const keys = (row: FoundProduct, describedBy: string) => (
-    <PickKeys row={row} picks={picks} busy={busy} describedBy={describedBy} onPick={pick} />
+    <PickKeys
+      row={row}
+      picks={picks}
+      busy={busy}
+      describedBy={describedBy}
+      onPick={(answered, equivalent) => setPicks((current) => withAnswer(current, answered, equivalent, language, isNew))}
+    />
   );
   const cancel = <Button disabled={busy} onClick={onCancel}>{t("memory.cancel")}</Button>;
 
@@ -138,21 +112,17 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
             {isNew && (
               <Button className="button--action" disabled={busy} onClick={() => setPicks([])}>{t("comparison.add.chooseOther")}</Button>
             )}
-            {candidatesError ? (
-              <div role="alert" className="compared-retry">
-                <p className="output-format__issue">{candidatesError}</p>
-                <Button className="button--action" onClick={() => void retry()}>{t("admin.retry")}</Button>
-              </div>
-            ) : reference && (candidates === null ? (
-              <TapeLoader text={t("comparison.add.looking")} />
-            ) : offered.length === 0 ? (
-              <p>{t("comparison.add.noCandidates")}</p>
-            ) : (
-              <>
-                <CommentsStatus comments={comments} offered={offered} />
-                <Candidates candidates={offered} comments={comments} reference={reference.supplier} renderKeys={keys} />
-              </>
-            ))}
+            {reference && (
+              <CandidateChoices
+                candidates={offered}
+                comments={comments}
+                error={candidatesError}
+                reference={reference.supplier}
+                none={t("comparison.add.noCandidates")}
+                renderKeys={keys}
+                onRetry={() => void retry()}
+              />
+            )}
           </section>
 
           {handSupplier !== undefined && (
@@ -175,51 +145,19 @@ export function AddProduct({ api, target, suppliers, busy, error, onSave, onCanc
             </section>
           )}
 
-          <form className="add-product__step" aria-labelledby={`${id}-confirm`} onSubmit={submit}>
-            <h3 id={`${id}-confirm`}>{t("comparison.add.confirm")}</h3>
-            {picks.length > 0 && <p className="add-product__hint">{t("comparison.add.confirmHint")}</p>}
-            {picks.map((item) => (
-              <div key={item.row.supplier} className="picked-row" role="group" aria-label={item.row.supplier}>
-                <h4 className="picked-row__supplier">
-                  {item.row.supplier} {item.equivalent && <Badge>{t("comparison.label.equivalent")}</Badge>}
-                </h4>
-                <FoundRow row={item.row} supplierNamed />
-                <div className="picked-row__units">
-                  <CoverageFields
-                    value={{ quantity: item.quantity, unit: item.unit }}
-                    onChange={(coverage) =>
-                      setPicks((current) => current.map((other) => (sameRow(other.row, item.row) ? { ...other, ...coverage } : other)))}
-                  />
-                </div>
-              </div>
-            ))}
-            {isNew && (
-              <div className="compared-field add-product__name">
-                <label htmlFor={`${id}-name`}>{t("comparison.add.name")}</label>
-                <input
-                  id={`${id}-name`}
-                  autoComplete="off"
-                  maxLength={NAME_LENGTH}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </div>
-            )}
-            {error && <p role="alert" className="output-format__issue">{error}</p>}
-            {missing && <p id={`${id}-missing`} className="add-product__hint">{missing}</p>}
-            <div className="actions">
-              <Button
-                variant="primary"
-                type="submit"
-                loading={busy}
-                disabled={busy || missing !== null}
-                aria-describedby={missing ? `${id}-missing` : undefined}
-              >
-                {t(isNew ? "comparison.add.save" : "comparison.add.saveSupplier")}
-              </Button>
-              {cancel}
-            </div>
-          </form>
+          <ConfirmPicks
+            picks={picks}
+            isNew={isNew}
+            name={name}
+            busy={busy}
+            error={error}
+            saveLabel={t(isNew ? "comparison.add.save" : "comparison.add.saveSupplier")}
+            onName={setName}
+            onCoverage={(pick, coverage) => setPicks((current) => withCoverage(current, pick, coverage))}
+            onSave={onSave}
+          >
+            {cancel}
+          </ConfirmPicks>
         </>
       )}
     </section>

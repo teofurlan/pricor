@@ -24,6 +24,24 @@ export function pickRow(row: FoundProduct, equivalent: boolean, language: Langua
   };
 }
 
+/**
+ * The picks after the user's answer about `row`, or after taking it back with null. A new product has
+ * one row per supplier; one that exists gets a single row.
+ */
+export function withAnswer(
+  picks: Pick[], row: FoundProduct, equivalent: boolean | null, language: Language, isNew: boolean,
+): Pick[] {
+  const before = picks.find((item) => sameRow(item.row, row));
+  if (equivalent !== null && before) {
+    return picks.map((item) => (item === before ? { ...item, equivalent } : item)); // keeps the typed units
+  }
+  const others = isNew ? picks.filter((item) => !sameSupplier(item.row.supplier, row.supplier)) : [];
+  return equivalent === null ? others : [...others, pickRow(row, equivalent, language)];
+}
+
+export const withCoverage = (picks: Pick[], pick: Pick, coverage: Coverage) =>
+  picks.map((item) => (sameRow(item.row, pick.row) ? { ...item, ...coverage } : item));
+
 /** The description saved is the one the user read. */
 export const toPresentation = ({ row, equivalent, quantity, unit }: Pick): Presentation => ({
   supplier: row.supplier,
