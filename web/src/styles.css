@@ -1531,9 +1531,9 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .signin-nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 34rem; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); min-width: 0; }
 .signin-nudge--embedded { padding: 16px 0 0; border: 0; border-top: 1px solid var(--green-border); border-radius: 0; background: transparent; }
 .signin-nudge__text { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: var(--ink); min-width: 0; }
-.signin-nudge__link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(0 98 204 / 0.45); }
-.signin-nudge__link:hover { color: var(--accent-hover); text-decoration-color: var(--accent-hover); text-decoration-thickness: 2px; }
-.signin-nudge__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.signin-nudge__link, .workspace__link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(0 98 204 / 0.45); }
+.signin-nudge__link:hover, .workspace__link:hover { color: var(--accent-hover); text-decoration-color: var(--accent-hover); text-decoration-thickness: 2px; }
+.signin-nudge__link:focus-visible, .workspace__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .signin-nudge__dismiss { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-field); background: transparent; color: var(--muted); cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
 .signin-nudge__dismiss:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
 .signin-nudge__dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

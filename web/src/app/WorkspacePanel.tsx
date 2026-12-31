@@ -8,7 +8,7 @@ export interface WorkspacePanelProps {
   onGoogleCredential?: (credential: string) => void | Promise<void>;
 }
 
-/** Offers a visitor without an account to sign in with Google; without Google auth configured it is not shown. */
+/** Offers a visitor without an account to create an account or sign in, with Google as a shortcut; without Google auth configured it is not shown. */
 export function WorkspacePanel({ googleClientId = null, busy = false, onGoogleCredential }: WorkspacePanelProps) {
   const { t } = useI18n();
   const { gisButtonRef, gisRendered, startGoogleSignIn } = useGoogleButton({
@@ -21,7 +21,11 @@ export function WorkspacePanel({ googleClientId = null, busy = false, onGoogleCr
 
   return (
     <section className="workspace" aria-label={t("workspace.title")}>
-      <p className="workspace__body">{t("workspace.body")}</p>
+      <p className="workspace__body">
+        {t("workspace.body")}{" "}
+        <a className="workspace__link" href="/ingresar">{t("workspace.body.cta")}</a>{" "}
+        {t("workspace.body.suffix")}
+      </p>
       <div className="workspace__actions">
         <div ref={gisButtonRef} className="workspace__gis-slot" />
         {!gisRendered && (
