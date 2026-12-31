@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient, AssistantApiClient, ComparisonApiClient, MemoryApiClient, OutputFormatApiClient, PreferencesApiClient, SampleApiClient, StandardColumnsApiClient, StoreUpdateApiClient, SupplierManagementApiClient, SupplierMarkupApiClient, SuppliersApiClient } from "../shared/api/client";
-import type { AssistantCitation, ComparedCost } from "../shared/api/types";
+import type { AssistantCitation, ComparedCost, ComparisonRateChoice } from "../shared/api/types";
 import { ImportFlow, useImportFlow, type ImportShellPort } from "../features/import";
 import { Sidebar, type ShellView } from "../shared/ui/organisms/Sidebar";
 import { OutputFormatContainer } from "../features/export";
@@ -61,6 +61,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     if (window.location.hash === SETTINGS_HASH) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, []);
   const drawers = useDrawers();
+  const [comparisonRate, setComparisonRate] = useState<ComparisonRateChoice>();
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
@@ -278,6 +279,7 @@ export function AppShell({ api }: { api: ApiClient }) {
         view={view}
         step={flow.step}
         session={flow.session}
+        comparisonRate={comparisonRate}
         canOpenCitation={(citation) =>
           citation.kind === "comparison" ? comparisonApi !== null && view !== "comparison" : flow.canOpenCitation(citation)}
         onOpenCitation={(citation) => {
@@ -333,6 +335,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             onOpenRow={(cost, supplierCode, supplier) => flow.openCitation(rowCitation(cost, supplierCode, supplier))}
             focusProduct={comparedProduct}
             openError={flow.error}
+            onRateChoice={setComparisonRate}
           />
         ) : view === "settings" ? (
           <AccountSettings

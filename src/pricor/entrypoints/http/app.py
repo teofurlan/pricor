@@ -99,9 +99,11 @@ Endpoints:
                                   -> {"reply": "...", "suggested_option": "yes" | null}
     POST /assistant/ask           {"message": "...", "screen": "...", "language": "es"|"en",
                                    "session_id": "<id>"|null, "supplier_name": "..."|null,
-                                   "history": [{"role": "user|model", "text": "..."}]}
+                                   "history": [{"role": "user|model", "text": "..."}],
+                                   "comparison_rate": {"rate_type", "side"} | {"rate"} | null}
                                   -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model).
-                                  Who is cheaper is answered only from /compared-products
+                                  Who is cheaper is answered only from /compared-products, with
+                                  `comparison_rate` when the user chose one there
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total", "columns"}: the start of

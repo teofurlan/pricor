@@ -192,6 +192,16 @@ class AssistantTurnBody(BaseModel):
     text: Annotated[str, StringConstraints(strict=True, max_length=ASSISTANT_MAX_REPLY_LENGTH)]
 
 
+class ComparisonRateBody(BaseModel):
+    """The rate chosen in the comparison, as `GET /compared-products` takes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rate_type: Annotated[str, StringConstraints(max_length=30)] | None = None
+    side: Annotated[str, StringConstraints(max_length=30)] | None = None
+    rate: Annotated[str, StringConstraints(max_length=30)] | None = None
+
+
 class AskAssistantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -217,6 +227,7 @@ class AskAssistantBody(BaseModel):
     history: list[AssistantTurnBody] = Field(
         default_factory=list, max_length=ASSISTANT_MAX_HISTORY_TURNS
     )
+    comparison_rate: ComparisonRateBody | None = None
 
 
 class RateBody(BaseModel):

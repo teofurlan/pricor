@@ -1,3 +1,5 @@
+import type { ComparisonRateChoice } from "./types";
+
 export type AssistantLanguage = "en" | "es";
 
 export interface AssistantHistoryTurn {
@@ -54,6 +56,8 @@ export interface AskAssistantInput {
   session_id?: string | null;
   supplier_name?: string | null;
   history?: AssistantHistoryTurn[];
+  /** The rate chosen in the comparison, so the answer agrees with the table on screen. */
+  comparison_rate?: ComparisonRateChoice;
 }
 
 export interface AssistantReply {
@@ -69,10 +73,10 @@ export interface AssistantApiClient {
 export type JsonRequestCaller = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export function createAskAssistant(call: JsonRequestCaller): AssistantApiClient["askAssistant"] {
-  return ({ message, screen, language, session_id = null, supplier_name = null, history = [] }) =>
+  return ({ message, screen, language, session_id = null, supplier_name = null, history = [], comparison_rate }) =>
     call<AssistantReply>("/assistant/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, screen, language, session_id, supplier_name, history }),
+      body: JSON.stringify({ message, screen, language, session_id, supplier_name, history, comparison_rate }),
     });
 }

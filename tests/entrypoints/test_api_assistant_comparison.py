@@ -80,6 +80,29 @@ def test_the_answer_and_the_table_agree(api, chat, fail):
     assert (row["kind"], row["session_id"], row["row_number"]) == ("price_record", "Alfa-40", 2)
 
 
+@pytest.mark.parametrize("choice", [{"rate": "800"}, {"rate_type": "blue", "side": "venta"}])
+def test_the_rate_chosen_in_the_table_is_the_one_of_the_answer(api, chat, choice):
+    api.add_list("Alfa", "1", currency="USD")
+    api.add_list("Beta", "900")
+    product_id = api.create("Alfa", "Beta")
+
+    _, (told,) = ask(api, chat, comparison_rate=choice)
+    _, (by_default,) = ask(api, chat)
+
+    assert_same(told, api.compared(product_id, **choice)["product"])
+    assert told["exchange_rate"]["origin"].startswith("The exchange rate you chose")
+    assert by_default["exchange_rate"]["origin"] == "Pricor's default exchange rate"
+
+
+@pytest.mark.parametrize("choice", [{"rate": "abc"}, {"rate_type": "other"}, {"unknown": "1"}, "800"])
+def test_a_rate_that_cannot_be_read_is_refused(api, chat, choice):
+    api.add_list("Alfa", "1", currency="USD")
+    api.create("Alfa")
+    chat.responses = [dict(PLAN)]
+    body = {"message": "Who is cheaper?", "screen": "comparison", "comparison_rate": choice}
+    assert api.client.post("/assistant/ask", json=body).status_code == 422
+
+
 def test_the_chat_saves_no_pair(api, chat):
     api.add_list("Alfa", "1")
     api.add_list("Beta", "2")

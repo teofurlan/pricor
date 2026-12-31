@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { AssistantApiClient, ApiClient, MemoryApiClient } from "../shared/api/client";
-import type { AssistantCitation, AssistantScreen, SessionState } from "../shared/api/types";
+import type { AssistantCitation, AssistantScreen, ComparisonRateChoice, SessionState } from "../shared/api/types";
 import type { ShellView } from "../shared/ui/organisms/Sidebar";
 import type { StepId } from "../shared/ui/organisms/Stepper";
 import { AssistantContainer } from "../features/assistant";
@@ -19,6 +19,7 @@ interface Props {
   view: ShellView;
   step: StepId;
   session: SessionState | null;
+  comparisonRate?: ComparisonRateChoice;
   canOpenCitation(citation: AssistantCitation): boolean;
   onOpenCitation(citation: AssistantCitation): void;
 }
@@ -27,7 +28,7 @@ interface Props {
 export function ShellDrawers({
   drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi, savedSuppliers = [],
   suppliersRefreshVersion = 0, onMemoriesMutated,
-  view, step, session, canOpenCitation, onOpenCitation,
+  view, step, session, comparisonRate, canOpenCitation, onOpenCitation,
 }: Props) {
   const assistantScreen: AssistantScreen = useMemo(() => {
     if (view === "home") return "home";
@@ -75,6 +76,7 @@ export function ShellDrawers({
           sessionId={view !== "upload" ? null : session?.id ?? null}
           supplierName={view !== "upload" ? null : session?.supplier_name ?? null}
           fileName={view !== "upload" ? null : session?.file_name ?? null}
+          comparisonRate={view === "comparison" ? comparisonRate : undefined}
           canOpenCitation={canOpenCitation}
           onOpenCitation={onOpenCitation}
         />

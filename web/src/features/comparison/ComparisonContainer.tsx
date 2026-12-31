@@ -22,10 +22,12 @@ export interface ComparisonContainerProps {
   focusProduct?: string | null;
   /** Why the last list could not be opened. */
   openError?: ApiError | null;
+  /** The rate the table is now read with, or none for the default one. Has to be stable. */
+  onRateChoice?(choice: ComparisonRateChoice | undefined): void;
 }
 
 export function ComparisonContainer({
-  api, dataReady, onUpload, canOpenRow, onOpenRow, focusProduct = null, openError = null,
+  api, dataReady, onUpload, canOpenRow, onOpenRow, focusProduct = null, openError = null, onRateChoice,
 }: ComparisonContainerProps) {
   const { t, language } = useI18n();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -66,6 +68,8 @@ export function ComparisonContainer({
       lastLoad.current += 1; // an answer that arrives later is not for this screen
     };
   }, [dataReady, load]);
+
+  useEffect(() => onRateChoice?.(undefined), [onRateChoice]);
 
   useEffect(() => {
     if (!outcome) return;
@@ -126,6 +130,7 @@ export function ComparisonContainer({
     try {
       setTable(await api.compareProducts(choice));
       rateChoice.current = choice;
+      onRateChoice?.(choice);
       return true;
     } catch (failure) {
       setRateError(describeFailure(failure, language));
