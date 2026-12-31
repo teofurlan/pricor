@@ -70,4 +70,15 @@ describe("WorkspacePanel", () => {
     expect(screen.getByText(/tus proveedores y formatos se guardan en el servidor de Pricor/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
   });
+
+  it.each([
+    ["es", "Creá una cuenta o iniciá sesión", "Creá una cuenta o iniciá sesión para abrirlos desde otra computadora."],
+    ["en", "Create an account or sign in", "Create an account or sign in to open them from another computer."],
+  ] as const)("covers accounts with a password and links to the sign-in page (%s)", (language, linkName, sentence) => {
+    renderWithI18n(<WorkspacePanel googleClientId="client-123" onGoogleCredential={vi.fn()} />, language);
+    const link = screen.getByRole("link", { name: linkName });
+    expect(link).toHaveAttribute("href", "/ingresar");
+    expect(link.closest("p")).toHaveTextContent(sentence);
+    expect(link.closest("p")).not.toHaveTextContent("Google");
+  });
 });
