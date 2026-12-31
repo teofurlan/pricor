@@ -162,6 +162,13 @@ def test_a_manual_snapshot_satisfies_any_rate_type():
     assert record.fx_source == "manual"
 
 
+def test_a_quote_from_after_21_keeps_the_day_it_had_in_argentina():
+    late = snapshot(quoted_at=datetime(2026, 10, 15, 1, 0, tzinfo=UTC))
+
+    assert late.date == "2026-10-14"
+    assert run([["A1", "Item", "2", "u$s"]], late).accepted[0].record.fx_date == "2026-10-14"
+
+
 def test_a_stale_snapshot_still_converts_and_keeps_its_own_date():
     old = snapshot("1500", quoted_at=datetime(2026, 10, 1, 9, 0, tzinfo=UTC), stale=True)
 

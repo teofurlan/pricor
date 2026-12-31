@@ -64,11 +64,13 @@ class Store:
 
 class Rates:
     fail = False
+    quoted_at = NOW
 
     def snapshot(self, from_currency, to_currency, rate_type, side):
         if self.fail:
             raise FxUnavailableError("cannot reach the source")
-        return FxSnapshot(D({"oficial": "1000", "blue": "1200.50"}[rate_type]), rate_type, side, "dolarapi", NOW)
+        rate = D({"oficial": "1000", "blue": "1200.50"}[rate_type])
+        return FxSnapshot(rate, rate_type, side, "dolarapi", self.quoted_at)
 
 
 @pytest.fixture
@@ -121,6 +123,21 @@ def test_the_answer_comes_from_the_comparison_with_its_sources(store):
     )
     assert row.detail == "855,00 ARS por unidad · lista.xlsx, fila 2"
     assert first.citation.supplier_name == "Alfa"
+
+
+def test_a_list_and_a_rate_from_after_21_have_the_day_in_argentina(store, monkeypatch):
+    late = datetime(2026, 12, 29, 1, tzinfo=UTC)  # 22:00 on December 28 in Argentina
+    monkeypatch.setattr(Rates, "quoted_at", late)
+    store.price("Alfa", "870", days_ago=11 / 24)
+    store.price("Beta", "1", currency="USD", days_ago=11 / 24)
+    store.compare("Cinta", presentation("Alfa"), presentation("Beta"))
+
+    product, *rows = ask(store, "cinta")
+
+    assert store.lists["alfa"].listed_at == late
+    assert [line["list_date"] for line in product.data["suppliers"]] == ["2026-12-28", "2026-12-28"]
+    assert [row.citation.label for row in rows] == ["Alfa · 2026-12-28", "Beta · 2026-12-28"]
+    assert product.data["exchange_rate"]["date"] == "2026-12-28"
 
 
 def test_the_answer_is_written_for_the_language(store):
