@@ -122,6 +122,7 @@ def test_a_product_is_created_and_compared(api):
     assert body["exchange_rate"] is None
     product = body["product"]
     assert (product["cheapest"], product["tie"]) == (["Beta"], False)
+    assert product["saving_percent"] == "1.7"
     assert (product["currency"], product["unit"]) == ("ARS", "piece")
     assert product["suppliers"][0] == {
         "presentation": {**item("Alfa", quantity="10"), "equivalent": False},

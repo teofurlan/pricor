@@ -33,7 +33,7 @@ export function line(supplier: string, cost: string | null, more: Partial<Compar
 }
 
 export function product(suppliers: ComparedLine[], more: Partial<ComparedProduct> = {}): ComparedProduct {
-  return { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: [], tie: false, suppliers, ...more };
+  return { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: [], tie: false, saving_percent: null, suppliers, ...more };
 }
 
 export function rate(more: Partial<ComparisonRate> = {}): ComparisonRate {
@@ -63,7 +63,7 @@ export function cheapestChange(more: Partial<CheapestChange> = {}): CheapestChan
     listed_at: "2026-12-30T15:00:00Z",
     previous_cheapest: ["Alfa"],
     lost: null,
-    product: product([line("Alfa", "870"), line("Beta", "855")], { cheapest: ["Beta"] }),
+    product: product([line("Alfa", "870"), line("Beta", "855")], { cheapest: ["Beta"], saving_percent: "1.7" }),
     ...more,
   };
 }

@@ -29,7 +29,7 @@ function show(api: Api, onUpload = vi.fn()) {
   renderWithI18n(<ComparisonContainer api={api} dataReady onUpload={onUpload} />);
 }
 
-const tape = () => product([line("A", "870"), line("B", "855")], { cheapest: ["B"] });
+const tape = () => product([line("A", "870"), line("B", "855")], { cheapest: ["B"], saving_percent: "1.7" });
 
 async function supplierLine(supplier: string, name = "Cinta aisladora") {
   const row = await screen.findByRole("article", { name });

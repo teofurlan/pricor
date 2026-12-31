@@ -1,6 +1,6 @@
 import type { CheapestChange, ComparisonBlocker, Language } from "../../shared/api/types";
 import type { TextKey } from "../../shared/i18n";
-import { savingPercent } from "./figures";
+import { savingText } from "./figures";
 
 type Translate = (key: TextKey, values?: Record<string, string | number>) => string;
 
@@ -17,7 +17,7 @@ const REASON: Record<ComparisonBlocker, TextKey> = {
 export function describeChange(change: CheapestChange, t: Translate, language: Language): { now: string; detail: string | null } {
   const { product, previous_cheapest: previous, lost } = change;
   const names = (suppliers: string[]) => new Intl.ListFormat(language).format(suppliers);
-  const pct = savingPercent(product.suppliers, product.cheapest, language);
+  const pct = savingText(product, language);
   const supplier = names(product.cheapest);
 
   let now: string;

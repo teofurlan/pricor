@@ -4,7 +4,7 @@ import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { ActionMenu } from "../../shared/ui/molecules/ActionMenu";
 import { ConfirmPanel } from "./ConfirmPanel";
-import { savingPercent, sortedLines } from "./figures";
+import { savingText, sortedLines } from "./figures";
 import type { AddTarget } from "./picks";
 import { SupplierLine, type LinePanel } from "./SupplierLine";
 
@@ -129,7 +129,7 @@ export function ComparedProductRow({
               line={line}
               product={product}
               rate={rate}
-              saving={savingPercent(product.suppliers, product.cheapest, language)}
+              saving={savingText(product, language)}
               panel={open}
               busy={busy}
               error={open ? error : null}
