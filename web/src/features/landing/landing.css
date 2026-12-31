@@ -42,7 +42,7 @@
   .topbar__signin { padding-inline: 10px; white-space: nowrap; }
 }
 /* Sections reached from the bar stop below it. */
-.mapping { scroll-margin-top: 40px; }
+.mapping, .versus { scroll-margin-top: 40px; }
 .footer__contact { scroll-margin-top: 88px; }
 @media (prefers-reduced-transparency: reduce) { .topbar { background: var(--ground); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
@@ -140,6 +140,10 @@ noscript .composer__status { color: var(--muted); }
 .show__figure { margin: 0; display: grid; gap: 14px; }
 .show__caption { max-width: 60ch; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
 
+/* Supplier comparison: the copy beside one real compared product. */
+.versus { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.versus__limits { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rule); max-width: 58ch; color: var(--muted); line-height: 1.55; }
+.versus__figure { max-width: 600px; }
 
 /* The weekly pain: three suppliers, three ways to write the same list. */
 .pain { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
@@ -302,7 +306,7 @@ a.cta--secondary-on-accent:hover, button.cta--secondary-on-accent:hover:not(:dis
 
 @media (max-width: 860px) {
   .show__copy { grid-template-columns: minmax(0, 1fr); }
-  .pain { grid-template-columns: minmax(0, 1fr); }
+  .pain, .versus { grid-template-columns: minmax(0, 1fr); }
   .duel { grid-template-columns: minmax(0, 1fr); }
   .duel__caption { text-align: left; }
   .footer__top { grid-template-columns: minmax(0, 1fr); gap: 36px; }
