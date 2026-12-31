@@ -267,7 +267,7 @@ A confirmed format changes only the product CSV/XLSX columns, names and order, u
 
 ### Compared products
 
-One product across suppliers, and who is the cheapest. The user says which row of each supplier is the product and how many units its saved cost covers; Pricor can suggest rows, but nothing is paired or assumed. There is no screen for it yet.
+One product across suppliers, and who is the cheapest. The user says which row of each supplier is the product and how many units its saved cost covers; Pricor can suggest rows, but nothing is paired or assumed. The "Comparar proveedores" section of the web app uses it.
 
 - `POST /compared-products` with `{"name": "Cinta", "presentations": [{"supplier": "Alfa", "supplier_code": "A1", "description": "Cinta aisladora 20 m", "quantity": "10", "unit": "piece", "equivalent": false}]}` returns 201 and `{id, name, presentations}`. `quantity` and `unit` (`piece`, `m`, `cm`, `mm`, `m2`, `kg`, `g`, `l`, `ml`) are required: 422 without them, for a supplier that appears twice, or for a code that is in none of its approved lists. `description` is the one the user read.
 - `PATCH /compared-products/{id}` with `{"name"}` renames it, and `DELETE /compared-products/{id}` deletes it (204).
