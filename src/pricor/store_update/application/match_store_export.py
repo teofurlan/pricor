@@ -23,6 +23,7 @@ from pricor.shared.ports.output_format import (
     OutputFormatStore,
     Pricing,
     add_vat,
+    cost_to_price,
     selling_price,
     with_supplier_markup,
 )
@@ -82,11 +83,8 @@ class MatchStoreExport:
 
 
 def _quote(record: ContractRecord, pricing: Pricing) -> Quote:
-    if record.unit_cost_net_converted is not None:
-        net: Decimal = record.unit_cost_net_converted
-    elif record.currency.strip().upper() == STORE_CURRENCY:
-        net = record.unit_cost_net
-    else:
+    net, currency = cost_to_price(record)
+    if currency.strip().upper() != STORE_CURRENCY:
         return Quote(None, None, NoPrice.OTHER_CURRENCY)
     # A promotion is a final price, so it is compared with a cost that carries VAT when prices do.
     cost = add_vat(net, pricing, record.vat_rate)

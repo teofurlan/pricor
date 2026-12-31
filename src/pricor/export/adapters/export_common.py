@@ -17,8 +17,11 @@ from pricor.shared.ports.exporter import (
 )
 
 from pricor.shared.ports.output_format import (
+    SELLING_PRICE_CURRENCY_SOURCE,
     SELLING_PRICE_SOURCE,
     OutputFormat,
+    Pricing,
+    cost_to_price,
     parse_decimal_text,
     selling_price,
 )
@@ -180,6 +183,22 @@ def apply_kind(value: object, kind: str | None) -> object:
         return value
 
 
+def _priced(record: ContractRecord, pricing: Pricing) -> tuple[Decimal | None, str | None]:
+    """The selling price of one row and its currency; both `None` when there is no price."""
+    net, currency = cost_to_price(record)
+    cost = _as_decimal(net)
+    price = None if cost is None else selling_price(cost, pricing, record.vat_rate)
+    return price, None if price is None else currency
+
+
+def selling_price_currencies(data: ImportExport, output_format: OutputFormat) -> tuple[str, ...] | None:
+    """The currencies of the selling prices of the whole file; `None` when it has none."""
+    if not output_format.uses_selling_price():
+        return None
+    found = (_priced(item.record, output_format.pricing)[1] for item in data.accepted)
+    return tuple(sorted({currency for currency in found if currency})) or None
+
+
 def formatted_product_values(
     row_number: int, record: ContractRecord, output_format: OutputFormat
 ) -> list[object]:
@@ -193,8 +212,9 @@ def formatted_product_values(
         if source == "empty":
             values.append(None)
         elif source == SELLING_PRICE_SOURCE:
-            cost = _as_decimal(fields["unit_cost_net"])
-            values.append(None if cost is None else selling_price(cost, output_format.pricing, record.vat_rate))
+            values.append(_priced(record, output_format.pricing)[0])
+        elif source == SELLING_PRICE_CURRENCY_SOURCE:
+            values.append(_priced(record, output_format.pricing)[1])
         elif source.startswith("field:"):
             values.append(fields[source.removeprefix("field:")])
         elif source.startswith("constant:"):

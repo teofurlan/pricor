@@ -18,6 +18,8 @@ export interface Row {
   template: OutputFormatColumn | null;
 }
 
+/** The currency of the selling price; like the price, it can be chosen once a markup is set. */
+const SELLING_PRICE_CURRENCY = "field:selling_price_currency";
 const CORE_FIELDS = ["supplier_code", "description", "unit_cost_net", "currency"];
 
 export const nameInputId = (idPrefix: string, key: number) => `${idPrefix}-name-${key}`;
@@ -121,6 +123,7 @@ export function OutputColumnsTable({ rows, problems, idPrefix, fields, markupSet
                     {options(false)}
                     {(markupSet || row.kind === sellingPrice) && <option value={sellingPrice}>{fieldLabel("selling_price")}</option>}
                     {!markupSet && row.kind !== sellingPrice && <option value={sellingPrice} disabled>{t("format.sellingPriceLocked")}</option>}
+                    {(markupSet || row.kind === SELLING_PRICE_CURRENCY) && <option value={SELLING_PRICE_CURRENCY}>{fieldLabel("selling_price_currency")}</option>}
                   </optgroup>
                   <optgroup label={t("format.group.other")}>
                     <option value="empty">{t("format.empty")}</option>

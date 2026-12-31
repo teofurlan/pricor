@@ -24,6 +24,7 @@ from pricor.export.adapters.export_common import (
     product_values,
     rejected_header,
     rejected_width,
+    selling_price_currencies,
 )
 from pricor.export.adapters.reason_text import join_reasons
 from pricor.shared.ports.exporter import ImportExport, ProductsPreview
@@ -64,11 +65,13 @@ class CsvExporter:
 
     def preview(self, data: ImportExport, output_format: OutputFormat | None, limit: int) -> ProductsPreview:
         header, rows = _products(data, output_format)
+        own = output_format if output_format is not None and output_format.state == "confirmed" else None
         return ProductsPreview(
             tuple(csv_cell(name) for name in header),
             tuple(tuple(csv_cell(value) for value in row) for row in islice(rows, limit)),
             len(data.accepted),
-            None if output_format is not None and output_format.state == "confirmed" else previewed_columns(data),
+            previewed_columns(data) if own is None else None,
+            None if own is None else selling_price_currencies(data, own),
         )
 
     def export_rejected(self, data: ImportExport) -> bytes:

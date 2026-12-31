@@ -9,7 +9,7 @@ from pricor.shared.adapters.model_output import (
 from pricor.shared.ports.chat_client import ChatClient
 from pricor.shared.ports.output_format import (
     OUTPUT_FIELDS,
-    SELLING_PRICE_SOURCE,
+    SELLING_PRICE_SOURCES,
     OutputProposal,
     TemplateColumn,
     validate_source,
@@ -87,7 +87,7 @@ class GemmaOutputFormat:
             except ValueError as error:
                 raise fail(f"{path}.source", str(error)) from error
             confidence = expect_unit_interval(item["confidence"], f"{path}.confidence")
-            if source == SELLING_PRICE_SOURCE:  # opt-in only: a model never proposes it
+            if source in SELLING_PRICE_SOURCES:  # opt-in only: a model never proposes it
                 source, confidence = "empty", 0.0
             proposals[index] = OutputProposal(source, "gemma", confidence)
         return tuple(proposals[column.index] for column in columns)
