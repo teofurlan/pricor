@@ -509,6 +509,8 @@ export interface ComparedProduct {
   /** Several in a tie, none when there is no cheapest. */
   cheapest: string[];
   tie: boolean;
+  /** How much less the only cheapest costs than the next one: "1.7" or "<0.1". */
+  saving_percent: string | null;
   suppliers: ComparedLine[];
 }
 

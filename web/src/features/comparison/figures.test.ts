@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { line } from "./fixtures";
-import { parseQuantity, roundedCost, savingPercent, sortedLines } from "./figures";
+import { parseQuantity, roundedCost, sortedLines } from "./figures";
 
 describe("roundedCost", () => {
   it.each([
@@ -15,28 +15,6 @@ describe("roundedCost", () => {
     ["-2.5", "-2,50"],
   ])("writes %s as %s", (cost, shown) => {
     expect(roundedCost(cost, "es")).toBe(shown);
-  });
-});
-
-describe("savingPercent", () => {
-  it("is measured against the second cheapest cost", () => {
-    const lines = [line("A", "870"), line("B", "855"), line("C", "2000")];
-    expect(savingPercent(lines, ["B"], "es")).toBe("1,7");
-  });
-
-  it("leaves out the suppliers that cannot be compared", () => {
-    const lines = [line("A", "870"), line("B", "855"), line("C", "856", { blockers: ["to_review"] })];
-    expect(savingPercent(lines, ["B"], "es")).toBe("1,7");
-  });
-
-  it("does not show a tiny difference as zero", () => {
-    expect(savingPercent([line("A", "1000"), line("B", "999.9")], ["B"], "es")).toBe("<0,1");
-  });
-
-  it("is nothing in a tie or without a cheapest supplier", () => {
-    const lines = [line("A", "855"), line("B", "855")];
-    expect(savingPercent(lines, ["A", "B"], "es")).toBeNull();
-    expect(savingPercent(lines, [], "es")).toBeNull();
   });
 });
 

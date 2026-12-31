@@ -62,7 +62,7 @@ describe("ImportWizard remito", () => {
       exchange_rate: null,
       changes: [{
         import_id: "s1", supplier: "Beta", listed_at: "2026-12-30T15:00:00Z", previous_cheapest: ["Alfa"], lost: null,
-        product: { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["Beta"], tie: false, suppliers: [] },
+        product: { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["Beta"], tie: false, saving_percent: null, suppliers: [] },
       }],
     });
     await toRemito(fakeApi({ cheapestChanges }));

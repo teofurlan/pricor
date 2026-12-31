@@ -104,6 +104,7 @@ def _compared(product: ComparedProduct, comparison: Comparison) -> dict[str, Any
         "unit": None if comparison.unit is None else comparison.unit.value,
         "cheapest": list(comparison.cheapest),
         "tie": comparison.tie,
+        "saving_percent": comparison.saving_percent,
         "suppliers": [_supplier(line) for line in comparison.suppliers],
     }
 

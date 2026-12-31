@@ -20,7 +20,7 @@ const line = (supplier: string, cost: string): ComparedLine => ({
 const compared: ComparisonTable = {
   exchange_rate: null,
   products: [{
-    id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["B"], tie: false,
+    id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["B"], tie: false, saving_percent: "1.7",
     suppliers: [line("A", "870"), line("B", "855")],
   }],
 };

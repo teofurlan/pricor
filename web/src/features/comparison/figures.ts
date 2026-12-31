@@ -1,4 +1,4 @@
-import type { ComparedLine, Language } from "../../shared/api/types";
+import type { ComparedLine, ComparedProduct, Language } from "../../shared/api/types";
 import { decimalMark, formatDecimalText } from "../../shared/lib/decimalText";
 
 const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
@@ -31,13 +31,8 @@ export function sortedLines(lines: ComparedLine[]): ComparedLine[] {
 }
 
 /** How much less the only cheapest supplier costs than the next one, or null without one. */
-export function savingPercent(lines: ComparedLine[], cheapest: string[], language: Language): string | null {
-  if (cheapest.length !== 1) return null;
-  const [lowest, next] = sortedLines(lines).filter(isComparable).map((line) => Number(line.comparable_cost));
-  if (next === undefined || next <= lowest) return null;
-  const percent = ((next - lowest) / next) * 100;
-  const shown = percent < 0.1 ? "<0.1" : percent.toFixed(1);
-  return shown.replace(".", decimalMark(language));
+export function savingText(product: ComparedProduct, language: Language): string | null {
+  return product.saving_percent?.replace(".", decimalMark(language)) ?? null;
 }
 
 /** "1.000" may be a thousand or one, and the server reads it as one. */

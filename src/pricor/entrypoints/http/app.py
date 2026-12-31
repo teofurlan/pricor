@@ -182,8 +182,8 @@ the supplier is `to_review` until it is sent again. Each supplier has {presentat
 repeated_rows, unit_cost, currency, comparable_cost, old_list, blockers}. `cost` is the saved net cost
 with its file, row and list date, `unit_cost` is per base unit in the supplier's currency, and
 `comparable_cost` is in the `currency` of the comparison. `cheapest` lists the suppliers with the
-lowest one (several when `tie`, none with fewer than two to compare). A supplier with `blockers`
-is never there: `missing_from_latest_list`, `ambiguous_code` (see `repeated_rows`), `to_review`,
+lowest one (several when `tie`, none with fewer than two to compare), and `saving_percent` is how much
+less the only one costs than the next ("1.7", "<0.1", or null). A supplier with `blockers` is never there: `missing_from_latest_list`, `ambiguous_code` (see `repeated_rows`), `to_review`,
 `zero_cost`, `no_exchange_rate`, `units_not_convertible`. A list older than 30 days (`old_list`) only
 warns. One rate converts every cost in USD, not the ones saved with each import; `exchange_rate` is
 null when no cost needs it, and its `snapshot` is null, with the `error`, when there is no rate.

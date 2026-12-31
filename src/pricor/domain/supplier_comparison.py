@@ -21,7 +21,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from enum import StrEnum
 from fractions import Fraction
 
@@ -50,6 +50,7 @@ __all__ = [
 
 OLD_LIST_AGE = timedelta(days=30)  # an older list warns, but still counts
 _PRECISION = 60  # digits of a cost that does not divide exactly
+_SMALLEST_PERCENT = Decimal("0.1")
 
 
 class Unit(StrEnum):
@@ -183,6 +184,24 @@ class Comparison:
     @property
     def tie(self) -> bool:
         return len(self.cheapest) > 1
+
+    @property
+    def saving_percent(self) -> str | None:
+        """How much less the only cheapest supplier costs than the next one, to show as it is.
+
+        One decimal, and `<0.1` instead of a false zero. `None` in a tie or without a cheapest.
+        """
+        if len(self.cheapest) != 1:
+            return None
+        lowest, following = sorted(
+            Fraction(line.comparable_cost)
+            for line in self.suppliers
+            if line.comparable_cost is not None and not line.blockers
+        )[:2]
+        percent = _decimal((following - lowest) / following * 100)
+        if percent < _SMALLEST_PERCENT:
+            return f"<{_SMALLEST_PERCENT}"
+        return str(percent.quantize(_SMALLEST_PERCENT, rounding=ROUND_HALF_UP))
 
 
 def find_cost(presentation: Presentation, lists: Sequence[ApprovedList]) -> FoundCost:

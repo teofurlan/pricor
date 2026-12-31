@@ -224,6 +224,33 @@ def test_a_zero_cost_cannot_win():
     assert result.suppliers[0].blockers == (Blocker.ZERO_COST,)
 
 
+# -- how much is saved --
+
+
+@pytest.mark.parametrize(
+    ("costs", "percent"),
+    [
+        (["870", "855", "2000"], "1.7"),  # against the second cheapest
+        (["1000", "987.5"], "1.3"),  # half up
+        (["1000", "999.9"], "<0.1"),  # not a false zero
+        (["1000", "999"], "0.1"),
+        (["855", "855"], None),  # a tie
+        (["855"], None),
+    ],
+)
+def test_the_saving_is_measured_against_the_next_supplier(costs, percent):
+    result = compare(*((presentation(f"S{i}"), row(cost)) for i, cost in enumerate(costs)))
+    assert result.saving_percent == percent
+
+
+def test_the_saving_leaves_out_the_suppliers_that_cannot_be_compared():
+    changed = row("856", description="Martillo de goma")
+    result = compare(
+        (presentation("A"), row("870")), (presentation("B"), row("855")), (presentation("C"), changed)
+    )
+    assert result.saving_percent == "1.7"
+
+
 # -- currencies --
 
 
