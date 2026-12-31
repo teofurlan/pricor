@@ -68,7 +68,7 @@ export function ComparedProductRow({
   return (
     <article ref={rowRef} className="compared-product" aria-labelledby={`${id}-name`} data-product={product.id}>
       <header className="compared-product__head">
-        <h2 id={`${id}-name`} className="compared-product__name">{product.name}</h2>
+        <h2 id={`${id}-name`} tabIndex={-1} className="compared-product__name">{product.name}</h2>
         <ActionMenu
           label={t("comparison.product.actions", { product: product.name })}
           disabled={busy}

@@ -19,6 +19,8 @@ export interface ComparisonViewProps {
   state: "loading" | "ready" | "error";
   table: ComparisonTable | null;
   suppliers: string[];
+  /** The product to go to when the table arrives. */
+  focusProduct?: string | null;
   loadError: string | null;
   actionError: string | null;
   rateError: string | null;
@@ -66,6 +68,17 @@ export function ComparisonView(props: ComparisonViewProps) {
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+
+  // Once: later readings of the table must not move the reader.
+  const pendingFocus = useRef(props.focusProduct ?? null);
+  useEffect(() => {
+    if (state !== "ready" || pendingFocus.current === null) return;
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-product]") ?? []);
+    const row = rows.find((element) => element.dataset.product === pendingFocus.current);
+    pendingFocus.current = null;
+    row?.scrollIntoView?.({ block: "center" });
+    row?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  }, [state]);
 
   // A finished change can remove what had the focus, and so does leaving the form that adds a product.
   useEffect(() => {

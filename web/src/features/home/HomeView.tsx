@@ -1,17 +1,21 @@
 import type { ReactNode } from "react";
-import type { Activity } from "../../shared/api/types";
+import type { Activity, CheapestChange } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatDecimalText, formatInteger } from "../../shared/lib/decimalText";
 import { formatDate } from "../../shared/lib/date";
+import { CheapestChangeList } from "../comparison";
 import { dayPart, summarizeWeek } from "./home";
 
 export interface HomeViewProps {
   state: "loading" | "ready" | "error";
   activity: Activity | null;
+  /** Compared products whose cheapest supplier a list of this week changed. */
+  cheapest?: CheapestChange[];
   onUpload(): void;
   onRetry?: () => void;
   onOpenFormat?: () => void;
   onOpenSuppliers?: () => void;
+  onOpenComparedProduct?: (id: string) => void;
   formatHint?: string;
   /** Injected so the greeting and the 7-day window are deterministic in tests. */
   now?: Date;
@@ -52,10 +56,12 @@ function FormatCard({ formatHint, onOpenFormat }: { formatHint?: string; onOpenF
 export function HomeView({
   state,
   activity,
+  cheapest = [],
   onUpload,
   onRetry,
   onOpenFormat,
   onOpenSuppliers,
+  onOpenComparedProduct,
   formatHint,
   now = new Date(),
 }: HomeViewProps) {
@@ -166,6 +172,12 @@ export function HomeView({
       {hasActivity && activity && (
         <div className="home__grid">
           <div className="home__primary">
+            {cheapest.length > 0 && (
+              <section className="home-card" aria-labelledby="home-cheapest">
+                <h2 id="home-cheapest">{t("home.cheapest.title")}</h2>
+                <CheapestChangeList changes={cheapest} labelledBy="home-cheapest" withSource onOpenProduct={onOpenComparedProduct} />
+              </section>
+            )}
             {week && week.top.length > 0 && (
               <section className="home-card" aria-labelledby="home-increases">
                 <h2 id="home-increases">{t("home.increases.title")}</h2>

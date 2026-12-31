@@ -88,6 +88,8 @@ export function AppShell({ api }: { api: ApiClient }) {
   // The Format view was opened from the store price review of a signed list, which has a way back.
   const [backToReview, setBackToReview] = useState(false);
   const [deleted, setDeleted] = useState<Deleted | null>(null);
+  // A link from Home to one compared product; any other way into the section starts at its top.
+  const [comparedProduct, setComparedProduct] = useState<string | null>(null);
   // A sign-out that waited for the discard answer fails with its menu already closed, so the shell says it.
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -162,6 +164,7 @@ export function AppShell({ api }: { api: ApiClient }) {
 
   function goTo(target: ShellView) {
     setSignOutFailed(false);
+    setComparedProduct(null);
     citationJumpRef.current += 1;
     if (target === "home" && api.activity) {
       nudge.hide();
@@ -196,6 +199,11 @@ export function AppShell({ api }: { api: ApiClient }) {
     // Coming back to an import in progress, or to the store price review, resumes it; only the Home upload button starts a new file.
     setView("upload");
     if (!flow.hasUnsavedWork && !(view === "format" && backToReview)) flow.select("upload");
+  }
+
+  function openComparedProduct(id: string) {
+    goTo("comparison");
+    setComparedProduct(id);
   }
 
   /** The explicit "new file" action: it asks before discarding an import in progress. */
@@ -292,6 +300,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             onUpload={startNewFile}
             onOpenFormat={formatApi ? () => navigate("format") : undefined}
             onOpenSuppliers={supplierMgmtApi ? () => navigate("suppliers") : undefined}
+            onOpenComparedProduct={comparisonApi ? openComparedProduct : undefined}
             formatHint={sidebarFormatHint}
           />
         ) : view === "suppliers" && supplierMgmtApi ? (
@@ -316,6 +325,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             onUpload={startNewFile}
             canOpenRow={(cost) => flow.canOpenCitation(rowCitation(cost))}
             onOpenRow={(cost, supplierCode, supplier) => flow.openCitation(rowCitation(cost, supplierCode, supplier))}
+            focusProduct={comparedProduct}
             openError={flow.error}
           />
         ) : view === "settings" ? (

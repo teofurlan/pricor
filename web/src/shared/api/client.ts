@@ -116,6 +116,8 @@ export interface ApiClient {
   activity?(): Promise<Activity>;
   /** The compared products whose cheapest supplier this list changes, before or after signing it. */
   cheapestChanges?(id: string): Promise<CheapestChanges>;
+  /** The same for the lists approved in the last 7 days, while each change still holds. */
+  recentCheapestChanges?(): Promise<CheapestChanges>;
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][]; row_numbers?: number[] }>;
   /** The start of the products file as signing the list now would leave it. */
   outputPreview?(id: string, limit: number): Promise<OutputPreviewSheet>;
@@ -502,6 +504,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call(`${base(id)}/report${threshold === undefined ? "" : `?threshold=${encodeURIComponent(threshold)}`}`),
     activity: () => call("/activity"),
     cheapestChanges: (id) => call(`${base(id)}/cheapest-changes`),
+    recentCheapestChanges: () => call("/compared-products/changes"),
     getSample: (id, limit = 5) => call(`${base(id)}/sample?limit=${limit}`),
     outputPreview: (id, limit) => call(`${base(id)}/output-preview?limit=${limit}`),
     async getOutputFormat() {
