@@ -9,7 +9,7 @@ import {
 } from "../shared/api/client";
 import { ServerConfigProvider } from "../shared/api/serverConfig";
 import type { ServerConfig } from "../shared/api/types";
-import { EXPORT_NUDGE_DISMISSED_KEY } from "./signInNudge";
+import { EXPORT_NUDGE_DISMISSED_KEY, SIGNED_IN_KEY } from "./signInNudge";
 import { previewPage, session } from "../test/fixtures";
 import { renderWithI18n } from "../test/render";
 import { AppShell } from "./AppShell";
@@ -256,6 +256,41 @@ describe("gentle sign-in nudges (#52)", () => {
     await userEvent.click(screen.getByRole("link", { name: "Productos (XLSX)" }));
     expect(screen.queryByRole("complementary", { name: "Crear una cuenta" })).not.toBeInTheDocument();
     expect(localStorage.getItem(EXPORT_NUDGE_DISMISSED_KEY)).toBeNull();
+  });
+
+  it("holds the strip's space while the workspace opens, so Inicio does not move", async () => {
+    const api = fakeApi(HOSTED_CONFIG, {
+      workspace: vi.fn(() => new Promise<never>(() => {})),
+    });
+    const view = mount(api, "es");
+
+    await waitFor(() => expect(api.workspace).toHaveBeenCalled());
+    expect(view.container.querySelector(".app-topbar--reserved")).not.toBeNull();
+    expect(screen.getByRole("main")).toBeInTheDocument();
+  });
+
+  it("holds no space in a browser that last opened the app with an account", async () => {
+    localStorage.setItem(SIGNED_IN_KEY, "1");
+    const api = fakeApi(HOSTED_CONFIG, {
+      workspace: vi.fn(() => new Promise<never>(() => {})),
+    });
+    const view = mount(api, "es");
+
+    await waitFor(() => expect(api.workspace).toHaveBeenCalled());
+    expect(view.container.querySelector(".app-topbar")).toBeNull();
+  });
+
+  it("remembers an account, and forgets it for an anonymous visit", async () => {
+    const api = fakeApi(HOSTED_CONFIG, {
+      workspace: vi.fn().mockResolvedValue({ link: "https://pricor.test/app#w=anon-token", account: { email: "ana@example.com" } }),
+    });
+    const view = mount(api, "es");
+    await waitFor(() => expect(localStorage.getItem(SIGNED_IN_KEY)).toBe("1"));
+    expect(view.container.querySelector(".app-topbar")).toBeNull();
+    view.unmount();
+
+    mount(fakeApi(HOSTED_CONFIG), "es");
+    await waitFor(() => expect(localStorage.getItem(SIGNED_IN_KEY)).toBeNull());
   });
 
   it("does not show anonymous nudges if workspace status fails to load", async () => {

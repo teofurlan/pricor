@@ -91,7 +91,7 @@ export function HomeView({
   }
 
   return (
-    <section className="home" aria-labelledby="home-title">
+    <main className="home" aria-labelledby="home-title">
       <header className="home__head">
         <div className="home__intro">
           <h1 id="home-title" className="home__title">{greeting}</h1>
@@ -239,6 +239,6 @@ export function HomeView({
           </div>
         </div>
       )}
-    </section>
+    </main>
   );
 }
