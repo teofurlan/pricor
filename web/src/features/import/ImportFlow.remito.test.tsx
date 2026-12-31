@@ -57,7 +57,7 @@ async function toRemito(api: ApiClient) {
 }
 
 describe("ImportWizard remito", () => {
-  it("says before signing that the list changes the cheapest supplier, and in the report after it", async () => {
+  it("says before approving that the list changes the cheapest supplier, and in the report after it", async () => {
     const cheapestChanges = vi.fn().mockResolvedValue({
       exchange_rate: null,
       changes: [{
@@ -69,7 +69,7 @@ describe("ImportWizard remito", () => {
 
     const title = "This list changes the cheapest supplier";
     expect(await screen.findByRole("region", { name: title })).toHaveTextContent("The cheapest is now Beta.");
-    await userEvent.click(screen.getByRole("button", { name: /^Sign/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
     expect(await screen.findByRole("region", { name: title })).toBeInTheDocument();
   });
