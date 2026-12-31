@@ -3,7 +3,8 @@
 The images in `web/public/landing/` are real captures of the Pricor app, not mock-ups.
 
 - Source: the hosted app (https://pricor.com.ar), captured on 2026-12-28 in an anonymous
-  workspace, after waiting for the workspace to be ready.
+  workspace, after waiting for the workspace to be ready. The two `app-step-sign*` images were
+  captured again on 2026-12-31.
 - Data: the shipped sample list `distribuidora-ejemplo-semana-1.xlsx` (a fictional distributor,
   see `src/pricor/samples/README.md`); no real supplier or user data. The import is not approved.
 - Flow: choose the sample, accept the suggested columns and ignore the ones left without a
