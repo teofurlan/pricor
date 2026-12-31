@@ -44,7 +44,7 @@ async function pick(lang: "en" | "es" = "en", list: File[] = files()) {
 
 /** Walks the open file: preview, approval (no output format API in these tests). */
 async function reviewAndApprove(lang: "en" | "es" = "en") {
-  await userEvent.click(await screen.findByRole("button", { name: lang === "es" ? "Firmar y guardar" : "Sign and save" }));
+  await userEvent.click(await screen.findByRole("button", { name: lang === "es" ? "Aprobar y guardar" : "Approve and save" }));
 }
 
 describe("ImportWizard with several files", () => {
@@ -160,7 +160,7 @@ describe("ImportWizard with several files", () => {
     const failed = within(tray).getByText(/Ferreteria_lista/).closest("li");
     expect(failed).toHaveTextContent("Failed");
     expect(failed).toHaveTextContent("the file is damaged");
-    expect(await screen.findByRole("heading", { name: "Everything is ready to sign" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Everything is ready to approve" })).toBeInTheDocument();
   });
 
   const notPriceList = () =>
@@ -171,7 +171,7 @@ describe("ImportWizard with several files", () => {
     renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { name: "Everything is ready to approve" });
 
     const failed = within(screen.getByRole("list", { name: "Files" })).getByText(/Ferreteria_lista/).closest("li") as HTMLElement;
     expect(failed).toHaveTextContent("Failed");
@@ -192,7 +192,7 @@ describe("ImportWizard with several files", () => {
     await pick();
     await userEvent.selectOptions(screen.getByLabelText("Language of the questions"), "es");
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { name: "Everything is ready to approve" });
     await reviewAndApprove();
     await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
     expect(screen.getByText(/1 of 2 files approved/)).toBeInTheDocument();
@@ -235,7 +235,7 @@ describe("ImportWizard with several files", () => {
     renderWithI18n(<AppShell api={fakeApi({ createImport, approve })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { name: "Everything is ready to approve" });
     await reviewAndApprove();
     await userEvent.click(await screen.findByRole("button", { name: "See the summary" }));
     await userEvent.click(within(screen.getByRole("list", { name: "Files" })).getByRole("button", { name: "It is a price list, continue anyway" }));
@@ -247,7 +247,7 @@ describe("ImportWizard with several files", () => {
     answerResend(ready("s1", "Ferreteria"));
 
     await waitFor(() => expect(screen.queryByRole("list", { name: "Files" })).toBeNull());
-    expect(screen.queryByRole("heading", { name: "Everything is ready to sign" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Everything is ready to approve" })).toBeNull();
     expect(screen.getByLabelText("Price list file")).toBeInTheDocument();
   });
 
@@ -256,7 +256,7 @@ describe("ImportWizard with several files", () => {
     renderWithI18n(<AppShell api={fakeApi({ createImport })} />);
     await pick();
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { name: "Everything is ready to approve" });
 
     await userEvent.click(screen.getByRole("button", { name: "Skip" }));
     await waitFor(() => expect(createImport).toHaveBeenCalledTimes(2));
@@ -290,7 +290,7 @@ describe("ImportWizard with several files", () => {
     await userEvent.clear(screen.getByLabelText("Supplier for lista.csv"));
     await userEvent.type(screen.getByLabelText("Supplier for lista.csv"), "Ferreteria Ejemplo");
     await userEvent.click(screen.getByRole("button", { name: "Start import" }));
-    await screen.findByRole("heading", { name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { name: "Everything is ready to approve" });
     expect(screen.queryByRole("list", { name: "Files" })).toBeNull();
   });
 });

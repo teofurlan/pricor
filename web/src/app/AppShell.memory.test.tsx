@@ -65,7 +65,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Save as a note" }));
     expect(api.rememberSuggestion).toHaveBeenCalledWith("s1", "currency");
@@ -78,7 +78,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     const history = await screen.findByRole("list", { name: "Answered questions" });
     expect(within(history).getByText("Argentine pesos (ARS)")).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe("ImportWizard memory", () => {
     renderWithI18n(<AppShell api={api} />);
     await startImport();
     await userEvent.click(screen.getByRole("button", { name: /US dollars/ }));
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
     await userEvent.click(screen.getByRole("button", { name: /Answer questions/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Save as a note" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The recorded answer is not the suggestion.");
@@ -139,8 +139,8 @@ describe("ImportWizard memory", () => {
     async function sign(api: ApiClient & MemoryApiClient) {
       renderWithI18n(<AppShell api={api} />);
       await startImport();
-      await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
-      await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });
+      await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
+      await screen.findByRole("heading", { level: 1, name: "Approved. The new costs are saved." });
     }
 
     it("offers it once, saves it for the supplier, then shows it saved", async () => {

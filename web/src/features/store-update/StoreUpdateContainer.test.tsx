@@ -147,7 +147,7 @@ describe("StoreUpdateContainer", () => {
     setup();
     await choose();
     expect(await screen.findByText("Markup of 50%, this supplier's own. VAT of 21% added when the list has no rate. Rounded up to 100.")).toBeInTheDocument();
-    expect(screen.getByText(/fixed when you signed/)).toBeInTheDocument();
+    expect(screen.getByText(/fixed when you approved/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change markup" })).not.toBeInTheDocument();
   });
 
@@ -159,7 +159,7 @@ describe("StoreUpdateContainer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Set VAT and rounding" }));
     expect(onOpenFormat).toHaveBeenCalled();
     await userEvent.click(await screen.findByRole("button", { name: "Set a markup for this supplier" }));
-    expect(screen.queryByText(/able to sign/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/able to approve/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Markup on cost for Norte (%)"), "50{Enter}");
     expect(markupApi.setSupplierMarkup).toHaveBeenCalledWith("Norte", "50");
     await waitFor(() => expect(api.matchStore).toHaveBeenCalledTimes(2));

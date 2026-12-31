@@ -53,7 +53,7 @@ describe("ImportWizard simplified load flow", () => {
     expect(within(progress(1)).getAllByRole("listitem").map((item) => item.textContent?.replace(/^(✓|\d+)/, ""))).toEqual([
       "Choose file",
       "Answer questions",
-      "Review and sign",
+      "Review and approve",
     ]);
     expect(within(progress(1)).getByText("Choose file").closest("li")).toHaveAttribute("aria-current", "step");
 
@@ -63,8 +63,8 @@ describe("ImportWizard simplified load flow", () => {
     expect(within(progress(2)).getByRole("button", { name: "Choose file" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: /Argentine pesos/ }));
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
-    expect(within(progress(3)).getByText("Review and sign").closest("li")).toHaveAttribute("aria-current", "step");
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
+    expect(within(progress(3)).getByText("Review and approve").closest("li")).toHaveAttribute("aria-current", "step");
   });
 
   it("goes straight to the questions on a recognized list and says so", async () => {

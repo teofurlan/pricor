@@ -248,7 +248,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
 
-    expect(await screen.findByRole("heading", { name: "Todo listo para firmar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Todo listo para aprobar" })).toBeInTheDocument();
 
     const sidebar = screen.getByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
@@ -303,7 +303,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    expect(await screen.findByRole("heading", { name: "Todo listo para firmar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Todo listo para aprobar" })).toBeInTheDocument();
 
     const sidebar = screen.getByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
@@ -394,7 +394,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    expect(await screen.findByRole("heading", { name: "Todo listo para firmar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Todo listo para aprobar" })).toBeInTheDocument();
 
     const sidebar = screen.getByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));
@@ -445,7 +445,7 @@ describe("ImportWizard global in-app assistant (#43)", () => {
     await userEvent.clear(screen.getByLabelText("Proveedor de lista.csv"));
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
-    expect(await screen.findByRole("heading", { name: "Todo listo para firmar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Todo listo para aprobar" })).toBeInTheDocument();
 
     const sidebar = screen.getByRole("navigation", { name: "Principal" });
     await userEvent.click(within(sidebar).getByRole("button", { name: "Asistente" }));

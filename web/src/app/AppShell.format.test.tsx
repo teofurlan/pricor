@@ -65,7 +65,7 @@ describe("output format view", () => {
   it("keeps the progress to 3 stages without an extra Output format stop", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await screen.findByLabelText("Price list file");
-    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);
+    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and approve"]);
     expect(screen.queryByRole("region", { name: "Products file columns" })).toBeNull();
   });
 
@@ -90,7 +90,7 @@ describe("output format view", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Upload list" }));
 
-    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve and save" })).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(api.createImport).toHaveBeenCalledTimes(1);
   });
@@ -116,7 +116,7 @@ describe("output format view", () => {
   it("goes straight from Preview to Approve and surfaces a quick Change link before approving", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await toPreview();
-    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve and save" })).toBeInTheDocument();
     expect(screen.getByText("Export format: Your format (2 columns)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(await screen.findByRole("region", { name: "Products file columns" })).toBeInTheDocument();
@@ -137,18 +137,18 @@ describe("output format view", () => {
     renderWithI18n(<AppShell api={{ ...fakeApi(priced), ...markups }} />);
     await toPreview();
     await userEvent.click(await screen.findByRole("button", { name: "Use another for this supplier" }));
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("Markup on cost for Ferreteria Ejemplo (%)"), "45{Enter}");
     expect(await screen.findByText("Markup for Ferreteria Ejemplo: 45%")).toBeInTheDocument();
     expect(markups.setSupplierMarkup).toHaveBeenCalledWith("Ferreteria Ejemplo", "45");
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeEnabled();
   });
 
   it("does not ask for a markup when no column carries the selling price", async () => {
     const markups = { getSupplierMarkup: vi.fn(), setSupplierMarkup: vi.fn() };
     renderWithI18n(<AppShell api={{ ...fakeApi(confirmed), ...markups }} />);
     await toPreview();
-    expect(await screen.findByRole("button", { name: "Sign and save" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Approve and save" })).toBeEnabled();
     expect(markups.getSupplierMarkup).not.toHaveBeenCalled();
   });
 
@@ -159,7 +159,7 @@ describe("output format view", () => {
     renderWithI18n(<AppShell api={{ ...fakeApi(confirmed), matchStore } as ApiClient} />);
     await toPreview();
     expect(screen.queryByRole("tab", { name: "Tiendanube prices" })).toBeNull();
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Tiendanube prices" }));
     await userEvent.upload(screen.getByLabelText("Products file exported from Tiendanube"), new File(["x"], "productos.csv"));
     expect(await screen.findByText("The markup is missing")).toBeVisible();
@@ -187,7 +187,7 @@ describe("output format view", () => {
   it("does not offer the store comparison when the server has none", async () => {
     renderWithI18n(<AppShell api={fakeApi(confirmed)} />);
     await toPreview();
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     expect(await screen.findByRole("tab", { name: "Price changes" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Tiendanube prices" })).toBeNull();
   });
@@ -197,7 +197,7 @@ describe("output format view", () => {
     expect(await screen.findByRole("button", { name: "Output format Standard" })).toBeInTheDocument();
     await toPreview();
     expect(await screen.findByText("Export format: Pricor standard columns")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeInTheDocument();
   });
 
   it("addresses the user as vos in Spanish", async () => {
@@ -216,6 +216,6 @@ describe("output format view", () => {
     renderWithI18n(<AppShell api={plain} />);
     await screen.findByLabelText("Price list file");
     expect(screen.queryByRole("button", { name: /Output format/ })).toBeNull();
-    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and sign"]);
+    expect(stageNames()).toEqual(["Choose file", "Answer questions", "Review and approve"]);
   });
 });

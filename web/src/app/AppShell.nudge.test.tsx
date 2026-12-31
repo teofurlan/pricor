@@ -68,7 +68,7 @@ async function startWith(files: File[]) {
 
 async function approveSingleFile() {
   await startWith([new File(["a"], "Ferreteria_lista.csv")]);
-  await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Aprobar y guardar" }));
   await screen.findByRole("link", { name: "Productos (XLSX)" });
 }
 
@@ -173,9 +173,9 @@ describe("gentle sign-in nudges (#52)", () => {
     await screen.findByText("Tu trabajo solo se abre en este navegador y se borra tras 90 días sin uso");
 
     await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")]);
-    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar y guardar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revisar el siguiente archivo (2 de 2)" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar y guardar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Ver el resumen" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Descargar rechazados unificados" }));
@@ -213,9 +213,9 @@ describe("gentle sign-in nudges (#52)", () => {
     await screen.findByText("Tu trabajo solo se abre en este navegador y se borra tras 90 días sin uso");
 
     await startWith([new File(["a"], "Ferreteria_lista.csv"), new File(["b"], "acme.xlsx")]);
-    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar y guardar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revisar el siguiente archivo (2 de 2)" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Firmar y guardar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar y guardar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Ver el resumen" }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Descargar archivo unificado" }));

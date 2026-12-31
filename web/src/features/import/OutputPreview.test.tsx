@@ -58,7 +58,7 @@ describe("OutputPreview", () => {
     await screen.findByRole("table");
 
     rerender(<OutputPreview load={load} sessionId="s1" revision="b" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't show the file. You can still sign: nothing in your list changed.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't show the file. You can still approve: nothing in your list changed.");
     expect(screen.queryByRole("table")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table")).toHaveTextContent("1000.00");

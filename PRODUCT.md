@@ -49,7 +49,7 @@ Models only interpret the file: they propose column roles and suggest answers. T
 ## Brand Commitments
 
 - Name: **Pricor** (price + order).
-- Line: "The models fill the form, the engine does the math, you sign."
+- Line: "The models fill the form, the engine does the math, you approve."
 - Spanish interface, addressing the reader as "vos" everywhere.
 
 ## Evidence on Hand
