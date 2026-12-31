@@ -116,13 +116,15 @@ def test_the_rows_that_were_on_screen_can_be_confirmed(chat):
     assert chat.saved() == ["Esmalte"]
 
 
-@pytest.mark.parametrize("change", ["another candidate", "a new list of the same row", "the first row is gone"])
+@pytest.mark.parametrize("change", ["another candidate", "a new list of the same row", "the first row left the list", "the first row is gone"])
 def test_a_pair_judged_with_other_rows_is_refused_and_nothing_is_saved(chat, change):
     version = chat.ask().json()["version"]
     if change == "another candidate":
         chat.add_list("Gama", *filler(), row("G1", ESMALTE))
     elif change == "a new list of the same row":
         chat.add_list("Beta", *filler(), row("B1", OTHER), days_ago=0)
+    elif change == "the first row left the list":  # an older list still has it
+        chat.add_list("Alfa", row("A2", "Rodillo de lana"), days_ago=0)
     else:
         with chat.db.transaction() as connection:
             connection.execute("delete from price_records where import_id = 'Alfa-1'")

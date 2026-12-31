@@ -20,6 +20,7 @@ class Suggestions:
     row: ListRow
     pieces: Decimal | None  # proposed for the user to confirm
     candidates: tuple[Candidate, ...]
+    latest_import_id: str  # of the supplier's newest list, which may not have the row any more
 
     @property
     def version(self) -> str:
@@ -27,7 +28,7 @@ class Suggestions:
         shown = [(self.supplier, self.source, self.row)]
         shown += [(item.supplier, item.source, item.row) for item in self.candidates]
         rows = [f"{supplier}\n{source.import_id}\n{row.row_number}" for supplier, source, row in shown]
-        return sha256("\n".join(rows).encode()).hexdigest()[:16]
+        return sha256("\n".join([self.latest_import_id, *rows]).encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ class SuggestCandidates:
         (row,) = source.rows
         others = self._lists.latest_lists(excluding=name)
         candidates = find_candidates(row.record, others)
-        return Suggestions(name, source, row, proposed_pieces(row.record), candidates)
+        return Suggestions(name, source, row, proposed_pieces(row.record), candidates, found[-1].import_id)
 
     def check_unchanged(self, seen: SeenCandidates) -> None:
         try:
