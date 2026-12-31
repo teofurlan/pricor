@@ -43,6 +43,40 @@ function makeApi() {
 }
 
 describe("AppShell comparison view", () => {
+  it("goes from the change told on Home to that product, and from the sidebar to the top", async () => {
+    const change = {
+      import_id: "import-B", supplier: "B", listed_at: "2026-12-12T15:00:00Z", previous_cheapest: ["A"], lost: null, product: compared.products[0],
+    };
+    const activity = {
+      imports: [{ import_id: "import-B", supplier_name: "B", approved_at: "2026-12-12T15:00:00Z", product_count: 1, previous_import: null, changes: null }],
+      suppliers: [],
+    };
+    const api = {
+      ...makeApi(),
+      activity: async () => activity,
+      recentCheapestChanges: async () => ({ exchange_rate: null, changes: [change] }),
+    };
+    renderWithI18n(<AppShell api={api} />);
+
+    const card = await screen.findByRole("region", { name: "The cheapest supplier changed" });
+    expect(card).toHaveTextContent("The cheapest is now B, 1.7% less than the next one.");
+    expect(card).toHaveTextContent("It was A. List from B, 12/12/2026.");
+    await userEvent.click(within(card).getByRole("button", { name: "Cinta aisladora" }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Cinta aisladora" })).toHaveFocus());
+
+    const entries = within(screen.getByRole("navigation"));
+    await userEvent.click(entries.getByRole("button", { name: "Home" }));
+    await userEvent.click(entries.getByRole("button", { name: "Compare suppliers" }));
+    await screen.findByRole("heading", { level: 2, name: "Cinta aisladora" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("leaves Home as it was when no cheapest supplier changed or it cannot be known", async () => {
+    renderWithI18n(<AppShell api={makeApi()} />); // this server answers 404 to the changes
+    await screen.findByText("Load your first price list to get started.");
+    expect(screen.queryByRole("region", { name: "The cheapest supplier changed" })).not.toBeInTheDocument();
+  });
+
   it("opens from the sidebar and marks its place", async () => {
     renderWithI18n(<AppShell api={makeApi()} />);
     const entry = within(screen.getByRole("navigation")).getByRole("button", { name: "Compare suppliers" });

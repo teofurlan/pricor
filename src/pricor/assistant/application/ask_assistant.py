@@ -97,8 +97,8 @@ _STOPWORDS = frozenset(
 
 _SCREEN_GUIDES: dict[str, dict[str, str]] = {
     "home": {
-        "en": "Home screen: start a new supplier import, revisit recent imports, or open suppliers, the supplier comparison, saved notes and output format.",
-        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir proveedores, la comparación de proveedores, notas y formato de salida.",
+        "en": "Home screen: start a new supplier import, revisit recent imports, or open suppliers, the supplier comparison, saved notes and output format. It also tells which compared products changed their cheapest supplier in the last 7 days; press one to see its costs.",
+        "es": "Pantalla de inicio: podés iniciar una nueva importación, revisar importaciones recientes o abrir proveedores, la comparación de proveedores, notas y formato de salida. También dice en qué productos comparados cambió el proveedor más barato en los últimos 7 días; tocá uno para ver sus costos.",
     },
     "upload": {
         "en": "Upload step: choose a supplier name and upload a CSV, Excel, or PDF price list.",

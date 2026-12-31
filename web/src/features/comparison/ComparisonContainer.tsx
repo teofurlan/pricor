@@ -18,12 +18,14 @@ export interface ComparisonContainerProps {
   /** Whether the list of a cost can be opened now: not while another import would be lost. */
   canOpenRow?(cost: ComparedCost): boolean;
   onOpenRow?(cost: ComparedCost, supplierCode: string, supplier: string): void;
+  /** The product to go to when the table arrives, for a link from another screen. */
+  focusProduct?: string | null;
   /** Why the last list could not be opened. */
   openError?: ApiError | null;
 }
 
 export function ComparisonContainer({
-  api, dataReady, onUpload, canOpenRow, onOpenRow, openError = null,
+  api, dataReady, onUpload, canOpenRow, onOpenRow, focusProduct = null, openError = null,
 }: ComparisonContainerProps) {
   const { t, language } = useI18n();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -138,6 +140,7 @@ export function ComparisonContainer({
       state={state}
       table={table}
       suppliers={suppliers}
+      focusProduct={focusProduct}
       openError={openError && describeFailure(openError, language)}
       adding={adding}
       addForm={adding && (

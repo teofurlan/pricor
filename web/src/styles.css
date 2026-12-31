@@ -1411,6 +1411,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .compared-product:first-child { border-top: 0; }
 .compared-product__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .compared-product .compared-product__name { margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.compared-product__name:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .compared-product__note { font-size: 0.875rem; color: var(--muted); }
 .compared-lines { list-style: none; margin: 0; padding: 0; }
 .compared-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; padding-block: 12px; border-top: 1px solid var(--rule); min-width: 0; }
@@ -1439,12 +1440,14 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 
 /* A list that changes who is the cheapest: said where it is reviewed and in its report. */
 .cheapest-notice { display: grid; gap: 10px; justify-items: start; min-width: 0; }
-.cheapest-notice__list { list-style: none; justify-self: stretch; margin: 0; padding: 0 24px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); min-width: 0; }
-.cheapest-notice__list li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.cheapest-notice__list li:first-child { border-top: 0; }
-.cheapest-notice__list strong { font-weight: 650; }
-.cheapest-notice__list small { color: var(--muted); font-size: 0.875rem; }
-@media (max-width: 640px) { .cheapest-notice__list { padding-inline: 18px; } }
+.cheapest-changes { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.cheapest-notice .cheapest-changes { justify-self: stretch; padding-inline: 24px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.cheapest-changes li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cheapest-changes li:first-child { border-top: 0; }
+.cheapest-changes strong, .cheapest-changes .compared-open { font-weight: 650; }
+.cheapest-changes .compared-open { justify-self: start; }
+.cheapest-changes small { color: var(--muted); font-size: 0.875rem; }
+@media (max-width: 640px) { .cheapest-notice .cheapest-changes { padding-inline: 18px; } }
 
 /* Adding a product: search a row, judge the ones of other suppliers, confirm and save. */
 .add-product { display: grid; gap: 20px; }
