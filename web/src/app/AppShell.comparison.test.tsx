@@ -97,6 +97,73 @@ describe("AppShell comparison view", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("opens from a source of the assistant, which is plain text once there", async () => {
+    const api = makeApi();
+    vi.spyOn(api, "askAssistant").mockResolvedValue({
+      reply: "B is the cheapest.",
+      citations: [{
+        id: "C2", kind: "comparison", label: "Cinta aisladora", detail: "Cheapest: B, 855.00 ARS per unit",
+        supplier_name: null, session_id: null, file_name: null, sheet_name: null, row_number: null,
+        supplier_code: null, plan_version: null, memory_id: null,
+      }],
+    });
+    renderWithI18n(<AppShell api={api} />);
+    const sidebar = within(screen.getByRole("navigation"));
+    async function ask() {
+      await userEvent.click(sidebar.getByRole("button", { name: "Assistant" }));
+      await userEvent.type(await screen.findByLabelText("Ask the Pricor assistant"), "Who is cheaper?{Enter}");
+    }
+
+    await ask();
+    await userEvent.click(await screen.findByRole("button", { name: "Open source: Cinta aisladora" }));
+    expect(await screen.findByRole("article", { name: "Cinta aisladora" })).toBeInTheDocument();
+    expect(screen.queryByText("B is the cheapest.")).not.toBeInTheDocument();
+
+    await ask();
+    expect(await screen.findAllByText("B is the cheapest.")).not.toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^Open source/ })).not.toBeInTheDocument();
+  });
+
+  it("asks the assistant with the rate of the table, only while it is on screen", async () => {
+    const inDollars = {
+      from: "USD", to: "ARS", rate_type: "oficial", side: "venta", error: null,
+      snapshot: {
+        rate: "1550", rate_type: "oficial", side: "venta", source: "dolarapi",
+        quoted_at: "2026-12-30T15:00:00Z", date: "2026-12-30", stale: false,
+      },
+    } as const;
+    const api = makeApi();
+    vi.spyOn(api, "compareProducts").mockResolvedValue({ ...compared, exchange_rate: inDollars });
+    const askAssistant = vi.spyOn(api, "askAssistant").mockResolvedValue({ reply: "Ok", citations: [] });
+    renderWithI18n(<AppShell api={api} />);
+    const sidebar = within(screen.getByRole("navigation"));
+    async function rateSent() {
+      const asked = askAssistant.mock.calls.length;
+      // The drawer stays open from one screen to the next.
+      if (!screen.queryByLabelText("Ask the Pricor assistant")) {
+        await userEvent.click(sidebar.getByRole("button", { name: "Assistant" }));
+      }
+      await userEvent.type(await screen.findByLabelText("Ask the Pricor assistant"), "Who is cheaper?{Enter}");
+      await waitFor(() => expect(askAssistant).toHaveBeenCalledTimes(asked + 1));
+      return askAssistant.mock.lastCall![0].comparison_rate;
+    }
+
+    await userEvent.click(sidebar.getByRole("button", { name: "Compare suppliers" }));
+    const rate = within(await screen.findByRole("region", { name: "Exchange rate" }));
+    await userEvent.click(rate.getByRole("button", { name: "Change" }));
+    await userEvent.selectOptions(rate.getByLabelText("Rate"), "blue");
+    await userEvent.click(rate.getByRole("button", { name: "Use this rate" }));
+    await waitFor(() => expect(rate.queryByLabelText("Rate")).not.toBeInTheDocument());
+    expect(await rateSent()).toEqual({ rate_type: "blue", side: "venta" });
+
+    await userEvent.click(sidebar.getByRole("button", { name: "Home" }));
+    expect(await rateSent()).toBeUndefined();
+
+    await userEvent.click(sidebar.getByRole("button", { name: "Compare suppliers" }));
+    await screen.findByRole("article", { name: "Cinta aisladora" });
+    expect(await rateSent()).toBeUndefined();
+  });
+
   it("is not offered by a client that cannot compare", () => {
     const { compareProducts: _, ...api } = makeApi();
     renderWithI18n(<AppShell api={api as ReturnType<typeof makeApi>} />);

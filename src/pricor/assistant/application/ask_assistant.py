@@ -3,8 +3,8 @@
 The use case follows a strict 3-step deterministic pipeline:
 1. Classify intent and optional lookup filters (`AssistantModel.plan`).
 2. Gather exact facts from Pricor's read-only ports (`ImportSession`, `PriceHistory`,
-   `ReportPriceChanges`, `PlanRepository`, `ManageMemory`), assigning stable citation
-   IDs (`C1`, `C2`, ...). All numbers, costs, counts, and deltas are computed here.
+   `ReportPriceChanges`, `CompareProducts`, `PlanRepository`, `ManageMemory`), assigning
+   stable citation IDs (`C1`, `C2`, ...). All numbers, costs, counts, and deltas are computed here.
 3. Ask the model to phrase an answer grounded strictly on those facts, then strip
    any citation ID not present in the gathered evidence.
 """
@@ -23,6 +23,8 @@ from pricor.shared.application.errors import (
     MemoryUnavailableError,
     NoPreviousImportError,
 )
+from pricor.assistant.application.comparison_facts import add_comparison_facts
+from pricor.comparison.application.compare_products import CompareProducts, RateChoice
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -250,6 +252,7 @@ class AskAssistant:
         reports: ReportPriceChanges | None = None,
         memory: ManageMemory | None = None,
         memory_top_k: int = 4,
+        comparison: CompareProducts | None = None,
     ):
         self._model = model
         self._get_session = get_session
@@ -258,13 +261,16 @@ class AskAssistant:
         self._reports = reports
         self._memory = memory
         self._memory_top_k = max(1, memory_top_k)
+        self._comparison = comparison
 
     def execute(
         self,
         context: AssistantRequestContext,
         message: str,
         history: Sequence[AssistantTurn] = (),
+        rate: RateChoice = RateChoice(),
     ) -> AssistantReply:
+        """`rate` is the one the user chose in the comparison, if they are asking from there."""
         cleaned = _validate_input(context, message, history)
         session = self._load_session(context.session_id)
         if self._model is None:
@@ -278,7 +284,7 @@ class AskAssistant:
         )
         turns = tuple(history)
         query_plan = self._model.plan(deepcopy(effective_context), cleaned, turns)
-        facts = self._gather_facts(effective_context, session, query_plan, cleaned)
+        facts = self._gather_facts(effective_context, session, query_plan, cleaned, rate)
         draft = self._model.answer(deepcopy(effective_context), cleaned, deepcopy(facts), turns)
         citations = _resolve_citations(facts, draft.cited_ids)
         return AssistantReply(reply=draft.reply.strip(), citations=citations)
@@ -296,6 +302,7 @@ class AskAssistant:
         session: ImportSession | None,
         plan: AssistantQueryPlan,
         message: str,
+        rate: RateChoice,
     ) -> tuple[AssistantFact, ...]:
         collector = _EvidenceCollector(MAX_FACTS)
         result = _session_result_readonly(session) if session is not None else None
@@ -310,6 +317,10 @@ class AskAssistant:
             self._add_product_history_facts(collector, context, session, result, plan, message)
         elif plan.intent == "price_changes":
             self._add_price_change_facts(collector, context, session, result, plan)
+        elif plan.intent == "supplier_comparison":
+            add_comparison_facts(
+                collector, self._comparison, context.language, plan.product_query, plan.supplier_query, rate
+            )
         elif plan.intent == "plan_or_memory":
             self._add_plan_facts(collector, context, plan, session, max_items=5)
             self._add_memory_facts(collector, context, plan, message, max_items=self._memory_top_k)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type AssistantApiClient } from "../../shared/api/client";
-import type { AssistantCitation, AssistantScreen } from "../../shared/api/types";
+import type { AssistantCitation, AssistantScreen, ComparisonRateChoice } from "../../shared/api/types";
 import { AssistantPanel, type AssistantMessage } from "./AssistantPanel";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { useI18n } from "../../shared/i18n";
@@ -14,6 +14,8 @@ interface Props {
   sessionId?: string | null;
   supplierName?: string | null;
   fileName?: string | null;
+  /** The exchange rate of the comparison on screen, when the user chose one. */
+  comparisonRate?: ComparisonRateChoice;
   canOpenCitation?(citation: AssistantCitation): boolean;
   onOpenCitation?(citation: AssistantCitation): void;
 }
@@ -30,6 +32,7 @@ export function AssistantContainer({
   sessionId = null,
   supplierName = null,
   fileName = null,
+  comparisonRate,
   canOpenCitation,
   onOpenCitation,
 }: Props) {
@@ -73,6 +76,7 @@ export function AssistantContainer({
           session_id: sessionId,
           supplier_name: supplierName,
           history,
+          comparison_rate: comparisonRate,
         });
         if (generation !== generationRef.current) return;
         setTurns((prev) => [
@@ -92,7 +96,7 @@ export function AssistantContainer({
         if (generation === generationRef.current) setPending(false);
       }
     },
-    [api, language, screen, sessionId, supplierName, turns],
+    [api, comparisonRate, language, screen, sessionId, supplierName, turns],
   );
 
   return (

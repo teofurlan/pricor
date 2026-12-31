@@ -1031,7 +1031,7 @@ export const es: Record<TextKey, string> = {
 
   "assistant.title": "Asistente de Pricor",
   "assistant.close": "Cerrar asistente",
-  "assistant.lede": "Consultá qué hacer en este paso, filas del archivo, precios de productos o notas guardadas. Solo lectura: nunca modifica tus datos.",
+  "assistant.lede": "Consultá qué hacer en este paso, filas del archivo, precios de productos, qué proveedor es más barato o notas guardadas. Solo lectura: nunca modifica tus datos.",
   "assistant.context.home": "Inicio",
   "assistant.context.upload": "Cargar lista",
   "assistant.context.header": "Fila de encabezado",
@@ -1059,6 +1059,7 @@ export const es: Record<TextKey, string> = {
   "assistant.citation.screen_guide": "Paso actual",
   "assistant.citation.session_row": "Fila",
   "assistant.citation.price_record": "Historial",
+  "assistant.citation.comparison": "Comparación",
   "assistant.citation.plan": "Plan guardado",
   "assistant.citation.memory": "Nota guardada",
   "assistant.citation.open": "Ir a la fuente: {label}",

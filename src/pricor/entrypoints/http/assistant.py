@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from pricor.assistant.application.ask_assistant import AskAssistant
+from pricor.comparison.application.compare_products import RateChoice
 from pricor.entrypoints.http.schemas import AskAssistantBody
 from pricor.assistant.ports.assistant import AssistantCitation, AssistantRequestContext, AssistantTurn
 
@@ -32,6 +33,7 @@ def build_router(assistant: AskAssistant) -> APIRouter:
 
     @router.post("/assistant/ask")
     def ask_assistant(body: AskAssistantBody) -> dict[str, Any]:
+        chosen = body.comparison_rate
         reply = assistant.execute(
             AssistantRequestContext(
                 screen=body.screen,
@@ -41,6 +43,7 @@ def build_router(assistant: AskAssistant) -> APIRouter:
             ),
             body.message,
             tuple(AssistantTurn(turn.role, turn.text) for turn in body.history),
+            RateChoice() if chosen is None else RateChoice(chosen.rate_type, chosen.side, chosen.rate),
         )
         return {
             "reply": reply.reply,

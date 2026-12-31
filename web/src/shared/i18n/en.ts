@@ -1028,7 +1028,7 @@ export const en = {
 
   "assistant.title": "Pricor assistant",
   "assistant.close": "Close assistant",
-  "assistant.lede": "Ask about this screen, your uploaded file, product prices, or saved notes. Read-only: it never changes your data.",
+  "assistant.lede": "Ask about this screen, your uploaded file, product prices, which supplier is cheapest, or saved notes. Read-only: it never changes your data.",
   "assistant.context.home": "Home",
   "assistant.context.upload": "Upload list",
   "assistant.context.header": "Header row",
@@ -1056,6 +1056,7 @@ export const en = {
   "assistant.citation.screen_guide": "Current step",
   "assistant.citation.session_row": "Row",
   "assistant.citation.price_record": "Price history",
+  "assistant.citation.comparison": "Comparison",
   "assistant.citation.plan": "Saved plan",
   "assistant.citation.memory": "Saved note",
   "assistant.citation.open": "Open source: {label}",
