@@ -62,6 +62,8 @@ Endpoints:
                                   replaces the store-wide markup for that supplier; null clears it
     GET  /compared-products       ?rate_type=blue&side=venta or ?rate=1420,50 -> {"exchange_rate",
                                   "products": [...]}: the cost of each product by supplier
+    GET  /compared-products/changes  -> {"exchange_rate", "changes": [...]}: products whose cheapest
+                                  supplier was changed by a list of the last 7 days
     GET  /compared-products/search  ?q=TEXT[&supplier=NAME][&limit=20] -> {"total", "products": [...]}:
                                   rows of the latest approved lists with those words, code or barcode
     GET  /compared-products/candidates  ?supplier=NAME&supplier_code=CODE -> {"product", "candidates":
@@ -117,6 +119,8 @@ Endpoints:
                                   workspace needed (422 invalid_input for an unknown event)
     GET  /imports/{id}/report     ?threshold=0.30  -> what changed since the previous import
     GET  /imports/{id}/report/export  ?threshold=0.30&format=csv|xlsx&delimiter=comma|semicolon  -> the same, as a file
+    GET  /imports/{id}/cheapest-changes  -> {"exchange_rate", "changes": [...]}: products whose cheapest
+                                  supplier this list changes, before or after signing it
     POST /imports/{id}/store-match  multipart: file (the .csv a Tiendanube store exports) -> each
                                   approved row next to the store product or variant with its exact
                                   code; the file is not kept (409 before approval, 422
@@ -183,6 +187,11 @@ is never there: `missing_from_latest_list`, `ambiguous_code` (see `repeated_rows
 `zero_cost`, `no_exchange_rate`, `units_not_convertible`. A list older than 30 days (`old_list`) only
 warns. One rate converts every cost in USD, not the ones saved with each import; `exchange_rate` is
 null when no cost needs it, and its `snapshot` is null, with the `error`, when there is no rate.
+
+Each of the `changes` has {import_id, supplier, listed_at, previous_cheapest, lost, product}: the list
+that made it, who was the cheapest without it, and the comparison with it. Both use the same rate, so a
+new rate alone is never a change. `lost` is {supplier, blockers} when the cheapest changed because that
+supplier can no longer be compared, and null otherwise. Only changes of the cheapest are listed.
 
 Both downloads are attachments (`Content-Disposition`) and exist only for approved
 sessions (409 otherwise); an unknown `format` is a 422. The XLSX export carries the

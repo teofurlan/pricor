@@ -7,6 +7,7 @@ from pathlib import Path
 from pricor.comparison.application.compare_products import CompareProducts
 from pricor.comparison.application.comment_candidates import CommentCandidates
 from pricor.comparison.application.manage_compared_products import ManageComparedProducts
+from pricor.comparison.application.report_cheapest_changes import ReportCheapestChanges
 from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
 from pricor.usage.application.read_usage import ReadUsage
@@ -51,6 +52,7 @@ class ApiDependencies:
     suppliers: ManageSuppliers | None = None  # supplier management; unavailable if None
     compared_products: ManageComparedProducts | None = None  # one product across suppliers
     comparison: CompareProducts | None = None  # its costs and the cheapest; both or neither
+    cheapest_changes: ReportCheapestChanges | None = None  # what a new list changes in them
     candidates: SuggestCandidates | None = None  # rows of other suppliers; unavailable if None
     candidate_comments: CommentCandidates | None = None  # of a model on those rows; same
     product_search: SearchProducts | None = None  # rows of the approved lists; same

@@ -1,4 +1,7 @@
-"""One product across suppliers, and who is the cheapest: `/compared-products`."""
+"""One product across suppliers, and who is the cheapest: `/compared-products`.
+
+Also what a new list changes in them: `/imports/{id}/cheapest-changes`.
+"""
 
 from decimal import Decimal
 from typing import Annotated, Any
@@ -15,6 +18,10 @@ from pricor.comparison.application.compare_products import (
 from pricor.comparison.application.manage_compared_products import (
     ManageComparedProducts,
     PresentationInput,
+)
+from pricor.comparison.application.report_cheapest_changes import (
+    CheapestChanges,
+    ReportCheapestChanges,
 )
 from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates, Suggestions
@@ -114,6 +121,28 @@ def _rate(rate: TableRate | None) -> dict[str, Any] | None:
     }
 
 
+def _changes(found: CheapestChanges) -> dict[str, Any]:
+    return {
+        "exchange_rate": _rate(found.rate),
+        "changes": [
+            {
+                "import_id": item.source.import_id,
+                "supplier": item.source.supplier,
+                "listed_at": item.source.listed_at.isoformat(),
+                "previous_cheapest": list(item.change.before),
+                "lost": None
+                if item.change.lost is None
+                else {
+                    "supplier": item.change.lost.presentation.supplier,
+                    "blockers": [blocker.value for blocker in item.change.lost.blockers],
+                },
+                "product": _compared(item.product, item.change.after),
+            }
+            for item in found.changes
+        ],
+    }
+
+
 def _found_row(
     supplier: str, source: ApprovedList, row: ListRow, pieces: Decimal | None
 ) -> dict[str, Any]:
@@ -205,6 +234,15 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             "products": [_compared(product, result) for product, result in table.products],
         }
 
+    def reporter() -> ReportCheapestChanges:
+        if dependencies.cheapest_changes is None:
+            raise InvalidOperationError("comparing products is not configured")
+        return dependencies.cheapest_changes
+
+    @router.get("/imports/{session_id}/cheapest-changes")
+    def changes_of_import(session_id: str) -> dict[str, Any]:
+        return _changes(reporter().of_import(session_id))
+
     def suggester() -> SuggestCandidates:
         if dependencies.candidates is None:
             raise InvalidOperationError("comparing products is not configured")
@@ -220,7 +258,11 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
             raise InvalidOperationError("comparing products is not configured")
         return dependencies.product_search
 
-    # Before `/{product_id}`, which would take "search" and "candidates" as ids.
+    # Before `/{product_id}`, which would take "changes", "search" and "candidates" as ids.
+    @router.get("/compared-products/changes")
+    def recent_changes() -> dict[str, Any]:
+        return _changes(reporter().recent())
+
     @router.get("/compared-products/search")
     def search(
         q: Annotated[str, Query(max_length=200)],
