@@ -53,7 +53,7 @@ async function toRemito(api: ApiClient) {
   renderWithI18n(<AppShell api={api} />);
   if (api.activity) await userEvent.click(await screen.findByRole("button", { name: /Load a new list/ }));
   await startImport();
-  await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+  await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
 }
 
 describe("ImportWizard remito", () => {
@@ -84,7 +84,7 @@ describe("ImportWizard remito", () => {
     expect(changed).toHaveTextContent("Went down4");
     expect(changed).toHaveTextContent("New2");
     expect(changed).toHaveTextContent("No longer on the list1");
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeInTheDocument();
   });
 
   it("shows the file to be downloaded before signing", async () => {
@@ -103,9 +103,9 @@ describe("ImportWizard remito", () => {
     await toRemito(fakeApi({ outputPreview, ...standardColumns }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Choose columns" }));
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeEnabled();
   });
 
   it("lists what was taken as true, one line per answered question", async () => {
@@ -158,11 +158,11 @@ describe("ImportWizard remito", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Change: Argentine pesos (ARS)" }));
     const group = await screen.findByRole("group", { name: "Which currency are the prices in?" });
-    expect(screen.queryByRole("button", { name: "Sign and save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve and save" })).toBeNull();
 
     await userEvent.click(within(group).getByRole("button", { name: /US dollars/ }));
     expect(api.answer).toHaveBeenCalledWith("s1", "currency", "USD");
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
     expect(screen.getByRole("list", { name: "What we took as true" })).toHaveTextContent("US dollars (USD)");
   });
 
@@ -175,7 +175,7 @@ describe("ImportWizard remito", () => {
     expect(screen.getByText(/cannot parse 'abc'/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to the summary" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" })).toBeInTheDocument();
   });
 
   it("opens the rows to review straight from the number", async () => {
@@ -195,13 +195,13 @@ describe("ImportWizard remito", () => {
     });
     await toRemito(api);
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve and save" }));
     expect(api.approve).toHaveBeenCalledWith("s1");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Approved. The new costs are saved." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Products (CSV)" })).toHaveAttribute("href", "/imports/s1/export?format=csv");
     expect(screen.getByRole("link", { name: "Rejected rows (XLSX)" })).toHaveAttribute("href", "/imports/s1/rejected?format=xlsx");
-    expect(screen.queryByRole("button", { name: "Sign and save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve and save" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Change: / })).toBeNull();
 
     const up = await screen.findByRole("group", { name: /Went up/ });
@@ -227,9 +227,9 @@ describe("ImportWizard remito", () => {
 
   it("says plainly after signing that the first list had nothing to compare with", async () => {
     await toRemito(fakeApi());
-    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve and save" }));
 
-    await screen.findByRole("heading", { level: 1, name: "Signed. The new costs are saved." });
+    await screen.findByRole("heading", { level: 1, name: "Approved. The new costs are saved." });
     expect((await screen.findAllByText(/first list from Ferreteria Ejemplo|first approved list from Ferreteria Ejemplo/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("group", { name: /Went up/ })).toBeNull();
     expect(screen.queryByRole("group", { name: /Median change/ })).toBeNull();
@@ -240,9 +240,9 @@ describe("ImportWizard remito", () => {
     const api = fakeApi({ approve: vi.fn().mockRejectedValue(new ApiError(409, "no_accepted_rows", "nothing to approve")) });
     await toRemito(api);
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign and save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve and save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No row passed the checks");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Approve and save" })).toBeEnabled());
     expect(screen.queryByRole("link", { name: "Products (CSV)" })).toBeNull();
   });
 
@@ -259,11 +259,11 @@ describe("ImportWizard remito", () => {
     await userEvent.type(screen.getByLabelText("Proveedor de lista.csv"), "Ferreteria Ejemplo");
     await userEvent.click(screen.getByRole("button", { name: "Iniciar importación" }));
 
-    await screen.findByRole("heading", { level: 1, name: "Todo listo para firmar" });
+    await screen.findByRole("heading", { level: 1, name: "Todo listo para aprobar" });
     expect(await screen.findByRole("group", { name: "Listos para usar" })).toHaveTextContent("5");
     expect(screen.getByRole("group", { name: "Para revisar" })).toHaveTextContent("no se exportan todavía");
     expect(screen.getByRole("list", { name: "Lo que tomamos como cierto" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Firmar y guardar" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Firmado. Los costos nuevos quedaron guardados." })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Aprobar y guardar" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Aprobada. Los costos nuevos quedaron guardados." })).toBeInTheDocument();
   });
 });

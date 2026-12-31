@@ -48,7 +48,7 @@ async function startWith(files: File[]) {
 const pickAndStart = () => startWith([new File(["a"], "Ferreteria_lista.csv")]);
 
 async function reviewAndApprove() {
-  await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
 }
 
 beforeEach(() => {

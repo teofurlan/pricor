@@ -82,7 +82,7 @@ describe("ImportWizard", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /Row 2/ }));
     await userEvent.click(screen.getByRole("button", { name: "Use this row" }));
     await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
 
     await userEvent.click(within(progress()).getByRole("button", { name: "Answer questions" }));
     await userEvent.click(await screen.findByRole("button", { name: "See detail" }));
@@ -234,7 +234,7 @@ describe("ImportWizard", () => {
     expect(screen.getByText(/cannot parse 'abc'/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to the summary" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     expect(api.approve).toHaveBeenCalledWith("s1");
 
     const csv = await screen.findByRole("link", { name: "Products (CSV)" });
@@ -258,7 +258,7 @@ describe("ImportWizard", () => {
     const steps = progress();
     expect(within(steps).getByRole("button", { name: "Answer questions" })).toBeInTheDocument();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     await screen.findByRole("link", { name: "Products (CSV)" });
 
     expect(within(steps).queryByRole("button", { name: /Answer questions/ })).toBeNull();
@@ -281,7 +281,7 @@ describe("ImportWizard", () => {
     await userEvent.click(await screen.findByRole("button", { name: "See row by row" }));
     expect(await screen.findByRole("button", { name: "Use this rate" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to the summary" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     await screen.findByRole("link", { name: "Products (CSV)" });
 
     await userEvent.click(screen.getByRole("button", { name: "← Previous step" }));
@@ -329,7 +329,7 @@ describe("ImportWizard", () => {
     expect(api.setRoles).toHaveBeenCalledWith("s1", { 2: "cost_price" });
 
     // No open question, so the wizard goes straight to the remito.
-    await screen.findByRole("heading", { level: 1, name: "Everything is ready to sign" });
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
   });
 
   it("loads and renders the first 5 rows sample preview on the columns and questions steps", async () => {
@@ -383,11 +383,11 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<AppShell api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No row passed the checks");
     expect(screen.queryByRole("link", { name: "Products (CSV)" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Sign and save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Approve and save" })).toBeEnabled();
     // The finished stages stay reachable.
     expect(within(progress()).getByRole("button", { name: "Answer questions" })).toBeInTheDocument();
   });
@@ -536,7 +536,7 @@ describe("ImportWizard", () => {
     await startImport();
     expect(api.report).toHaveBeenCalledWith("s1"); // pre-sign comparison on the remito
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Price comparison" })).toBeInTheDocument();
@@ -559,7 +559,7 @@ describe("ImportWizard", () => {
     await startImport();
     expect(api.exportSheet).not.toHaveBeenCalled();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
 
     const table = await screen.findByRole("table", { name: "The products file" });
     expect(table).toHaveTextContent("Bolt");
@@ -576,7 +576,7 @@ describe("ImportWizard", () => {
     });
     renderWithI18n(<AppShell api={api} />);
     await startImport();
-    await userEvent.click(await screen.findByRole("button", { name: "Sign and save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save" }));
     await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
 
     expect(await screen.findByText(/This is the first approved list from Ferreteria Ejemplo/)).toBeInTheDocument();

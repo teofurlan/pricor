@@ -17,14 +17,14 @@ describe("Stepper", () => {
   it("folds the technical steps into three stages and says which one the user is in", () => {
     renderWithI18n(<Stepper steps={steps} onSelect={vi.fn()} />);
     const nav = screen.getByRole("navigation", { name: "Step 2 of 3" });
-    expect(within(nav).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Choose file", "Answer questions", "Review and sign"]);
+    expect(within(nav).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Choose file", "Answer questions", "Review and approve"]);
     expect(within(nav).getByText("Answer questions").closest("li")).toHaveAttribute("aria-current", "step");
   });
 
   it("lets the user go back to finished stages only", async () => {
     const onSelect = vi.fn();
     renderWithI18n(<Stepper steps={steps} onSelect={onSelect} />);
-    expect(screen.queryByRole("button", { name: "Review and sign" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review and approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Answer questions" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Choose file" }));
     expect(onSelect).toHaveBeenCalledWith("upload");

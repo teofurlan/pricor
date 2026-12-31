@@ -2,7 +2,7 @@
 
 Pricor turns heterogeneous supplier price lists (Excel/CSV) from Argentine stores into one normalized catalog that the store's own system can import. Models propose what each column means and suggest answers to what the file does not say; a deterministic engine runs the resulting plan with exact decimal math, so no model ever touches the numbers.
 
-> The models fill the form, the engine does the math, you sign.
+> The models fill the form, the engine does the math, you approve.
 
 ![Two fictional supplier lists go through column roles, questions and exact receipts into one common format](docs/media/pricor-demo.gif)
 
