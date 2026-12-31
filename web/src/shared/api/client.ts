@@ -81,6 +81,8 @@ export interface ExportSheet {
 export interface OutputPreviewSheet extends ExportSheet {
   /** The standard columns this list brings, hidden ones too; null with a format of the store's own. */
   columns?: PreviewColumn[] | null;
+  /** The currencies of the selling prices in the whole file; null when it has none. */
+  selling_price_currencies?: string[] | null;
 }
 
 export interface ApiClient {

@@ -2,6 +2,7 @@
 
 import csv
 import io
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -15,12 +16,14 @@ from pricor.export.adapters.xlsx_exporter import XlsxExporter
 from pricor.domain.contract import ContractRecord
 from pricor.shared.ports.output_format import (
     OUTPUT_FIELDS,
+    SELLING_PRICE_CURRENCY_SOURCE,
     SELLING_PRICE_SOURCE,
     OutputColumn,
     OutputFormat,
     OutputProposal,
     Pricing,
     TemplateColumn,
+    cost_to_price,
     selling_price,
     validate_pricing,
     validate_source,
@@ -153,6 +156,82 @@ def test_a_row_without_cost_has_an_empty_selling_price(monkeypatch):
     monkeypatch.setattr(export_common, "_as_decimal", lambda value: None)
     output = fmt([("PVP", SELLING_PRICE_SOURCE, "price")], pricing("30"))
     assert csv_rows(CsvExporter().export_formatted(data(), output))[1] == [""]
+
+
+# -- lists converted to pesos (#318) --
+
+PRICED = [
+    ("Costo", "field:unit_cost_net", "price"),
+    ("Moneda", "field:currency", "text"),
+    ("PVP", SELLING_PRICE_SOURCE, "price"),
+    ("Moneda PVP", SELLING_PRICE_CURRENCY_SOURCE, "text"),
+]
+PESOS = ContractRecord("P19176", "Taladro", Decimal("3387.84"), "ARS")
+DOLLARS = ContractRecord("P38333", "Amoladora", Decimal("7873.04"), "USD")
+CONVERTED = replace(DOLLARS, unit_cost_net_converted=Decimal("13029881.20"), fx_rate=Decimal("1655"))
+
+
+def mixed(*records):
+    return sample(accepted=[ImportedRecord(n, record) for n, record in enumerate(records, 1)], rejected=[])
+
+
+@pytest.mark.parametrize(("record", "expected"), [
+    (PESOS, (Decimal("3387.84"), "ARS")),
+    (DOLLARS, (Decimal("7873.04"), "USD")),
+    (CONVERTED, (Decimal("13029881.20"), "ARS")),
+])
+def test_a_price_starts_from_the_converted_cost_when_there_is_one(record, expected):
+    assert cost_to_price(record) == expected
+
+
+def test_a_converted_row_is_priced_in_pesos_in_every_file():
+    output = fmt(PRICED, pricing("30"))
+    rows = mixed(PESOS, CONVERTED)
+    expected = [
+        ["3387.84", "ARS", "4404.19", "ARS"],
+        ["7873.04", "USD", "16938845.56", "ARS"],
+    ]
+    assert csv_rows(CsvExporter().export_formatted(rows, output))[1:] == expected
+    assert [list(row) for row in CsvExporter().preview(rows, output, 10).rows] == expected
+    assert [row[1:] for row in csv_rows(CsvExporter().export_combined([rows], output))[1:]] == expected
+    sheet = load_workbook(io.BytesIO(XlsxExporter().export_formatted(rows, output)))["Products"]
+    assert [cell.value for cell in list(sheet)[2]] == [7873.04, "USD", 16938845.56, "ARS"]
+
+
+def test_vat_and_rounding_apply_to_the_converted_cost():
+    output = fmt([("PVP", SELLING_PRICE_SOURCE, "price")], Pricing(Decimal("30"), 100, Decimal("21")))
+    assert csv_rows(CsvExporter().export_formatted(mixed(CONVERTED), output))[1] == ["20496100.00"]
+
+
+def test_a_row_that_was_not_converted_keeps_its_own_currency():
+    output = fmt(PRICED, pricing("30"))
+    assert csv_rows(CsvExporter().export_formatted(mixed(DOLLARS), output))[1] == ["7873.04", "USD", "10234.95", "USD"]
+
+
+def test_the_currency_of_a_price_that_does_not_exist_is_empty():
+    assert csv_rows(CsvExporter().export_formatted(mixed(CONVERTED), fmt(PRICED)))[1] == ["7873.04", "USD", "", ""]
+
+
+@pytest.mark.parametrize(("records", "expected"), [
+    ((PESOS, CONVERTED), ("ARS",)),
+    ((PESOS, DOLLARS), ("ARS", "USD")),
+])
+def test_the_preview_says_the_currencies_of_the_selling_price_in_the_whole_file(records, expected):
+    preview = CsvExporter().preview(mixed(*records), fmt(PRICED[:3], pricing("30")), 1)
+    assert preview.selling_price_currencies == expected
+
+
+def test_a_file_without_a_selling_price_has_no_currency_to_say():
+    assert CsvExporter().preview(mixed(CONVERTED), None, 1).selling_price_currencies is None
+    assert CsvExporter().preview(mixed(CONVERTED), fmt(PRICED[:2], pricing("30")), 1).selling_price_currencies is None
+
+
+def test_the_selling_price_currency_is_a_valid_source_but_never_proposed():
+    assert validate_source(SELLING_PRICE_CURRENCY_SOURCE) == SELLING_PRICE_CURRENCY_SOURCE
+    assert "selling_price_currency" not in OUTPUT_FIELDS
+    chat = Chat({"columns": [{"index": 0, "source": SELLING_PRICE_CURRENCY_SOURCE, "confidence": 0.99}]})
+    (proposal,) = GemmaOutputFormat(chat).propose([TemplateColumn(0, "Moneda", ("ARS",))])
+    assert proposal.source == "empty"
 
 
 def test_pricing_alone_never_changes_an_export():

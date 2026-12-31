@@ -11,6 +11,8 @@ from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Protocol
 
+from pricor.domain.contract import ContractRecord
+from pricor.domain.fx import TARGET_CURRENCY
 from pricor.shared.ports.exporter import (
     CATEGORY_COLUMNS,
     CONTRACT_COLUMNS,
@@ -30,10 +32,12 @@ OUTPUT_FIELDS = (
     + TRACEABILITY_COLUMNS
 )
 
-# Opt-in source, deliberately outside OUTPUT_FIELDS: it is never offered to a proposer,
-# only a user can map a column to it, and only while a markup is set.
+# Opt-in sources, deliberately outside OUTPUT_FIELDS: they are never offered to a proposer,
+# only a user can map a column to them, and only while a markup is set.
 SELLING_PRICE_FIELD = "selling_price"
 SELLING_PRICE_SOURCE = f"field:{SELLING_PRICE_FIELD}"
+SELLING_PRICE_CURRENCY_SOURCE = "field:selling_price_currency"
+SELLING_PRICE_SOURCES = (SELLING_PRICE_SOURCE, SELLING_PRICE_CURRENCY_SOURCE)
 MAX_MARKUP_PERCENT = Decimal("1000")
 MAX_VAT_PERCENT = Decimal("100")
 ROUND_UP_STEPS = (1, 10, 50, 100)
@@ -87,7 +91,7 @@ class OutputFormatNotFoundError(Exception):
 def validate_source(source: str) -> str:
     """Validate without coercion or evaluating any part of the source."""
     if isinstance(source, str):
-        if source == "empty" or source == SELLING_PRICE_SOURCE or source in {f"field:{name}" for name in OUTPUT_FIELDS}:
+        if source == "empty" or source in SELLING_PRICE_SOURCES or source in {f"field:{name}" for name in OUTPUT_FIELDS}:
             return source
         if source.startswith("constant:"):
             text = source.removeprefix("constant:")
@@ -160,6 +164,17 @@ def validate_pricing(
     return Pricing(markup_percent, round_up_to, vat_percent)
 
 
+def cost_to_price(record: ContractRecord) -> tuple[Decimal, str]:
+    """The net cost a selling price starts from and its currency.
+
+    That is the converted cost when the list was converted, or else the supplier's own. Every
+    selling price starts here, so a file and a store update cannot disagree.
+    """
+    if record.unit_cost_net_converted is not None:
+        return record.unit_cost_net_converted, TARGET_CURRENCY  # plans convert to this one only
+    return record.unit_cost_net, record.currency
+
+
 def add_vat(amount: Decimal, pricing: Pricing, vat_rate: Decimal | None = None) -> Decimal:
     """The amount with VAT when it is on; the product's own rate wins over the store's."""
     if pricing.vat_percent is None:
@@ -200,7 +215,7 @@ class OutputFormat:
         )
 
     def uses_selling_price(self) -> bool:
-        return any(column.source == SELLING_PRICE_SOURCE for column in self.columns)
+        return any(column.source in SELLING_PRICE_SOURCES for column in self.columns)
 
 
 @dataclass(frozen=True)

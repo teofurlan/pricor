@@ -40,6 +40,8 @@ export function OutputPreview({ load, sessionId, revision, columnsApi, onEditing
     return () => { active = false; };
   }, [load, sessionId, revision, attempt]);
 
+  const currencies = sheet?.selling_price_currencies ?? [];
+
   return (
     <section className="remito__group" aria-labelledby={titleId} aria-busy={state === "loading"}>
       <h2 id={titleId} className="remito__heading">{t("outputPreview.title")}</h2>
@@ -62,6 +64,13 @@ export function OutputPreview({ load, sessionId, revision, columnsApi, onEditing
             />
           )}
           <SheetTable sheet={sheet} labelledBy={titleId} />
+          {currencies.length > 0 && (
+            <p className="output-preview__range">
+              {currencies.length === 1
+                ? t("outputPreview.priceCurrency", { currency: currencies[0] })
+                : t("outputPreview.priceCurrencies", { list: currencies.join(", ") })}
+            </p>
+          )}
           <p className="output-preview__range">
             {t("approve.sheetRange", { shown: formatInteger(sheet.rows.length, language), total: formatInteger(sheet.total, language) })}
           </p>

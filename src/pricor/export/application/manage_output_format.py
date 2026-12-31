@@ -17,7 +17,7 @@ from pricor.shared.ports.output_format import (
     OutputProposal,
     Pricing,
     TemplateColumn,
-    SELLING_PRICE_SOURCE,
+    SELLING_PRICE_SOURCES,
     default_kind,
     parse_decimal_text,
     validate_kind,
@@ -142,7 +142,7 @@ class ManageOutputFormat:
         proposals = self._propose(columns)
         # The selling price is opt-in: whatever a proposer says, only the user maps to it.
         proposals = tuple(
-            OutputProposal("empty", p.proposed_by, 0.0) if p.source == SELLING_PRICE_SOURCE else p
+            OutputProposal("empty", p.proposed_by, 0.0) if p.source in SELLING_PRICE_SOURCES else p
             for p in proposals
         )
         style = self._capture_style(path, read_sheet, header_index, len(columns))
@@ -191,7 +191,7 @@ class ManageOutputFormat:
             validated = tuple(validate_source(source) for source in sources)
         except ValueError as error:
             raise InvalidInputError(str(error)) from error
-        if SELLING_PRICE_SOURCE in validated and proposed.pricing.markup_percent is None:
+        if proposed.pricing.markup_percent is None and any(source in SELLING_PRICE_SOURCES for source in validated):
             raise InvalidInputError(NEEDS_MARKUP)
         confirmed = replace(
             proposed,
@@ -224,7 +224,7 @@ class ManageOutputFormat:
             if name.casefold() in seen:
                 raise InvalidInputError(f"column names must be unique; {name!r} is repeated")
             seen.add(name.casefold())
-            if source == SELLING_PRICE_SOURCE and (stored is None or stored.pricing.markup_percent is None):
+            if source in SELLING_PRICE_SOURCES and (stored is None or stored.pricing.markup_percent is None):
                 raise InvalidInputError(f"column {name!r}: {NEEDS_MARKUP}")
             try:
                 validated = validate_source(source)

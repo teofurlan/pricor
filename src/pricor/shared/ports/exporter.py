@@ -84,6 +84,8 @@ class ProductsPreview:
     rows: tuple[tuple[str, ...], ...]
     total: int  # rows in the whole file
     columns: tuple[PreviewColumn, ...] | None  # None: a format of the store's own, with fixed columns
+    # The currencies of the selling prices of every row, not only of these; None: the file has none.
+    selling_price_currencies: tuple[str, ...] | None = None
 
 
 class ProductsPreviewer(Protocol):

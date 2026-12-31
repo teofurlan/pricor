@@ -86,6 +86,17 @@ def test_the_source_is_accepted_with_markup_and_blocks_clearing(client):
     assert client.get("/output-format").json()["pricing"]["markup_percent"] == "30"
 
 
+def test_the_currency_of_the_selling_price_follows_the_same_rules(client):
+    columns = {"columns": [{"name": "Moneda", "source": "field:selling_price_currency", "template_index": None}]}
+    upload(client)
+    assert client.put("/output-format", json=columns).status_code == 422
+    client.put("/output-format/pricing", json={"markup_percent": "30"})
+    saved = client.put("/output-format", json=columns)
+    assert saved.status_code == 200
+    assert saved.json()["columns"][0]["kind"] == "text"
+    assert client.put("/output-format/pricing", json={"markup_percent": None}).status_code == 422
+
+
 def test_pricing_survives_a_new_template_and_goes_with_delete(client):
     upload(client)
     client.put("/output-format/pricing", json={"markup_percent": "30", "round_up_to": 50, "vat_percent": "21"})

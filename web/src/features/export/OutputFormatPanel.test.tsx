@@ -48,7 +48,8 @@ const withPricing = (markup: string | null, roundUp: 1 | 10 | 50 | 100 | null = 
   pricing: { markup_percent: markup, round_up_to: roundUp, vat_percent: vat },
   selling_price_source: "field:selling_price",
 });
-const sellingPrice = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: /Selling price/ });
+const sellingPrice = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: /^Selling price(?! currency)/ });
+const sellingPriceCurrency = (name: string) => within(screen.getByRole("combobox", { name })).queryByRole("option", { name: "Selling price currency" });
 
 /** The column rows, without the header row. */
 const rows = () => screen.getAllByRole("row").slice(1);
@@ -351,6 +352,7 @@ describe("OutputFormatPanel", () => {
       const option = sellingPrice("Source for Código");
       expect(option).toHaveTextContent("Selling price (set the markup first)");
       expect(option).toBeDisabled();
+      expect(sellingPriceCurrency("Source for Código")).toBeNull();
       expect(screen.getByLabelText("Round up")).toBeDisabled();
       expect(screen.getByRole("button", { name: "Use these columns" })).toBeDisabled();
       expect(screen.queryByRole("button", { name: "Remove markup" })).toBeNull();
@@ -361,6 +363,7 @@ describe("OutputFormatPanel", () => {
       const option = sellingPrice("Source for Código");
       expect(option).toHaveTextContent("Selling price");
       expect(option).not.toBeDisabled();
+      expect(sellingPriceCurrency("Source for Código")).not.toBeDisabled();
       expect(screen.getByRole("combobox", { name: "Source for Código" })).toHaveValue("field:supplier_code");
     });
 

@@ -52,6 +52,21 @@ describe("OutputPreview", () => {
     expect(screen.queryByRole("button", { name: "Choose columns" })).toBeNull();
   });
 
+  it("says which currency the selling price is in, and how to write it when the rows differ", async () => {
+    const load = vi.fn()
+      .mockResolvedValueOnce({ ...sheet, selling_price_currencies: ["ARS"] })
+      .mockResolvedValueOnce({ ...sheet, selling_price_currencies: ["ARS", "USD"] })
+      .mockResolvedValueOnce({ ...sheet, selling_price_currencies: null });
+    const { rerender } = renderWithI18n(<OutputPreview load={load} sessionId="s1" revision="a" />);
+    expect(await screen.findByText("The selling price is in ARS.")).toBeInTheDocument();
+
+    rerender(<OutputPreview load={load} sessionId="s1" revision="b" />);
+    expect(await screen.findByText(/different currency depending on the row: ARS, USD\..*“Selling price currency”/)).toBeInTheDocument();
+
+    rerender(<OutputPreview load={load} sessionId="s1" revision="c" />);
+    await waitFor(() => expect(screen.queryByText(/selling price is in/i)).toBeNull());
+  });
+
   it("never leaves an outdated file on screen when it cannot be read again", async () => {
     const load = vi.fn().mockResolvedValueOnce(sheet).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(sheet);
     const { rerender } = renderWithI18n(<OutputPreview load={load} sessionId="s1" revision="a" />);
