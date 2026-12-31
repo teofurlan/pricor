@@ -37,7 +37,7 @@ class FakeSmtpConnection:
 
     def send_message(self, message, from_addr=None, to_addrs=None):
         self.calls.append(
-            ("send_message", message["From"], message["To"], to_addrs, message["Subject"], message.get_content())
+            ("send_message", message["From"], message["To"], to_addrs, message["Subject"], message)
         )
         if self.fail_on_send is not None:
             raise self.fail_on_send
@@ -129,7 +129,73 @@ def test_smtp_mailer_starttls_sends_reset_email_and_authenticates():
     assert sent[0][1] == "Pricor <no-reply@pricor.app>"
     assert sent[0][2] == "ada@example.com"
     assert sent[0][3] == ["ada@example.com"]
-    assert "https://pricor.app/ingresar#reset=abc" in sent[0][5]
+    message = sent[0][5]
+    assert message.is_multipart()
+    assert message.get_content_type() == "multipart/alternative"
+
+    plain_part = message.get_body(preferencelist=("plain",))
+    html_part = message.get_body(preferencelist=("html",))
+    assert plain_part is not None
+    assert html_part is not None
+
+    plain_body = plain_part.get_content()
+    html_body = html_part.get_content()
+    assert "https://pricor.app/ingresar#reset=abc" in plain_body
+    assert "1 hora" in plain_body
+    assert "una sola vez" in plain_body
+    assert "ignorar" in plain_body
+
+    assert "<table" in html_body
+    assert 'role="presentation"' in html_body
+    assert 'href="https://pricor.app/ingresar#reset=abc"' in html_body
+    assert ">https://pricor.app/ingresar#reset=abc</a>" in html_body
+    assert "1 hora" in html_body
+    assert "una sola vez" in html_body
+    assert "ignorar" in html_body
+    lowered_html = html_body.lower()
+    assert "<script" not in lowered_html
+    assert "<link" not in lowered_html
+    assert "<style" not in lowered_html
+    assert "<img" not in lowered_html
+    assert "<svg" not in lowered_html
+
+
+def test_smtp_mailer_escapes_html_in_reset_url_and_rejects_unsafe_schemes():
+    calls: list[tuple] = []
+    cfg = SmtpConfig(host="127.0.0.1", port=1025, from_address="no-reply@pricor.app", tls="none")
+    mailer = SmtpPasswordResetMailer(cfg, smtp_factory=lambda *_, **__: FakeSmtpConnection(calls))
+
+    tricky_url = 'https://pricor.app/ingresar?a=1&b="><script>alert(1)</script>\''
+    mailer.send_password_reset("ada@example.com", tricky_url)
+
+    sent = [c for c in calls if c[0] == "send_message"]
+    assert len(sent) == 1
+    message = sent[0][5]
+    plain_body = message.get_body(preferencelist=("plain",)).get_content()
+    html_body = message.get_body(preferencelist=("html",)).get_content()
+
+    assert tricky_url in plain_body
+    assert "<script>" not in html_body
+    expected_escaped = (
+        "https://pricor.app/ingresar?a=1&amp;b=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#x27;"
+    )
+    assert f'href="{expected_escaped}"' in html_body
+    assert f">{expected_escaped}</a>" in html_body
+
+    for unsafe_url in (
+        "javascript:alert(1)",
+        "JAVASCRIPT:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "ftp://pricor.app/ingresar?reset=abc",
+        "https://",
+        "http://:80/ingresar",
+        "https://pricor.app:notaport/ingresar",
+        "https://pricor.app/ingresar?reset=abc\r\nX-Test: 1",
+        "https://pricor.app/ingresar?reset=with space",
+        "",
+    ):
+        with pytest.raises(PasswordResetDeliveryError):
+            mailer.send_password_reset("ada@example.com", unsafe_url)
 
 
 def test_smtp_mailer_ssl_mode_uses_ssl_factory_without_starttls():

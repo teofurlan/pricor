@@ -9,6 +9,11 @@ from pricor.export.adapters.reason_text import UNKNOWN_REASON_ES
 from pricor.importing.application.questions import question_for
 from pricor.shared.adapters.prompt_safety import LANGUAGES
 from pricor.shared.ports.plan_advisor import ParameterId
+from pricor.workspaces.adapters.password_reset_mailer import (
+    PASSWORD_RESET_SUBJECT,
+    build_password_reset_html,
+    build_password_reset_text,
+)
 
 # "usted" and "tú" forms. Third person that is not an address ("Pricor reutiliza") is left out.
 _NOT_VOSEO = re.compile(
@@ -24,6 +29,9 @@ _TEXTS = [
     *(question.text.es for question in _QUESTIONS),
     *(option.label.es for question in _QUESTIONS for option in question.options),
     UNKNOWN_REASON_ES,
+    PASSWORD_RESET_SUBJECT,
+    build_password_reset_text("https://pricor.app/ingresar#reset=ejemplo"),
+    re.sub(r"<[^>]+>", " ", build_password_reset_html("https://pricor.app/ingresar#reset=ejemplo")),
 ]
 
 
