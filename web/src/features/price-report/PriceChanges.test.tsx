@@ -68,6 +68,22 @@ describe("PriceChanges", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("says that the cheapest supplier changes even without a previous list", async () => {
+    const cheapestChanges = vi.fn().mockResolvedValue({
+      exchange_rate: null,
+      changes: [{
+        import_id: "s1", supplier: "Beta", listed_at: "2026-12-30T15:00:00Z", previous_cheapest: ["Alfa"], lost: null,
+        product: { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["Beta"], tie: false, suppliers: [] },
+      }],
+    });
+    renderWithI18n(<PriceChanges api={{ ...fakeApi(vi.fn(noPrevious)), cheapestChanges }} sessionId="s1" supplierName="Beta" />);
+
+    const notice = await screen.findByRole("region", { name: "This list changes the cheapest supplier" });
+    expect(notice).toHaveTextContent("Cinta aisladoraThe cheapest is now Beta.It was Alfa.");
+    expect(await screen.findByText(/This is the first approved list from Beta/)).toBeInTheDocument();
+    expect(cheapestChanges).toHaveBeenCalledWith("s1");
+  });
+
   it("shows any other failure as an error", async () => {
     const report = vi.fn().mockRejectedValue(new ApiError(500, "internal_error", "unexpected server error"));
     renderWithI18n(<PriceChanges api={fakeApi(report)} sessionId="s2" supplierName="Ferreteria Ejemplo" />);

@@ -121,12 +121,12 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Paso de tipo de cambio: actualizá la cotización automática o ingresá un tipo de cambio manual para convertir precios en moneda extranjera.",
     },
     "preview": {
-        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, see the first rows of the exact file that will be downloaded, use Choose columns there to hide, rename or reorder the standard columns (remembered for later lists), and approve the import when ready.",
-        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas, mirá las primeras filas del archivo tal como se va a descargar, usá Elegir columnas para ocultar, renombrar u ordenar las columnas estándar (se recuerda para las próximas listas) y aprobá la importación.",
+        "en": "Preview step: review accepted and rejected rows, inspect cost traces, resolve or ignore rejected rows, see the first rows of the exact file that will be downloaded, use Choose columns there to hide, rename or reorder the standard columns (remembered for later lists), read whether the list changes the cheapest supplier of a compared product, and approve the import when ready.",
+        "es": "Vista previa: revisá filas aceptadas y rechazadas, inspeccioná el cálculo de costos, corregí o ignorá filas rechazadas, mirá las primeras filas del archivo tal como se va a descargar, usá Elegir columnas para ocultar, renombrar u ordenar las columnas estándar (se recuerda para las próximas listas), fijate si la lista cambia el proveedor más barato de un producto comparado y aprobá la importación.",
     },
     "approved": {
-        "en": "Approved import: the plan and result are frozen; you can export products, download rejected rows, or inspect price changes against the previous import.",
-        "es": "Importación aprobada: el plan y el resultado quedaron congelados; podés exportar productos, bajar filas rechazadas o ver cambios de precios.",
+        "en": "Approved import: the plan and result are frozen; you can export products, download rejected rows, or inspect price changes against the previous import and changes of the cheapest supplier in compared products.",
+        "es": "Importación aprobada: el plan y el resultado quedaron congelados; podés exportar productos, bajar filas rechazadas o ver cambios de precios y si cambió el proveedor más barato de un producto comparado.",
     },
     "memory": {
         "en": "Notes screen: view, add (general for all suppliers or scoped to one supplier), edit, or delete saved notes and accepted suggestions that Pricor reuses across imports.",

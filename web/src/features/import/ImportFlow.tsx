@@ -15,6 +15,7 @@ import { HeaderStep } from "./HeaderStep";
 import { ImportProgress } from "./ImportProgress";
 import { NotAPriceListNotice } from "./NotAPriceListNotice";
 import { OutputPreview } from "./OutputPreview";
+import { CheapestNotice } from "../comparison";
 import { PreviewReport, PreviewStep } from "./PreviewStep";
 import { QuestionsStep } from "./QuestionsStep";
 import { UploadQueueTray } from "./UploadQueueTray";
@@ -197,6 +198,7 @@ export function ImportFlow({ flow, onHome, slots = {} }: Props) {
             loading={loadingPreview}
             supplier={session.supplier_name}
             comparison={flow.comparison}
+            cheapest={<CheapestNotice api={api} sessionId={session.id} revision={flow.planRevision} />}
             assumptions={flow.assumptions}
             busy={busy}
             filePreview={api.outputPreview && (

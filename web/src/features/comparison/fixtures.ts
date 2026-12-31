@@ -1,5 +1,5 @@
 import type {
-  CandidateComment, ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
+  CandidateComment, CheapestChange, ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
 } from "../../shared/api/types";
 
 /** Test data: one supplier's line whose list prices the same units it is compared in. */
@@ -53,6 +53,19 @@ export function rate(more: Partial<ComparisonRate> = {}): ComparisonRate {
 
 export function table(products: ComparedProduct[], exchange_rate: ComparisonRate | null = null): ComparisonTable {
   return { exchange_rate, products };
+}
+
+/** What a list of Beta changes: it is now cheaper than Alfa, unless `more` says otherwise. */
+export function cheapestChange(more: Partial<CheapestChange> = {}): CheapestChange {
+  return {
+    import_id: "import-Beta",
+    supplier: "Beta",
+    listed_at: "2026-12-30T15:00:00Z",
+    previous_cheapest: ["Alfa"],
+    lost: null,
+    product: product([line("Alfa", "870"), line("Beta", "855")], { cheapest: ["Beta"] }),
+    ...more,
+  };
 }
 
 /** A row of the latest approved list of `supplier`, as a search returns it. */

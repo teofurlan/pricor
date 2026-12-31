@@ -531,6 +531,25 @@ export interface ComparisonTable {
   products: ComparedProduct[];
 }
 
+/** A compared product whose cheapest supplier was changed by one list. */
+export interface CheapestChange {
+  import_id: string;
+  /** The supplier of that list. */
+  supplier: string;
+  listed_at: string;
+  /** Who was the cheapest without the list: several in a tie, none when nobody was. */
+  previous_cheapest: string[];
+  /** Who was the cheapest and can no longer be compared, when that is why it changed. */
+  lost: { supplier: string; blockers: ComparisonBlocker[] } | null;
+  /** The comparison with the list. */
+  product: ComparedProduct;
+}
+
+export interface CheapestChanges {
+  exchange_rate: ComparisonRate | null;
+  changes: CheapestChange[];
+}
+
 export type ImportMode = "first_import" | "reuse";
 
 export interface SessionState {

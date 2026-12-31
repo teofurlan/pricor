@@ -1437,6 +1437,15 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .compared-blank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.875rem; color: var(--muted); }
 .compared-retry { display: grid; gap: 8px; justify-items: start; }
 
+/* A list that changes who is the cheapest: said where it is reviewed and in its report. */
+.cheapest-notice { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.cheapest-notice__list { list-style: none; justify-self: stretch; margin: 0; padding: 0 24px; background: var(--paper); border-radius: var(--radius-card); box-shadow: var(--shadow-card); min-width: 0; }
+.cheapest-notice__list li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cheapest-notice__list li:first-child { border-top: 0; }
+.cheapest-notice__list strong { font-weight: 650; }
+.cheapest-notice__list small { color: var(--muted); font-size: 0.875rem; }
+@media (max-width: 640px) { .cheapest-notice__list { padding-inline: 18px; } }
+
 /* Adding a product: search a row, judge the ones of other suppliers, confirm and save. */
 .add-product { display: grid; gap: 20px; }
 .add-product > h2 { margin: 0; overflow-wrap: anywhere; }

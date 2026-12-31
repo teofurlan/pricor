@@ -2,6 +2,7 @@ import type { CsvDelimiter } from "../lib/csvDelimiter";
 import { createAskAssistant, type AssistantApiClient } from "./assistant";
 import { parseCsv } from "./csv";
 import type {
+  CheapestChanges,
   ColumnChoice,
   PreviewColumn,
   StandardColumns,
@@ -113,6 +114,8 @@ export interface ApiClient {
   report(id: string, threshold?: string): Promise<PriceReport>;
   /** Approved imports newest first, with price changes against each supplier's previous one. */
   activity?(): Promise<Activity>;
+  /** The compared products whose cheapest supplier this list changes, before or after signing it. */
+  cheapestChanges?(id: string): Promise<CheapestChanges>;
   getSample(id: string, limit?: number): Promise<{ header: string[]; rows: string[][]; row_numbers?: number[] }>;
   /** The start of the products file as signing the list now would leave it. */
   outputPreview?(id: string, limit: number): Promise<OutputPreviewSheet>;
@@ -498,6 +501,7 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     report: (id, threshold) =>
       call(`${base(id)}/report${threshold === undefined ? "" : `?threshold=${encodeURIComponent(threshold)}`}`),
     activity: () => call("/activity"),
+    cheapestChanges: (id) => call(`${base(id)}/cheapest-changes`),
     getSample: (id, limit = 5) => call(`${base(id)}/sample?limit=${limit}`),
     outputPreview: (id, limit) => call(`${base(id)}/output-preview?limit=${limit}`),
     async getOutputFormat() {
