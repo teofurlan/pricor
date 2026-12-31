@@ -52,7 +52,7 @@ Isolated Pricor instance on port `8799` backed by a fresh temp SQLite database (
 4. **Medium — `#147` `GemmaPlanAdvisor` schema mismatches on `vat_rate` (`ModelSchemaError`):** Gemma emitted `'no'` and `'21'` instead of `'constant:21'` on 2 of 9 lists after 31–100 s, discarding all suggestions for those imports.
 5. **Medium — `#148` `retail_price` role is not persisted in `ImportPlan` / `plan_roles.py` (`HAGA_SU_PEDIDO.xlsx`):** Confirming `PRECIO VENTA` as `retail_price` drops it on export and reverts it to `ignore` on week-2 reuse. **[Resolved in `#148`]** The plan now has a `parse_retail_price` step: on the two Dipel lists the value reaches the export (4,704 and 4,707 rows) and the role is kept on week-2 reuse with the column moved. The web role picker offers the role; no classifier assigns it by itself.
 6. **Medium — `#27` / `#29` Local first-import latency (`PUT /roles` 41–255 s) and process memory growth (~3.7 GB after 15 imports):** Measurements appended to `#27`.
-7. **Low — `#149` `tools.corpus.simulate_week` fails on headerless lists (`DistriLap`) and sole `Precio de venta` lists (`Bulonera Camba`):** Needs headerless support and fallback price-column detection matching the classifier's sole-retail promotion.
+7. **Low — `#149` `tools.corpus.simulate_week` fails on headerless lists (`DistriLap`) and sole `Precio de venta` lists (`Bulonera Camba`):** Needs headerless support and fallback price-column detection matching the classifier's sole-retail promotion. **[Resolved in `#149`]** The simulator runs on the three lists without extra flags: it recognizes the columns of a headerless list by their values and uses the sale price when it is the only price.
 
 ---
 

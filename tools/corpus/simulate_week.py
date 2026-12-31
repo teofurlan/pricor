@@ -12,6 +12,11 @@ always give the same simulation. The output is always `.xlsx` (a legacy `.xls` s
 converted) and says SIMULATED in its file name, in a `SIMULATED` sheet and in the workbook
 properties; it is never real supplier data and must never be presented as such.
 
+A list without a header row works too: its columns are recognized by their values, and their
+names are empty in the manifest. A sale price ("Precio de venta") is used when it is the only
+price in the list. When a column is still unclear, the tool stops and asks for `--code-col` or
+`--price-col` instead of guessing.
+
 The output folder must be outside the repository or under `data/raw/` (gitignored). A snapshot
 under `data/raw/<id>/<date>/` defaults to `data/raw/<id>/<date>-simulated/`.
 """
@@ -33,7 +38,7 @@ from openpyxl import Workbook
 from pricor.importing.adapters.heuristic_classifier import HeuristicColumnClassifier
 from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.domain.parsing import CellError, parse_number
-from pricor.domain.profile import ColumnProfile, RowClass, profile_sheet
+from pricor.domain.profile import ColumnProfile, ColumnType, RowClass, SheetProfile, profile_sheet
 from pricor.domain.roles import ColumnRole
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +50,9 @@ _FIXED_STAMP = datetime(2026, 1, 1)  # keeps the workbook properties identical b
 _NUMBER_TOKEN = re.compile(r"[0-9][0-9.,]*")
 _BAD_SHEET_CHARS = re.compile(r"[\\/*?:\[\]]")
 _CENT = Decimal("0.01")
+_CODE_SHAPE = re.compile(r"(?=.*\d)[\w./-]{3,}")  # one word of three or more characters, with a digit
+_CODE_COLUMN_TYPES = (ColumnType.CODE, ColumnType.INTEGER, ColumnType.TEXT)
+_CODE_COLUMN_SHARE = 0.9  # share of the products that need a code, and share of those that are distinct
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,29 @@ class _Row:
 def _best(roles: list[tuple[int, ColumnRole, float]], wanted: ColumnRole) -> int | None:
     candidates = [(score, -index) for index, role, score in roles if role is wanted]
     return None if not candidates else -max(candidates)[1]
+
+
+def _only(roles: list[tuple[int, ColumnRole, float]], wanted: ColumnRole) -> int | None:
+    found = [index for index, role, _ in roles if role is wanted]
+    return found[0] if len(found) == 1 else None
+
+
+def _code_columns_by_values(source_rows, profile: SheetProfile, used: set[int | None]) -> set[int]:
+    """The columns whose values look like product codes.
+
+    Without a header, a column that mixes codes stored as text and as numbers has no type of its
+    own, so the classifier does not recognize it.
+    """
+    data = profile.indexes_of(RowClass.DATA)
+    found = set()
+    for column in profile.columns:
+        if column.index in used or column.apparent_type not in _CODE_COLUMN_TYPES:
+            continue
+        texts = [_text(row[column.index]) for row in (source_rows[i] for i in data) if column.index < len(row)]
+        codes = [text for text in texts if _CODE_SHAPE.fullmatch(text)]
+        if codes and min(len(codes) / len(data), len(set(codes)) / len(codes)) >= _CODE_COLUMN_SHARE:
+            found.add(column.index)
+    return found
 
 
 def _price_of(cell: Any, column: ColumnProfile) -> Decimal | None:
@@ -197,7 +228,7 @@ def _plan(source_rows, profile, columns, options: SimulationOptions):
     return eligible, anomaly, removed, drifts, list(zip(clones, factors, strict=True))
 
 
-def _detect(profile, options: SimulationOptions) -> dict[str, int | None]:
+def _detect(source_rows, profile: SheetProfile, options: SimulationOptions) -> dict[str, int | None]:
     roles = [
         (item.index, item.role, item.score)
         for item in HeuristicColumnClassifier().classify_sheet(profile)
@@ -207,10 +238,18 @@ def _detect(profile, options: SimulationOptions) -> dict[str, int | None]:
         "price": options.price_col if options.price_col is not None else _best(roles, ColumnRole.COST_PRICE),
         "desc": options.desc_col if options.desc_col is not None else _best(roles, ColumnRole.DESCRIPTION),
     }
-    if columns["code"] is None:
-        raise ValueError("no code column was detected; pass --code-col")
     if columns["price"] is None:
-        raise ValueError("no price column was detected; pass --price-col")
+        # Like the import, which suggests the sale price as the cost when the list has no other price.
+        columns["price"] = _only(roles, ColumnRole.RETAIL_PRICE)
+    if options.code_col is None and profile.header_row is None:
+        candidates = _code_columns_by_values(source_rows, profile, {columns["price"], columns["desc"]})
+        if columns["code"] is not None:
+            candidates.add(columns["code"])
+        columns["code"] = candidates.pop() if len(candidates) == 1 else None
+    if columns["code"] is None:
+        raise ValueError("no single code column was detected; pass --code-col")
+    if columns["price"] is None:
+        raise ValueError("no single price column was detected; pass --price-col")
     return columns
 
 
@@ -230,13 +269,16 @@ def simulate(source: Path, out_dir: Path, options: SimulationOptions) -> Simulat
     sheet = FileSpreadsheetReader().read_sheet(source, options.sheet)
     source_rows = [tuple(row) for row in sheet.rows]
     profile = profile_sheet(source_rows)
-    if profile.header_row is None:
-        raise ValueError("the source sheet has no detectable header row")
-    columns = _detect(profile, options)
+    if not profile.indexes_of(RowClass.DATA):
+        raise ValueError("the source sheet has no product rows")
+    columns = _detect(source_rows, profile, options)
     code_i, price_i = columns["code"], columns["price"]
     price_col = profile.columns[price_i]
     width = max(len(row) for row in source_rows)
-    header_row = source_rows[profile.header_row]
+    header_row = () if profile.header_row is None else source_rows[profile.header_row]
+
+    def header_of(index: int) -> str:
+        return _text(header_row[index]) if index < len(header_row) else ""
 
     eligible, anomaly, removed, drifts, clones = _plan(source_rows, profile, columns, options)
     rows = [_Row(index, list(row) + [None] * (width - len(row))) for index, row in enumerate(source_rows)]
@@ -288,7 +330,7 @@ def simulate(source: Path, out_dir: Path, options: SimulationOptions) -> Simulat
         target = price_i + 1 if price_i + 1 < width else price_i - 1
         for row in kept:
             row.cells[price_i], row.cells[target] = row.cells[target], row.cells[price_i]
-        moved = {"header": _text(header_row[price_i]), "from_index": price_i, "to_index": target}
+        moved = {"header": header_of(price_i), "from_index": price_i, "to_index": target}
 
     def position(row: _Row) -> int:
         return kept.index(row) + 1
@@ -321,9 +363,9 @@ def simulate(source: Path, out_dir: Path, options: SimulationOptions) -> Simulat
         "options": {key: str(value) if isinstance(value, Decimal) else value for key, value in asdict(options).items()},
         "columns": {
             "code_index": code_i,
-            "code_header": _text(header_row[code_i]),
+            "code_header": header_of(code_i),
             "price_index": price_i,
-            "price_header": _text(header_row[price_i]),
+            "price_header": header_of(price_i),
         },
         "price_changes": changes,
         "added": [
