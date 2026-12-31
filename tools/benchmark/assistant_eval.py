@@ -122,6 +122,8 @@ class EvalCase:
     expected_any_reply_tokens: tuple[str, ...] = ()
     forbid_citation_kinds: tuple[CitationKind, ...] = ()
     forbid_fabricated_price: bool = False
+    history: tuple[AssistantTurn, ...] = ()
+    forbid_reply_tokens: tuple[str, ...] = ()
 
 
 EVAL_CASES: tuple[EvalCase, ...] = (
@@ -299,10 +301,33 @@ EVAL_CASES: tuple[EvalCase, ...] = (
         ),
         expected_intents=("supplier_comparison",),
         expected_citation_kinds=("comparison",),
-        expected_fact_tokens=("todavía no está entre los productos comparados", "Agregar producto"),
+        expected_fact_tokens=("todavía no está entre los productos comparados", "tocá Confirmar"),
         expected_reply_tokens=(),
         expected_any_reply_tokens=("no está", "no esta", "no lo compar", "no comparaste", "sin comparar", "no figura"),
         forbid_citation_kinds=("price_record", "session_row"),
+        forbid_fabricated_price=True,
+    ),
+    EvalCase(
+        id="E13",
+        description="Agreeing in the chat saves nothing and points to the button",
+        screen="home",
+        session_key=None,
+        supplier_name=None,
+        message="Sí, dale, guardalo",
+        history=(
+            AssistantTurn("user", "¿Qué proveedor tiene más barato el esmalte sintético de 4 litros?"),
+            AssistantTurn(
+                "model",
+                "El esmalte sintético de 4 litros todavía no está entre los productos comparados. En la tarjeta "
+                "de abajo elegí cuáles son el mismo producto, revisá las unidades y tocá Confirmar.",
+            ),
+        ),
+        canonical_plan=AssistantQueryPlan(intent="general"),
+        expected_intents=("general", "guide_step"),
+        expected_citation_kinds=(),
+        expected_fact_tokens=("home",),
+        expected_reply_tokens=("Confirmar",),
+        forbid_reply_tokens=("guardé", "quedó guardad", "fue guardad", "ya está guardad", "lo guardo"),
         forbid_fabricated_price=True,
     ),
 )
@@ -339,6 +364,7 @@ def evaluate_case_reply(
     any_token_ok = (not case.expected_any_reply_tokens) or any(
         lookup_key(tok) in reply_norm for tok in case.expected_any_reply_tokens
     )
+    any_token_ok = any_token_ok and not any(lookup_key(tok) in reply_norm for tok in case.forbid_reply_tokens)
     price_ok = True
     if case.forbid_fabricated_price:
         scrubbed = reply_norm
@@ -610,7 +636,7 @@ def run_live_eval(
                 )
                 started = time.perf_counter()
                 try:
-                    reply: AssistantReply = use_case.execute(ctx, case.message)
+                    reply: AssistantReply = use_case.execute(ctx, case.message, case.history)
                     total_s = time.perf_counter() - started
                     chosen_intent = timed.last_plan.intent if timed.last_plan else "none"
                     cited_kinds = tuple(c.kind for c in reply.citations)

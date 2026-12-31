@@ -29,6 +29,7 @@ import type {
   ProductCandidates,
   ProductMatches,
   SavedComparedProduct,
+  SeenCandidates,
   ComparisonRateChoice,
   CandidateComments,
   ComparisonTable,
@@ -167,7 +168,8 @@ export interface ComparisonApiClient {
   suggestCandidates(supplier: string, supplierCode: string): Promise<ProductCandidates>;
   /** What a model suggests that sets those rows apart. Slower, and it can fail on its own. */
   commentCandidates(supplier: string, supplierCode: string): Promise<CandidateComments>;
-  createComparedProduct(name: string, presentations: Presentation[]): Promise<SavedComparedProduct>;
+  /** With `seen`, a 409 `candidates_changed` if those rows are no longer the ones the lists give. */
+  createComparedProduct(name: string, presentations: Presentation[], seen?: SeenCandidates): Promise<SavedComparedProduct>;
   renameComparedProduct(id: string, name: string): Promise<SavedComparedProduct>;
   deleteComparedProduct(id: string): Promise<void>;
   /** Adds the supplier, changes what the store buys from it, or confirms it again. */
@@ -642,8 +644,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
       call<ProductCandidates>(`/compared-products/candidates?${new URLSearchParams({ supplier, supplier_code: supplierCode }).toString()}`),
     commentCandidates: (supplier, supplierCode) =>
       call<CandidateComments>("/compared-products/candidates/comments", json("POST", { supplier, supplier_code: supplierCode })),
-    createComparedProduct: (name, presentations) =>
-      call<SavedComparedProduct>("/compared-products", json("POST", { name, presentations })),
+    createComparedProduct: (name, presentations, seen) =>
+      call<SavedComparedProduct>("/compared-products", json("POST", { name, presentations, seen })),
     renameComparedProduct: (id, name) =>
       call<SavedComparedProduct>(comparedProduct(id), json("PATCH", { name })),
     deleteComparedProduct: (id) => call<void>(comparedProduct(id), { method: "DELETE" }),

@@ -62,5 +62,11 @@ describe("compared products", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Cinta", presentations }),
     });
+
+    const seen = { supplier: "A", supplier_code: "A-1", version: "v1" };
+    await api.createComparedProduct("Cinta", presentations, seen);
+    expect(fetchImpl).toHaveBeenLastCalledWith("/compared-products", expect.objectContaining({
+      body: JSON.stringify({ name: "Cinta", presentations, seen }),
+    }));
   });
 });

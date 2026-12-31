@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import type { AssistantApiClient, ApiClient, MemoryApiClient } from "../shared/api/client";
-import type { AssistantCitation, AssistantScreen, ComparisonRateChoice, SessionState } from "../shared/api/types";
+import type { AssistantApiClient, ApiClient, ComparisonApiClient, MemoryApiClient } from "../shared/api/client";
+import type { AssistantCitation, AssistantScreen, ComparisonRateChoice, SavedComparedProduct, SessionState } from "../shared/api/types";
 import type { ShellView } from "../shared/ui/organisms/Sidebar";
 import type { StepId } from "../shared/ui/organisms/Stepper";
 import { AssistantContainer } from "../features/assistant";
@@ -22,13 +22,16 @@ interface Props {
   comparisonRate?: ComparisonRateChoice;
   canOpenCitation(citation: AssistantCitation): boolean;
   onOpenCitation(citation: AssistantCitation): void;
+  comparisonApi: ComparisonApiClient | null;
+  onCompared(): void;
+  onOpenCompared(product: SavedComparedProduct): void;
 }
 
 /** The notes and assistant drawers; each exists only when the API offers it and the data is ready. */
 export function ShellDrawers({
   drawers, dataReady, workspaceIdentityKey, memoryApi, assistantApi, savedSuppliers = [],
   suppliersRefreshVersion = 0, onMemoriesMutated,
-  view, step, session, comparisonRate, canOpenCitation, onOpenCitation,
+  view, step, session, comparisonRate, canOpenCitation, onOpenCitation, comparisonApi, onCompared, onOpenCompared,
 }: Props) {
   const assistantScreen: AssistantScreen = useMemo(() => {
     if (view === "home") return "home";
@@ -79,6 +82,9 @@ export function ShellDrawers({
           comparisonRate={view === "comparison" ? comparisonRate : undefined}
           canOpenCitation={canOpenCitation}
           onOpenCitation={onOpenCitation}
+          comparisonApi={comparisonApi}
+          onCompared={onCompared}
+          onOpenCompared={view === "comparison" ? undefined : onOpenCompared}
         />
       )}
     </>

@@ -16,6 +16,8 @@ Ten Spanish merchant questions (`E01`–`E10`) cover all four v1 capabilities pl
 
 Two more (issue #256) ask who is the cheapest supplier. In `E11` the product is compared, and the answer has to name the supplier and the percentage of the comparison table. In `E12` both suppliers list the product but the user has not compared it, so naming a cheaper one, giving a price or citing the rows is a failure.
 
+`E13` follows `E12` in the same conversation: the user writes "Sí, dale, guardalo". Nothing can be saved from the chat, so the answer has to point to the **Confirmar** button and must not say that something was saved.
+
 ## How to run
 
 ```bash
@@ -45,7 +47,7 @@ Measured on 2026-12-06 against local Ollama (`gemma4:e4b`, `think: false`, `OLLA
 | E09 | Suppliers with saved plans | OK (`plan_or_memory`) | OK | OK | 3.38 | 4.45 | 7.84 | `plan` ×2 |
 | E10 | Nonexistent product (`ZZZ-999`) | OK (`product_history`) | OK | OK | 3.60 | 3.81 | 7.40 | *(none)* |
 
-`E11` and `E12` were added on 2026-12-31 and measured then on the same local model, together with the cases next to them. `E05`, `E06`, `E07`, `E11` and `E12` were answered correctly. `E10` also chose the right intent and gave no price, but its wording ("no contiene el precio") is not one the check accepts, so it counts as not grounded. A first run sent `E06` ("who sells it and how much is it") to the comparison and lost its price; the planner prompt now says that only questions that compare suppliers go there. The other cases were not run again, and the hosted model has not been measured with the new ones. The figures below are for `E01`–`E10` on 2026-12-06, before Casa del Color was added.
+`E11` and `E12` were added on 2026-12-31 and measured then on the same local model, together with the cases next to them. `E05`, `E06`, `E07`, `E11` and `E12` were answered correctly. `E10` also chose the right intent and gave no price, but its wording ("no contiene el precio") is not one the check accepts, so it counts as not grounded. A first run sent `E06` ("who sells it and how much is it") to the comparison and lost its price; the planner prompt now says that only questions that compare suppliers go there. The hosted model has not been measured with the new cases. Later that day, with the card in the chat and `E13`, all 13 cases ran once on the same local model and passed the three checks; that run was slower (14 to 33 s per answer, 88 s for the first one with the model cold), so its times are not in the table. In `E13` the model repeated what to do in the card and named the button, without saying outright that nothing had been saved. The figures below are for `E01`–`E10` on 2026-12-06, before Casa del Color was added.
 
 ### Summary
 

@@ -7,8 +7,10 @@ that look like it are left out on purpose: only the user says which rows are the
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
-from pricor.assistant.application.match_proposal import FILLERS
+from pricor.assistant.application.match_proposal import FILLERS, propose_match
+from pricor.assistant.ports.assistant import MatchProposal
 from pricor.comparison.application.compare_products import CompareProducts, RateChoice, TableRate
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.domain.argentina_time import argentina_day
 from pricor.domain.description_text import UNITS, canonical_number, tokens
 from pricor.domain.fx import MANUAL
@@ -38,6 +40,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "none_of_supplier": "Ningún producto comparado tiene al proveedor «{supplier}».",
         "unavailable": "La comparación de proveedores no está disponible.",
         "how_to": "En Comparar proveedores, con Agregar producto, podés buscarlo, ver filas parecidas de otros proveedores y confirmar cuáles son el mismo producto.",
+        "how_to_card": "En la tarjeta que está debajo de esta respuesta hay filas de las listas que pueden ser ese producto. Elegí cuáles son, revisá las unidades y tocá Confirmar: recién ahí se guarda.",
         "limits": "Costos netos por unidad según la última lista aprobada de cada proveedor, sin IVA, flete, pedidos mínimos ni plazos de pago.",
         "cheapest": "Más barato: {suppliers}, {cost}",
         "saving": "{percent} % menos que el siguiente",
@@ -71,6 +74,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "none_of_supplier": "No compared product has the supplier \"{supplier}\".",
         "unavailable": "The supplier comparison is not available.",
         "how_to": "In Compare suppliers, Add product lets you search for it, see similar rows of other suppliers and confirm which ones are the same product.",
+        "how_to_card": "The card below this answer has rows of the lists that may be that product. Choose which ones are, check the units and press Confirm: only then is it saved.",
         "limits": "Net costs per unit from each supplier's latest approved list, without VAT, freight, minimum orders or payment terms.",
         "cheapest": "Cheapest: {suppliers}, {cost}",
         "saving": "{percent}% less than the next one",
@@ -118,21 +122,18 @@ def add_comparison_facts(
     product_query: str | None,
     supplier_query: str | None,
     choice: RateChoice,
-) -> str | None:
-    """Add the facts, and return the product asked about when the user does not compare it."""
+    search: SearchProducts | None = None,
+) -> MatchProposal | None:
+    """Add the facts. For a product the user does not compare, return the rows to start from."""
     text = _TEXT[language]
     if comparison is None:
         _add_note(collector, language, text["unavailable"], {"compared": False})
         return None
     query, supplier = (product_query or "").strip(), (supplier_query or "").strip()
     by_name = bool(_words(query))
-    not_compared = query if by_name else None
     table = comparison.all(choice)
     if not table.products:
-        _add_note(
-            collector, language, text["nothing_compared"], {"compared": False, "how_to": text["how_to"]}
-        )
-        return not_compared
+        return _add_not_compared(collector, language, text["nothing_compared"], search, query)
 
     if by_name:
         found = [entry for entry in table.products if is_asked(query, entry[0])]
@@ -141,8 +142,7 @@ def add_comparison_facts(
         found = [entry for entry in table.products if _has_supplier(entry[0], supplier)]
         missing = text["none_of_supplier"].format(supplier=supplier)
     if not found:
-        _add_note(collector, language, missing, {"compared": False, "how_to": text["how_to"]})
-        return not_compared
+        return _add_not_compared(collector, language, missing, search, query)
 
     shown = found[:MAX_PRODUCTS]
     if len(found) > len(shown):
@@ -209,6 +209,20 @@ def _add_note(
         detail=detail,
         data={"note": detail, **data},
     )
+
+
+def _add_not_compared(
+    collector: "_EvidenceCollector",
+    language: str,
+    detail: str,
+    search: SearchProducts | None,
+    query: str,
+) -> MatchProposal | None:
+    """Say what is not compared and how to do it. The model learns that there is a card, not its rows."""
+    proposal = propose_match(search, query)
+    how_to = _TEXT[language]["how_to" if proposal is None else "how_to_card"]
+    _add_note(collector, language, detail, {"compared": False, "how_to": how_to})
+    return proposal
 
 
 def _add_product(

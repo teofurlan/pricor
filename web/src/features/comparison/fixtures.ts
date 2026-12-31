@@ -1,5 +1,5 @@
 import type {
-  CandidateComment, CheapestChange, ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductMatch,
+  CandidateComment, CheapestChange, ComparedLine, ComparedProduct, ComparisonRate, ComparisonTable, ProductCandidate, ProductCandidates, ProductMatch,
 } from "../../shared/api/types";
 
 /** Test data: one supplier's line whose list prices the same units it is compared in. */
@@ -83,6 +83,11 @@ export function found(supplier: string, more: Partial<ProductMatch> = {}): Produ
 export function candidate(supplier: string, more: Partial<ProductCandidate> = {}): ProductCandidate {
   const { repeated_code: _, ...row } = found(supplier);
   return { ...row, reasons: ["text"], differences: { product: [], candidate: [] }, ...more };
+}
+
+/** What the lists give for the row of `reference`. */
+export function suggested(reference: string, candidates: ProductCandidate[], version = "v1"): ProductCandidates {
+  return { version, product: found(reference), candidates };
 }
 
 /** What the model says of the row of `candidate(supplier)`. */

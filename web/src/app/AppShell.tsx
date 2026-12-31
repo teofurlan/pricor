@@ -62,6 +62,7 @@ export function AppShell({ api }: { api: ApiClient }) {
   }, []);
   const drawers = useDrawers();
   const [comparisonRate, setComparisonRate] = useState<ComparisonRateChoice>();
+  const [comparedInChat, setComparedInChat] = useState(0);
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   const assistantApi = typeof (api as Partial<AssistantApiClient>).askAssistant === "function" ? (api as ApiClient & AssistantApiClient) : null;
   const memoryApi = "listMemories" in api ? (api as ApiClient & MemoryApiClient) : null;
@@ -292,6 +293,12 @@ export function AppShell({ api }: { api: ApiClient }) {
           if (citation.kind === "memory") flow.openCitation(citation);
           else guardFormatLeave(() => flow.openCitation(citation));
         }}
+        comparisonApi={comparisonApi}
+        onCompared={() => setComparedInChat((n) => n + 1)}
+        onOpenCompared={({ id }) => {
+          drawers.setGlobalAssistantOpen(false);
+          guardFormatLeave(() => openComparedProduct(id));
+        }}
       />
       <div className="main">
         {signOutFailed && <div role="alert" className="error">{t("account.signOutError")}</div>}
@@ -336,6 +343,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             focusProduct={comparedProduct}
             openError={flow.error}
             onRateChoice={setComparisonRate}
+            savedElsewhere={comparedInChat}
           />
         ) : view === "settings" ? (
           <AccountSettings

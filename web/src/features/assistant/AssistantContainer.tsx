@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type AssistantApiClient } from "../../shared/api/client";
-import type { AssistantCitation, AssistantScreen, ComparisonRateChoice } from "../../shared/api/types";
+import { ApiError, type AssistantApiClient, type ComparisonApiClient } from "../../shared/api/client";
+import type {
+  AssistantCitation, AssistantScreen, ComparisonRateChoice, MatchProposal, SavedComparedProduct,
+} from "../../shared/api/types";
 import { AssistantPanel, type AssistantMessage } from "./AssistantPanel";
 import { SideDrawer } from "../../shared/ui/organisms/SideDrawer";
 import { useI18n } from "../../shared/i18n";
@@ -18,10 +20,15 @@ interface Props {
   comparisonRate?: ComparisonRateChoice;
   canOpenCitation?(citation: AssistantCitation): boolean;
   onOpenCitation?(citation: AssistantCitation): void;
+  /** Saves the pairs the user confirms. Without it, no rows are offered. */
+  comparisonApi?: ComparisonApiClient | null;
+  onCompared?(): void;
+  onOpenCompared?(product: SavedComparedProduct): void;
 }
 
 /**
  * Owns conversation state and POST /assistant/ask calls for the read-only global assistant.
+ * An answer can bring rows to compare; only the user's Confirm key on them saves something.
  * Drops stale responses if the user resets the thread mid-request.
  */
 export function AssistantContainer({
@@ -35,6 +42,9 @@ export function AssistantContainer({
   comparisonRate,
   canOpenCitation,
   onOpenCitation,
+  comparisonApi = null,
+  onCompared,
+  onOpenCompared,
 }: Props) {
   const { t, language } = useI18n();
   const [turns, setTurns] = useState<AssistantMessage[]>([]);
@@ -81,7 +91,7 @@ export function AssistantContainer({
         if (generation !== generationRef.current) return;
         setTurns((prev) => [
           ...prev,
-          { role: "model", text: result.reply, citations: result.citations },
+          { role: "model", text: result.reply, citations: result.citations, proposal: result.proposal },
         ]);
       } catch (failure) {
         if (generation !== generationRef.current) return;
@@ -98,6 +108,11 @@ export function AssistantContainer({
     },
     [api, comparisonRate, language, screen, sessionId, supplierName, turns],
   );
+
+  const handleCompared = useCallback((proposal: MatchProposal, saved: SavedComparedProduct) => {
+    setTurns((prev) => prev.map((turn) => (turn.proposal === proposal ? { ...turn, saved } : turn)));
+    onCompared?.();
+  }, [onCompared]);
 
   return (
     <SideDrawer
@@ -120,6 +135,9 @@ export function AssistantContainer({
         onRetryUnavailable={handleRetryUnavailable}
         canOpenCitation={canOpenCitation}
         onOpenCitation={onOpenCitation}
+        comparisonApi={comparisonApi}
+        onCompared={handleCompared}
+        onOpenCompared={onOpenCompared}
       />
     </SideDrawer>
   );

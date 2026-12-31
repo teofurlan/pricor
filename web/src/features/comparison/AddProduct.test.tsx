@@ -5,7 +5,7 @@ import { ApiError, type ComparisonApiClient, type SuppliersApiClient } from "../
 import type { CandidateComments, ComparedProduct } from "../../shared/api/types";
 import { renderWithI18n } from "../../test/render";
 import { ComparisonContainer } from "./ComparisonContainer";
-import { candidate, comment, found, line, product, table } from "./fixtures";
+import { candidate, comment, found, line, product, suggested, table } from "./fixtures";
 
 type Api = ComparisonApiClient & SuppliersApiClient;
 
@@ -14,7 +14,7 @@ function makeApi(products: ComparedProduct[] = [], suppliers = ["A", "B", "C"]):
   return {
     compareProducts: vi.fn().mockResolvedValue(table(products)),
     searchProducts: vi.fn().mockResolvedValue({ total: 1, products: [found("A")] }),
-    suggestCandidates: vi.fn().mockResolvedValue({ product: found("A"), candidates: [candidate("B"), candidate("C")] }),
+    suggestCandidates: vi.fn().mockResolvedValue(suggested("A", [candidate("B"), candidate("C")])),
     commentCandidates: vi.fn().mockResolvedValue({ comments: [] }),
     createComparedProduct: vi.fn().mockResolvedValue(saved),
     renameComparedProduct: vi.fn(),
@@ -76,7 +76,7 @@ describe("adding a compared product", () => {
 
   it("asks for the units when the row does not say them, and refuses 1.000", async () => {
     const api = makeApi();
-    vi.mocked(api.suggestCandidates).mockResolvedValue({ product: found("A"), candidates: [candidate("B", { proposed: null })] });
+    vi.mocked(api.suggestCandidates).mockResolvedValue(suggested("A", [candidate("B", { proposed: null })]));
     await chooseFirst(api);
     await click("It is the same", await row("B"));
 
@@ -96,10 +96,9 @@ describe("adding a compared product", () => {
 
   it("shows why a row was suggested and what differs", async () => {
     const api = makeApi();
-    vi.mocked(api.suggestCandidates).mockResolvedValue({
-      product: found("A"),
-      candidates: [candidate("B", { reasons: ["barcode"], differences: { product: ["20 m"], candidate: ["10 m", "50 u"] } })],
-    });
+    vi.mocked(api.suggestCandidates).mockResolvedValue(suggested("A", [
+      candidate("B", { reasons: ["barcode"], differences: { product: ["20 m"], candidate: ["10 m", "50 u"] } }),
+    ]));
     await chooseFirst(api);
 
     expect(await row("B")).toHaveTextContent("Same barcode");
@@ -156,7 +155,7 @@ describe("adding a compared product", () => {
 
   it("finds a supplier's row by hand when nothing was suggested", async () => {
     const api = makeApi();
-    vi.mocked(api.suggestCandidates).mockResolvedValue({ product: found("A"), candidates: [] });
+    vi.mocked(api.suggestCandidates).mockResolvedValue(suggested("A", []));
     await chooseFirst(api);
 
     expect(await screen.findByText(/No similar product was found/)).toBeInTheDocument();
@@ -174,7 +173,7 @@ describe("adding a compared product", () => {
   it("keeps one row per supplier and takes it back when pressed again", async () => {
     const api = makeApi();
     const other = candidate("B", { supplier_code: "B-2", cost: { ...candidate("B").cost, row_number: 9, description: "Cinta negra" } });
-    vi.mocked(api.suggestCandidates).mockResolvedValue({ product: found("A"), candidates: [candidate("B"), other] });
+    vi.mocked(api.suggestCandidates).mockResolvedValue(suggested("A", [candidate("B"), other]));
     await chooseFirst(api);
     const [first, second] = await screen.findAllByRole("listitem", { name: /^B:/ });
 
@@ -249,7 +248,7 @@ describe("adding a compared product", () => {
   it("chooses another row for a supplier whose code is repeated", async () => {
     const repeated = line("B", null, { blockers: ["ambiguous_code"], repeated_rows: [3, 8] });
     const api = makeApi([product([line("A", "870"), repeated])]);
-    vi.mocked(api.suggestCandidates).mockResolvedValue({ product: found("A"), candidates: [candidate("B", { supplier_code: "B-7" }), candidate("C")] });
+    vi.mocked(api.suggestCandidates).mockResolvedValue(suggested("A", [candidate("B", { supplier_code: "B-7" }), candidate("C")]));
     show(api);
     await click("Choose another row");
 

@@ -1,16 +1,21 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { ComparisonApiClient } from "../../shared/api/client";
 import { useServerConfig } from "../../shared/api/serverConfig";
-import type { AssistantCitation, AssistantScreen } from "../../shared/api/types";
+import type { AssistantCitation, AssistantScreen, MatchProposal, SavedComparedProduct } from "../../shared/api/types";
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { Button } from "../../shared/ui/atoms/Button";
 import { TapeLoader } from "../../shared/ui/atoms/TapeLoader";
-import { AssistantCitations } from "./AssistantCitations";
 import { ChatMessageText } from "../../shared/ui/molecules/ChatMessageText";
+import { ProposalCard } from "../comparison";
+import { AssistantCitations } from "./AssistantCitations";
 
 export interface AssistantMessage {
   role: "user" | "model";
   text: string;
   citations?: AssistantCitation[];
+  proposal?: MatchProposal | null;
+  /** What the user confirmed from `proposal`. */
+  saved?: SavedComparedProduct;
 }
 
 interface Props {
@@ -26,6 +31,9 @@ interface Props {
   onRetryUnavailable(): void;
   canOpenCitation?(citation: AssistantCitation): boolean;
   onOpenCitation?(citation: AssistantCitation): void;
+  comparisonApi?: ComparisonApiClient | null;
+  onCompared?(proposal: MatchProposal, saved: SavedComparedProduct): void;
+  onOpenCompared?(product: SavedComparedProduct): void;
 }
 
 const CONTEXT_KEYS: Record<AssistantScreen, TextKey> = {
@@ -57,8 +65,8 @@ function starterPrompts(screen: AssistantScreen): TextKey[] {
 
 /**
  * Presentational in-app assistant panel.
- * Strictly read-only: renders grounded replies, clickable sources, and a clean
- * unavailable notice when no language model can respond.
+ * The assistant is strictly read-only: this renders grounded replies, clickable sources, and a clean
+ * unavailable notice when no language model can respond. Rows to compare are saved by the user's own key.
  */
 export function AssistantPanel({
   screen,
@@ -73,17 +81,26 @@ export function AssistantPanel({
   onRetryUnavailable,
   canOpenCitation,
   onOpenCitation,
+  comparisonApi = null,
+  onCompared,
+  onOpenCompared,
 }: Props) {
   const { t } = useI18n();
   const { hosted } = useServerConfig();
   const [message, setMessage] = useState("");
   const messagesRef = useRef<HTMLDivElement>(null);
+  const lastTurnRef = useRef<HTMLLIElement>(null);
   const fieldId = useId();
   const trimmed = message.trim();
 
   useEffect(() => {
     const box = messagesRef.current;
-    if (box) box.scrollTop = box.scrollHeight;
+    if (!box) return;
+    // An answer with a card is longer than the panel: it is read from its first line.
+    const last = turns.at(-1)?.proposal && !pending && !error ? lastTurnRef.current : null;
+    if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    else box.scrollTop = box.scrollHeight;
+    // Only when the thread grows: a pair that is saved changes a turn, and must not move the reader.
   }, [turns.length, pending, error, unavailable]);
 
   function submit(event: FormEvent) {
@@ -115,7 +132,8 @@ export function AssistantPanel({
             </Button>
           )}
         </div>
-        <p className="assistant-panel__lede">{t("assistant.lede")}</p>
+        {/* Once there is a conversation, its room is for the answers. */}
+        {turns.length === 0 && <p className="assistant-panel__lede">{t("assistant.lede")}</p>}
         <p className="assistant-panel__context">{contextParts.join(" · ")}</p>
       </header>
 
@@ -150,7 +168,11 @@ export function AssistantPanel({
             {turns.length > 0 && (
               <ol className="ask__thread">
                 {turns.map((turn, index) => (
-                  <li key={index} className={`ask__turn ask__turn--${turn.role}`}>
+                  <li
+                    key={index}
+                    ref={index === turns.length - 1 ? lastTurnRef : undefined}
+                    className={`ask__turn ask__turn--${turn.role}`}
+                  >
                     <span className="ask__speaker">
                       {turn.role === "user" ? t("ask.you") : t("ask.assistant")}
                     </span>
@@ -162,6 +184,15 @@ export function AssistantPanel({
                             citations={turn.citations}
                             canOpen={canOpenCitation}
                             onOpen={onOpenCitation}
+                          />
+                        )}
+                        {turn.proposal && comparisonApi && (
+                          <ProposalCard
+                            api={comparisonApi}
+                            proposal={turn.proposal}
+                            saved={turn.saved ?? null}
+                            onSaved={(product) => turn.proposal && onCompared?.(turn.proposal, product)}
+                            onOpen={onOpenCompared}
                           />
                         )}
                       </>
