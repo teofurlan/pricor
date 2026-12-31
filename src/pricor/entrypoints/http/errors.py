@@ -18,6 +18,7 @@ from pricor.shared.application.errors import (
     NoPreviousImportError,
     QuestionNotFoundError,
 )
+from pricor.comparison.application.suggest_candidates import CandidatesChangedError
 from pricor.comparison.ports.compared_products import (
     ComparedProductNotFoundError,
     PresentationNotFoundError,
@@ -94,6 +95,8 @@ def error_response_parts(error: Exception) -> tuple[int, dict[str, Any]]:
         return 409, {"error": {"code": "no_previous_import", "message": str(error)}}
     if isinstance(error, NoAcceptedRowsError):
         return 409, {"error": {"code": "no_accepted_rows", "message": str(error)}}
+    if isinstance(error, CandidatesChangedError):
+        return 409, {"error": {"code": "candidates_changed", "message": str(error)}}
     if isinstance(error, StoreReviewChangedError):
         return 409, {"error": {"code": "store_review_changed", "message": str(error)}}
     if isinstance(error, InvalidOperationError):
@@ -187,6 +190,10 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(NoAcceptedRowsError)
     async def no_accepted_rows(_: Request, error: NoAcceptedRowsError) -> JSONResponse:
         return _error(409, "no_accepted_rows", str(error))
+
+    @app.exception_handler(CandidatesChangedError)
+    async def candidates_changed(_: Request, error: CandidatesChangedError) -> JSONResponse:
+        return _error(409, "candidates_changed", str(error))
 
     @app.exception_handler(StoreReviewChangedError)
     async def store_review_changed(_: Request, error: StoreReviewChangedError) -> JSONResponse:

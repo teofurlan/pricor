@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
+from pricor.comparison.application.suggest_candidates import SeenCandidates, SuggestCandidates
 from pricor.comparison.ports.compared_products import ComparedProductStore, SupplierLists
 from pricor.domain.parsing import CellError, lookup_key, normalize_text, parse_units
 from pricor.domain.supplier_comparison import (
@@ -45,7 +46,15 @@ class ManageComparedProducts:
         self._lists = lists
         self._id_factory = id_factory
 
-    def create(self, name: str, presentations: Sequence[PresentationInput]) -> ComparedProduct:
+    def create(
+        self,
+        name: str,
+        presentations: Sequence[PresentationInput],
+        seen: SeenCandidates | None = None,
+    ) -> ComparedProduct:
+        """With `seen`, raises `CandidatesChangedError` if the user judged rows that changed meanwhile."""
+        if seen is not None:
+            SuggestCandidates(self._lists).check_unchanged(seen)
         confirmed = tuple(self._confirmed(item) for item in presentations)
         try:
             product = ComparedProduct(self._id_factory(), _name(name), confirmed)
