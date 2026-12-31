@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from pricor.assistant.application.ask_assistant import AskAssistant
 from pricor.comparison.application.compare_products import RateChoice
+from pricor.entrypoints.http.compared_products import matches_body
 from pricor.entrypoints.http.schemas import AskAssistantBody
 from pricor.assistant.ports.assistant import AssistantCitation, AssistantRequestContext, AssistantTurn
 
@@ -45,9 +46,11 @@ def build_router(assistant: AskAssistant) -> APIRouter:
             tuple(AssistantTurn(turn.role, turn.text) for turn in body.history),
             RateChoice() if chosen is None else RateChoice(chosen.rate_type, chosen.side, chosen.rate),
         )
+        proposal = reply.proposal
         return {
             "reply": reply.reply,
             "citations": [_assistant_citation_body(item) for item in reply.citations],
+            "proposal": None if proposal is None else {"query": proposal.query, **matches_body(proposal.rows)},
         }
 
     return router

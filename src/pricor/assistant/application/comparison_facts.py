@@ -7,6 +7,7 @@ that look like it are left out on purpose: only the user says which rows are the
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
+from pricor.assistant.application.match_proposal import FILLERS
 from pricor.comparison.application.compare_products import CompareProducts, RateChoice, TableRate
 from pricor.domain.description_text import UNITS, canonical_number, tokens
 from pricor.domain.fx import MANUAL
@@ -24,8 +25,6 @@ if TYPE_CHECKING:
 
 MAX_PRODUCTS = 8  # with all their suppliers, what still fits in one answer
 
-# Words that say nothing about the product. "con" and "sin" do: a cable with or without earth.
-_FILLERS = frozenset("de del la el las los un una unos unas y o en para por the of a an and or for in".split())
 _SHORTEST_START = 3  # letters: a shorter word has to be whole
 
 _TEXT: dict[str, dict[str, str]] = {
@@ -118,20 +117,22 @@ def add_comparison_facts(
     product_query: str | None,
     supplier_query: str | None,
     choice: RateChoice,
-) -> None:
+) -> str | None:
+    """Add the facts, and return the product asked about when the user does not compare it."""
     text = _TEXT[language]
     if comparison is None:
         _add_note(collector, language, text["unavailable"], {"compared": False})
-        return
+        return None
+    query, supplier = (product_query or "").strip(), (supplier_query or "").strip()
+    by_name = bool(_words(query))
+    not_compared = query if by_name else None
     table = comparison.all(choice)
     if not table.products:
         _add_note(
             collector, language, text["nothing_compared"], {"compared": False, "how_to": text["how_to"]}
         )
-        return
+        return not_compared
 
-    query, supplier = (product_query or "").strip(), (supplier_query or "").strip()
-    by_name = bool(_words(query))
     if by_name:
         found = [entry for entry in table.products if is_asked(query, entry[0])]
         missing = text["not_compared"].format(query=query)
@@ -140,7 +141,7 @@ def add_comparison_facts(
         missing = text["none_of_supplier"].format(supplier=supplier)
     if not found:
         _add_note(collector, language, missing, {"compared": False, "how_to": text["how_to"]})
-        return
+        return not_compared
 
     shown = found[:MAX_PRODUCTS]
     if len(found) > len(shown):
@@ -155,6 +156,7 @@ def add_comparison_facts(
     for product, result in shown:  # after every product, in case they do not all fit
         for line in result.suppliers:
             _add_row(collector, language, product, result, line)
+    return None
 
 
 # -- which products are asked about ----------------------------------------------------
@@ -164,7 +166,7 @@ def _words(text: str) -> list[str]:
     return [
         canonical_number(token) if token[0].isdigit() else UNITS.get(token, token)
         for token in tokens(text)
-        if token not in _FILLERS
+        if token not in FILLERS
     ]
 
 

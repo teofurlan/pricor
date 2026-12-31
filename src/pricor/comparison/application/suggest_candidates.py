@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+from hashlib import sha256
 
 from pricor.comparison.ports.compared_products import SupplierLists
 from pricor.domain.candidate_search import Candidate, find_candidates, proposed_pieces
 from pricor.domain.parsing import lookup_key
 from pricor.domain.supplier_comparison import ApprovedList, ListRow
-from pricor.shared.application.errors import InvalidInputError
+from pricor.shared.application.errors import InvalidInputError, InvalidOperationError
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,27 @@ class Suggestions:
     row: ListRow
     pieces: Decimal | None  # proposed for the user to confirm
     candidates: tuple[Candidate, ...]
+
+    @property
+    def version(self) -> str:
+        """The same while these are the rows, whatever else changes in the lists."""
+        shown = [(self.supplier, self.source, self.row)]
+        shown += [(item.supplier, item.source, item.row) for item in self.candidates]
+        rows = [f"{supplier}\n{source.import_id}\n{row.row_number}" for supplier, source, row in shown]
+        return sha256("\n".join(rows).encode()).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class SeenCandidates:
+    """The candidates that the user had on screen when they confirmed a pair."""
+
+    supplier: str
+    supplier_code: str
+    version: str
+
+
+class CandidatesChangedError(InvalidOperationError):
+    """The rows the user judged are not the ones the lists give now."""
 
 
 class SuggestCandidates:
@@ -41,3 +63,11 @@ class SuggestCandidates:
         others = self._lists.latest_lists(excluding=name)
         candidates = find_candidates(row.record, others)
         return Suggestions(name, source, row, proposed_pieces(row.record), candidates)
+
+    def check_unchanged(self, seen: SeenCandidates) -> None:
+        try:
+            unchanged = self.suggest(seen.supplier, seen.supplier_code).version == seen.version
+        except InvalidInputError:  # the row they started from is gone
+            unchanged = False
+        if not unchanged:
+            raise CandidatesChangedError("the lists changed since these rows were shown; search again")

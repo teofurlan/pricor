@@ -24,7 +24,11 @@ from pricor.comparison.application.report_cheapest_changes import (
     ReportCheapestChanges,
 )
 from pricor.comparison.application.search_products import SearchProducts
-from pricor.comparison.application.suggest_candidates import SuggestCandidates, Suggestions
+from pricor.comparison.application.suggest_candidates import (
+    SeenCandidates,
+    SuggestCandidates,
+    Suggestions,
+)
 from pricor.domain.fx import TARGET_CURRENCY
 from pricor.domain.product_search import ProductMatches
 from pricor.domain.supplier_comparison import (
@@ -161,6 +165,7 @@ def _found_row(
 
 def _suggestions(found: Suggestions) -> dict[str, Any]:
     return {
+        "version": found.version,
         "product": _found_row(found.supplier, found.source, found.row, found.pieces),
         "candidates": [
             {
@@ -188,7 +193,7 @@ def _comment(comment: Comment) -> dict[str, Any]:
     }
 
 
-def _matches(found: ProductMatches) -> dict[str, Any]:
+def matches_body(found: ProductMatches) -> dict[str, Any]:
     return {
         "total": found.total,
         "products": [
@@ -270,7 +275,7 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
         supplier: str | None = None,
         limit: Annotated[int, Query(ge=1, le=50)] = 20,
     ) -> dict[str, Any]:
-        return _matches(searcher().search(q, supplier, limit))
+        return matches_body(searcher().search(q, supplier, limit))
 
     @router.get("/compared-products/candidates")
     def suggest(supplier: str, supplier_code: str) -> dict[str, Any]:
@@ -295,7 +300,11 @@ def build_router(dependencies: ApiDependencies) -> APIRouter:
 
     @router.post("/compared-products", status_code=201)
     def create(body: ComparedProductBody) -> dict[str, Any]:
-        return _product(manager().create(body.name, [_input(item) for item in body.presentations]))
+        seen = body.seen and SeenCandidates(
+            body.seen.supplier, body.seen.supplier_code, body.seen.version
+        )
+        items = [_input(item) for item in body.presentations]
+        return _product(manager().create(body.name, items, seen))
 
     @router.patch("/compared-products/{product_id}")
     def rename(product_id: str, body: ComparedProductNameBody) -> dict[str, Any]:
