@@ -169,7 +169,7 @@ class SqliteSupplierLists:
         return None if row is None else row[0]
 
     def lists_with(
-        self, supplier: str, codes: Sequence[str]
+        self, supplier: str, codes: Sequence[str], since: datetime | None = None
     ) -> Mapping[str, tuple[ApprovedList, ...]]:
         found: dict[str, list[ApprovedList]] = {lookup_key(code): [] for code in codes}
         pending = set(found)
@@ -189,7 +189,8 @@ class SqliteSupplierLists:
                     found[code].append(
                         ApprovedList(import_id, file_name, listed_at, tuple(rows.get(code, ())))
                     )
-                pending -= rows.keys()
+                if since is None or listed_at < since:
+                    pending -= rows.keys()
         return {code: tuple(reversed(lists)) for code, lists in found.items()}
 
     def latest_lists(

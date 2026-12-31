@@ -34,7 +34,7 @@ class Lists:
     def supplier_name(self, supplier):
         return supplier
 
-    def lists_with(self, supplier, codes):
+    def lists_with(self, supplier, codes, since=None):
         return {lookup_key(codes[0]): (self.alfa,)}
 
     def latest_lists(self, *, excluding=None, only=None):

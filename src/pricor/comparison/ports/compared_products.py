@@ -1,6 +1,7 @@
 """Ports for the products the user compares, and for the lists their costs come from."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Protocol
 
 from pricor.domain.candidate_search import SupplierList
@@ -50,12 +51,15 @@ class SupplierLists(Protocol):
         ...
 
     def lists_with(
-        self, supplier: str, codes: Sequence[str]
+        self, supplier: str, codes: Sequence[str], since: datetime | None = None
     ) -> Mapping[str, tuple[ApprovedList, ...]]:
         """Per code (as `lookup_key`), what `find_cost` needs, oldest first.
 
         That is the latest list and the ones before it, back to the first that has the code; all
         of them when none has it. Each list carries only the rows with that code.
+
+        `since` goes further back, to know the cost at any moment from then on: to the first
+        list with the code that was approved before it.
         """
         ...
 

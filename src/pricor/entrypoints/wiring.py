@@ -168,6 +168,7 @@ from pricor.comparison.adapters.sqlite_comparison_store import (
 from pricor.comparison.application.compare_products import CompareProducts
 from pricor.comparison.application.comment_candidates import CommentCandidates
 from pricor.comparison.application.manage_compared_products import ManageComparedProducts
+from pricor.comparison.application.report_cheapest_changes import ReportCheapestChanges
 from pricor.comparison.application.search_products import SearchProducts
 from pricor.comparison.application.suggest_candidates import SuggestCandidates
 from pricor.domain.fx import MARKET_RATE_TYPES
@@ -504,6 +505,7 @@ def database_dependencies(
     compared_products = SqliteComparedProductStore(database)
     supplier_lists = SqliteSupplierLists(database)
     candidates = SuggestCandidates(supplier_lists)
+    comparison = CompareProducts(compared_products, supplier_lists, rates, shared.rate_type)
     reports = ReportPriceChanges(
         use_case.get, database.history, [ReportCsvExporter(), ReportXlsxExporter()]
     )
@@ -533,7 +535,11 @@ def database_dependencies(
             database.output_format,
         ),
         compared_products=ManageComparedProducts(compared_products, supplier_lists),
-        comparison=CompareProducts(compared_products, supplier_lists, rates, shared.rate_type),
+        comparison=comparison,
+        cheapest_changes=ReportCheapestChanges(
+            compared_products, supplier_lists, database.history,
+            use_case.get, use_case.as_approved, comparison,
+        ),
         candidates=candidates,
         candidate_comments=CommentCandidates(candidates, GemmaDifferenceReader(client)),
         product_search=SearchProducts(supplier_lists),

@@ -130,6 +130,21 @@ def test_each_code_gets_the_lists_from_the_latest_back_to_the_one_that_has_it(da
     assert found["b2"][0].listed_at == T0 + timedelta(days=7)
 
 
+def test_the_lists_go_further_back_to_know_the_cost_from_a_date_on(database):
+    add_list(database, "oldest", "Alfa", 0, "A1")
+    add_list(database, "old", "Alfa", 7, "A1")
+    add_list(database, "mid", "Alfa", 14, "B2")
+    add_list(database, "new", "Alfa", 21, "A1")
+
+    def ids(days):
+        lists = SqliteSupplierLists(database)
+        found = lists.lists_with("Alfa", ["A1"], since=T0 + timedelta(days=days))
+        return [item.import_id for item in found["a1"]]
+
+    assert ids(21) == ["old", "mid", "new"]  # the first one with the code before that date
+    assert ids(22) == ["new"]
+
+
 def test_a_supplier_without_lists_has_none(database):
     assert SqliteSupplierLists(database).lists_with("Alfa", ["A1"]) == {"a1": ()}
 

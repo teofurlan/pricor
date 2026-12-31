@@ -1,8 +1,9 @@
 """`CompareProducts`: the cost of each compared product by supplier, and who is the cheapest."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import chain
 
 from pricor.comparison.ports.compared_products import ComparedProductStore, SupplierLists
 from pricor.domain.fx import (
@@ -20,6 +21,7 @@ from pricor.domain.supplier_comparison import (
     ApprovedList,
     ComparedProduct,
     Comparison,
+    FoundCost,
     compare_suppliers,
     find_cost,
 )
@@ -54,6 +56,25 @@ class ComparisonTable:
     products: tuple[tuple[ComparedProduct, Comparison], ...]
 
 
+def read_lists(
+    lists: SupplierLists, products: Sequence[ComparedProduct], since: datetime | None = None
+) -> dict[tuple[str, str], tuple[ApprovedList, ...]]:
+    """By supplier and code. Each supplier's lists are read once, whatever it takes part in."""
+    codes: dict[str, set[str]] = {}
+    for product in products:
+        for item in product.presentations:
+            codes.setdefault(lookup_key(item.supplier), set()).add(lookup_key(item.supplier_code))
+    return {
+        (supplier, code): found
+        for supplier, wanted in codes.items()
+        for code, found in lists.lists_with(supplier, sorted(wanted), since).items()
+    }
+
+
+def needs_rate(costs: Iterable[FoundCost]) -> bool:
+    return any(item.cost is not None and item.cost.currency == FOREIGN_CURRENCY for item in costs)
+
+
 class CompareProducts:
     def __init__(
         self,
@@ -78,7 +99,7 @@ class CompareProducts:
         return self._compare([self._store.get(product_id)], choice)
 
     def _compare(self, products: Sequence[ComparedProduct], choice: RateChoice) -> ComparisonTable:
-        lists = self._lists_of(products)
+        lists = read_lists(self._lists, products)
         found = [
             [
                 find_cost(item, lists[lookup_key(item.supplier), lookup_key(item.supplier_code)])
@@ -86,12 +107,7 @@ class CompareProducts:
             ]
             for product in products
         ]
-        foreign = any(
-            item.cost is not None and item.cost.currency == FOREIGN_CURRENCY
-            for items in found
-            for item in items
-        )
-        rate = self._rate(choice) if foreign else None
+        rate = self.rate(choice) if needs_rate(chain.from_iterable(found)) else None
         snapshot = None if rate is None else rate.snapshot
         now = self._clock()
         return ComparisonTable(
@@ -101,20 +117,6 @@ class CompareProducts:
                 for product, items in zip(products, found, strict=True)
             ),
         )
-
-    def _lists_of(
-        self, products: Sequence[ComparedProduct]
-    ) -> dict[tuple[str, str], tuple[ApprovedList, ...]]:
-        """By supplier and code. Each supplier's lists are read once, whatever it takes part in."""
-        codes: dict[str, set[str]] = {}
-        for product in products:
-            for item in product.presentations:
-                codes.setdefault(lookup_key(item.supplier), set()).add(lookup_key(item.supplier_code))
-        return {
-            (supplier, code): lists
-            for supplier, wanted in codes.items()
-            for code, lists in self._lists.lists_with(supplier, sorted(wanted)).items()
-        }
 
     # -- the exchange rate -----------------------------------------------------------
 
@@ -136,7 +138,8 @@ class CompareProducts:
         except FxInvalidRateError as error:
             raise InvalidInputError(str(error)) from error
 
-    def _rate(self, choice: RateChoice) -> TableRate:
+    def rate(self, choice: RateChoice = RateChoice()) -> TableRate:
+        """The rate of a whole table; one that cannot be read is an `error`, not an exception."""
         side = choice.side or DEFAULT_SIDE
         if choice.rate is not None:
             return TableRate(MANUAL, side, self._manual(choice.rate, side))
