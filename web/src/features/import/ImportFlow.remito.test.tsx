@@ -57,6 +57,23 @@ async function toRemito(api: ApiClient) {
 }
 
 describe("ImportWizard remito", () => {
+  it("says before signing that the list changes the cheapest supplier, and in the report after it", async () => {
+    const cheapestChanges = vi.fn().mockResolvedValue({
+      exchange_rate: null,
+      changes: [{
+        import_id: "s1", supplier: "Beta", listed_at: "2026-12-30T15:00:00Z", previous_cheapest: ["Alfa"], lost: null,
+        product: { id: "p1", name: "Cinta aisladora", currency: "ARS", unit: "piece", cheapest: ["Beta"], tie: false, suppliers: [] },
+      }],
+    });
+    await toRemito(fakeApi({ cheapestChanges }));
+
+    const title = "This list changes the cheapest supplier";
+    expect(await screen.findByRole("region", { name: title })).toHaveTextContent("The cheapest is now Beta.");
+    await userEvent.click(screen.getByRole("button", { name: /^Sign/ }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Price changes" }));
+    expect(await screen.findByRole("region", { name: title })).toBeInTheDocument();
+  });
+
   it("opens stage 3 on a summary of the list with pre-sign price changes, not on the row table", async () => {
     const api = fakeApi({
       report: vi.fn().mockResolvedValue(priceReport({

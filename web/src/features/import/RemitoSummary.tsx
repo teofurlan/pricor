@@ -29,6 +29,8 @@ interface Props {
   totals: PreviewTotals;
   supplier: string;
   comparison: Comparison;
+  /** What the list changes in the compared products, before signing. */
+  cheapest?: ReactNode;
   assumptions: Assumption[];
   /** The remito is signed: the figures stay, the controls go. */
   signed: boolean;
@@ -58,7 +60,7 @@ function Figure({ label, value, tone, note, children }: { label: string; value: 
 }
 
 /** The list as a remito: three figures, what changed, what was taken as true, and the signature. */
-export function RemitoSummary({ totals, supplier, comparison, assumptions, signed, busy = false, filePreview, formatSummary, onOpenFormat, markup, signBlocked = false, onChange, onRows, onBack, onSign, onReport }: Props) {
+export function RemitoSummary({ totals, supplier, comparison, cheapest, assumptions, signed, busy = false, filePreview, formatSummary, onOpenFormat, markup, signBlocked = false, onChange, onRows, onBack, onSign, onReport }: Props) {
   const { t, language } = useI18n();
   const pending = usePendingAction<"sign">(busy);
   const count = (value: number) => formatInteger(value, language);
@@ -126,6 +128,8 @@ export function RemitoSummary({ totals, supplier, comparison, assumptions, signe
           </ul>
         </section>
       )}
+
+      {cheapest}
 
       {assumptions.length > 0 && (
         <section className="remito__group" aria-labelledby="remito-assumed">

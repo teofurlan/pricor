@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, ApiError } from "../../shared/api/client";
 import type { PriceReport } from "../../shared/api/types";
 import { ErrorBanner } from "../../shared/ui/organisms/ErrorBanner";
+import { CheapestNotice } from "../comparison";
 import { PriceReportView } from "./PriceReportView";
 import { useI18n } from "../../shared/i18n";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
@@ -35,8 +36,20 @@ function remember(ratio: string) {
   }
 }
 
-/** The price-change report of an approved import, or a quiet note when there is nothing to compare. */
-export function PriceChanges({
+/**
+ * What a list changes: who is the cheapest supplier of a compared product, which does not need a previous
+ * list, and the price-change report, or a quiet note when there is nothing to compare.
+ */
+export function PriceChanges(props: { api: ApiClient; sessionId: string; supplierName: string }) {
+  return (
+    <div className="stack">
+      <CheapestNotice api={props.api} sessionId={props.sessionId} />
+      <Report {...props} />
+    </div>
+  );
+}
+
+function Report({
   api,
   sessionId,
   supplierName,

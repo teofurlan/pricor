@@ -8,6 +8,8 @@ interface Props {
   loading: ReactNode;
   supplier: string;
   comparison: Comparison;
+  /** What the list changes in the compared products. */
+  cheapest?: ReactNode;
   assumptions: Assumption[];
   busy: boolean;
   /** The start of the file to be downloaded. */
@@ -30,6 +32,7 @@ export function ApproveStep({
   loading,
   supplier,
   comparison,
+  cheapest,
   assumptions,
   busy,
   filePreview,
@@ -48,6 +51,7 @@ export function ApproveStep({
       totals={page.totals}
       supplier={supplier}
       comparison={comparison}
+      cheapest={cheapest}
       assumptions={assumptions}
       signed={false}
       busy={busy}
