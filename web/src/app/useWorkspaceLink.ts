@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { ApiClient, WorkspaceApiClient } from "../shared/api/client";
 import { useServerConfig } from "../shared/api/serverConfig";
 import type { WorkspaceAccount } from "../shared/api/types";
+import { rememberSignedIn, wasSignedIn } from "./signInNudge";
 
 // React renders a mounting component twice in development; the second pass must still see the token.
 let pendingLinkToken: string | null = null;
@@ -114,6 +115,12 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
     if (workspaceFailedRef.current && workspaceApi) await openWorkspace(workspaceApi);
   }, [workspaceApi, openWorkspace]);
   const anonymousHosted = workspaceOn && dataReady && workspaceLink !== null && workspaceAccount === null;
+  // The strip is only known to be needed once the workspace opens; its space is held until then, so nothing jumps.
+  const [signedInBefore] = useState(wasSignedIn);
+  const mayBeAnonymous = !dataReady && !signedInBefore;
+  useEffect(() => {
+    if (dataReady && workspaceLink !== null) rememberSignedIn(workspaceAccount !== null);
+  }, [dataReady, workspaceLink, workspaceAccount]);
   const sameVisit = workspaceLink === null || workspaceLink === reopenedLinkRef.current;
   const workspaceIdentityKey = `${sameVisit ? "local" : workspaceLink}:${workspaceEpoch}`;
   const workspaceIdentityKeyRef = useRef(workspaceIdentityKey);
@@ -122,6 +129,6 @@ export function useWorkspaceLink({ api, citationJumpRef }: { api: ApiClient; cit
     workspaceApi, workspaceOn, googleClientId: config?.google_client_id ?? null,
     workspaceLink, setWorkspaceLink, workspaceLinkRef, workspaceAccount, setWorkspaceAccount, setWorkspaceEpoch,
     switchPrompt, setSwitchPrompt, continueWithWorkspace, claimThenContinue,
-    dataReady, whenWorkspaceReady, anonymousHosted, workspaceIdentityKey, workspaceIdentityKeyRef,
+    dataReady, whenWorkspaceReady, anonymousHosted, mayBeAnonymous, workspaceIdentityKey, workspaceIdentityKeyRef,
   };
 }

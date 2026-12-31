@@ -21,6 +21,7 @@ import { leaveToLanding } from "../shared/lib/leaveToLanding";
 import { SidebarAccount } from "../shared/ui/organisms/SidebarAccount";
 import { useAccountDialogFocus, useGoogleAccount, useGoogleNotices } from "./useGoogleAccount";
 import { useOutputFormat } from "./useOutputFormat";
+import { rememberSignedIn } from "./signInNudge";
 import { useWorkspaceLink } from "./useWorkspaceLink";
 
 /** The address the landing's account menu links to. */
@@ -220,6 +221,7 @@ export function AppShell({ api }: { api: ApiClient }) {
     setSignOutFailed(false);
     const leave = async () => {
       await workspace.workspaceApi!.signOut!();
+      rememberSignedIn(false);
       leaveToLanding();
     };
     if (view !== "format" || !formatDirtyRef.current) return leave();
@@ -302,8 +304,8 @@ export function AppShell({ api }: { api: ApiClient }) {
       />
       <div className="main">
         {signOutFailed && <div role="alert" className="error">{t("account.signOutError")}</div>}
-        {workspace.anonymousHosted && view !== "settings" && (
-          <header className="app-topbar">
+        {(workspace.anonymousHosted || workspace.mayBeAnonymous) && view !== "settings" && (
+          <header className={`app-topbar${workspace.anonymousHosted ? "" : " app-topbar--reserved"}`}>
             <p className="app-topbar__note">{t("nudge.anonymousLine")}</p>
             <a className="app-topbar__signin" href="/ingresar">{t("nudge.signIn")}</a>
           </header>
@@ -357,7 +359,7 @@ export function AppShell({ api }: { api: ApiClient }) {
             googleClientId={workspace.googleClientId}
             keepsPreferences={preferencesApi !== null}
             preferencesFailed={preferencesFailed}
-            onDeleted={setDeleted}
+            onDeleted={(what) => { rememberSignedIn(false); setDeleted(what); }}
           />
         ) : view === "format" && formatApi ? (
           <FormatView

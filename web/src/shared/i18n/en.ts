@@ -1134,7 +1134,7 @@ export const en = {
   "privacy.data.title": "What data we use",
   "privacy.data.work": "Your work: the rows of the lists and files you upload (the original file is discarded after it is read), suppliers, price history, notes, output format, markups, comparisons and Tiendanube links.",
   "privacy.data.account": "Your account, if you create one: your email and an irreversible hash of your password, never the password. If you sign in with Google, your Google account identifier. Also which version of the terms you accepted and when.",
-  "privacy.data.browser": "In your browser: a cookie that identifies your workspace for one year and your preferences, such as the CSV separator. If that separator could not be saved to your account, your email also stays until it is.",
+  "privacy.data.browser": "In your browser: a cookie that identifies your workspace for one year, your preferences, such as the CSV separator, and whether you last used an account. If that separator could not be saved to your account, your email also stays until it is.",
   "privacy.data.usage": "Usage: we count visits, imports, approvals, downloads, prints and accounts created, without your name or IP address. If you came through an invitation link, we record which group it belongs to.",
   "privacy.data.logs": "Technical server logs: your IP address, your browser and the address of each request, which can include a supplier's name. The IP is also used to limit abuse.",
   "privacy.data.chat": "Conversations with the assistant are not stored on the server.",

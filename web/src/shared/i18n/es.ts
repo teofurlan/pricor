@@ -1137,7 +1137,7 @@ export const es: Record<TextKey, string> = {
   "privacy.data.title": "Qué datos usamos",
   "privacy.data.work": "Tu trabajo: las filas de las listas y archivos que subís (el archivo original se descarta después de leerlo), proveedores, historial de precios, notas, formato de salida, márgenes, comparaciones y vínculos con Tiendanube.",
   "privacy.data.account": "Tu cuenta, si la creás: tu correo y una versión cifrada e irreversible de tu contraseña, nunca la contraseña. Si entrás con Google, el identificador de tu cuenta de Google. También qué versión de los términos aceptaste y cuándo.",
-  "privacy.data.browser": "En tu navegador: una cookie que identifica tu espacio durante un año y tus preferencias, como el separador de CSV. Si ese separador no se pudo guardar en tu cuenta, también queda tu correo hasta que se guarde.",
+  "privacy.data.browser": "En tu navegador: una cookie que identifica tu espacio durante un año, tus preferencias, como el separador de CSV, y si la última vez entraste con una cuenta. Si ese separador no se pudo guardar en tu cuenta, también queda tu correo hasta que se guarde.",
   "privacy.data.usage": "Uso: contamos visitas, importaciones, aprobaciones, descargas, impresiones y cuentas creadas, sin tu nombre ni tu dirección IP. Si llegaste por un enlace de invitación, anotamos a qué grupo pertenece.",
   "privacy.data.logs": "Registros técnicos del servidor: tu dirección IP, tu navegador y la dirección de cada pedido, que puede incluir el nombre de un proveedor. La IP también se usa para limitar abusos.",
   "privacy.data.chat": "Las conversaciones con el asistente no se guardan en el servidor.",
