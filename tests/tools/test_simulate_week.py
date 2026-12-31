@@ -265,3 +265,106 @@ def test_products_cheaper_than_the_minimum_price_are_left_alone(tmp_path):
     codes = {item["code"] for item in result.manifest["price_changes"]}
     assert "P500" not in codes and result.manifest["anomaly"]["code"] != "P500"
     assert products(table(result.path))["P500"] == Decimal("0.25")
+
+
+def build_headerless(path: Path, extra_code_column=False) -> Path:
+    """Code, description and price without a header, with section titles between the products."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Hoja1"
+    for number in range(1, 41):
+        if number % 10 == 1:
+            sheet.append([None, f"SECCION {number // 10 + 1}", None])
+        code = f"{4700 + number:05d}" if number % 2 else 36000 + number  # text and numbers, like the real lists
+        price = "$0.500" if number == 40 else f"${1000 + number * 37}.250"
+        row = [code, f"PRODUCTO DE LIBRERIA NUMERO {number}", price]
+        sheet.append([*row, f"ALT-{number:03d}"] if extra_code_column else row)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book.save(path)
+    return path
+
+
+def test_a_list_without_headers_is_simulated_and_its_section_rows_are_kept(tmp_path):
+    source = build_headerless(tmp_path / "in" / "libreria.xlsx")
+
+    result = simulate(
+        source, tmp_path / "out", SimulationOptions(seed=7, drift_share=Decimal("1"), added=3, removed=2, anomaly=True)
+    )
+
+    manifest = result.manifest
+    assert manifest["columns"] == {"code_index": 0, "code_header": "", "price_index": 2, "price_header": ""}
+    old, new = table(source), table(result.path)
+    sections = [row for row in old if row[0] is None]
+    assert len(sections) == 4 and [row for row in new if row[0] is None] == sections
+    old_prices = {str(row[0]): row[2] for row in old if row[0] is not None}
+    new_prices = {str(row[0]): row[2] for row in new if row[0] is not None}
+    assert set(old_prices) - set(new_prices) == {item["code"] for item in manifest["removed"]}
+    assert set(new_prices) - set(old_prices) == {item["code"] for item in manifest["added"]}
+    changed = {item["code"] for item in manifest["price_changes"]} | {manifest["anomaly"]["code"]}
+    assert {code for code in set(old_prices) & set(new_prices) if old_prices[code] != new_prices[code]} == changed
+    assert len(changed) == 37  # every product but the two removed and the one below the minimum price
+    assert new_prices["36040"] == "$0.500"
+    for item in manifest["price_changes"]:
+        assert str(new[item["row"] - 1][0]) == item["code"] == str(old[item["source_row"] - 1][0])
+
+
+def test_the_moved_column_of_a_list_without_headers_has_an_empty_name(tmp_path):
+    source = build_headerless(tmp_path / "in" / "libreria.xlsx")
+
+    result = simulate(source, tmp_path / "out", SimulationOptions(seed=7, move_column=True))
+
+    assert result.manifest["moved_column"] == {"header": "", "from_index": 2, "to_index": 1}
+
+
+def test_two_possible_code_columns_without_headers_are_an_error_not_a_guess(tmp_path):
+    source = build_headerless(tmp_path / "in" / "libreria.xlsx", extra_code_column=True)
+
+    with pytest.raises(ValueError, match="--code-col"):
+        simulate(source, tmp_path / "out", SimulationOptions(seed=7))
+
+    chosen = simulate(source, tmp_path / "out", SimulationOptions(seed=7, code_col=3))
+    assert chosen.manifest["columns"]["code_index"] == 3
+
+
+def build_with_prices(path: Path, *price_headers: str) -> Path:
+    book = Workbook()
+    book.active.append(["Referencia interna", "Nombre", *price_headers])
+    for number in range(1, 21):
+        prices = [Decimal("100.5") * number * factor for factor in range(1, len(price_headers) + 1)]
+        book.active.append([f"P{number:03d}", f"Producto de ferreteria {number}", *prices])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book.save(path)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("headers", "used"),
+    [
+        (("Precio de venta",), "Precio de venta"),
+        (("Precio de venta", "Precio de lista"), "Precio de lista"),
+    ],
+)
+def test_the_sale_price_is_used_only_when_there_is_no_cost_price(tmp_path, headers, used):
+    source = build_with_prices(tmp_path / "in" / "lista.xlsx", *headers)
+
+    result = simulate(source, tmp_path / "out", SimulationOptions(seed=1))
+
+    assert result.manifest["columns"]["price_header"] == used
+    assert result.manifest["price_changes"]
+
+
+def test_two_sale_prices_without_a_cost_price_are_an_error_not_a_guess(tmp_path):
+    source = build_with_prices(tmp_path / "in" / "lista.xlsx", "Precio de venta", "Precio sugerido")
+
+    with pytest.raises(ValueError, match="--price-col"):
+        simulate(source, tmp_path / "out", SimulationOptions(seed=1))
+
+
+def test_a_sheet_without_products_is_a_clear_error(tmp_path):
+    path = tmp_path / "vacia.xlsx"
+    book = Workbook()
+    book.active.append(["LISTA DE PRECIOS OCTUBRE"])
+    book.save(path)
+
+    with pytest.raises(ValueError, match="no product rows"):
+        simulate(path, tmp_path / "out", options())
