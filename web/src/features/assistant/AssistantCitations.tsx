@@ -5,6 +5,7 @@ const KIND_KEY: Record<AssistantCitationKind, TextKey> = {
   screen_guide: "assistant.citation.screen_guide",
   session_row: "assistant.citation.session_row",
   price_record: "assistant.citation.price_record",
+  comparison: "assistant.citation.comparison",
   plan: "assistant.citation.plan",
   memory: "assistant.citation.memory",
 };

@@ -1,7 +1,8 @@
 """Port for the read-only in-app assistant (Issue #43).
 
 The assistant guides users through the app and answers questions about uploaded
-price lists, product history, price changes, saved supplier plans and memories.
+price lists, product history, price changes, the confirmed comparison of suppliers,
+saved supplier plans and memories.
 It never writes to sessions, plans, history, or memories, and it never performs
 price math itself: every number and fact comes from deterministic queries.
 """
@@ -56,6 +57,7 @@ AssistantIntent = Literal[
     "session_rows",
     "product_history",
     "price_changes",
+    "supplier_comparison",
     "plan_or_memory",
     "general",
 ]
@@ -64,6 +66,7 @@ ALLOWED_INTENTS: tuple[AssistantIntent, ...] = (
     "session_rows",
     "product_history",
     "price_changes",
+    "supplier_comparison",
     "plan_or_memory",
     "general",
 )
@@ -72,6 +75,7 @@ CitationKind = Literal[
     "screen_guide",
     "session_row",
     "price_record",
+    "comparison",
     "plan",
     "memory",
 ]

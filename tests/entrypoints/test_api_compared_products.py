@@ -40,7 +40,7 @@ class FakeFx:
 
 
 class Api:
-    def __init__(self):
+    def __init__(self, assistant=None):
         self.db = SqliteDatabase(":memory:")
         self.fx = FakeFx()
         store, lists = SqliteComparedProductStore(self.db), SqliteSupplierLists(self.db)
@@ -48,6 +48,7 @@ class Api:
             use_case=MagicMock(),
             compared_products=ManageComparedProducts(store, lists),
             comparison=CompareProducts(store, lists, self.fx, clock=lambda: NOW),
+            assistant=assistant,
         )
         self.client = TestClient(create_app(dependencies))
 

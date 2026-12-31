@@ -6,6 +6,8 @@ Builds a self-contained SQLite store for a small Argentine hardware store with:
   anomaly on `T-80`, a -10% decrease, a new product, and a discontinued product.
 - `Pinturería Norte`: 1 approved import selling `P-20` (Látex interior 20L, 45000 ARS).
 - `Distribuidora Oeste`: 1 active session waiting on configuration questions.
+- `Casa del Color`: 1 approved import that shares two products with `Pinturería Norte`. Only the
+  paint roller is compared; the enamel is not, although both lists have it.
 - 2 saved memory notes (one per recurring supplier).
 
 Run live against local Ollama:
@@ -33,6 +35,15 @@ from pricor.importing.adapters.spreadsheet_reader import FileSpreadsheetReader
 from pricor.memory.adapters.sqlite_memory_store import SqliteMemoryStore
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.assistant.application.ask_assistant import AskAssistant
+from pricor.comparison.adapters.sqlite_comparison_store import (
+    SqliteComparedProductStore,
+    SqliteSupplierLists,
+)
+from pricor.comparison.application.compare_products import CompareProducts
+from pricor.comparison.application.manage_compared_products import (
+    ManageComparedProducts,
+    PresentationInput,
+)
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -52,6 +63,7 @@ from pricor.assistant.ports.assistant import (
     CitationKind,
 )
 from pricor.shared.ports.column_classifier import ColumnClassification
+from pricor.shared.ports.fx_rates import FxUnavailableError
 
 
 class _HeaderTableClassifier:
@@ -259,6 +271,39 @@ EVAL_CASES: tuple[EvalCase, ...] = (
         forbid_citation_kinds=("price_record", "session_row"),
         forbid_fabricated_price=True,
     ),
+    EvalCase(
+        id="E11",
+        description="Cheapest supplier of a compared product",
+        screen="home",
+        session_key=None,
+        supplier_name=None,
+        message="¿Quién tiene más barato el rodillo de lana de 22 cm?",
+        canonical_plan=AssistantQueryPlan(
+            intent="supplier_comparison", product_query="rodillo de lana de 22 cm"
+        ),
+        expected_intents=("supplier_comparison",),
+        expected_citation_kinds=("comparison",),
+        expected_fact_tokens=("Más barato: Casa del Color, 8.550,00 ARS por unidad", "1,7"),
+        expected_reply_tokens=("Casa del Color", "1,7"),
+    ),
+    EvalCase(
+        id="E12",
+        description="Honest answer when the product is in two lists but is not compared",
+        screen="home",
+        session_key=None,
+        supplier_name=None,
+        message="¿Qué proveedor tiene más barato el esmalte sintético de 4 litros?",
+        canonical_plan=AssistantQueryPlan(
+            intent="supplier_comparison", product_query="esmalte sintético 4 litros"
+        ),
+        expected_intents=("supplier_comparison",),
+        expected_citation_kinds=("comparison",),
+        expected_fact_tokens=("todavía no está entre los productos comparados", "Agregar producto"),
+        expected_reply_tokens=(),
+        expected_any_reply_tokens=("no está", "no esta", "no lo compar", "no comparaste", "sin comparar", "no figura"),
+        forbid_citation_kinds=("price_record", "session_row"),
+        forbid_fabricated_price=True,
+    ),
 )
 
 _FABRICATED_PRICE_RE = re.compile(
@@ -309,6 +354,7 @@ class EvalWorkspace:
     imports: ReuseSupplierPlan
     reports: ReportPriceChanges
     memory: ManageMemory
+    comparison: CompareProducts
     sessions: dict[str, str]  # "preview" -> id, "questions" -> id
 
     def build_use_case(self, model: AssistantModel) -> AskAssistant:
@@ -319,7 +365,15 @@ class EvalWorkspace:
             plans=self.db.plans,
             reports=self.reports,
             memory=self.memory,
+            comparison=self.comparison,
         )
+
+
+class _NoRates:
+    """Every list of the evaluation is in pesos."""
+
+    def snapshot(self, from_currency: str, to_currency: str, rate_type: str, side: str) -> Any:
+        raise FxUnavailableError("the evaluation has no exchange rates")
 
 
 def _write_csv(root: Path, name: str, lines: Sequence[str]) -> Path:
@@ -407,6 +461,7 @@ def build_eval_workspace(root: Path) -> EvalWorkspace:
             "Codigo,Descripcion,Precio",
             "P-20,Látex interior 20L,45000.00",
             "P-04,Esmalte sintético 4L,18500.00",
+            "P-31,Rodillo de lana 22 cm,8700.00",
         ],
     )
     s_pint = _answer_all(imports, imports.start(pint_feb, "Pinturería Norte", language="es").id)
@@ -439,6 +494,32 @@ def build_eval_workspace(root: Path) -> EvalWorkspace:
     )
     s_questions = imports.start(oeste, "Distribuidora Oeste", language="es")
 
+    # Casa del Color — approved import with two products that Pinturería Norte also has
+    color = _write_csv(
+        root,
+        "color_marzo.csv",
+        [
+            "Codigo,Descripcion,Precio",
+            "CC-1,Rodillo lana 22cm,8550.00",
+            "CC-2,Esmalte sintético blanco 4L,17900.00",
+        ],
+    )
+    s_color = _answer_all(imports, imports.start(color, "Casa del Color", language="es").id)
+    imports.approve(s_color.id)
+
+    # The user confirmed that the two rollers are the same product
+    compared, lists = SqliteComparedProductStore(db), SqliteSupplierLists(db)
+    ManageComparedProducts(compared, lists).create(
+        "Rodillo de lana 22 cm",
+        [
+            PresentationInput("Pinturería Norte", "P-31", "Rodillo de lana 22 cm", "1", "piece"),
+            PresentationInput("Casa del Color", "CC-1", "Rodillo lana 22cm", "1", "piece"),
+        ],
+    )
+    comparison = CompareProducts(
+        compared, lists, _NoRates(), clock=lambda: datetime(2026, 3, 2, tzinfo=UTC)
+    )
+
     # Saved memory notes
     memory.create_note("Bulonera Sur aplica 10% de descuento por pago contado", supplier_name="Bulonera Sur")
     memory.create_note("Pinturería Norte pasa los precios con IVA incluido", supplier_name="Pinturería Norte")
@@ -448,6 +529,7 @@ def build_eval_workspace(root: Path) -> EvalWorkspace:
         imports=imports,
         reports=reports,
         memory=memory,
+        comparison=comparison,
         sessions={"preview": s_preview.id, "questions": s_questions.id},
     )
 

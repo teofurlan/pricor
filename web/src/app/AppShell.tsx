@@ -278,8 +278,14 @@ export function AppShell({ api }: { api: ApiClient }) {
         view={view}
         step={flow.step}
         session={flow.session}
-        canOpenCitation={flow.canOpenCitation}
+        canOpenCitation={(citation) =>
+          citation.kind === "comparison" ? comparisonApi !== null && view !== "comparison" : flow.canOpenCitation(citation)}
         onOpenCitation={(citation) => {
+          if (citation.kind === "comparison") {
+            drawers.setGlobalAssistantOpen(false);
+            navigate("comparison");
+            return;
+          }
           // A note opens over the current view; every other citation leaves it.
           if (citation.kind === "memory") flow.openCitation(citation);
           else guardFormatLeave(() => flow.openCitation(citation));

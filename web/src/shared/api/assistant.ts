@@ -25,6 +25,7 @@ export type AssistantCitationKind =
   | "screen_guide"
   | "session_row"
   | "price_record"
+  | "comparison"
   | "plan"
   | "memory";
 

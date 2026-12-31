@@ -100,7 +100,8 @@ Endpoints:
     POST /assistant/ask           {"message": "...", "screen": "...", "language": "es"|"en",
                                    "session_id": "<id>"|null, "supplier_name": "..."|null,
                                    "history": [{"role": "user|model", "text": "..."}]}
-                                  -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model)
+                                  -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model).
+                                  Who is cheaper is answered only from /compared-products
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total", "columns"}: the start of
@@ -272,6 +273,7 @@ def create_app(
         reports=dependencies.reports,
         memory=dependencies.memory,
         memory_top_k=max(4, dependencies.memory_top_k),
+        comparison=dependencies.comparison,
     )
     _install_error_handlers(app)
     # The order of these calls is the order routes are registered in; keep it.

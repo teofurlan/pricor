@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from pricor.assistant.adapters.gemma_assistant import GemmaAssistant
+from pricor.assistant.adapters.gemma_assistant import GemmaAssistant, answer_system, planner_system
 from pricor.shared.adapters.prompt_safety import DATA_BEGIN, DATA_END
 from pricor.assistant.ports.assistant import (
     ALLOWED_INTENTS,
@@ -199,3 +199,11 @@ def test_client_errors_propagate_without_retry():
     with pytest.raises(ModelUnavailableError, match="Ollama offline"):
         GemmaAssistant(client).plan(_context(), "Help")
     assert len(client.calls) == 1
+
+
+def test_prompts_leave_who_is_cheaper_to_the_comparison():
+    assert "- supplier_comparison:" in planner_system()
+    for language in ("es", "en"):
+        rules = answer_system(language)
+        assert "Only a fact of kind `comparison` can say which supplier is cheaper" in rules
+        assert "never say that rows of different suppliers are the same product" in rules

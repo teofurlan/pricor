@@ -97,6 +97,33 @@ describe("AppShell comparison view", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("opens from a source of the assistant, which is plain text once there", async () => {
+    const api = makeApi();
+    vi.spyOn(api, "askAssistant").mockResolvedValue({
+      reply: "B is the cheapest.",
+      citations: [{
+        id: "C2", kind: "comparison", label: "Cinta aisladora", detail: "Cheapest: B, 855.00 ARS per unit",
+        supplier_name: null, session_id: null, file_name: null, sheet_name: null, row_number: null,
+        supplier_code: null, plan_version: null, memory_id: null,
+      }],
+    });
+    renderWithI18n(<AppShell api={api} />);
+    const sidebar = within(screen.getByRole("navigation"));
+    async function ask() {
+      await userEvent.click(sidebar.getByRole("button", { name: "Assistant" }));
+      await userEvent.type(await screen.findByLabelText("Ask the Pricor assistant"), "Who is cheaper?{Enter}");
+    }
+
+    await ask();
+    await userEvent.click(await screen.findByRole("button", { name: "Open source: Cinta aisladora" }));
+    expect(await screen.findByRole("article", { name: "Cinta aisladora" })).toBeInTheDocument();
+    expect(screen.queryByText("B is the cheapest.")).not.toBeInTheDocument();
+
+    await ask();
+    expect(await screen.findAllByText("B is the cheapest.")).not.toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^Open source/ })).not.toBeInTheDocument();
+  });
+
   it("is not offered by a client that cannot compare", () => {
     const { compareProducts: _, ...api } = makeApi();
     renderWithI18n(<AppShell api={api as ReturnType<typeof makeApi>} />);

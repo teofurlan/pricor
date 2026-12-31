@@ -9,9 +9,12 @@ This document records the evaluation corpus and local latency measurements for P
 - **Bulonera Sur**: two approved imports (January and February) plus an active `ready_for_preview` March list with accepted rows, one rejected row (row 4, price `"consultar"`), a +25% increase on `T-80` (+50% vs. January), a -10% decrease on `A-10`, one new product (`N-01`), and one discontinued product (`C-05`).
 - **Pinturería Norte**: one approved import (`P-20`, *Látex interior 20L*, `45000.00 ARS`).
 - **Distribuidora Oeste**: one active session paused at `questions_pending`.
+- **Casa del Color**: one approved import that shares a paint roller (`CC-1`) and an enamel (`CC-2`) with Pinturería Norte (`P-31`, `P-04`). Only the roller is a compared product: `8550.00` against `8700.00 ARS`, 1.7% less.
 - **Saved memories**: two supplier notes (cash discount for Bulonera Sur; VAT-included pricing for Pinturería Norte).
 
 Ten Spanish merchant questions (`E01`–`E10`) cover all four v1 capabilities plus an out-of-data honesty check (`E10`, asking about a nonexistent code `ZZZ-999`).
+
+Two more (issue #256) ask who is the cheapest supplier. In `E11` the product is compared, and the answer has to name the supplier and the percentage of the comparison table. In `E12` both suppliers list the product but the user has not compared it, so naming a cheaper one, giving a price or citing the rows is a failure.
 
 ## How to run
 
@@ -41,6 +44,8 @@ Measured on 2026-12-06 against local Ollama (`gemma4:e4b`, `think: false`, `OLLA
 | E08 | Saved memory note (discounts) | OK (`plan_or_memory`) | OK | OK | 3.54 | 3.99 | 7.54 | `memory` |
 | E09 | Suppliers with saved plans | OK (`plan_or_memory`) | OK | OK | 3.38 | 4.45 | 7.84 | `plan` ×2 |
 | E10 | Nonexistent product (`ZZZ-999`) | OK (`product_history`) | OK | OK | 3.60 | 3.81 | 7.40 | *(none)* |
+
+`E11` and `E12` were added on 2026-12-31 and measured then on the same local model, together with the cases next to them. `E05`, `E06`, `E07`, `E11` and `E12` were answered correctly. `E10` also chose the right intent and gave no price, but its wording ("no contiene el precio") is not one the check accepts, so it counts as not grounded. A first run sent `E06` ("who sells it and how much is it") to the comparison and lost its price; the planner prompt now says that only questions that compare suppliers go there. The other cases were not run again, and the hosted model has not been measured with the new ones. The figures below are for `E01`–`E10` on 2026-12-06, before Casa del Color was added.
 
 ### Summary
 
