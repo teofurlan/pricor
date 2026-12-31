@@ -33,6 +33,7 @@ from pricor.comparison.application.search_products import SearchProducts
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
+from pricor.domain.argentina_time import argentina_day, argentina_time
 from pricor.domain.contract import ContractRecord
 from pricor.domain.engine import AcceptedRow, ImportResult, RejectedRow, execute_numbered_rows
 from pricor.domain.parsing import lookup_key
@@ -664,7 +665,7 @@ class AskAssistant:
                 entry: dict[str, Any] = {
                     "supplier_name": summary.supplier_name,
                     "import_id": summary.import_id,
-                    "imported_at": summary.imported_at.isoformat(),
+                    "imported_at": argentina_time(summary.imported_at),
                     "row_number": imported.row_number,
                     "record": _record_dict(rec),
                 }
@@ -689,7 +690,7 @@ class AskAssistant:
             # Emit newest points first (up to 4 per product series).
             for summary, imported, entry in reversed(enriched[-4:]):
                 rec = imported.record
-                date_str = summary.imported_at.date().isoformat()
+                date_str = argentina_day(summary.imported_at)
                 collector.add(
                     ("price_record", summary.import_id, imported.row_number, rec.supplier_code),
                     kind="price_record",
@@ -792,9 +793,9 @@ class AskAssistant:
         summary_data: dict[str, Any] = {
             "supplier_name": current_summary.supplier_name,
             "current_import_id": current_summary.import_id,
-            "current_imported_at": current_summary.imported_at.isoformat(),
+            "current_imported_at": argentina_time(current_summary.imported_at),
             "previous_import_id": previous_summary.import_id,
-            "previous_imported_at": previous_summary.imported_at.isoformat(),
+            "previous_imported_at": argentina_time(previous_summary.imported_at),
             "threshold_pct": percent_text(comparison_report.threshold),
             "unchanged": summary.unchanged,
             "increases": summary.increases,
@@ -936,7 +937,7 @@ class AskAssistant:
         ).strip()
         stored_plans = _resolve_plans(self._plans, supplier, limit=max_items)
         for stored, total_versions in stored_plans:
-            date_iso = stored.created_at.date().isoformat()
+            date_iso = argentina_day(stored.created_at)
             if context.language == "es":
                 v_word = "versión" if total_versions == 1 else "versiones"
                 plan_detail = f"Aprobado el {date_iso} ({total_versions} {v_word})"
@@ -952,7 +953,7 @@ class AskAssistant:
                     "supplier_name": stored.supplier_name,
                     "version": stored.version,
                     "total_versions": total_versions,
-                    "created_at": stored.created_at.isoformat(),
+                    "created_at": argentina_time(stored.created_at),
                     "sheet_name": stored.fingerprint.sheet_name,
                     "columns": [col.header for col in stored.fingerprint.columns],
                     "rules": _summarize_plan(stored.plan),
@@ -998,7 +999,7 @@ class AskAssistant:
                     "supplier_name": mem.supplier_name,
                     "source": mem.source,
                     "text": mem.text,
-                    "updated_at": mem.updated_at.isoformat(),
+                    "updated_at": argentina_time(mem.updated_at),
                 },
                 supplier_name=mem.supplier_name,
                 memory_id=mem.id,
@@ -1023,12 +1024,12 @@ class AskAssistant:
                 collector.add(
                     ("recent_import", item.import_id),
                     kind="price_record",
-                    label=f"{item.supplier_name} · {item.imported_at.date().isoformat()}",
+                    label=f"{item.supplier_name} · {argentina_day(item.imported_at)}",
                     detail=prod_label,
                     data={
                         "supplier_name": item.supplier_name,
                         "import_id": item.import_id,
-                        "imported_at": item.imported_at.isoformat(),
+                        "imported_at": argentina_time(item.imported_at),
                         "record_count": item.record_count,
                     },
                     supplier_name=item.supplier_name,

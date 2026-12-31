@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from pricor.domain.argentina_time import argentina_day
+
 MANUAL = "manual"
 # Rate types published by DolarAPI, plus a rate the user types in.
 MARKET_RATE_TYPES = (
@@ -59,7 +61,8 @@ class FxSnapshot:
 
     @property
     def date(self) -> str:
-        return self.quoted_at.date().isoformat()
+        """The day of the quote in Argentina, as the screens show it."""
+        return argentina_day(self.quoted_at)
 
 
 class FxInvalidRateError(ValueError):

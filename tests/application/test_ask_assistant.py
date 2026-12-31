@@ -1,4 +1,5 @@
 from copy import deepcopy
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -59,7 +60,7 @@ def _write_csv(tmp_path, name, lines):
     return path
 
 
-def _setup_workspace(tmp_path):
+def _setup_workspace(tmp_path, clock=None):
     db = SqliteDatabase(tmp_path / "pricor.sqlite")
     embedder = FakeEmbedder()
     memory = ManageMemory(SqliteMemoryStore(db, embedder.model), embedder, db.sessions.get)
@@ -70,6 +71,7 @@ def _setup_workspace(tmp_path):
         plans=db.plans,
         approvals=db,
         memory=memory,
+        clock=clock,
     )
     reports = ReportPriceChanges(imports.get, db.history)
     return db, imports, reports, memory
@@ -629,3 +631,77 @@ def test_the_comparison_screen_has_its_own_guide(language, words):
     AskAssistant(model).execute(AssistantRequestContext(screen="comparison", language=language), "?")
     guide = model.answer_calls[0][2][0].data["screen_guide"]
     assert all(word in guide for word in words)
+
+
+# -- dates: the same day as the screen (issue #303) --
+
+LATE = datetime(2026, 12, 31, 1, 0, tzinfo=UTC)  # 22:00 on December 30 in Argentina
+LATE_TIME = "2026-12-30T22:00:00-03:00"
+
+
+class _LateMemory:
+    def __init__(self, memory):
+        self._memory = memory
+
+    def list(self):
+        return [replace(note, updated_at=LATE) for note in self._memory.list()]
+
+    def relevant(self, query, k):
+        return self.list()
+
+
+def _facts_of_a_late_list(tmp_path, query_plan, screen="home"):
+    """The facts about a supplier whose last list, plan and note are from after 21:00."""
+    db, imports, reports, memory = _setup_workspace(tmp_path, clock=lambda: LATE)
+    db.history.record_import(
+        "imp-old",
+        "Acme",
+        datetime(2026, 12, 1, 2, 59, tzinfo=UTC),
+        [ImportedRecord(2, ContractRecord("A1", "Bolt", Decimal("90"), "ARS"))],
+    )
+    session = _complete_import(
+        imports, _write_csv(tmp_path, "acme.csv", ["Code,Description,Price", "A1,Bolt,100"]), "Acme"
+    )
+    imports.approve(session.id)
+    memory.create_note("Acme aplica 10% de descuento", supplier_name="Acme")
+    model = StubAssistantModel(query_plan, AssistantDraft("ok", ()))
+    use_case = AskAssistant(
+        model, imports.get, history=db.history, plans=db.plans, reports=reports, memory=_LateMemory(memory)
+    )
+    use_case.execute(AssistantRequestContext(screen=screen, language="es"), "¿De qué día es?")
+    return model.answer_calls[0][2]
+
+
+def test_price_history_gives_the_day_in_argentina(tmp_path):
+    facts = _facts_of_a_late_list(tmp_path, AssistantQueryPlan("product_history", product_query="Bolt"))
+
+    newest, oldest = [fact for fact in facts if fact.citation.kind == "price_record"]
+    assert newest.citation.label == "Acme · 2026-12-30 · Fila 2"
+    assert newest.data["imported_at"] == LATE_TIME
+    assert oldest.citation.label == "Acme · 2026-11-30 · Fila 2"
+
+
+def test_price_changes_give_the_day_in_argentina(tmp_path):
+    facts = _facts_of_a_late_list(tmp_path, AssistantQueryPlan("price_changes", supplier_query="Acme"))
+
+    summary = next(fact for fact in facts if "increases" in fact.data)
+    assert summary.data["current_imported_at"] == LATE_TIME
+    assert summary.data["previous_imported_at"] == "2026-11-30T23:59:00-03:00"
+
+
+def test_plans_and_notes_give_the_day_in_argentina(tmp_path):
+    facts = _facts_of_a_late_list(tmp_path, AssistantQueryPlan("plan_or_memory", supplier_query="Acme"))
+
+    plan = next(fact for fact in facts if fact.citation.kind == "plan")
+    assert plan.citation.detail == "Aprobado el 2026-12-30 (1 versión)"
+    assert plan.data["created_at"] == LATE_TIME
+    note = next(fact for fact in facts if fact.citation.kind == "memory")
+    assert note.data["updated_at"] == LATE_TIME
+
+
+def test_the_overview_gives_the_day_in_argentina(tmp_path):
+    facts = _facts_of_a_late_list(tmp_path, AssistantQueryPlan("general"))
+
+    newest = next(fact for fact in facts if fact.citation.kind == "price_record")
+    assert newest.citation.label == "Acme · 2026-12-30"
+    assert newest.data["imported_at"] == LATE_TIME

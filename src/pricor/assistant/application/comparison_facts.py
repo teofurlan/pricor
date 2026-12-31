@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from pricor.assistant.application.match_proposal import FILLERS
 from pricor.comparison.application.compare_products import CompareProducts, RateChoice, TableRate
+from pricor.domain.argentina_time import argentina_day
 from pricor.domain.description_text import UNITS, canonical_number, tokens
 from pricor.domain.fx import MANUAL
 from pricor.domain.parsing import lookup_key
@@ -230,7 +231,7 @@ def _add_product(
             {
                 "supplier": line.presentation.supplier,
                 "cost": _cost_text(language, result, line),
-                "list_date": None if line.cost is None else line.cost.listed_at.date().isoformat(),
+                "list_date": None if line.cost is None else argentina_day(line.cost.listed_at),
                 "source": _source(language, line),
                 "warnings": _warnings(language, result, line),
             }
@@ -255,7 +256,7 @@ def _add_row(
     cost = line.cost
     if cost is None:
         return
-    supplier, listed = line.presentation.supplier, cost.listed_at.date().isoformat()
+    supplier, listed = line.presentation.supplier, argentina_day(cost.listed_at)
     cost_text, source = _cost_text(language, result, line), _source(language, line)
     collector.add(
         ("compared_row", product.id, cost.import_id, cost.row_number),
@@ -358,7 +359,7 @@ def _rate_used(
     else:
         described["type"] = names.get(used.rate_type, used.rate_type)
         described["side"] = names.get(used.side, used.side)
-        described["date"] = used.quoted_at.date().isoformat()
+        described["date"] = used.date
     if used.stale:
         described["warning"] = text["rate_stale"]
     return described
