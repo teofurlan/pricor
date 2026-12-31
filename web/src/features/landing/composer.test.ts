@@ -333,6 +333,11 @@ describe("landing markup", () => {
     expect(close).toContain('href="/ingresar"');
   });
 
+  it("says what Pricor costs today next to the composer and in the closing section", () => {
+    expect(read("Hero.astro")).toMatch(/class="composer__note">\{t\("landing\.price"\)\}/);
+    expect(read("Close.astro")).toMatch(/class="close__body">\{t\("landing\.price"\)\}/);
+  });
+
   it("exposes the shared contact channel in both the closing section and the footer", () => {
     const close = read("Close.astro");
     const footer = read("Footer.astro");

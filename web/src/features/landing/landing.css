@@ -85,6 +85,8 @@ a.cta--secondary:hover, button.cta--secondary:hover:not(:disabled) { background:
 .composer__accepts { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 12px 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
 .composer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px 12px 6px; font-size: 0.9375rem; }
 .composer__note { color: var(--muted); }
+/* Next to the price: wraps as a whole, so a narrow line breaks between the two sentences. */
+.after-price { display: inline-block; }
 .composer__privacy { margin: 0; padding: 12px 12px 0; color: var(--muted); font-size: 0.875rem; line-height: 1.5; text-wrap: pretty; }
 
 /* Chosen: the file, the supplier, an optional note and one action. */
