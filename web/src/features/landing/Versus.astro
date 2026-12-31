@@ -1,0 +1,24 @@
+---
+import { t } from "./text";
+
+// Real capture of "Comparar proveedores" with fictional suppliers and prices; see SCREENSHOTS.md.
+const wide = { src: "/landing/app-comparison.webp", width: 1120, height: 1063 };
+const narrow = { src: "/landing/app-comparison-narrow.webp", width: 670, height: 1227 };
+---
+
+<section class="versus band" id="comparar-proveedores" aria-labelledby="versus-title">
+  <div class="versus__copy">
+    <h2 id="versus-title" class="section-title">{t("landing.versus.title")}</h2>
+    <p class="section-body">{t("landing.versus.body")}</p>
+    <p class="versus__limits">{t("landing.versus.limits")}</p>
+  </div>
+  <figure class="show__figure versus__figure">
+    <div class="frame">
+      <picture>
+        <source media="(max-width: 480px)" srcset={narrow.src} width={narrow.width} height={narrow.height} />
+        <img class="shot" src={wide.src} width={wide.width} height={wide.height} alt={t("landing.versus.alt")} loading="lazy" decoding="async" />
+      </picture>
+    </div>
+    <figcaption class="show__caption">{t("landing.versus.caption")}</figcaption>
+  </figure>
+</section>
