@@ -69,7 +69,9 @@ def test_suggests_the_rows_of_the_other_suppliers_with_their_reason(api):
     response = api.ask()
 
     assert response.status_code == 200, response.text
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("version") == api.ask().json()["version"]
+    assert body == {
         "product": {
             "supplier": "Alfa",
             "supplier_code": "A1",

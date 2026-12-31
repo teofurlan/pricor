@@ -7,6 +7,9 @@ The use case follows a strict 3-step deterministic pipeline:
    stable citation IDs (`C1`, `C2`, ...). All numbers, costs, counts, and deltas are computed here.
 3. Ask the model to phrase an answer grounded strictly on those facts, then strip
    any citation ID not present in the gathered evidence.
+
+When the user asks who is cheaper about a product they do not compare, the reply also carries the rows
+that may be it, for the screen (`propose_match`).
 """
 
 from collections import Counter
@@ -24,7 +27,9 @@ from pricor.shared.application.errors import (
     NoPreviousImportError,
 )
 from pricor.assistant.application.comparison_facts import add_comparison_facts
+from pricor.assistant.application.match_proposal import propose_match
 from pricor.comparison.application.compare_products import CompareProducts, RateChoice
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -190,6 +195,7 @@ class _EvidenceCollector:
 
     def __init__(self, limit: int = MAX_FACTS):
         self._limit = limit
+        self.not_compared: str | None = None  # a product asked about that has no comparison
         self._facts: list[AssistantFact] = []
         self._seen: set[tuple[Any, ...]] = set()
 
@@ -254,6 +260,7 @@ class AskAssistant:
         memory: ManageMemory | None = None,
         memory_top_k: int = 4,
         comparison: CompareProducts | None = None,
+        product_search: SearchProducts | None = None,
     ):
         self._model = model
         self._get_session = get_session
@@ -263,6 +270,7 @@ class AskAssistant:
         self._memory = memory
         self._memory_top_k = max(1, memory_top_k)
         self._comparison = comparison
+        self._product_search = product_search
 
     def execute(
         self,
@@ -285,10 +293,13 @@ class AskAssistant:
         )
         turns = tuple(history)
         query_plan = self._model.plan(deepcopy(effective_context), cleaned, turns)
-        facts = self._gather_facts(effective_context, session, query_plan, cleaned, rate)
+        evidence = self._gather_facts(effective_context, session, query_plan, cleaned, rate)
+        facts = evidence.facts
         draft = self._model.answer(deepcopy(effective_context), cleaned, deepcopy(facts), turns)
         citations = _resolve_citations(facts, draft.cited_ids)
-        return AssistantReply(reply=draft.reply.strip(), citations=citations)
+        missing = evidence.not_compared
+        proposal = None if missing is None else propose_match(self._product_search, missing)
+        return AssistantReply(draft.reply.strip(), citations, proposal)
 
     def _load_session(self, session_id: str | None) -> ImportSession | None:
         if session_id is None:
@@ -304,7 +315,7 @@ class AskAssistant:
         plan: AssistantQueryPlan,
         message: str,
         rate: RateChoice,
-    ) -> tuple[AssistantFact, ...]:
+    ) -> _EvidenceCollector:
         collector = _EvidenceCollector(MAX_FACTS)
         result = _session_result_readonly(session) if session is not None else None
         self._add_screen_guide_fact(collector, context, session, result)
@@ -319,7 +330,7 @@ class AskAssistant:
         elif plan.intent == "price_changes":
             self._add_price_change_facts(collector, context, session, result, plan)
         elif plan.intent == "supplier_comparison":
-            add_comparison_facts(
+            collector.not_compared = add_comparison_facts(
                 collector, self._comparison, context.language, plan.product_query, plan.supplier_query, rate
             )
         elif plan.intent == "plan_or_memory":
@@ -328,7 +339,7 @@ class AskAssistant:
         else:
             self._add_general_overview_facts(collector, context, plan, message)
 
-        return collector.facts
+        return collector
 
     def _add_screen_guide_fact(
         self,

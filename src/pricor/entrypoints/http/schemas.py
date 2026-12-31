@@ -69,11 +69,22 @@ class CandidateCommentsBody(BaseModel):
     supplier_code: Annotated[str, StringConstraints(strict=True)]
 
 
+class SeenCandidatesBody(BaseModel):
+    """The candidates on screen: what they were asked with, and the `version` they came with."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    supplier: StrictStr
+    supplier_code: StrictStr
+    version: Annotated[str, StringConstraints(strict=True, max_length=64)]
+
+
 class ComparedProductBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strict=True, max_length=200)]
     presentations: list[PresentationBody] = Field(min_length=1, max_length=50)
+    seen: SeenCandidatesBody | None = None
 
 
 class ComparedProductNameBody(BaseModel):

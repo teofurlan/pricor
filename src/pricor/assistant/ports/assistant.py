@@ -5,11 +5,16 @@ price lists, product history, price changes, the confirmed comparison of supplie
 saved supplier plans and memories.
 It never writes to sessions, plans, history, or memories, and it never performs
 price math itself: every number and fact comes from deterministic queries.
+
+It can propose rows to compare (`MatchProposal`), found without the model. Proposing saves nothing: only
+the user confirms a pair, with the same request as the comparison screen.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
+
+from pricor.domain.product_search import ProductMatches
 
 MAX_MESSAGE_LENGTH = 500
 MAX_REPLY_LENGTH = 1_500
@@ -136,9 +141,18 @@ class AssistantDraft:
 
 
 @dataclass(frozen=True)
+class MatchProposal:
+    """Rows of the lists that may be a product the user asked about and does not compare yet."""
+
+    query: str
+    rows: ProductMatches
+
+
+@dataclass(frozen=True)
 class AssistantReply:
     reply: str
     citations: tuple[AssistantCitation, ...]
+    proposal: MatchProposal | None = None
 
 
 class AssistantModel(Protocol):

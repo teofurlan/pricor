@@ -44,6 +44,7 @@ from pricor.comparison.application.manage_compared_products import (
     ManageComparedProducts,
     PresentationInput,
 )
+from pricor.comparison.application.search_products import SearchProducts
 from pricor.importing.application.cascade import ClassifierStage
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.price_report.application.report_price_changes import ReportPriceChanges
@@ -366,6 +367,7 @@ class EvalWorkspace:
             reports=self.reports,
             memory=self.memory,
             comparison=self.comparison,
+            product_search=SearchProducts(SqliteSupplierLists(self.db)),
         )
 
 

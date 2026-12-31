@@ -63,6 +63,10 @@ def test_eval_case_collects_expected_facts_citations_and_stays_read_only(tmp_pat
             case.message,
         )
 
+        # Only the product that two suppliers list and nobody compared comes with rows to compare.
+        proposed = reply.proposal and {match.supplier for match in reply.proposal.rows.matches}
+        assert proposed == ({"Casa del Color", "Pinturería Norte"} if case.id == "E12" else None)
+
         cited_kinds = {c.kind for c in reply.citations}
         for kind in case.expected_citation_kinds:
             assert kind in cited_kinds, f"{case.id}: expected citation kind {kind!r}, got {cited_kinds}"

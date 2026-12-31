@@ -171,6 +171,7 @@ const SPANISH_ERRORS: Record<string, string> = {
   supplier_not_found: "Ese proveedor ya no existe. Volvé a cargar la lista.",
   compared_product_not_found: "Ese producto comparado ya no existe. Volvé a cargar la página.",
   presentation_not_found: "Ese proveedor ya no está en este producto. Volvé a cargar la página.",
+  candidates_changed: "Tus listas cambiaron desde que viste estas filas, así que no se guardó nada. Buscá el producto de nuevo.",
   supplier_already_exists: "Ya existe otro proveedor con ese nombre. Si es un duplicado, usá Fusionar.",
   invalid_memory_text: "La nota no es válida. Revisá el texto e intentá de nuevo.",
   accepted_suggestion_conflict: "Esa sugerencia ya no coincide con tu respuesta, así que no se guardó.",

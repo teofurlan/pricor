@@ -66,13 +66,15 @@ Endpoints:
                                   supplier was changed by a list of the last 7 days
     GET  /compared-products/search  ?q=TEXT[&supplier=NAME][&limit=20] -> {"total", "products": [...]}:
                                   rows of the latest approved lists with those words, code or barcode
-    GET  /compared-products/candidates  ?supplier=NAME&supplier_code=CODE -> {"product", "candidates":
-                                  [...]}: rows of other suppliers that may be the same; saves nothing
+    GET  /compared-products/candidates  ?supplier=NAME&supplier_code=CODE -> {"version", "product",
+                                  "candidates": [...]}: rows of other suppliers that may be the same; saves nothing
     POST /compared-products/candidates/comments  {"supplier", "supplier_code"} -> {"comments": [...]}:
                                   what a model says sets those rows apart; saves nothing
     GET  /compared-products/{id}  same query -> {"exchange_rate", "product"}
     POST /compared-products       {"name", "presentations": [{"supplier", "supplier_code", "description",
-                                  "quantity", "unit", ["equivalent"]}]} -> 201 {id, name, presentations}
+                                  "quantity", "unit", ["equivalent"]}], ["seen": {"supplier",
+                                  "supplier_code", "version"}]} -> 201 {id, name, presentations}; with
+                                  `seen`, 409 `candidates_changed` if those candidates are now others
     PATCH /compared-products/{id} {"name"} -> the product
     DELETE /compared-products/{id}  204
     PUT  /compared-products/{id}/presentation  one presentation, as above -> the product; adds the
@@ -101,9 +103,12 @@ Endpoints:
                                    "session_id": "<id>"|null, "supplier_name": "..."|null,
                                    "history": [{"role": "user|model", "text": "..."}],
                                    "comparison_rate": {"rate_type", "side"} | {"rate"} | null}
-                                  -> {"reply": "...", "citations": [{...}]} (read-only; 503 if no model).
+                                  -> {"reply": "...", "citations": [{...}], "proposal": {"query", "total",
+                                  "products"} | null} (read-only; 503 if no model).
                                   Who is cheaper is answered only from /compared-products, with
-                                  `comparison_rate` when the user chose one there
+                                  `comparison_rate` when the user chose one there. `proposal` has up to 5
+                                  rows, as /compared-products/search gives them, when the product asked
+                                  about is not compared
     PUT  /imports/{id}/fx         {"rate": "1420,50"}  a manual exchange rate for this run
     POST /imports/{id}/fx/refresh ask the live source for the plan's rate again
     GET  /imports/{id}/output-preview  ?limit=10 (1..50) -> {"header", "rows", "total", "columns"}: the start of
@@ -276,6 +281,7 @@ def create_app(
         memory=dependencies.memory,
         memory_top_k=max(4, dependencies.memory_top_k),
         comparison=dependencies.comparison,
+        product_search=dependencies.product_search,
     )
     _install_error_handlers(app)
     # The order of these calls is the order routes are registered in; keep it.
