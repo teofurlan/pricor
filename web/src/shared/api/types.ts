@@ -455,8 +455,22 @@ export interface ProductCandidate extends FoundProduct {
 }
 
 export interface ProductCandidates {
+  /** The same while these are the rows. Sent back when a pair is confirmed (`SeenCandidates`). */
+  version: string;
   product: FoundProduct;
   candidates: ProductCandidate[];
+}
+
+/** The candidates on screen when a pair was confirmed: with other ones now, nothing is saved. */
+export interface SeenCandidates {
+  supplier: string;
+  supplier_code: string;
+  version: string;
+}
+
+/** Rows that may be a product the user asked the assistant about and does not compare yet. */
+export interface MatchProposal extends ProductMatches {
+  query: string;
 }
 
 /** A detail that a model says is different, with what each description states. A suggestion only. */

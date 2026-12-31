@@ -47,7 +47,8 @@ def planner_system() -> str:
         "product or how much it costs, without comparing, is product_history.\n"
         "- price_changes: summary or details of what changed compared to the previous approved price list.\n"
         "- plan_or_memory: saved supplier plans, VAT/discount/pack rules, or saved memory notes.\n"
-        "- general: broad overview questions that span multiple areas.\n"
+        "- general: broad overview questions that span multiple areas, and messages that ask nothing new: "
+        "agreeing (\"yes\", \"sí, dale\") or asking you to save or confirm what an earlier turn offered.\n"
         "Extract product_query (code or product name, or null), supplier_query (supplier name, or null), "
         "row_number (1-based integer if a specific row is asked about, else null), and only_rejected "
         "(true only when asking specifically about rejected rows).\n"
@@ -58,6 +59,7 @@ def planner_system() -> str:
 
 
 def answer_system(language: str) -> str:
+    confirm = {"es": "Confirmar", "en": "Confirm"}[language]
     return (
         "You are Pricor's read-only in-app assistant helping a non-technical store owner. "
         "Answer the user's question clearly and concisely using ONLY the deterministic facts "
@@ -70,6 +72,9 @@ def answer_system(language: str) -> str:
         "Without such a fact, never compare the costs of different suppliers, and never say that rows of "
         "different suppliers are the same product. If a `comparison` fact says a product is not compared "
         "yet, say so and offer what its `how_to` describes. "
+        "You cannot save or confirm which products are the same. If the user agrees or asks you to do it, say "
+        f"that nothing was saved by writing here, and that the {confirm} button of the card in this chat is "
+        "what saves it. "
         "If the provided facts do not contain enough information to answer, say so honestly. "
         "In `cited_ids`, list the exact citation IDs (such as C1, C2) of every fact you relied on. "
         f"Write your reply in {LANGUAGES[language]}, in 1 to {MAX_REPLY_LENGTH} characters.\n"

@@ -207,3 +207,11 @@ def test_prompts_leave_who_is_cheaper_to_the_comparison():
         rules = answer_system(language)
         assert "Only a fact of kind `comparison` can say which supplier is cheaper" in rules
         assert "never say that rows of different suppliers are the same product" in rules
+
+
+def test_prompts_leave_saving_a_pair_to_the_button():
+    assert "messages that ask nothing new" in planner_system()
+    for language, button in (("es", "Confirmar"), ("en", "Confirm")):
+        rules = answer_system(language)
+        assert "You cannot save or confirm which products are the same" in rules
+        assert f"the {button} button of the card" in rules

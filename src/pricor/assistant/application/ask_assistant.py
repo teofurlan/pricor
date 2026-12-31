@@ -27,7 +27,6 @@ from pricor.shared.application.errors import (
     NoPreviousImportError,
 )
 from pricor.assistant.application.comparison_facts import add_comparison_facts
-from pricor.assistant.application.match_proposal import propose_match
 from pricor.comparison.application.compare_products import CompareProducts, RateChoice
 from pricor.comparison.application.search_products import SearchProducts
 from pricor.importing.application.import_first_time import ImportFirstTime
@@ -70,6 +69,7 @@ from pricor.assistant.ports.assistant import (
     AssistantReply,
     AssistantRequestContext,
     AssistantTurn,
+    MatchProposal,
     CitationKind,
     RowStatus,
 )
@@ -195,7 +195,7 @@ class _EvidenceCollector:
 
     def __init__(self, limit: int = MAX_FACTS):
         self._limit = limit
-        self.not_compared: str | None = None  # a product asked about that has no comparison
+        self.proposal: MatchProposal | None = None
         self._facts: list[AssistantFact] = []
         self._seen: set[tuple[Any, ...]] = set()
 
@@ -297,9 +297,7 @@ class AskAssistant:
         facts = evidence.facts
         draft = self._model.answer(deepcopy(effective_context), cleaned, deepcopy(facts), turns)
         citations = _resolve_citations(facts, draft.cited_ids)
-        missing = evidence.not_compared
-        proposal = None if missing is None else propose_match(self._product_search, missing)
-        return AssistantReply(draft.reply.strip(), citations, proposal)
+        return AssistantReply(draft.reply.strip(), citations, evidence.proposal)
 
     def _load_session(self, session_id: str | None) -> ImportSession | None:
         if session_id is None:
@@ -330,8 +328,14 @@ class AskAssistant:
         elif plan.intent == "price_changes":
             self._add_price_change_facts(collector, context, session, result, plan)
         elif plan.intent == "supplier_comparison":
-            collector.not_compared = add_comparison_facts(
-                collector, self._comparison, context.language, plan.product_query, plan.supplier_query, rate
+            collector.proposal = add_comparison_facts(
+                collector,
+                self._comparison,
+                context.language,
+                plan.product_query,
+                plan.supplier_query,
+                rate,
+                self._product_search,
             )
         elif plan.intent == "plan_or_memory":
             self._add_plan_facts(collector, context, plan, session, max_items=5)

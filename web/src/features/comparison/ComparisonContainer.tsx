@@ -24,10 +24,12 @@ export interface ComparisonContainerProps {
   openError?: ApiError | null;
   /** The rate the table is now read with, or none for the default one. Has to be stable. */
   onRateChoice?(choice: ComparisonRateChoice | undefined): void;
+  /** Goes up when a product is saved outside this screen, to read the table again. */
+  savedElsewhere?: number;
 }
 
 export function ComparisonContainer({
-  api, dataReady, onUpload, canOpenRow, onOpenRow, focusProduct = null, openError = null, onRateChoice,
+  api, dataReady, onUpload, canOpenRow, onOpenRow, focusProduct = null, openError = null, onRateChoice, savedElsewhere = 0,
 }: ComparisonContainerProps) {
   const { t, language } = useI18n();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -68,6 +70,26 @@ export function ComparisonContainer({
       lastLoad.current += 1; // an answer that arrives later is not for this screen
     };
   }, [dataReady, load]);
+
+  // Without the loading state, which would close a form that is open.
+  const seenElsewhere = useRef(savedElsewhere);
+  useEffect(() => {
+    if (seenElsewhere.current === savedElsewhere) return;
+    seenElsewhere.current = savedElsewhere;
+    const turn = ++lastLoad.current;
+    api.compareProducts(rateChoice.current).then(
+      (data) => {
+        if (turn !== lastLoad.current) return;
+        setTable(data);
+        setState("ready");
+      },
+      (failure: unknown) => {
+        if (turn !== lastLoad.current) return;
+        setLoadError(describeFailure(failure, language));
+        setState("error");
+      },
+    );
+  }, [api, language, savedElsewhere]);
 
   useEffect(() => onRateChoice?.(undefined), [onRateChoice]);
 

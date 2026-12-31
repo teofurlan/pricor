@@ -1,4 +1,4 @@
-import type { ComparisonRateChoice } from "./types";
+import type { ComparisonRateChoice, MatchProposal } from "./types";
 
 export type AssistantLanguage = "en" | "es";
 
@@ -63,6 +63,8 @@ export interface AskAssistantInput {
 export interface AssistantReply {
   reply: string;
   citations: AssistantCitation[];
+  /** Rows to start a comparison from. Only the user's confirmation saves one. */
+  proposal?: MatchProposal | null;
 }
 
 /** Read-only in-app assistant (`POST /assistant/ask`). */

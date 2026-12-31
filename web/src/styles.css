@@ -1575,9 +1575,19 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 
 .assistant-panel--global .ask__turn--model { max-width: 100%; }
 
+/* Rows to compare, inside an answer: the bubble is the container, so nothing in it is boxed again. */
+.proposal-card { display: grid; gap: 16px; justify-items: stretch; margin-top: 8px; min-width: 0; }
+.proposal-card > .button { justify-self: start; }
+.proposal-card .add-product__step { padding-top: 16px; }
+.proposal-card .picked-row { padding: 14px 0 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
+.proposal-card__done { padding-top: 12px; border-top: 1px solid var(--rule-strong); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.proposal-card__done:focus { outline: none; }
+
 @media (max-width: 640px) {
   .drawer.assistant-drawer, .drawer.memory-drawer { padding: 18px 16px 24px; max-height: none; overflow: visible; border-radius: 0; border-bottom: 1px solid var(--rule); }
   .assistant-panel--global .ask__messages { max-height: 55vh; }
+  /* A form is too long for a small scroll inside the page. */
+  .assistant-panel--global .ask__messages:has(.add-product) { max-height: none; }
   .assistant-cite--action { min-height: 44px; }
 }
 

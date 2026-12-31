@@ -240,7 +240,7 @@ def test_a_product_that_is_not_compared_is_said_to_be_so_without_any_row(store):
     assert note.citation.kind == "comparison"
     assert "«cinta aisladora 10 m» todavía no está" in note.citation.detail
     assert note.data["compared"] is False
-    assert "Agregar producto" in note.data["how_to"]
+    assert "Agregar producto" in note.data["how_to"]  # without rows to propose there is no card
     assert "855" not in json.dumps(note.data)
 
 

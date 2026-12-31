@@ -89,6 +89,13 @@ def test_the_model_never_reads_the_proposed_rows(chat):
     assert ESMALTE not in prompts and OTHER not in prompts
 
 
+@pytest.mark.parametrize(("product", "card"), [("esmalte", True), ("taladro", False)])
+def test_the_model_is_told_of_the_card_only_when_there_is_one(chat, product, card):
+    chat.say(product)
+    facts = json.dumps(chat.model.calls[-1], ensure_ascii=False)
+    assert ("tocá Confirmar" in facts, "con Agregar producto" in facts) == (card, not card)
+
+
 def test_a_plural_finds_the_rows_in_singular(chat):
     assert chat.say("rodillos de lana")["total"] == 1
 
