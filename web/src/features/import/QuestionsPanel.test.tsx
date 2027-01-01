@@ -242,6 +242,49 @@ describe("QuestionsPanel", () => {
     expect(steps[2]).toHaveTextContent("1000.00");
   });
 
+  function renderLiveCurrency(cell: string, answer: string) {
+    renderWithI18n(
+      <QuestionsPanel
+        questions={[question()]}
+        answers={{ currency: answer }}
+        busy={false}
+        onAnswer={vi.fn()}
+        onContinue={vi.fn()}
+        sample={{ header: ["Codigo", "Precio", "Moneda"], rows: [["A1", "3387.84", cell]] }}
+        columns={[
+          column({ index: 0, header: "Codigo", role: "code", decided_by: "user" }),
+          column({ index: 1, header: "Precio", role: "cost_price", decided_by: "user" }),
+          column({ index: 2, header: "Moneda", role: "currency", decided_by: "user" }),
+        ]}
+      />,
+    );
+  }
+
+  it.each([
+    { name: "pesos row", cell: "$", answer: 'map:{"$":"ARS","u$s":"USD"}', total: "3387.84 ARS" },
+    { name: "dollar row written with other case and spaces", cell: " U$S ", answer: 'map:{"$":"ARS","u$s":"USD"}', total: "3387.84 USD" },
+    { name: "one currency for the whole list", cell: "$", answer: "USD", total: "3387.84 USD" },
+  ])("shows the row's currency in the live example: $name", ({ cell, answer, total }) => {
+    renderLiveCurrency(cell, answer);
+
+    const tape = screen.getByRole("region", { name: "Live example from your file" });
+    expect(within(tape).getAllByRole("listitem")[1]).toHaveTextContent(total);
+    expect(tape).not.toHaveTextContent("map:");
+  });
+
+  it.each([
+    { name: "a cell the map does not cover", cell: "€", answer: 'map:{"$":"ARS","u$s":"USD"}' },
+    { name: "a cell named like an object property", cell: "constructor", answer: 'map:{"$":"ARS"}' },
+    { name: "a map that cannot be read", cell: "$", answer: "map:{broken" },
+    { name: "an unknown code", cell: "$", answer: "column" },
+  ])("never prints an internal code in the live example: $name", ({ cell, answer }) => {
+    renderLiveCurrency(cell, answer);
+
+    const tape = screen.getByRole("region", { name: "Live example from your file" });
+    expect(within(tape).getByText("Answer the rules to calculate")).toBeInTheDocument();
+    expect(tape).not.toHaveTextContent(answer);
+  });
+
   it("uses the file's vat_rate column in the live example when numeric, and waits when unreadable, zero, or asked", () => {
     const testColumns = [
       column({ index: 0, header: "Codigo", role: "code", decided_by: "user" }),

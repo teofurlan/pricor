@@ -37,6 +37,29 @@ function parseSampleVatRate(raw: string): number | null {
   return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 }
 
+/** A currency cell as the server compares it with a detected map: trimmed, single spaces, any case. */
+function currencyKey(cell: string): string {
+  return cell.replace(/[\u200b-\u200d\ufeff]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * The currency code of one sample row under a `currency` answer: the chosen code, or what a detected
+ * `map:{"$":"ARS"}` says about the row's cell. Null when the row has none, so no token is ever shown.
+ */
+function sampleCurrency(token: string | undefined, cell: string): string | null {
+  if (!token) return null;
+  let code: unknown = token;
+  if (token.startsWith("map:")) {
+    try {
+      const table = Object.entries(JSON.parse(token.slice("map:".length)) as Record<string, unknown>);
+      code = table.find(([value]) => currencyKey(value) === currencyKey(cell))?.[1];
+    } catch {
+      return null;
+    }
+  }
+  return typeof code === "string" && /^[A-Z]{3}$/.test(code) ? code : null;
+}
+
 interface Props {
   questions: Question[];
   answers: Record<string, string>;
@@ -189,9 +212,10 @@ export function QuestionsPanel({
           liveSteps.push({ op: "÷", label: t("trace.per_unit"), value: running.toFixed(2) });
         }
       }
-      const currency = answers["currency"] && !answers["currency"].startsWith("constant:") ? ` ${answers["currency"]}` : "";
+      const currencyCol = findCol("currency");
+      const currency = sampleCurrency(answers["currency"], currencyCol ? (firstRow?.[currencyCol.index] ?? "") : "");
       if (liveSteps.length > 0 || currency) {
-        estimatedTotal = `${running.toFixed(2)}${currency}`;
+        estimatedTotal = currency ? `${running.toFixed(2)} ${currency}` : running.toFixed(2);
       }
     }
   }
