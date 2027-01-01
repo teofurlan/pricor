@@ -8,10 +8,12 @@ import pytest
 
 from pricor.importing.adapters.sqlite_store import SqliteDatabase
 from pricor.importing.application.cascade import ClassifierStage
+from pricor.importing.application.questions import answered_question
 from pricor.shared.application.errors import InvalidInputError
 from pricor.importing.application.reuse_supplier_plan import ReuseSupplierPlan
 from pricor.domain.roles import ColumnRole as R
 from pricor.shared.ports.import_session import SessionStatus
+from pricor.shared.ports.plan_advisor import ParameterId
 
 from .fakes import FakeClassifier, FakeReader
 
@@ -178,3 +180,25 @@ def test_the_confirmed_map_is_stored_with_the_plan_confirmations(harness):
         "$": "ARS",
         "u$s": "USD",
     }
+
+
+def test_a_reused_map_keeps_its_readable_text(harness):
+    first = harness.answer(
+        harness.start(), price_includes_vat="no", currency=DETECTED_TOKEN, fx_conversion="keep"
+    )
+    harness.use_case.approve(first.id)
+
+    second = harness.start()
+    token = second.answers[ParameterId.CURRENCY]
+    options = answered_question(ParameterId.CURRENCY, token).options
+
+    assert second.status is SessionStatus.READY_FOR_PREVIEW
+    assert second.reused_answers == set(second.answers)
+    assert next(o.label.es for o in options if o.token == token) == 'Detectado: "$" → ARS, "u$s" → USD'
+    assert [o.token for o in options] == [token, "ARS", "USD"]
+
+
+def test_a_fixed_currency_needs_no_extra_option():
+    options = answered_question(ParameterId.CURRENCY, "ARS").options
+
+    assert [o.token for o in options] == ["ARS", "USD"]

@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from pricor.domain.fx import FxSnapshot
 from pricor.export.application.export_import import ExportedFile
 from pricor.importing.ports.import_session_repository import UnfinishedImport
-from pricor.importing.application.questions import Question, option_groups, question_for
+from pricor.importing.application.questions import Question, answered_question, option_groups
 from pricor.shared.ports.import_session import ImportSession, PlanChange, PreviewPage, PreviewRow
 from pricor.memory.ports.memory import Memory
 from pricor.shared.ports.output_format import OUTPUT_FIELDS, SELLING_PRICE_SOURCE, OutputFormat, check_fit
@@ -217,8 +217,11 @@ def session_state(session: ImportSession) -> dict[str, Any]:
         "answers": {parameter.value: token for parameter, token in session.answers.items()},
         "answered_questions": [
             _question(question)
-            for parameter in session.answers
-            if (question := question_for(parameter)) is not None
+            for parameter, token in session.answers.items()
+            if (question := answered_question(parameter, token)) is not None
+        ],
+        "reused_answers": [
+            parameter.value for parameter in session.answers if parameter in session.reused_answers
         ],
         "currency_mismatch": _currency_mismatch(session),
         "notices": [

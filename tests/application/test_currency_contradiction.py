@@ -107,4 +107,6 @@ def test_the_next_list_asks_again_instead_of_repeating_the_answer(harness):
     assert second.status is SessionStatus.QUESTIONS_PENDING
     assert second.currency_mismatch == ONE_OF_THREE
     assert [item.id for item in second.questions] == [ParameterId.CURRENCY]
-    assert confirm(harness, second).status is SessionStatus.READY_FOR_PREVIEW
+    second = confirm(harness, second)
+    assert second.status is SessionStatus.READY_FOR_PREVIEW
+    assert second.reused_answers == {ParameterId.PRICE_INCLUDES_VAT}

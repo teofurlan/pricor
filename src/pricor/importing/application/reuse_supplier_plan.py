@@ -231,6 +231,7 @@ class ReuseSupplierPlan(ImportFirstTime):
         session.decisions = decisions
         session.changes = _changes(comparison, roles)
         session.answers = _saved_answers(stored.plan.confirmations)
+        session.reused_answers = set(session.answers)
         session.header_confirmed = True
         if on_progress is not None:
             on_progress("building_plan")

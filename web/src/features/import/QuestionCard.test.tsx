@@ -76,6 +76,11 @@ describe("QuestionCard", () => {
     expect(onAnswer).toHaveBeenCalledWith("vat_rate", "constant:27");
   });
 
+  it("says nothing about the reason when the answer was reused and has none", () => {
+    const { container } = renderWithI18n(<QuestionCard question={question({ reason: "" })} answer="ARS" onAnswer={vi.fn()} />, "es");
+    expect(container.querySelector(".question__reason")).toBeNull();
+  });
+
   it("refuses a custom value that is not a number and says why", async () => {
     const onAnswer = vi.fn();
     renderWithI18n(

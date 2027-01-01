@@ -76,6 +76,7 @@ export function useStageModel({
               id: item.id,
               item: option ? option.label[language] : t("question.custom.chosen", { value: formatTypedValue(item.id, token, language) }),
               question: item.text[language],
+              ...(session.reused_answers?.includes(item.id) ? { reused: true } : {}),
               ...(item.id === "currency" && session.currency_mismatch
                 ? { warning: currencyMismatchText("remito.currencyMismatch", session.currency_mismatch, t, language) }
                 : {}),
