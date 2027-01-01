@@ -95,7 +95,10 @@ Endpoints:
                                   "row_numbers": [3, ...]}  (rows with a price first)
     PUT  /imports/{id}/header     {"row_index": 3 | null}   (null = the sheet has no header)
     PUT  /imports/{id}/roles      {"roles": {"2": "cost_price"}}   (column index -> role)
-    POST /imports/{id}/answers    {"question_id": "currency", "option": "ARS"}
+    POST /imports/{id}/answers    {"question_id": "currency", "option": "ARS", ["confirmed": false]}
+                                  One currency for a list whose column holds another is held back: the
+                                  question stays open and `currency_mismatch` in the state says how many
+                                  rows it affects, until the same option is sent with `confirmed: true`
     POST /imports/{id}/questions/{question_id}/ask
                                   {"message": "...", "history": [{"role": "user|model", "text": "..."}]}
                                   -> {"reply": "...", "suggested_option": "yes" | null}

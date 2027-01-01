@@ -121,8 +121,8 @@ _SCREEN_GUIDES: dict[str, dict[str, str]] = {
         "es": "Paso de columnas: asigná o confirmá el rol de cada columna (código, descripción, precio de costo, IVA, unidades por bulto, descuento, moneda o ignorar).",
     },
     "questions": {
-        "en": "Questions step: answer the remaining configuration questions (VAT, currency, number format, packs, discounts) so Pricor can build the import plan.",
-        "es": "Paso de preguntas: respondé las preguntas pendientes (IVA, moneda, formato numérico, bultos, descuentos) para armar el plan de importación.",
+        "en": "Questions step: answer the remaining configuration questions (VAT, currency, number format, packs, discounts) so Pricor can build the import plan. If one currency is chosen for a list with rows in another, Pricor says how many rows and asks to confirm.",
+        "es": "Paso de preguntas: respondé las preguntas pendientes (IVA, moneda, formato numérico, bultos, descuentos) para armar el plan de importación. Si elegís una sola moneda y la lista tiene filas en otra, Pricor te dice cuántas son y te pide confirmarlo.",
     },
     "fx": {
         "en": "Exchange rate step: refresh the live rate or enter a manual exchange rate to convert foreign-currency prices.",

@@ -13,6 +13,7 @@ from pricor.shared.ports.import_session import ImportSession, PlanChange, Previe
 from pricor.memory.ports.memory import Memory
 from pricor.shared.ports.output_format import OUTPUT_FIELDS, SELLING_PRICE_SOURCE, OutputFormat, check_fit
 from pricor.shared.ports.standard_columns import StandardColumns
+from pricor.shared.ports.plan_advisor import ParameterId
 from pricor.shared.ports.question_model import Option
 
 
@@ -152,6 +153,19 @@ def _fx_state(session: ImportSession) -> dict[str, Any] | None:
     }
 
 
+def _currency_mismatch(session: ImportSession) -> dict[str, Any] | None:
+    mismatch = session.currency_mismatch
+    if mismatch is None:
+        return None
+    return {
+        "chosen": mismatch.chosen,
+        "rows": mismatch.rows,
+        "total_rows": mismatch.total_rows,
+        "found": list(mismatch.found),
+        "confirmed": ParameterId.CURRENCY in session.answers,
+    }
+
+
 def session_state(session: ImportSession) -> dict[str, Any]:
     profile = session.profile
     samples = {column.index: list(column.samples) for column in profile.columns}
@@ -206,6 +220,7 @@ def session_state(session: ImportSession) -> dict[str, Any]:
             for parameter in session.answers
             if (question := question_for(parameter)) is not None
         ],
+        "currency_mismatch": _currency_mismatch(session),
         "notices": [
             {"code": item.code, "message": item.message, "stage": item.stage}
             for item in session.notices

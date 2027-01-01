@@ -1297,6 +1297,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .remito__rows li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
 .remito__rows li:first-child { border-top: 0; }
 .remito__rows small { display: block; color: var(--muted); font-size: 0.85rem; }
+.remito__rows .remito__warning { margin-top: 4px; max-width: 65ch; color: var(--amber); }
 .remito__v { font-variant-numeric: tabular-nums; font-weight: 650; }
 .remito__v--down { color: var(--down); }
 .output-preview__range { margin-inline: 4px; color: var(--muted); font-size: 0.875rem; }

@@ -175,6 +175,35 @@ describe("QuestionCard with grouped options", () => {
   });
 });
 
+describe("QuestionCard with a currency that contradicts the file", () => {
+  const mismatch = { chosen: "ARS", rows: 40, total_rows: 304, found: ["USD"], confirmed: false };
+  const detected = { token: 'map:{"$":"ARS","u$s":"USD"}', label: { en: "Detected", es: "Detectado" } };
+  const title = "Tu respuesta no coincide con el archivo";
+
+  it("says how many rows are affected and asks before going on", async () => {
+    const onAnswer = vi.fn();
+    const asked = question({ options: [detected, ...question().options] });
+    renderWithI18n(<QuestionCard question={asked} answer={undefined} mismatch={mismatch} onAnswer={onAnswer} />, "es");
+
+    expect(screen.getByRole("alert", { name: title })).toHaveTextContent("en el archivo 40 de 304 filas están en USD");
+    await userEvent.click(screen.getByRole("button", { name: "Usar las monedas del archivo" }));
+    expect(onAnswer).toHaveBeenLastCalledWith("currency", detected.token);
+    await userEvent.click(screen.getByRole("button", { name: "Guardar todo en ARS" }));
+    expect(onAnswer).toHaveBeenLastCalledWith("currency", "ARS", true);
+  });
+
+  it("offers only the confirmation when the file's currencies were not all recognized", () => {
+    renderWithI18n(<QuestionCard question={question()} answer={undefined} mismatch={{ ...mismatch, rows: 1 }} onAnswer={vi.fn()} />, "es");
+    expect(screen.getByRole("alert", { name: title })).toHaveTextContent("1 de 304 filas está en USD");
+    expect(screen.queryByRole("button", { name: "Usar las monedas del archivo" })).toBeNull();
+  });
+
+  it("says nothing once the answer was confirmed", () => {
+    renderWithI18n(<QuestionCard question={question()} answer="ARS" mismatch={{ ...mismatch, confirmed: true }} onAnswer={vi.fn()} />, "es");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("QuestionCard with import-note pre-fill and conflicts", () => {
   const noteSuggestion = {
     suggested_by: "note",

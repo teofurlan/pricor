@@ -41,7 +41,7 @@ export function useAnswerQueue({ api, session, generationRef, stepRef, remember,
     forgetLocalAnswers();
   }
 
-  const answer = (questionId: string, option: string) => {
+  const answer = (questionId: string, option: string, confirmed = false) => {
     if (!session) return;
     const sessionId = session.id;
     const generation = generationRef.current;
@@ -55,13 +55,16 @@ export function useAnswerQueue({ api, session, generationRef, stepRef, remember,
       .then(async () => {
         if (generation !== generationRef.current) return; // a new import started meanwhile
         try {
-          const next = await api.answer(sessionId, questionId, option);
+          const next = confirmed
+            ? await api.answer(sessionId, questionId, option, true)
+            : await api.answer(sessionId, questionId, option);
           if (generation !== generationRef.current) return;
           if (pendingAnswersRef.current[questionId] === option) {
             delete pendingAnswersRef.current[questionId];
           }
           remember(next);
-          setAnswerSaved(true);
+          // An answer that contradicts the file is held back until the user confirms it.
+          setAnswerSaved(!(questionId === "currency" && next.currency_mismatch?.confirmed === false));
           setLocalAnswers(() => ({ ...next.answers, ...pendingAnswersRef.current }));
           if (
             Object.keys(pendingAnswersRef.current).length === 0 &&

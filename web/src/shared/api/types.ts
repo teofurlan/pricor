@@ -325,6 +325,17 @@ export interface NoteConflict {
   file_evidence: { column_index: number; sample: string }[];
 }
 
+/** One currency was chosen for the whole list, but the file marks some rows in another one. */
+export interface CurrencyMismatch {
+  chosen: string;
+  rows: number;
+  total_rows: number;
+  /** The other currencies, the most frequent first. */
+  found: string[];
+  /** False while the choice waits for the user's confirmation. */
+  confirmed: boolean;
+}
+
 export interface Question {
   id: string;
   text: LocalizedText;
@@ -579,6 +590,8 @@ export interface SessionState {
   role_issues: string[];
   questions: Question[];
   answers: Record<string, string>;
+  /** Older servers omit it. */
+  currency_mismatch?: CurrencyMismatch | null;
   notices: Notice[];
   approved: boolean;
   mode: ImportMode;

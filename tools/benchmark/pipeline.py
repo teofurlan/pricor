@@ -127,7 +127,7 @@ def _answer_all(imports: ImportFirstTime, session: ImportSession) -> None:
     while pending := [question.id.value for question in session.questions if question.id not in session.answers]:
         if pending[0] not in _ANSWERS:
             raise UnsupportedListError(f"no fixed answer for {pending[0]}")
-        session = imports.answer(session.id, pending[0], _ANSWERS[pending[0]])
+        session = imports.answer(session.id, pending[0], _ANSWERS[pending[0]], confirmed=True)
 
 
 def run_once(path: Path, directory: Path) -> Run:

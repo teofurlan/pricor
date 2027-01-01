@@ -1,17 +1,20 @@
 import { useId, useState } from "react";
-import type { Language, Memory, Question } from "../../shared/api/types";
+import type { CurrencyMismatch, Language, Memory, Question } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { formatTypedValue, localizeServerText } from "../../shared/i18n/serverText";
 import { Badge } from "../../shared/ui/atoms/Badge";
 import { Button } from "../../shared/ui/atoms/Button";
 import { SuggestionBadge } from "./SuggestionBadge";
+import { CurrencyMismatchNotice } from "./CurrencyMismatchNotice";
 import { MemoryCitation } from "../memory";
 import { acceptedModelSuggestion, RememberSuggestion } from "../memory";
 
 interface Props {
   question: Question;
   answer: string | undefined;
-  onAnswer(questionId: string, option: string): void;
+  /** Set when the answer just given contradicts the currencies of the file. */
+  mismatch?: CurrencyMismatch | null;
+  onAnswer(questionId: string, option: string, confirmed?: boolean): void;
   disabled?: boolean;
   memories?: Memory[];
   /** The note given with the file, quoted when the suggestion cites it. */
@@ -69,7 +72,7 @@ function invalidCustomKey(questionId: string) {
  * An uncontested assumption from the user's import note is pre-selected for one-tap
  * confirmation; a file-vs-note contradiction leaves nothing pre-selected and shows both sides.
  */
-export function QuestionCard({ question, answer, onAnswer, disabled = false, memories = [], note, onRemember, chatSuggestion = null }: Props) {
+export function QuestionCard({ question, answer, mismatch = null, onAnswer, disabled = false, memories = [], note, onRemember, chatSuggestion = null }: Props) {
   const { t, language } = useI18n();
   const [custom, setCustom] = useState("");
   const customId = useId();
@@ -82,9 +85,10 @@ export function QuestionCard({ question, answer, onAnswer, disabled = false, mem
   const token = customToken(question.id, custom);
   const customInvalid = custom.trim() !== "" && token === null;
 
-  const conflict = answer === undefined ? (question.note_conflict ?? null) : null;
+  const pendingMismatch = answer === undefined && mismatch?.confirmed === false ? mismatch : null;
+  const conflict = answer === undefined && pendingMismatch === null ? (question.note_conflict ?? null) : null;
   const prefillToken =
-    answer === undefined && conflict === null && question.suggestion?.suggested_by === "note"
+    answer === undefined && pendingMismatch === null && conflict === null && question.suggestion?.suggested_by === "note"
       ? question.suggestion.option
       : null;
   const prefillIsCustom =
@@ -109,6 +113,7 @@ export function QuestionCard({ question, answer, onAnswer, disabled = false, mem
       <legend className="question__text">{question.text[language]}</legend>
       <p className="question__reason">{t("question.reason", { reason: localizeServerText(question.reason, language) })}</p>
       {question.model_phrasing && <p className="question__phrasing">{question.model_phrasing}</p>}
+      {pendingMismatch && <CurrencyMismatchNotice question={question} mismatch={pendingMismatch} disabled={disabled} onAnswer={onAnswer} />}
       {conflict && (
         <section className="question__conflict" aria-label={t("question.conflict.title")}>
           <p className="question__conflict-title">{t("question.conflict.title")}</p>
