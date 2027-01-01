@@ -69,12 +69,14 @@ describe("api client", () => {
     await api.chooseHeader("s1", null);
     await api.setRoles("s1", { 2: "cost_price" });
     await api.answer("s1", "currency", "ARS");
+    await api.answer("s1", "currency", "ARS", true);
 
     const calls = fetchMock.mock.calls.map(([url, init]) => [url, init.method, init.body]);
     expect(calls).toEqual([
       ["/imports/s1/header", "PUT", JSON.stringify({ row_index: null })],
       ["/imports/s1/roles", "PUT", JSON.stringify({ roles: { 2: "cost_price" } })],
       ["/imports/s1/answers", "POST", JSON.stringify({ question_id: "currency", option: "ARS" })],
+      ["/imports/s1/answers", "POST", JSON.stringify({ question_id: "currency", option: "ARS", confirmed: true })],
     ]);
   });
 

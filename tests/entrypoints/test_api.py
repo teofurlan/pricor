@@ -110,6 +110,30 @@ def test_full_flow_over_http():
     assert frozen.status_code == 409
 
 
+def test_a_currency_that_contradicts_the_file_needs_a_confirmation_over_http():
+    client = make_client(table={**ROLES, "Moneda": (R.CURRENCY, 0.95)})
+    rows = [
+        ["Codigo", "Descripcion", "Precio lista", "Moneda"],
+        ["A1", "Tornillo", "1.210,00", "$"],
+        ["A2", "Tuerca", "968,50", "u$s"],
+    ]
+    session_id = upload(client, rows).json()["id"]
+    answer(client, session_id, "price_includes_vat", "no")
+
+    held = answer(client, session_id, "currency", "ARS").json()
+    mismatch = {"chosen": "ARS", "rows": 1, "total_rows": 2, "found": ["USD"]}
+    assert held["status"] == "questions_pending"
+    assert "currency" not in held["answers"]
+    assert held["currency_mismatch"] == {**mismatch, "confirmed": False}
+
+    confirmed = client.post(
+        f"/imports/{session_id}/answers",
+        json={"question_id": "currency", "option": "ARS", "confirmed": True},
+    ).json()
+    assert confirmed["status"] == "ready_for_preview"
+    assert confirmed["currency_mismatch"] == {**mismatch, "confirmed": True}
+
+
 def test_headerless_file_needs_a_header_choice():
     client = make_client(table={})
     rows = [["A1", "Tornillo", "10,50"], ["A2", "Tuerca", "11,50"]]

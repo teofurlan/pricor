@@ -420,7 +420,7 @@ def _answer_all(imports: ReuseSupplierPlan, session_id: str) -> Any:
     while session.questions:
         q = session.questions[0]
         token = defaults.get(q.id.value, q.options[0].token)
-        session = imports.answer(session.id, q.id.value, token)
+        session = imports.answer(session.id, q.id.value, token, confirmed=True)
     return session
 
 

@@ -418,7 +418,11 @@ def decorate(
     proposal: PlanProposal | None,
     assignments: Sequence[RoleAssignment] = (),
 ) -> tuple[Question, ...]:
-    """Attach model/note suggestions, conflicts and phrasing; never adds, removes or reorders options."""
+    """Attach model/note suggestions, conflicts and phrasing; never adds, removes or reorders options.
+
+    The currency question never carries the model's phrasing: reworded as "which currency do you
+    want?", it reads as choosing the result's currency instead of describing the file.
+    """
     if proposal is None:
         return tuple(questions)
     hypotheses = {item.parameter: item for item in proposal.hypotheses}
@@ -501,7 +505,9 @@ def decorate(
             replace(
                 question,
                 suggestion=suggestion,
-                model_phrasing=phrasings.get(question.id),
+                model_phrasing=None
+                if question.id is ParameterId.CURRENCY
+                else phrasings.get(question.id),
                 note_conflict=note_conflict,
             )
         )

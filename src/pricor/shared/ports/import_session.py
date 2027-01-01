@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import Any
 
 from pricor.shared.ports.question_model import Question
+from pricor.domain.currency_mismatch import CurrencyMismatch
 from pricor.domain.engine import ImportResult
 from pricor.domain.fx import FxSnapshot
 from pricor.domain.plan import ConvertCurrency, ImportPlan
@@ -134,6 +135,9 @@ class ImportSession:
     result: ImportResult | None = None
     notices: list[Notice] = field(default_factory=list)
     source_notices: tuple[Notice, ...] = ()
+    # The single currency chosen for the list contradicts its currency column. While the choice
+    # is missing from `answers`, it waits for the user's confirmation; once there, it was confirmed.
+    currency_mismatch: CurrencyMismatch | None = None
     note: str | None = None  # the user's free text for this import; untrusted model context
     proposal: PlanProposal | None = None
     proposal_key: tuple | None = None

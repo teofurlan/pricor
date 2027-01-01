@@ -96,7 +96,8 @@ export interface ApiClient {
   getImport(id: string): Promise<SessionState>;
   chooseHeader(id: string, rowIndex: number | null): Promise<SessionState>;
   setRoles(id: string, roles: Record<number, ColumnRole>): Promise<SessionState>;
-  answer(id: string, questionId: string, option: string): Promise<SessionState>;
+  /** `confirmed` accepts one currency for a list that has rows in another one. */
+  answer(id: string, questionId: string, option: string, confirmed?: boolean): Promise<SessionState>;
   /** Asks Gemma about one question. The reply only explains or suggests; it never answers. */
   askQuestion(id: string, questionId: string, message: string, history: AskTurn[]): Promise<AskReply>;
   /** Use a rate the user typed for this run (`1420,50` and `1420.50` both work). */
@@ -487,8 +488,8 @@ export function createApiClient(fetchImpl: Fetch = (...args) => fetch(...args), 
     getImport: (id) => call(base(id)),
     chooseHeader: (id, rowIndex) => call(`${base(id)}/header`, json("PUT", { row_index: rowIndex })),
     setRoles: (id, roles) => call(`${base(id)}/roles`, json("PUT", { roles })),
-    answer: (id, questionId, option) =>
-      call(`${base(id)}/answers`, json("POST", { question_id: questionId, option })),
+    answer: (id, questionId, option, confirmed = false) =>
+      call(`${base(id)}/answers`, json("POST", { question_id: questionId, option, ...(confirmed && { confirmed }) })),
     setManualRate: (id, rate) => call(`${base(id)}/fx`, json("PUT", { rate })),
     refreshRate: (id) => call(`${base(id)}/fx/refresh`, { method: "POST" }),
     preview: (id, offset, limit, filter, rowNumber) => {

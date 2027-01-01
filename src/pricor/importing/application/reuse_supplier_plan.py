@@ -15,6 +15,7 @@ from pricor.importing.application.cascade import Stage, run_cascade
 from pricor.importing.application.import_first_time import ImportFirstTime
 from pricor.memory.application.manage_memory import ManageMemory
 from pricor.domain.fingerprint import FingerprintComparison, compare_fingerprint
+from pricor.domain.plan_builder import recognized_currency
 from pricor.domain.plan_roles import column_roles
 from pricor.domain.profile import ColumnProfile, ColumnType, SheetProfile, profile_sheet
 from pricor.domain.roles import ColumnRole
@@ -226,6 +227,7 @@ class ReuseSupplierPlan(ImportFirstTime):
             session.model_unreachable = unreachable
         else:
             session.notices = list(session.source_notices)
+        _restore_currency_column(decisions, profile)
         session.decisions = decisions
         session.changes = _changes(comparison, roles)
         session.answers = _saved_answers(stored.plan.confirmations)
@@ -254,6 +256,26 @@ class ReuseSupplierPlan(ImportFirstTime):
             session.plan = None
             session.result = None
             session.questions = ()
+
+
+def _restore_currency_column(decisions: dict[int, ColumnDecision], profile: SheetProfile) -> None:
+    """Give back its role to a currency column that the saved plan does not read.
+
+    A plan with one currency for the whole list never reads the column, so it came back as
+    ignored, and rows in another currency would go unnoticed in every later list.
+    """
+    if any(decision.role is ColumnRole.CURRENCY for decision in decisions.values()):
+        return
+    candidates = [
+        column.index
+        for column in profile.columns
+        if decisions[column.index].role is ColumnRole.IGNORE
+        and decisions[column.index].decided_by == SAVED_PLAN
+        and any(recognized_currency(value) for value in column.distinct_values or ())
+    ]
+    if len(candidates) == 1:
+        index = candidates[0]
+        decisions[index] = replace(decisions[index], role=ColumnRole.CURRENCY)
 
 
 def _empty_decision(column: ColumnProfile, *, confirm: bool) -> ColumnDecision:

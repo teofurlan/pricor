@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../shared/api/client";
-import type { AskReply, AskTurn, ColumnState, Memory, Question } from "../../shared/api/types";
+import type { AskReply, AskTurn, ColumnState, CurrencyMismatch, Memory, Question } from "../../shared/api/types";
 import { useI18n } from "../../shared/i18n";
 import { describeFailure } from "../../shared/i18n/serverText";
 import { formatTypedValue } from "../../shared/i18n/serverText";
@@ -43,7 +43,9 @@ interface Props {
   busy: boolean;
   /** Something other than a question still blocks the preview (a missing exchange rate). */
   blocked?: boolean;
-  onAnswer(questionId: string, option: string): void;
+  /** The chosen currency contradicts the file and waits for a confirmation. */
+  currencyMismatch?: CurrencyMismatch | null;
+  onAnswer(questionId: string, option: string, confirmed?: boolean): void;
   onContinue(): void;
   memories?: Memory[];
   /** The note given with the file; quoted on suggestions that cite it. */
@@ -72,6 +74,7 @@ export function QuestionsPanel({
   answers,
   busy,
   blocked = false,
+  currencyMismatch = null,
   onAnswer,
   onContinue,
   memories = [],
@@ -200,9 +203,10 @@ export function QuestionsPanel({
     return option ? option.label[language] : t("question.custom.chosen", { value: formatTypedValue(item.id, token, language) });
   }
 
-  function answer(questionId: string, option: string) {
+  function answer(questionId: string, option: string, confirmed?: boolean) {
     if (questionId === reopened) setReopened(null);
-    onAnswer(questionId, option);
+    if (confirmed) onAnswer(questionId, option, true);
+    else onAnswer(questionId, option);
   }
 
   async function ask(questionId: string, message: string) {
@@ -239,6 +243,7 @@ export function QuestionsPanel({
             key={current.id}
             question={current}
             answer={answers[current.id]}
+            mismatch={current.id === "currency" ? currencyMismatch : null}
             onAnswer={answer}
             memories={memories}
             note={note}

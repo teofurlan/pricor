@@ -38,6 +38,7 @@ from pricor.importing.application.questions import (
 )
 from pricor.domain.cells import display
 from pricor.domain.contract import ContractRecord
+from pricor.domain.currency_mismatch import CurrencyMismatch, currency_mismatch
 from pricor.domain.engine import ImportResult, execute_numbered_rows
 from pricor.domain.fingerprint import fingerprint_of
 from pricor.domain.fx import MANUAL, FxSnapshot, manual_snapshot
@@ -66,7 +67,7 @@ from pricor.shared.ports.model_errors import ModelError, ModelTimeoutError, Mode
 from pricor.shared.ports.output_format import OutputFormatStore, with_supplier_markup
 from pricor.shared.ports.standard_columns import StandardColumns, StandardColumnsStore
 from pricor.shared.ports.supplier_markup import SupplierMarkupStore
-from pricor.shared.ports.plan_advisor import ParameterId, PlanAdvisor, parse_value, with_answer
+from pricor.shared.ports.plan_advisor import CURRENCIES, ParameterId, PlanAdvisor, parse_value, with_answer
 from pricor.shared.ports.price_history import ImportedRecord
 from pricor.shared.ports.question_model import Suggestion
 from pricor.shared.ports.spreadsheet import NotAPriceListError, SpreadsheetReader
@@ -306,6 +307,7 @@ class ImportFirstTime:
         session.profile = profile
         session.header_confirmed = True
         session.answers = {}
+        session.currency_mismatch = None
         session.ignored_rows = set()
         session.cell_overrides = {}
         session.proposal = None
@@ -334,7 +336,15 @@ class ImportFirstTime:
         self._repository.save(session)
         return session
 
-    def answer(self, session_id: str, question_id: str, option: str) -> ImportSession:
+    def answer(
+        self, session_id: str, question_id: str, option: str, *, confirmed: bool = False
+    ) -> ImportSession:
+        """Store the answer to a question and rebuild the plan.
+
+        A single currency that contradicts the file's currency column is held back: the question
+        stays open and `currency_mismatch` says how many rows it affects, until the same option
+        is sent again with `confirmed`. Other answers ignore `confirmed`.
+        """
         session = self._open(session_id)
         # A pending question is validated against the options it actually shows; only an
         # already answered one (being changed) falls back to the generic question.
@@ -350,6 +360,8 @@ class ImportFirstTime:
             raise InvalidInputError(f"'{question_id}' is not a pending or answered question")
         parse_answer(question, option)
         session.answers[question.id] = option
+        if question.id is ParameterId.CURRENCY:
+            session.currency_mismatch = self._find_currency_mismatch(session, option) if confirmed else None
         self._refresh(session)
         self._repository.save(session)
         return session
@@ -752,6 +764,7 @@ class ImportFirstTime:
         if any(column.role is None for column in session.columns):
             return
 
+        self._settle_currency(session)
         assignments = session.role_assignments
         parameters = PlanParameters(
             supplier=session.supplier_name,
@@ -789,6 +802,38 @@ class ImportFirstTime:
             existing = {q.id for q in questions}
             questions = (*questions, *(q for q in extra if q.id not in existing))
         session.questions = self._with_default_fx(decorate(questions, session.proposal, assignments))
+
+    def _settle_currency(self, session: ImportSession) -> None:
+        """Hold back a single currency that contradicts the file, unless the user confirmed it.
+
+        It also covers an answer reused from the supplier's saved plan. A confirmation stands
+        while the facts behind it do: if other columns are chosen later, it is asked again.
+        """
+        known = session.currency_mismatch
+        answered = session.answers.get(ParameterId.CURRENCY)
+        token = answered or (known.chosen if known is not None else None)
+        if token is None:
+            return
+        found = self._find_currency_mismatch(session, token)
+        session.currency_mismatch = found
+        if found is None or (answered is not None and found == known):
+            session.answers[ParameterId.CURRENCY] = token
+        else:
+            session.answers.pop(ParameterId.CURRENCY, None)
+
+    @staticmethod
+    def _find_currency_mismatch(session: ImportSession, token: str) -> CurrencyMismatch | None:
+        column = next((item for item in session.columns if item.role is ColumnRole.CURRENCY), None)
+        if column is None or token not in CURRENCIES:
+            return None
+        rows = (session.rows[index] for index in session.profile.indexes_of(RowClass.DATA))
+        return currency_mismatch(
+            token,
+            (
+                display(row[column.index]) if column.index < len(row) and row[column.index] is not None else ""
+                for row in rows
+            ),
+        )
 
     def _ensure_proposal(self, session: ImportSession, assignments: list[RoleAssignment]) -> None:
         if self._advisor is None or session.model_unreachable:

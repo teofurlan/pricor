@@ -23,6 +23,8 @@ export interface Assumption {
   item: string;
   /** The question it answers, when there is one. */
   question?: string;
+  /** What the file says against it, when the user confirmed it anyway. */
+  warning?: string;
 }
 
 interface Props {
@@ -140,6 +142,7 @@ export function RemitoSummary({ totals, supplier, comparison, cheapest, assumpti
                 <span>
                   {assumption.item}
                   {assumption.question && <small>{assumption.question}</small>}
+                  {assumption.warning && <small className="remito__warning">{assumption.warning}</small>}
                 </span>
                 {!signed && onChange && (
                   <Button variant="link" disabled={busy} aria-label={t("remito.changeFor", { item: assumption.item })} onClick={() => onChange(assumption)}>

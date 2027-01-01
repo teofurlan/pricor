@@ -3,6 +3,7 @@ import { formatDecimalText } from "../../shared/lib/decimalText";
 import { formatTypedValue } from "../../shared/i18n/serverText";
 import { useI18n } from "../../shared/i18n";
 import type { StepId, StepItem } from "../../shared/ui/organisms/Stepper";
+import { currencyMismatchText } from "./CurrencyMismatchNotice";
 import type { Assumption } from "./RemitoSummary";
 import { PLAN_STEPS } from "./steps";
 
@@ -75,6 +76,9 @@ export function useStageModel({
               id: item.id,
               item: option ? option.label[language] : t("question.custom.chosen", { value: formatTypedValue(item.id, token, language) }),
               question: item.text[language],
+              ...(item.id === "currency" && session.currency_mismatch
+                ? { warning: currencyMismatchText("remito.currencyMismatch", session.currency_mismatch, t, language) }
+                : {}),
             };
           }),
         ...(session.fx?.snapshot

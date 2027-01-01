@@ -177,6 +177,7 @@ class RolesBody(BaseModel):
 class AnswerBody(BaseModel):
     question_id: str
     option: str
+    confirmed: bool = False
 
 
 class QuestionTurnBody(BaseModel):

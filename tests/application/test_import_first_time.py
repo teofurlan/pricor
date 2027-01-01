@@ -284,6 +284,19 @@ def test_model_phrasing_is_attached_to_the_matching_question_only():
     assert vat.options[0].token == "yes"  # the options stay deterministic
 
 
+def test_the_currency_question_never_carries_the_models_phrasing():
+    asked = PlanQuestion(
+        ParameterId.CURRENCY,
+        "Which currency do you want to import the prices in?",
+        (QuestionOption("ARS", ConstantSource("ARS")), QuestionOption("USD", ConstantSource("USD"))),
+    )
+    use_case, _ = make(advisor=FakeAdvisor(proposal(questions=[asked])))
+    session = start(use_case)
+    currency = next(q for q in session.questions if q.id is ParameterId.CURRENCY)
+    assert currency.model_phrasing is None
+    assert currency.text.en == "In which currency are the prices?"
+
+
 def test_answers_are_validated_against_the_closed_options():
     use_case, _ = make()
     session = start(use_case)

@@ -372,6 +372,11 @@ def _currency_key(text: str) -> str:
     return lookup_key(text).replace(".", "")
 
 
+def recognized_currency(text: str) -> str | None:
+    """The ISO code a currency cell stands for, or `None` when it is empty or not recognized."""
+    return _CURRENCY_BY_NAME.get(_currency_key(text))
+
+
 def infer_currency_map(column: ColumnProfile) -> dict[str, str] | None:
     """Read a currency column's values as ISO codes, only when every distinct value is recognized.
 
@@ -384,7 +389,7 @@ def infer_currency_map(column: ColumnProfile) -> dict[str, str] | None:
         return None
     table: dict[str, str] = {}
     for value in column.distinct_values:
-        code = _CURRENCY_BY_NAME.get(_currency_key(value))
+        code = recognized_currency(value)
         if code is None:
             return None
         table.setdefault(lookup_key(value), code)

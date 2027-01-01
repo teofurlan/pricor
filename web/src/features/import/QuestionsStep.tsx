@@ -21,7 +21,7 @@ interface Props {
   assistantOpen: boolean;
   onOpenGeneralAssistant?: () => void;
   onAssistantOpenChange: (open: boolean) => void;
-  onAnswer: (questionId: string, option: string) => void;
+  onAnswer: (questionId: string, option: string, confirmed?: boolean) => void;
   onContinue: () => void | Promise<void>;
   onRemember?: (questionId: string) => Promise<string | null>;
   onAsk: (questionId: string, message: string, history: AskTurn[]) => Promise<AskReply>;
@@ -64,6 +64,7 @@ export function QuestionsStep({
         answers={answers}
         busy={busy || answering}
         blocked={session.status === "fx_rate_required"}
+        currencyMismatch={session.currency_mismatch}
         onAnswer={onAnswer}
         onContinue={onContinue}
         memories={memories}

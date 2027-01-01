@@ -179,7 +179,9 @@ def build_router(dependencies: ApiDependencies, question_help: AskAboutQuestion)
 
     @router.post("/imports/{session_id}/answers")
     def answer(session_id: str, body: AnswerBody) -> dict[str, Any]:
-        return session_state(use_case.answer(session_id, body.question_id, body.option))
+        return session_state(
+            use_case.answer(session_id, body.question_id, body.option, confirmed=body.confirmed)
+        )
 
     @router.post("/imports/{session_id}/questions/{question_id}/ask")
     def ask_about_question(

@@ -135,6 +135,25 @@ describe("ImportWizard remito", () => {
     expect(within(list).getByRole("button", { name: "Change: Argentine pesos (ARS)" })).toBeInTheDocument();
   });
 
+  it("holds back a currency that contradicts the file, and lists it for the approval once confirmed", async () => {
+    const mismatch = { chosen: "ARS", rows: 40, total_rows: 304, found: ["USD"], confirmed: false };
+    const asking = session({ questions: [question()] });
+    const answer = vi.fn()
+      .mockResolvedValueOnce({ ...asking, currency_mismatch: mismatch })
+      .mockResolvedValueOnce({ ...ready, questions: [], currency_mismatch: { ...mismatch, confirmed: true } });
+    renderWithI18n(<AppShell api={fakeApi({ createImport: vi.fn().mockResolvedValue(asking), answer })} />);
+    await startImport();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Argentine pesos/ }));
+    expect(await screen.findByRole("alert", { name: "Your answer does not match the file" })).toHaveTextContent("40 of 304 rows are in USD");
+    expect(screen.getByRole("button", { name: /Argentine pesos/ })).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save everything in ARS" }));
+    expect(answer).toHaveBeenLastCalledWith("s1", "currency", "ARS", true);
+    const assumed = await screen.findByRole("list", { name: "What we took as true" });
+    expect(assumed).toHaveTextContent("In the file, 40 of 304 rows are in USD. They are saved in ARS with the same number, not converted.");
+  });
+
   it("lists the exchange rate of the session as one of the assumptions", async () => {
     const converting = session({
       status: "ready_for_preview",
