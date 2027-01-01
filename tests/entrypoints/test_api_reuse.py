@@ -62,6 +62,20 @@ def test_a_known_supplier_reuses_its_plan_and_goes_straight_to_ready(client):
     assert state["answers"] == {"price_includes_vat": "yes", "currency": "ARS"}
 
 
+def test_the_state_says_which_answers_come_from_the_previous_list(client):
+    first = approved_first_import(client)
+    assert client.get(f"/imports/{first}").json()["reused_answers"] == []
+
+    state = upload(client, rows=CLEAN).json()
+
+    assert state["reused_answers"] == ["price_includes_vat", "currency"]
+    assert [item["id"] for item in state["answered_questions"]] == ["price_includes_vat", "currency"]
+
+    changed = answer(client, state["id"], "price_includes_vat", "no").json()
+    assert changed["reused_answers"] == ["currency"]
+    assert client.get(f"/imports/{state['id']}").json()["reused_answers"] == ["currency"]
+
+
 def test_a_reused_plan_shows_the_original_file_name(client):
     approved_first_import(client)
 

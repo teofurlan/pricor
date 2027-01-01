@@ -243,14 +243,17 @@ def build_questions(
 
 def _with_detected_map(question: Question, detected: Mapping[str, str]) -> Question:
     """Offer what the column's values read as: a labeled option, suggested but never applied."""
-    token = currency_map_token(dict(detected))
-    listing = ", ".join(f'"{key}" → {code}' for key, code in detected.items())
-    option = Option(token, _text(f"Detected: {listing}", f"Detectado: {listing}"))
+    option = _map_option(detected)
     return replace(
         question,
         options=(option, *question.options),
-        suggestion=Suggestion(token, 1.0, suggested_by="detected", calibrated=True),
+        suggestion=Suggestion(option.token, 1.0, suggested_by="detected", calibrated=True),
     )
+
+
+def _map_option(table: Mapping[str, str]) -> Option:
+    listing = ", ".join(f'"{key}" → {code}' for key, code in table.items())
+    return Option(currency_map_token(dict(table)), _text(f"Detected: {listing}", f"Detectado: {listing}"))
 
 
 _DEFAULT_PRIMARY_RATE = "oficial:venta"
@@ -294,6 +297,21 @@ def question_for(parameter: ParameterId) -> Question | None:
         "",
         allows_custom=parameter in _CUSTOM,
     )
+
+
+def answered_question(parameter: ParameterId, token: str) -> Question | None:
+    """The question behind an answer, with a readable option for a currency map.
+
+    The map comes from the file, so the generic question does not offer it.
+    """
+    question = question_for(parameter)
+    if question is None or parameter is not ParameterId.CURRENCY:
+        return question
+    value = accepted_value(question, token)
+    if not isinstance(value, ColumnSource) or not value.value_map:
+        return question
+    option = replace(_map_option({key: str(code) for key, code in value.value_map.items()}), token=token)
+    return replace(question, options=(option, *question.options))
 
 
 def value_token(parameter: ParameterId, value: ParameterValue) -> str | None:

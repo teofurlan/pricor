@@ -48,6 +48,7 @@ def _rename_session_doc(
     if clear_unapproved_reuse and not fields.get("approved"):
         fields.pop("based_on_plan_version", None)
         fields.pop("based_on_approved_at", None)
+        fields.pop("reused_answers", None)
         fields.pop("mode", None)
 
 

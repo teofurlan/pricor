@@ -135,6 +135,52 @@ describe("ImportWizard remito", () => {
     expect(within(list).getByRole("button", { name: "Change: Argentine pesos (ARS)" })).toBeInTheDocument();
   });
 
+  it("lists the answers reused from the supplier's previous list, and lets the user change them", async () => {
+    const map = 'map:{"$":"ARS","u$s":"USD"}';
+    const currency = question();
+    const vat = question({
+      id: "price_includes_vat",
+      text: { en: "Do the prices include VAT?", es: "¿Los precios incluyen IVA?" },
+      options: [
+        { token: "yes", label: { en: "Yes, VAT is included", es: "Sí, incluyen IVA" } },
+        { token: "no", label: { en: "No, without VAT", es: "No, sin IVA" } },
+      ],
+    });
+    const reused = session({
+      status: "ready_for_preview",
+      mode: "reuse",
+      based_on_plan_version: 1,
+      questions: [],
+      answers: { price_includes_vat: "no", currency: map },
+      answered_questions: [
+        vat,
+        { ...currency, options: [{ token: map, label: { en: 'Detected: "$" → ARS, "u$s" → USD', es: 'Detectado: "$" → ARS, "u$s" → USD' } }, ...currency.options] },
+      ],
+      reused_answers: ["price_includes_vat", "currency"],
+    });
+    const answer = vi.fn().mockResolvedValue({
+      ...reused, answers: { ...reused.answers, price_includes_vat: "yes" }, reused_answers: ["currency"],
+    });
+    await toRemito(fakeApi({ createImport: vi.fn().mockResolvedValue(reused), answer }));
+
+    const rows = () => within(screen.getByRole("list", { name: "What we took as true" })).getAllByRole("listitem");
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toHaveTextContent("No, without VATDo the prices include VAT?From the previous list");
+    expect(rows()[1]).toHaveTextContent('Detected: "$" → ARS, "u$s" → USD');
+    expect(rows()[1]).toHaveTextContent("From the previous list");
+    expect(rows()[1]).not.toHaveTextContent("map:");
+
+    await userEvent.click(screen.getByRole("button", { name: "Change: No, without VAT" }));
+    const group = await screen.findByRole("group", { name: "Do the prices include VAT?" });
+    await userEvent.click(within(group).getByRole("button", { name: /Yes, VAT is included/ }));
+    expect(answer).toHaveBeenCalledWith("s1", "price_includes_vat", "yes");
+
+    await screen.findByRole("heading", { level: 1, name: "Everything is ready to approve" });
+    expect(rows()[0]).toHaveTextContent("Yes, VAT is included");
+    expect(rows()[0]).not.toHaveTextContent("From the previous list");
+    expect(rows()[1]).toHaveTextContent("From the previous list");
+  });
+
   it("holds back a currency that contradicts the file, and lists it for the approval once confirmed", async () => {
     const mismatch = { chosen: "ARS", rows: 40, total_rows: 304, found: ["USD"], confirmed: false };
     const asking = session({ questions: [question()] });

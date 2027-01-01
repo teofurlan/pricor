@@ -745,6 +745,7 @@ export const en = {
   "remito.currencyMismatch.other": "In the file, {rows} of {total} rows are in {found}. They are saved in {chosen} with the same number, not converted.",
   "remito.change": "Change",
   "remito.changeFor": "Change: {item}",
+  "remito.reused": "From the previous list",
   "remito.rate": "Exchange rate: {rate}",
   "remito.back": "Back",
   "remito.rows": "See row by row",

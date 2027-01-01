@@ -129,6 +129,8 @@ class ImportSession:
     header_candidates: tuple[HeaderCandidate, ...] = ()
     decisions: dict[int, ColumnDecision] = field(default_factory=dict)
     answers: dict[ParameterId, str] = field(default_factory=dict)
+    # The parameters whose answer came from the saved plan and was not given again in this import.
+    reused_answers: set[ParameterId] = field(default_factory=set)
     questions: tuple[Question, ...] = ()
     role_issues: tuple[str, ...] = ()
     plan: ImportPlan | None = None

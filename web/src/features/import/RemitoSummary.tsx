@@ -23,6 +23,8 @@ export interface Assumption {
   item: string;
   /** The question it answers, when there is one. */
   question?: string;
+  /** The answer comes from the supplier's previous list. */
+  reused?: boolean;
   /** What the file says against it, when the user confirmed it anyway. */
   warning?: string;
 }
@@ -142,6 +144,7 @@ export function RemitoSummary({ totals, supplier, comparison, cheapest, assumpti
                 <span>
                   {assumption.item}
                   {assumption.question && <small>{assumption.question}</small>}
+                  {assumption.reused && <small className="remito__reused">{t("remito.reused")}</small>}
                   {assumption.warning && <small className="remito__warning">{assumption.warning}</small>}
                 </span>
                 {!signed && onChange && (

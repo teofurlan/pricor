@@ -2,8 +2,8 @@
 
 All bodies are JSON except the upload, which is multipart. Session state is
 always returned in the same shape (`id`, `status`, `header`, `columns`,
-`role_issues`, `questions`, `answers`, `notices`, `approved`, `mode`,
-`based_on_plan_version`, `changes`); follow `status`:
+`role_issues`, `questions`, `answers`, `answered_questions`, `reused_answers`,
+`notices`, `approved`, `mode`, `based_on_plan_version`, `changes`); follow `status`:
 
     header_choice_required      -> PUT  /imports/{id}/header
     role_confirmation_required  -> PUT  /imports/{id}/roles
@@ -158,7 +158,8 @@ them. The price report keeps comparing in each record's own currency.
 A supplier with an approved plan is reused automatically: `mode` is `"reuse"`,
 `based_on_plan_version` names the plan, and `changes` lists what differs in the new file
 (`moved`, `retyped`, `new`, `missing` columns, `sheet_changed`, `header_row_changed`).
-Columns the plan settled have `decided_by: "saved_plan"`. Send `force_first_import=true` to
+Columns the plan settled have `decided_by: "saved_plan"`, and `reused_answers` lists the ids
+of the answers that came from the plan and were not given again. Send `force_first_import=true` to
 start from scratch instead; `mode` is then `"first_import"`.
 
 The price-change report compares an approved import with the supplier's previous approved

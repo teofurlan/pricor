@@ -748,6 +748,7 @@ export const es: Record<TextKey, string> = {
   "remito.currencyMismatch.one": "En el archivo, {rows} de {total} filas está en {found}. Se guarda en {chosen} con el mismo número, sin convertir.",
   "remito.currencyMismatch.other": "En el archivo, {rows} de {total} filas están en {found}. Se guardan en {chosen} con el mismo número, sin convertir.",
   "remito.changeFor": "Cambiar: {item}",
+  "remito.reused": "Viene de la lista anterior",
   "remito.rate": "Cotización: {rate}",
   "remito.back": "Volver",
   "remito.rows": "Ver fila por fila",

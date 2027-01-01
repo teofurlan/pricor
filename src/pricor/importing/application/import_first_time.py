@@ -307,6 +307,7 @@ class ImportFirstTime:
         session.profile = profile
         session.header_confirmed = True
         session.answers = {}
+        session.reused_answers = set()
         session.currency_mismatch = None
         session.ignored_rows = set()
         session.cell_overrides = {}
@@ -360,6 +361,7 @@ class ImportFirstTime:
             raise InvalidInputError(f"'{question_id}' is not a pending or answered question")
         parse_answer(question, option)
         session.answers[question.id] = option
+        session.reused_answers.discard(question.id)
         if question.id is ParameterId.CURRENCY:
             session.currency_mismatch = self._find_currency_mismatch(session, option) if confirmed else None
         self._refresh(session)

@@ -590,6 +590,10 @@ export interface SessionState {
   role_issues: string[];
   questions: Question[];
   answers: Record<string, string>;
+  /** The question behind each answer, also the ones this browser never asked; older servers omit it. */
+  answered_questions?: Question[];
+  /** Ids of the answers that came from the supplier's previous list; older servers omit it. */
+  reused_answers?: string[];
   /** Older servers omit it. */
   currency_mismatch?: CurrencyMismatch | null;
   notices: Notice[];

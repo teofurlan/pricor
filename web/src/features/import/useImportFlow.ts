@@ -47,7 +47,7 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
   }, [step]);
   // True once the server has stored an answer given in this import.
   const [answerSaved, setAnswerSaved] = useState(false);
-  // The server only lists open questions; answered ones are remembered here so they stay changeable.
+  // Every question of this import, open or answered, so the answered ones stay changeable.
   const [askedQuestions, setAskedQuestions] = useState<Question[]>([]);
   const [pendingCitationFilter, setPendingCitationFilter] = useState<PendingCitationFilter | null>(null);
   const [focusPreviewTarget, setFocusPreviewTarget] = useState<PreviewFocusTarget | null>(null);
@@ -83,9 +83,12 @@ export function useImportFlow({ api, port }: { api: ApiClient; port: ImportShell
     sessionRef.current = next;
     setSession(next);
     setAskedQuestions((known) => {
-      const fresh = next.questions.filter((item) => !known.some((old) => old.id === item.id));
-      const updated = known.map((old) => next.questions.find((item) => item.id === old.id) ?? old);
-      return [...updated, ...fresh];
+      const asOpen = (item: Question) => next.questions.find((open) => open.id === item.id) ?? item;
+      const isNew = (item: Question) => !known.some((old) => old.id === item.id);
+      // Answers reused from an earlier list were never open here: the server sends their question.
+      const answered = (next.answered_questions ?? []).filter(isNew);
+      const fresh = next.questions.filter((item) => isNew(item) && !answered.some((old) => old.id === item.id));
+      return [...[...known, ...answered].map(asOpen), ...fresh];
     });
   };
   const { effectiveAnswers, answeringCount, answerQueueRef, forgetLocalAnswers, resetAnswerQueue, answer } = useAnswerQueue({
