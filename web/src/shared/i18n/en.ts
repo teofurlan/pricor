@@ -967,7 +967,7 @@ export const en = {
   "settings.google.onlyWay": "It is your only way in. To unlink it, create a password first.",
   "settings.anonymous": "You are not signed in: your work only opens in this browser and is deleted after 90 days without use. With an account you can open it from any computer.",
   "settings.preferences": "Preferences",
-  "settings.csv.hint": "Used in every CSV download. If your Excel is in Spanish, the semicolon usually splits the columns correctly.",
+  "settings.csv.hint": "Used in every CSV download. If your Excel is in Spanish, choose the semicolon: it splits the columns and writes decimals with a comma.",
   "settings.csv.account": "Your choice is saved in your account.",
   "settings.csv.failed": "We could not save it in your account. It stays in this browser.",
   "settings.data": "Your data",

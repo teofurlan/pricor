@@ -3,9 +3,10 @@
 Format: UTF-8 with a byte-order mark (so Excel detects the encoding), `,` as
 delimiter, CRLF line ends and RFC 4180 quoting. Every value is written as
 text; decimals keep their own digits (`855.00`) and use `.` as the decimal
-separator. A spreadsheet program that turns text into numbers on open will drop
-leading zeros of codes: use the XLSX export for that, or import the CSV with the
-code columns declared as text. Excel installed with a `;` list separator (es-AR)
+separator, or `,` when the delimiter is `;` (text keeps its own marks). A
+spreadsheet program that turns text into numbers on open will drop leading zeros
+of codes: use the XLSX export for that, or import the CSV with the code columns
+declared as text. Excel installed with a `;` list separator (es-AR)
 needs `delimiter=semicolon` on the download (`CsvExporter(delimiter=";")`).
 
 Text that a spreadsheet would run as a formula is neutralized (see `neutralize`).

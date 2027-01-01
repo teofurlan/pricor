@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../shared/api/client";
 import type { StoreItem, StoreItemId, StoreMatchedPair, StoreReview } from "../../shared/api/types";
+import { setStoredCsvDelimiter } from "../../shared/lib/csvDelimiter";
 import { renderWithI18n } from "../../test/render";
 import { StoreUpdateContainer } from "./StoreUpdateContainer";
 
@@ -432,5 +433,19 @@ describe("the file for the store", () => {
       '9,Y,,Producto Y,800.00,ARS,"Several store products have it: Gorra, Media"',
       "",
     ].join("\r\n"));
+  });
+
+  it("writes the cost with a decimal comma when the separator is the semicolon", async () => {
+    setStoredCsvDelimiter("semicolon");
+    try {
+      setup(review({ unmatched_rows: [
+        { row: { ...row("1.5", "Cable 2.5 mm"), row_number: 8 }, reason: "not_in_store", candidates: [] },
+      ] }));
+      await choose();
+      await userEvent.click(within(await section(/^Rows of the list without a match/)).getByRole("button", { name: "Download all the rows without a match (CSV)" }));
+      expect((await saved[0].blob.text()).split("\r\n")[1]).toBe("8;1.5;;Cable 2.5 mm;800,00;ARS;No product in the store has this code");
+    } finally {
+      setStoredCsvDelimiter("comma");
+    }
   });
 });
