@@ -103,6 +103,26 @@ def test_delimiter_is_configurable():
     assert content.decode("utf-8-sig").splitlines()[0].startswith("supplier_code;description;")
 
 
+def test_the_semicolon_file_writes_decimals_with_a_comma_and_leaves_text_alone():
+    from pricor.domain.contract import ContractRecord
+
+    record = ContractRecord(
+        "12.50", "Cable 2.5 mm", Decimal("1.250"), "ARS", vat_rate=Decimal("10.5"),
+        units_per_pack=Decimal("12"), suggested_retail_price=Decimal("-3387.84"),
+    )
+    data = sample([ImportedRecord(3, record)])
+    lines = CsvExporter(delimiter=";").export(data).decode("utf-8-sig").splitlines()
+    assert lines[1] == "12.50;Cable 2.5 mm;1,250;ARS;10,5;12;-3387,84;3"
+    lines = CsvExporter().export(data).decode("utf-8-sig").splitlines()
+    assert lines[1] == "12.50,Cable 2.5 mm,1.250,ARS,10.5,12,-3387.84,3"
+
+
+def test_rejected_cells_keep_their_own_decimal_mark_with_semicolon():
+    data = sample(rejected=[RejectedEntry(2, ("A9", "Brida", "10.00"), ("bad",))])
+    lines = CsvExporter(delimiter=";").export_rejected(data).decode("utf-8-sig").splitlines()
+    assert lines[1] == "2;bad;A9;Brida;10.00"
+
+
 def test_metadata():
     exporter = CsvExporter()
     assert (exporter.format, exporter.extension) == ("csv", ".csv")

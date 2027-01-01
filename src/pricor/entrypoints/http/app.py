@@ -120,6 +120,7 @@ Endpoints:
     GET  /imports/{id}/preview    ?offset=0&limit=50&q=&status=all  -> per-row original, trace, final values
     POST /imports/{id}/approve    freezes the plan and the result
     GET  /imports/{id}/export     ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the products file
+                                  (semicolon also writes decimals with a comma)
     GET  /imports/{id}/rejected   ?format=csv|xlsx (default csv)&delimiter=comma|semicolon  -> the rejected-rows report
     POST /imports/combined-export {"session_ids": ["<id>", ...], "format": "csv"|"xlsx",
                                   "kind": "products"|"rejected", "delimiter": "comma"|"semicolon"}  -> one file, 1 to 50 approved

@@ -970,7 +970,7 @@ export const es: Record<TextKey, string> = {
   "settings.google.onlyWay": "Es tu única forma de entrar. Para desvincularla, primero creá una contraseña.",
   "settings.anonymous": "No iniciaste sesión: tu trabajo solo se abre en este navegador y se borra tras 90 días sin uso. Con una cuenta lo abrís desde cualquier computadora.",
   "settings.preferences": "Preferencias",
-  "settings.csv.hint": "Se usa en todas las descargas CSV. Si tu Excel está en español, el punto y coma suele separar bien las columnas.",
+  "settings.csv.hint": "Se usa en todas las descargas CSV. Si tu Excel está en español, elegí el punto y coma: separa las columnas y escribe los decimales con coma.",
   "settings.csv.account": "Tu elección queda guardada en tu cuenta.",
   "settings.csv.failed": "No pudimos guardarla en tu cuenta. Queda en este navegador.",
   "settings.data": "Tus datos",

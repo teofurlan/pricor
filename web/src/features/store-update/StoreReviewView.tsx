@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode }
 import type { Language, StoreItem, StoreMatchedPair, StorePricing, StoreReview, StoreUnmatchedItem, StoreUnmatchedRow } from "../../shared/api/types";
 import { useI18n, type TextKey } from "../../shared/i18n";
 import { useCsvDelimiter } from "../../shared/lib/csvDelimiter";
-import { csvBlob } from "../../shared/lib/csvText";
+import { csvBlob, csvDecimal } from "../../shared/lib/csvText";
 import { formatFigure, formatInteger } from "../../shared/lib/decimalText";
 import { foldText } from "../../shared/lib/foldText";
 import { signedPercent } from "../../shared/lib/percent";
@@ -239,7 +239,7 @@ export function StoreReviewView({ review, onLink, onDownload, pricingControls, a
     const header = (["row", "code", "barcode", "description", "cost", "currency", "reason"] as const).map((name) => t(`store.unmatched.${name}`));
     const rows = review.unmatched_rows.map((entry) => [
       String(entry.row.row_number), entry.row.supplier_code, entry.row.barcode ?? "", entry.row.description,
-      entry.row.unit_cost_net, entry.row.currency, unmatchedReason(t, review, entry),
+      csvDecimal(entry.row.unit_cost_net, delimiter), entry.row.currency, unmatchedReason(t, review, entry),
     ]);
     saveBlob(csvBlob([header, ...rows], delimiter), `pricor-${fileSlug(review.supplier_name)}-${review.import_id.slice(0, 8)}-unmatched.csv`);
   }

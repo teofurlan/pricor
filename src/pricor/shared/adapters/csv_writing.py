@@ -8,6 +8,8 @@ from decimal import Decimal, InvalidOperation
 _BOM = b"\xef\xbb\xbf"
 _CRLF = "\r\n"
 _FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+# A spreadsheet program with a `;` list separator (es-AR) reads `3387.84` as text and `1.250` as 1250.
+_DECIMAL_MARKS = {";": ","}
 
 
 def decimal_text(value: Decimal | None) -> str:
@@ -33,20 +35,29 @@ def neutralize(text: str) -> str:
     return text
 
 
-def csv_cell(value: object) -> str:
-    """One CSV field: empty for `None`, formula-safe text, decimals in positional notation."""
+def csv_cell(value: object, decimal_mark: str = ".") -> str:
+    """One CSV field: empty for `None`, formula-safe text, decimals in positional notation.
+
+    `decimal_mark` applies to `Decimal` values only: text that looks like a number stays as written.
+    """
     if value is None:
         return ""
     if isinstance(value, str):
         return neutralize(value)
-    return decimal_text(value) if not isinstance(value, int) else str(value)
+    if isinstance(value, int):
+        return str(value)
+    return decimal_text(value).replace(".", decimal_mark)
 
 
 def csv_bytes(header: Iterable[str], rows: Iterable[list[object]], delimiter: str = ",") -> bytes:
-    """UTF-8 with a byte-order mark (so Excel detects it), CRLF line ends, RFC 4180 quoting."""
+    """UTF-8 with a byte-order mark (so Excel detects it), CRLF line ends, RFC 4180 quoting.
+
+    Decimals are written with the mark that goes with `delimiter`: a comma with `;`, else a point.
+    """
+    decimal_mark = _DECIMAL_MARKS.get(delimiter, ".")
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, delimiter=delimiter, lineterminator=_CRLF)
     writer.writerow(csv_cell(name) for name in header)
     for row in rows:
-        writer.writerow(csv_cell(value) for value in row)
+        writer.writerow(csv_cell(value, decimal_mark) for value in row)
     return _BOM + buffer.getvalue().encode("utf-8")

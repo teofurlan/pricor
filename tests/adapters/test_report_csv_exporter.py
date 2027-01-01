@@ -49,6 +49,14 @@ def test_lines_end_with_crlf():
     assert b"\r\n" in export([record("A1", "1")], [record("A1", "2")])
 
 
+def test_the_semicolon_file_writes_every_number_with_a_decimal_comma():
+    report = compare_price_lists([record("A.1", "100.50")], [record("A.1", "90.45")], D("0.30"))
+
+    lines = ReportCsvExporter(";").export(report).decode("utf-8-sig").splitlines()
+
+    assert lines[1] == "decrease;A.1;Producto A.1;ARS;ARS;100,50;90,45;-10,05;-10,00;no;"
+
+
 def test_every_section_is_written_with_its_own_columns():
     previous = [
         record("UP", "100"),

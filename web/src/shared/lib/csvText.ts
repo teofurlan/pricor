@@ -1,7 +1,12 @@
 import type { CsvDelimiter } from "./csvDelimiter";
 
 const FORMULA_START = /^[=+\-@\t\r]/;
-const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
+const PLAIN_NUMBER = /^[+-]?\d+([.,]\d+)?$/;
+
+/** A decimal the server sent (`3387.84`), with the mark that goes with the separator: a comma with `;`. */
+export function csvDecimal(value: string, delimiter: CsvDelimiter): string {
+  return delimiter === "semicolon" ? value.replace(".", ",") : value;
+}
 
 /**
  * A table as the CSV files of the server are written (`shared/adapters/csv_writing.py`): a

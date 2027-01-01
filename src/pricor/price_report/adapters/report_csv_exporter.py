@@ -2,7 +2,8 @@
 
 Same file conventions as the product export (see `csv_exporter`): UTF-8 with a byte-order
 mark, CRLF line ends, text neutralized against spreadsheet formulas, decimals in positional
-notation. One row per product, tagged with its section; unchanged products are not listed.
+notation, with a decimal comma when the delimiter is `;`. One row per product, tagged with
+its section; unchanged products are not listed.
 
 `change_percent` is the display-rounded percentage (two decimals, half away from zero);
 `change` and the costs keep the exact decimals. Costs are in each side's own currency and
@@ -10,6 +11,7 @@ are never converted.
 """
 
 from collections.abc import Iterator
+from decimal import Decimal
 
 from pricor.shared.adapters.csv_writing import csv_bytes
 from pricor.domain.price_report import PriceChange, PriceReport, percent_text
@@ -57,7 +59,7 @@ def _change_row(section: str, item: PriceChange) -> list[object]:
         item.previous_cost,
         item.current_cost,
         item.change,
-        None if item.change_ratio is None else percent_text(item.change_ratio),
+        None if item.change_ratio is None else Decimal(percent_text(item.change_ratio)),
         "yes" if item.anomaly else "no",
         None,
     ]
